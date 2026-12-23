@@ -1,17 +1,16 @@
-// The computer in the clearing: a 90s beige desktop on a jungle-made desk. The screen shows the MonkeyOS canvas.
+// The player terminal: an old beige computer on a steel office desk in the facility. The screen shows the MonkeyOS canvas.
 import * as T from 'three';
 
-export const SPOT = { x: -1.5, z: -1.3, ry: .43 };
+export const SPOT = { x: -1.3, z: 35.4, ry: Math.PI };
 export const SCREEN = { w: .64, h: .48, y: .87, z: .17 };
 export function buildComputer(scene, canvas) {
   const root = new T.Group(); root.position.set(SPOT.x, 0, SPOT.z); root.rotation.y = SPOT.ry; scene.add(root);
-  const mat = (c, r = .6, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: r, ...o }), beige = mat(0xcfc5a8, .55), dark = mat(0xaaa083, .65), black = mat(0x15171a, .4), wood = mat(0x9a6234, .85), wood2 = mat(0x7d4c26, .9), bark = mat(0x4a3018, 1), green = mat(0x2f8f28, .7, { side: T.DoubleSide });
+  const mat = (c, r = .6, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: r, ...o }), beige = mat(0xcfc5a8, .55), dark = mat(0xaaa083, .65), black = mat(0x15171a, .4), steel = mat(0xe3d3b2, .5), trim = mat(0xc4613a, .55), top = mat(0xa8703f, .5), brass = mat(0xb78d48, .35, { metalness: .4 }), foot = mat(0x4a2f1e, .7), paper = mat(0xfff6e2, .9);
   const add = (g, m, x = 0, y = 0, z = 0, p = root) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
   const slab = (w, h, d, r = .015) => { const s = new T.Shape(), a = w / 2 - r, b = h / 2 - r; s.moveTo(-a, -b); s.lineTo(a, -b); s.lineTo(a, b); s.lineTo(-a, b); s.closePath(); return new T.ExtrudeGeometry(s, { depth: d - 2 * r, bevelThickness: r, bevelSize: r, bevelSegments: 3, curveSegments: 1 }).translate(0, 0, -d / 2 + r); };
-  // desk: four planks lashed onto two sawn logs
-  for (let i = 0; i < 4; i++) add(slab(1.62 + (i % 2) * .06, .05, .182, .012), i % 2 ? wood : wood2, (i - 1.5) * .012, .435, -.285 + i * .19);
-  for (const x of [-.6, .6]) { add(new T.CylinderGeometry(.17, .2, .42, 18), bark, x, .2, -.16); add(new T.CylinderGeometry(.13, .16, .42, 18), bark, x, .2, .18); }
-  for (const x of [-.72, .72]) for (const z of [-.19, 0, .19]) add(new T.CylinderGeometry(.012, .014, .012, 8), black, x, .463, z);
+  // desk: a steel office desk with a wooden top, two banks of drawers and brass handles
+  add(slab(1.72, .036, .8, .01), top, 0, .441, 0); add(slab(1.7, .03, .78, .006), trim, 0, .411, 0); add(new T.BoxGeometry(1.5, .3, .02), steel, 0, .25, -.33);
+  for (const x of [-.62, .62]) { add(slab(.4, .36, .7, .012), steel, x, .22, 0); add(new T.BoxGeometry(.36, .04, .66), foot, x, .02, 0); for (let i = 0; i < 3; i++) { add(slab(.35, .104, .016, .005), beige, x, .345 - i * .113, .354); add(slab(.1, .014, .02, .004), brass, x, .355 - i * .113, .368); add(new T.BoxGeometry(.07, .026, .004), paper, x, .327 - i * .113, .3635); } }
   // monitor
   const mon = new T.Group(); mon.position.set(-.1, SCREEN.y, 0); root.add(mon);
   const fr = new T.Shape(); { const a = .405, b = .33, r = .035; fr.moveTo(-a + r, -b); fr.lineTo(a - r, -b); fr.quadraticCurveTo(a, -b, a, -b + r); fr.lineTo(a, b - r); fr.quadraticCurveTo(a, b, a - r, b); fr.lineTo(-a + r, b); fr.quadraticCurveTo(-a, b, -a, b - r); fr.lineTo(-a, -b + r); fr.quadraticCurveTo(-a, -b, -a + r, -b); }
@@ -23,7 +22,7 @@ export function buildComputer(scene, canvas) {
   const label = document.createElement('canvas'); label.width = 512; label.height = 64; { const q = label.getContext('2d'); q.fillStyle = '#cfc5a8'; q.fillRect(0, 0, 512, 64); q.font = 'bold 40px Tahoma, Verdana, Arial, sans-serif'; q.textBaseline = 'middle'; q.fillStyle = '#3a3830'; q.fillText('Monkey', 20, 34); const w = q.measureText('Monkey').width; ['#d92b2b', '#2f8f28'].forEach((c, i) => { q.fillStyle = c; q.fillText('64'[i], 34 + w + i * 27, 34); }); }
   const lt = new T.CanvasTexture(label); lt.colorSpace = T.SRGBColorSpace; add(new T.PlaneGeometry(.26, .0325), mat(0xffffff, .6, { map: lt }), -.2, -.272, .1885, mon).castShadow = false;
   for (let i = 0; i < 3; i++) add(new T.CylinderGeometry(.011, .011, .014, 14).rotateX(Math.PI / 2), dark, .12 + i * .04, -.272, .19, mon);
-  add(slab(.05, .03, .016, .005), dark, .29, -.272, .192, mon); const led = add(new T.SphereGeometry(.006, 10, 8), new T.MeshBasicMaterial({ color: 0xffa31f }), .34, -.272, .19, mon);
+  add(slab(.05, .03, .016, .005), trim, .29, -.272, .192, mon); const led = add(new T.SphereGeometry(.006, 10, 8), new T.MeshBasicMaterial({ color: 0xffa31f }), .34, -.272, .19, mon);
   // glass, bulging a little like a real tube
   const sg = new T.PlaneGeometry(SCREEN.w, SCREEN.h, 24, 18), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) sp.setZ(i, .016 * (1 - (sp.getX(i) / SCREEN.w * 2) ** 2) * (1 - (sp.getY(i) / SCREEN.h * 2) ** 2));
   const tex = new T.CanvasTexture(canvas); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = T.LinearMipmapLinearFilter;
@@ -37,9 +36,12 @@ export function buildComputer(scene, canvas) {
   const ms = add(new T.SphereGeometry(.045, 20, 14).scale(.72, .5, 1.1), beige, .3, .47, .28); add(new T.BoxGeometry(.002, .006, .04), black, 0, .021, .026, ms).rotation.x = .3;
   const tube = (p, r, m) => add(new T.TubeGeometry(new T.CatmullRomCurve3(p.map(q => new T.Vector3(...q))), 30, r, 8), m); tube([[.3, .475, .23], [.33, .468, .12], [.4, .468, 0], [.44, .47, -.2]], .005, dark); tube([[-.12, .48, .27], [-.36, .47, .15], [-.55, .468, .02], [-.5, .468, -.3]], .006, dark);
   const ban = add(new T.TorusGeometry(.085, .021, 12, 24, 2.2), mat(0xf2c414, .5), -.62, .482, .2); ban.rotation.set(-Math.PI / 2, 0, .4); for (const a of [0, 2.2]) add(new T.SphereGeometry(.019, 10, 8).scale(1, 1.2, 1), mat(0x4a3518, .9), Math.cos(a) * .085, Math.sin(a) * .085, 0, ban);
-  tube([[-.82, .47, -.3], [-.6, .62, -.34], [-.48, 1.12, -.16], [-.2, 1.235, -.08], [.14, 1.23, -.1], [.4, 1.12, -.22], [.52, 1.11, -.1], [.7, 1.1, .02], [.72, .8, .1]], .009, mat(0x3f6b22, .9));
-  const lf = new T.Shape(); lf.moveTo(0, 0); lf.quadraticCurveTo(.045, .04, 0, .12); lf.quadraticCurveTo(-.045, .04, 0, 0); const lg = new T.ShapeGeometry(lf, 6);
-  [[-.6, .62, -.32], [-.53, .85, -.25], [-.49, 1.08, -.16], [-.36, 1.2, -.1], [-.2, 1.24, -.07], [-.02, 1.24, -.07], [.13, 1.23, -.08], [.4, 1.12, -.2], [.6, 1.11, -.03], [.7, 1.08, .03], [.72, .92, .09], [.72, .8, .11]].forEach((p, i) => { for (let j = 0; j < 2; j++) add(lg, green, ...p).rotation.set(-.6 + Math.sin(i * 3 + j) * .7, i * 1.9 + j * 2.6, Math.sin(i * 5 + j * 2) * 1.2); });
+  // on the desk: a mug, floppy disks and a stack of papers
+  add(new T.CylinderGeometry(.036, .032, .085, 24, 1, true), mat(0xc4613a, .45, { side: T.DoubleSide }), -.7, .502, -.12); add(new T.CylinderGeometry(.034, .034, .004, 24), mat(0x3a1f10, .3), -.7, .53, -.12); add(new T.TorusGeometry(.024, .006, 8, 18), trim, -.742, .502, -.12);
+  for (let i = 0; i < 4; i++) add(new T.BoxGeometry(.19, .003, .26), paper, .74, .461 + i * .0032, .2).rotation.y = -.12 + i * .05;
+  [0x3a2c22, 0xc4613a, 0xd99f38].forEach((c, i) => { const f = add(new T.BoxGeometry(.09, .004, .09), mat(c, .5), .73 + i * .008, .476 + i * .0045, .21 - i * .006); f.rotation.y = .2 - i * .25; add(new T.BoxGeometry(.05, .0012, .034), paper, 0, .0024, .018, f); });
+  // label plate and old power switch on the monitor's side of the desk edge
+  add(slab(.2, .02, .008, .002), brass, 0, .412, .394);
   root.updateMatrixWorld(true);
   const centre = screen.getWorldPosition(new T.Vector3()), normal = new T.Vector3(0, 0, 1).applyQuaternion(root.quaternion);
   return { root, screen, tex, led, centre, normal, front: centre.clone().addScaledVector(normal, .95).setY(0) };

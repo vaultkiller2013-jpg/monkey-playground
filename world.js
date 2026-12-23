@@ -5,9 +5,14 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 let seed = 7; const R = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
 const n2 = (x, z) => Math.sin(x * .9 + Math.sin(z * 1.3) * 1.2) * Math.sin(z * .8 + Math.sin(x * 1.1));
 import { computerColliders } from './computer.js';
+import { inFacility } from './facility-plan.js';
 export const EDGE = 30;
+const flat = (x, z) => { const dx = Math.max(0, Math.abs(x) - 9.3), dz = Math.max(0, 20.6 - z, z - 36.3); return T.MathUtils.smoothstep(Math.hypot(dx, dz), 1.2, 7); }; // 0 at the facility, 1 out in the jungle
 export const ground = (x, z) => {
   const r = Math.hypot(x, z);
+  return flat(x, z) * wild(x, z, r);
+};
+const wild = (x, z, r) => {
   return n2(x * .22, z * .22) * .55 * T.MathUtils.smoothstep(r, 3, 14) + T.MathUtils.smoothstep(r, 28, 52) * 4.2 + T.MathUtils.smoothstep(r, 26, 60) * n2(x * .1, z * .1) * 1.6;
 };
 const paint = (g, f) => {
@@ -20,16 +25,38 @@ const rough = (g, amt, f) => { g = weld(g); // push points about without opening
   const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + amt * (Math.sin(x * f + y * 2.1) * Math.cos(z * f + y * 1.3) + .5 * Math.sin((x + z) * f * 2.3)); p.setXYZ(i, x * k, y, z * k); } g.computeVertexNormals(); return g;
 };
 
-export function buildWorld(scene) {
+// Players stay in the clearing or inside the facility.
+export const bound = p => { const r = Math.hypot(p.x, p.z); if (r > EDGE && !(p.z > 22 && inFacility(p.x, p.z, .5))) { p.x *= EDGE / r; p.z *= EDGE / r; } };
+// Boxes: walls, ceiling and furniture. Pushes a ball at p out of them and returns the way it was pushed, or null.
+const near = new T.Vector3(), away = new T.Vector3();
+export function pushOut(boxes, p, r, vel) {
+  let hit = false;
+  for (const b of boxes) {
+    if (p.x < b.x0 - r || p.x > b.x1 + r || p.y < b.y0 - r || p.y > b.y1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
+    near.set(T.MathUtils.clamp(p.x, b.x0, b.x1), T.MathUtils.clamp(p.y, b.y0, b.y1), T.MathUtils.clamp(p.z, b.z0, b.z1)); away.copy(p).sub(near); let d = away.length(); if (d >= r) continue;
+    if (d < 1e-6) { const s = [[p.x - b.x0, -1, 0, 0], [b.x1 - p.x, 1, 0, 0], [p.y - b.y0, 0, -1, 0], [b.y1 - p.y, 0, 1, 0], [p.z - b.z0, 0, 0, -1], [b.z1 - p.z, 0, 0, 1]].sort((m, n) => m[0] - n[0])[0]; away.set(s[1], s[2], s[3]); p.addScaledVector(away, s[0] + r); } else { away.divideScalar(d); p.addScaledVector(away, r - d); }
+    if (vel) { const n = vel.dot(away); if (n < 0) vel.addScaledVector(away, -n); } hit = true;
+  } return hit;
+}
+// The first box between two points, grown by m on every side: { t, axis, face, side }.
+export function between(boxes, a, b, m) {
+  let best = null; for (const o of boxes) {
+    let t0 = 0, t1 = 1, axis = '', side = 0, miss = false;
+    for (const k of ['x', 'y', 'z']) { const lo = o[k + '0'] - m, hi = o[k + '1'] + m, d = b[k] - a[k]; if (Math.abs(d) < 1e-7) { if (a[k] < lo || a[k] > hi) { miss = true; break; } continue; } let u = (lo - a[k]) / d, w = (hi - a[k]) / d, s = -1; if (u > w) { [u, w] = [w, u]; s = 1; } if (u > t0) { t0 = u; axis = k; side = s; } t1 = Math.min(t1, w); if (t0 > t1) { miss = true; break; } }
+    if (!miss && axis && (!best || t0 < best.t)) best = { t: t0, axis, side, face: side < 0 ? o[axis + '0'] - m : o[axis + '1'] + m };
+  } return best;
+}
+
+export function buildWorld(scene, facility) {
   const colliders = [], canopies = [], solid = [], leaves = [], leafAt = [];
   const at = (g, x, y, z, ry = 0) => g.applyMatrix4(new T.Matrix4().makeRotationY(ry).setPosition(x, y, z));
   // ground
   const gg = new T.PlaneGeometry(240, 240, 220, 220).rotateX(-Math.PI / 2), gp = gg.attributes.position;
-  for (let i = 0; i < gp.count; i++) gp.setY(i, ground(gp.getX(i), gp.getZ(i)));
+  for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i); gp.setY(i, ground(x, z) - (inFacility(x, z) ? .12 : 0)); }
   gg.computeVertexNormals(); const gc = new Float32Array(gp.count * 3), k = new T.Color();
   for (let i = 0; i < gp.count; i++) {
-    const x = gp.getX(i), z = gp.getZ(i), t = .5 + .5 * n2(x * .5 + 3, z * .5), path = 1 - T.MathUtils.smoothstep(Math.abs(Math.hypot(x, z) - 9 - n2(x * .3, z * .3) * 1.5), .5, 1.5);
-    k.setRGB(.07 + .07 * t, .19 + .09 * t, .025).lerp(new T.Color(.27, .16, .075), path * .85); k.toArray(gc, i * 3);
+    const x = gp.getX(i), z = gp.getZ(i), t = .5 + .5 * n2(x * .5 + 3, z * .5), path = 1 - T.MathUtils.smoothstep(Math.abs(Math.hypot(x, z) - 9 - n2(x * .3, z * .3) * 1.5), .5, 1.5), way = (1 - T.MathUtils.smoothstep(Math.abs(x + 1 + Math.sin(z * .5) * .35), .9, 1.9)) * T.MathUtils.smoothstep(z, 8, 10) * (z < 24 ? 1 : 0);
+    k.setRGB(.07 + .07 * t, .19 + .09 * t, .025).lerp(new T.Color(.27, .16, .075), Math.max(path, way) * .85); k.toArray(gc, i * 3);
   }
   gg.setAttribute('color', new T.BufferAttribute(gc, 3));
   const soil = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
@@ -69,11 +96,11 @@ export function buildWorld(scene) {
     const p = paint(g, (k, a, b, c, ny) => { const t = .5 + .5 * n2(a * 5, c * 5 + b * 4); const s = .5 + .5 * Math.sin(b * 16 + a * 3 + Math.sin(c * 5)); k.setRGB(.14 + .07 * t + .04 * s, .15 + .07 * t + .04 * s, .15 + .07 * t + .035 * s); if (ny > .6) k.lerp(new T.Color(.09, .22, .04), .35 + .5 * t); });
     solid.push(at(p, x, y, z, R(0, 6))); colliders.push({ x, z, r: r * .96, top: y + h, climbTo: h > 1.5 ? 1e3 : 0 });
   };
-  colliders.push(...computerColliders);
+  colliders.push(...computerColliders, ...facility.posts);
   tree(-4.6, -5.6, .42, 4.6); tree(5.4, -7.4, .5, 5.6); tree(8.6, 3.2, .45, 5); tree(-8.4, 4.6, .5, 5.2); tree(1.5, 11, .46, 5.4); tree(-13, -8, .55, 6); tree(14, -11, .5, 5.8); tree(-3, -15, .5, 6.2);
   stump(2.6, -3.6, .55, .6); stump(3.9, -5, .6, 1.25); stump(1.2, -7.6, .7, 3.1); stump(-1.6, -9.4, .75, 4.4); stump(-6.4, -.6, .6, .8); stump(6, 8, .7, 2.4);
   rock(-2.7, 4.2, .85, .7); rock(-4.4, 5.8, 1.1, 1.35); rock(11.5, -2.8, 1.5, 1.2); rock(12.4, -5, 1.3, 2.4); rock(-10.6, -2, 1.2, 1); rock(4.6, 13, 1.4, 1.5);
-  for (let i = 0; i < 110; i++) { const a = i * 2.39996, r = 33.5 + i * .33 + R(-1, 1), x = Math.cos(a) * r, z = Math.sin(a) * r, y = ground(x, z) - .3, h = R(5, 9); solid.push(at(paint(trunk(R(.35, .6), h), bark), x, y, z)); const hue = R(.7, 1.4); leaves.push(leafy(R(2.8, 4), x, y + h, z, hue), leafy(R(2, 3), x + R(-2, 2), y + h - R(.8, 2), z + R(-2, 2), hue)); }
+  for (let i = 0; i < 110; i++) { const a = i * 2.39996, r = 33.5 + i * .33 + R(-1, 1), x = Math.cos(a) * r, z = Math.sin(a) * r, y = ground(x, z) - .3, h = R(5, 9); if (Math.abs(x) < 14.5 && z > 17 && z < 42) continue; solid.push(at(paint(trunk(R(.35, .6), h), bark), x, y, z)); const hue = R(.7, 1.4); leaves.push(leafy(R(2.8, 4), x, y + h, z, hue), leafy(R(2, 3), x + R(-2, 2), y + h - R(.8, 2), z + R(-2, 2), hue)); }
   const mesh = (list, mat) => { const m = new T.Mesh(mergeGeometries(list), mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
   mesh(solid, new T.MeshStandardMaterial({ vertexColors: true, roughness: .95 })); mesh(leaves, new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }));
 
@@ -91,7 +118,7 @@ export function buildWorld(scene) {
   const tuft = (blades, w, h, lean) => { const P = [], N = [], C = []; for (let i = 0; i < blades; i++) { const a = i / blades * 6.283 + R(-.4, .4), c = Math.cos(a), s = Math.sin(a), hh = h * R(.7, 1.1), ox = c * .05, oz = s * .05, q = (t, e) => { const ww = w * (1 - t) * e, o = lean * t * t; P.push(ox + c * o - s * ww, hh * t, oz + s * o + c * ww); N.push(0, 1, 0); const b = .5 + .7 * t; C.push(b, b, b); }; q(0, -1); q(0, 1); q(.55, 1); q(0, -1); q(.55, 1); q(.55, -1); q(.55, -1); q(.55, 1); q(1, 0); } const g = new T.BufferGeometry(); [['position', P], ['normal', N], ['color', C]].forEach(([n, a]) => g.setAttribute(n, new T.Float32BufferAttribute(a, 3))); return g; };
   const scatter = (geo, count, hue, s0, s1, dMax) => {
     const m = new T.InstancedMesh(geo, sway(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 })), count), M = new T.Matrix4(), q = new T.Quaternion(), c = new T.Color(); let i = 0;
-    while (i < count) { const a = R(0, 6.283), r = Math.sqrt(R()) * dMax, x = Math.cos(a) * r, z = Math.sin(a) * r, path = Math.abs(r - 9 - n2(x * .3, z * .3) * 1.5); if (path < 1.1 || (s0 === .7 && Math.hypot(x, z - 2) < 5) || colliders.some(o => Math.hypot(o.x - x, o.z - z) < o.r + .12)) continue; const s = R(s0, s1); M.compose(new T.Vector3(x, ground(x, z) - .02, z), q.setFromAxisAngle(new T.Vector3(0, 1, 0), R(0, 6)), new T.Vector3(s, s * R(.8, 1.2), s)); m.setMatrixAt(i, M); hue(c); m.setColorAt(i++, c); }
+    while (i < count) { const a = R(0, 6.283), r = Math.sqrt(R()) * dMax, x = Math.cos(a) * r, z = Math.sin(a) * r, path = Math.abs(r - 9 - n2(x * .3, z * .3) * 1.5); if (path < 1.1 || inFacility(x, z, .25) || z > 9 && Math.abs(x + 1 + Math.sin(z * .5) * .35) < 1.3 || colliders.some(o => Math.hypot(o.x - x, o.z - z) < o.r + .12)) continue; const s = R(s0, s1); M.compose(new T.Vector3(x, ground(x, z) - .02, z), q.setFromAxisAngle(new T.Vector3(0, 1, 0), R(0, 6)), new T.Vector3(s, s * R(.8, 1.2), s)); m.setMatrixAt(i, M); hue(c); m.setColorAt(i++, c); }
     m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m;
   };
   const grass = scatter(tuft(7, .011, .2, .1), 26000, c => c.setRGB(R(.09, .2), R(.27, .42), R(.02, .06)), .55, 1.25, 31);
@@ -102,5 +129,5 @@ export function buildWorld(scene) {
     vec2 p=n.xz/(n.y+.25)*2.2;float f=sin(p.x*1.7+sin(p.y*2.1))*sin(p.y*1.9+sin(p.x*1.3))+.4*sin(p.x*5.+p.y*3.)*sin(p.y*6.-p.x);c=mix(c,vec3(1.),smoothstep(.35,1.,f)*.75*smoothstep(.05,.3,n.y));gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
     }` })); scene.add(sky);
-  return { colliders, canopies, grass, time, sky };
+  return { colliders, canopies, boxes: facility.boxes, facility, grass, time, sky };
 }

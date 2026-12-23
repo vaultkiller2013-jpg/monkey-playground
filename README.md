@@ -1,6 +1,6 @@
 # Monkey playground
 
-A 3D browser game where you play a furry, legless monkey who runs on long arms through a jungle clearing. It opens on an old beige computer running MonkeyOS 64, where you pick a name, color your monkey and enter a join code to play with friends.
+A 3D browser game where you play a furry, legless monkey who runs on long arms. You start in the facility, a warm, safe lobby with a door out to a jungle clearing. The game opens on the facility's old beige computer running MonkeyOS 64, where you pick a name, color your monkey and enter a join code to play with friends.
 
 ## Play
 
@@ -15,6 +15,10 @@ Up to 12 players can share a code. Browsers connect directly to the player who o
 ## Run it yourself
 
 There is no build step. Serve this folder with any web server, for example `npx http-server`. VR needs HTTPS or localhost.
+
+## Changing the facility
+
+`facility-plan.js` describes the building and `facility.js` draws it. Its light is worked out ahead of time and stored in `facility-light.js`, so after changing the plan run `npm i --no-save three three-mesh-bvh pngjs && node source/bake-facility.mjs`.
 
 ## Credits
 

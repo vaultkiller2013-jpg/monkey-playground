@@ -1,7 +1,8 @@
 // Movement, climbing, camera and controls.
 import * as T from 'three';
 import { loadMonkey, spawnMonkey } from './rig.js';
-import { buildWorld, ground, EDGE } from './world.js';
+import { buildWorld, ground, bound, between } from './world.js';
+import { buildFacility, inFacility } from './facility.js';
 import { buildComputer } from './computer.js';
 import { createOS, cleanName, DEFAULT } from './os.js';
 import { createNet, readPose } from './net.js';
@@ -15,11 +16,11 @@ let ratio = Math.min(devicePixelRatio, coarse ? 1.5 : 2);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new T.Scene(); scene.fog = new T.Fog(0xbfe3e2, 26, 95);
 const cam = new T.PerspectiveCamera(50, 1, .05, 400);
-scene.add(new T.HemisphereLight(0xdff3ff, 0x6d7a48, 1.5));
+const soft = new T.HemisphereLight(0xdff3ff, 0x6d7a48, 1.5), OUT = [new T.Color(0xdff3ff), new T.Color(0x6d7a48)], IN = [new T.Color(0xfff0da), new T.Color(0xc9a57c)]; scene.add(soft); let indoors = 1;
 const fill = new T.DirectionalLight(0xffffff, .9); scene.add(fill, fill.target); // soft light from the camera so the monkey is never a silhouette
 const sun = new T.DirectionalLight(0xfff0d0, 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
 Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 50 }); scene.add(sun, sun.target);
-const world = buildWorld(scene), monkey = await loadMonkey(window.MONKEY_GLB, coarse ? 5 : 9);
+const facility = await buildFacility(scene), world = buildWorld(scene, facility), monkey = await loadMonkey(window.MONKEY_GLB, coarse ? 5 : 9);
 scene.add(monkey.root); $('msg').remove();
 
 // ---- state
@@ -107,7 +108,17 @@ function computer(dt) {
 const camTo = new T.PerspectiveCamera();
 
 // ---- physics
-const floorAt = (x, z, y) => { let h = ground(x, z); for (const c of world.colliders) if (c.top < y + .16 && c.top > h && Math.hypot(x - c.x, z - c.z) < c.r + .04) h = c.top; return h; };
+const floorAt = (x, z, y) => { let h = ground(x, z); for (const b of world.boxes) if (b.y1 < y + .16 && b.y1 > h && x > b.x0 - .04 && x < b.x1 + .04 && z > b.z0 - .04 && z < b.z1 + .04) h = b.y1; for (const c of world.colliders) if (c.top < y + .16 && c.top > h && Math.hypot(x - c.x, z - c.z) < c.r + .04) h = c.top; return h; };
+// Walls and furniture: the monkey is an upright shape TALL high and .24 around.
+const TALL = 1.1;
+function walls() {
+  for (const b of world.boxes) {
+    if (P.pos.y > b.y1 - .13 || P.pos.y + TALL < b.y0) continue; const nx = clamp(P.pos.x, b.x0, b.x1), nz = clamp(P.pos.z, b.z0, b.z1); let dx = P.pos.x - nx, dz = P.pos.z - nz, d = Math.hypot(dx, dz); if (d >= .24) continue;
+    const up = P.pos.y + TALL - b.y0; if (up < .3 && P.mode !== 'climb' && P.pos.y - up > floorAt(P.pos.x, P.pos.z, P.pos.y) - .01) { P.pos.y -= up; if (P.vel.y > 0) P.vel.y = 0; continue; } // bumped its head
+    let out = .24 - d; if (d < 1e-6) { const s = [[P.pos.x - b.x0, -1, 0], [b.x1 - P.pos.x, 1, 0], [P.pos.z - b.z0, 0, -1], [b.z1 - P.pos.z, 0, 1]].sort((m, n) => m[0] - n[0])[0]; dx = s[1]; dz = s[2]; out += s[0]; } else { dx /= d; dz /= d; }
+    P.pos.x += dx * out; P.pos.z += dz * out; const vn = P.vel.x * dx + P.vel.z * dz; if (vn < 0) { P.vel.x -= vn * dx; P.vel.z -= vn * dz; }
+  }
+}
 const wish = v(), turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 function move(dt) {
   const ix = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0) + stick.x, iz = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0) + stick.z;
@@ -130,7 +141,7 @@ function move(dt) {
   if (mag > .05) P.yaw = turn(P.yaw, Math.atan2(wish.x, wish.z), 1 - Math.exp(-dt * 9));
   if (g0 && jump) { jumpBuf = 0; P.vel.y = 5.4; P.mode = 'air'; } else if (P.mode === 'air') P.vel.y -= 13 * dt;
   P.pos.addScaledVector(P.vel, dt);
-  const r = Math.hypot(P.pos.x, P.pos.z); if (r > EDGE) { P.pos.x *= EDGE / r; P.pos.z *= EDGE / r; }
+  bound(P.pos); walls();
   for (const c of world.colliders) {
     const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + .24; if (d > R || P.pos.y > c.top - .13) continue;
     const into = -(wish.x * dx + wish.z * dz) / d;
@@ -198,12 +209,13 @@ function camera(dt) {
   if (!look && P.mode === 'climb') C.yaw = turn(C.yaw, P.yaw + Math.PI, k(C.idle > .8 ? 3 : 0)); else if (!look && C.idle > 1 && sp > .8 && !keys.has('b') && stick.z >= -.3) C.yaw = turn(C.yaw, P.yaw + Math.PI, k(1.1));
   if (P.mode === 'climb' && P.pos.y > P.tree.climbTo - 1 && C.idle > .3) C.pitch = lerp(C.pitch, Math.min(C.pitch, -.12), k(3)); // duck under the leaves
   tmp.copy(P.pos); tmp.y += look ? .62 : .8; C.at.x = lerp(C.at.x, tmp.x, k(14)); C.at.z = lerp(C.at.z, tmp.z, k(14)); C.at.y = lerp(C.at.y, tmp.y, k(8));
-  const cp = Math.cos(C.pitch), dir = v(Math.sin(C.yaw) * cp, Math.sin(C.pitch), Math.cos(C.yaw) * cp); let d = C.dist * (cam.aspect < .8 ? 1.35 : 1);
+  const cp = Math.cos(C.pitch), dir = v(Math.sin(C.yaw) * cp, Math.sin(C.pitch), Math.cos(C.yaw) * cp); let d = C.dist * (cam.aspect < .8 ? 1.35 : 1); { const h = between(world.boxes, C.at, tmp.copy(C.at).addScaledVector(dir, d), .14); if (h) d = Math.max(.35, h.t * d); }
   for (let s = .5; s < d; s += .12) { const x = C.at.x + dir.x * s, y = C.at.y + dir.y * s, z = C.at.z + dir.z * s; if (world.colliders.some(c => y < c.top && Math.hypot(x - c.x, z - c.z) < c.r + .12) || world.canopies.some(c => ((x - c.x) / c.r) ** 2 + ((z - c.z) / c.r) ** 2 + ((y - c.y) / c.ry) ** 2 < 1)) { d = Math.max(.7, s - .12); break; } }
-  C.d = lerp(C.d ?? d, d, k(d < (C.d ?? d) ? 20 : 4)); cam.position.copy(C.at).addScaledVector(dir, C.d); cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + .15); cam.lookAt(C.at);
+  C.d = lerp(C.d ?? d, d, k(d < (C.d ?? d) ? 40 : 4)); cam.position.copy(C.at).addScaledVector(dir, C.d); cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + .15); cam.lookAt(C.at);
   follow(cam.position, C.at);
 }
 function follow(eye, at) {
+  const want = inFacility(P.pos.x, P.pos.z) ? 1 : 0; indoors += (want - indoors) * .06; soft.color.lerpColors(OUT[0], IN[0], indoors); soft.groundColor.lerpColors(OUT[1], IN[1], indoors); soft.intensity = 1.5 + indoors * .9; // warm light indoors
   fill.position.copy(eye); fill.target.position.copy(at); sun.target.position.copy(P.pos); sun.position.copy(P.pos).add(tmp.set(12, 17, 8)); world.sky.position.copy(eye);
 }
 const size = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
@@ -220,7 +232,9 @@ navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => $('vr').hidden = !
 function vrStep(dt) { vr.update(dt); follow(vr.S.head, P.pos); computer(dt); net.update(dt, { position: vr.S.head }); if (!calm) world.time.value += dt; }
 let vrSlow = 0; const vrTune = dt => { vrSlow = clamp(vrSlow + (dt > .0165 ? 1 : -1), 0, 200); if (vrSlow === 200) { vrSlow = 0; if (world.grass.count > 3000) world.grass.count = 3000; else monkey.shells.forEach(s => s.visible = false); } };
 
-function step(dt) { if (vr.S.on) { vrStep(dt); return; } for (let n = Math.max(1, Math.ceil(dt / .017)), i = 0; i < n; i++) { move(dt / n); animate(dt / n); } camera(dt); computer(dt); net.update(dt, cam); if (!calm) world.time.value += dt; }
+function step(dt) { play(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); for (const o of net.others.values()) if (o.monkey) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); }
+const shadowed = [];
+function play(dt) { if (vr.S.on) { vrStep(dt); return; } for (let n = Math.max(1, Math.ceil(dt / .017)), i = 0; i < n; i++) { move(dt / n); animate(dt / n); } camera(dt); computer(dt); net.update(dt, cam); if (!calm) world.time.value += dt; }
 // Slow computer: drop sharpness first, then fur layers and grass.
 let slow = 0, frames = 0, level = 0;
 function tune(dt) { if (++frames < 60 || document.hidden) return; slow += (dt > .024 ? 1 : -1); slow = clamp(slow, -60, 60); if (slow > 45 && level < 4) { slow = 0; level++; frames = 20; if (level === 1) { ratio = Math.min(ratio, 1); size(); } else if (level === 2) monkey.shells.forEach((s, i) => s.visible = i % 2 === 0); else if (level === 3) { world.grass.count = 8000; ratio = Math.min(ratio, .75); size(); } else monkey.shells.forEach(s => s.visible = false); } }

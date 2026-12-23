@@ -2,6 +2,7 @@
 // along and a quick push throws you. Your fingers bend with your own, and the pointer fingertip presses things on the
 // computer. The right thumbstick only turns you.
 import * as T from 'three';
+import { bound, pushOut, between } from './world.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp } = T.MathUtils, UP = v(0, 1, 0), ONE = v(1, 1, 1);
 const SCALE = 1, PALM = .035; // human reach to monkey reach, hand thickness
@@ -11,7 +12,7 @@ const GRAVITY = 9.8 * SCALE, LAUNCH = { min: .4, boost: 1.25, max: 6.5, window: 
 
 export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, onStart, onEnd }) {
   const rig = new T.Group(); scene.add(rig); rig.add(cam);
-  const S = { on: false, head: v(0, LOW[1], 0), eye: LOW[1], lean: .1, fresh: true, turned: false, trail: [] };
+  const S = { on: false, head: v(0, LOW[1], 0), eye: LOW[1], lean: .1, fresh: true, turned: false, trail: [], safe: v() };
   const last = v(), local = v(), quat = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = v(), b = v(), m4 = new T.Matrix4(), m5 = new T.Matrix4(), scl = v();
   const hands = [0, 1].map(i => {
     const aim = renderer.xr.getController(i), joints = renderer.xr.getHand(i); rig.add(aim, joints);
@@ -32,6 +33,8 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   function surface(p, out, held) {
     let hit = false; out.copy(p); const g = ground(p.x, p.z) + PALM; if (out.y < g) { out.y = g; hit = true; }
     for (const c of world.colliders) { if (c.pc) continue; const dx = out.x - c.x, dz = out.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + PALM, slack = held && c.top + PALM - out.y > R - d && (P.vel.x * dx + P.vel.z * dz) / d < .8 ? .05 : 0; if (d >= R + slack || out.y >= c.top + PALM) continue; hit = true; if (c.top + PALM - out.y < R - d) out.y = c.top + PALM; else if (d < R) { out.x = c.x + dx / d * R; out.z = c.z + dz / d * R; } }
+    // walls, ceiling and furniture: a hand stops at the first face between it and the head, so it can never reach through
+    const reach = held ? PALM + .03 : PALM, w = between(world.boxes, S.head, out, reach); if (w) { hit = true; const face = w.face - w.side * (reach - PALM); if ((out[w.axis] - face) * w.side < 0) out[w.axis] = face; }
     return hit;
   }
   function lower(by) { pc.root.position.y -= by; pc.root.updateMatrixWorld(true); pc.centre.y -= by; for (const c of world.colliders) if (c.pc) c.top -= by; }
@@ -45,7 +48,10 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   const seat = () => { S.head.copy(P.pos); S.head.y += S.eye; rig.position.copy(S.head).sub(a.copy(local).multiplyScalar(SCALE).applyQuaternion(rig.quaternion)); rig.updateMatrixWorld(true); };
   function spin(by) { rig.rotation.y += by; seat(); }
   function collide() {
-    const r = Math.hypot(P.pos.x, P.pos.z); if (r > 30) { P.pos.x *= 30 / r; P.pos.z *= 30 / r; }
+    bound(P.pos); { // the head never passes through a wall, however fast it moves
+      const eye = S.eye, to = v(P.pos.x, P.pos.y + eye, P.pos.z), n = S.fresh ? 1 : Math.min(40, Math.max(1, Math.ceil(to.distanceTo(S.safe) / .1))), step = S.fresh ? to.clone() : S.safe.clone(), d = to.clone().sub(step).divideScalar(n); if (S.fresh) d.set(0, 0, 0);
+      for (let i = 0; i < n; i++) { step.add(d); pushOut(world.boxes, step, BUBBLE, P.vel); } S.safe.copy(step); P.pos.set(step.x, step.y - eye, step.z);
+    }
     const chin = P.pos.y + S.eye - BUBBLE;
     for (const c of world.colliders) { const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + (c.pc ? .1 : BUBBLE); if (d < R && chin < c.top - .02) { P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const n = (P.vel.x * dx + P.vel.z * dz) / d; if (n < 0) { P.vel.x -= n * dx / d; P.vel.z -= n * dz / d; } } }
     const f = floorAt(P.pos.x, P.pos.z, chin - .13), gap = f - P.pos.y; if (gap < 0) return false;
