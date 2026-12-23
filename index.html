@@ -29,18 +29,18 @@ button:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}#look{padding:
 @media(max-width:760px){h1{font-size:24px;left:14px;top:72px}#keys{left:14px;top:100px;font-size:14px;max-width:240px}#bar{right:12px;top:12px;flex-direction:column-reverse;align-items:flex-end}#room{left:14px;top:20px;transform:none;padding:6px 12px;font-size:14px}}
 @media(max-width:760px) and (pointer:coarse){#use{bottom:170px}}
 </style>
-<!-- For each release, change every 8 below. New addresses make browsers and headsets fetch the new files. -->
-<script>window.VERSION=8</script>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/","./baby.js":"./baby.js?v=8","./computer.js":"./computer.js?v=8","./facility.js":"./facility.js?v=8","./facility-plan.js":"./facility-plan.js?v=8","./facility-light.js":"./facility-light.js?v=8","./keyboard.js":"./keyboard.js?v=8","./net.js":"./net.js?v=8","./os.js":"./os.js?v=8","./p2p.js":"./p2p.js?v=8","./rig.js":"./rig.js?v=8","./sound.js":"./sound.js?v=8","./vr.js":"./vr.js?v=8","./world.js":"./world.js?v=8"}}</script>
+<!-- For each release, change every 9 below. New addresses make browsers and headsets fetch the new files. -->
+<script>window.VERSION=9</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/","./baby.js":"./baby.js?v=9","./computer.js":"./computer.js?v=9","./facility.js":"./facility.js?v=9","./facility-plan.js":"./facility-plan.js?v=9","./facility-light.js":"./facility-light.js?v=9","./keyboard.js":"./keyboard.js?v=9","./net.js":"./net.js?v=9","./os.js":"./os.js?v=9","./p2p.js":"./p2p.js?v=9","./rig.js":"./rig.js?v=9","./sound.js":"./sound.js?v=9","./vr.js":"./vr.js?v=9","./world.js":"./world.js?v=9"}}</script>
 </head><body>
 <canvas id="c" tabindex="0" aria-label="3D monkey game"></canvas>
 <h1>Monkey playground</h1>
 <p id="keys">WASD or arrows to run, Shift to sprint, Space to jump. Drag to look, scroll to zoom. Run into a tree to climb it. Press E at the computer, M to mute.</p>
 <div id="bar"><button id="snd" aria-label="Sound" title="Sound (M)">🔊</button><button id="look" aria-pressed="false">Look at monkey</button></div>
 <div id="touch"><div id="stick"><div id="nub"></div></div><button id="jump">Jump</button></div>
-<p id="room" hidden></p><button id="use" hidden>Use computer</button><p id="ver">Version 8</p><button id="vr" hidden>Enter VR</button><button id="exit">Leave computer</button><div id="say" aria-live="polite"></div>
+<p id="room" hidden></p><button id="use" hidden>Use computer</button><p id="ver">Version 9</p><button id="vr" hidden>Enter VR</button><button id="exit">Leave computer</button><div id="say" aria-live="polite"></div>
 <div id="msg" role="status">Waking up the monkey…</div>
 <script src="monkey-model.js"></script>
-<script type="module" src="game.js?v=8"></script>
+<script type="module" src="game.js?v=9"></script>
 <script>addEventListener('error',()=>{const m=document.getElementById('msg');if(m)m.textContent='The game could not start. Reload the page, or try a browser with WebGL turned on.'},true)</script>
 </body></html>

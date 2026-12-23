@@ -4,7 +4,7 @@ import { loadMonkey, spawnMonkey } from './rig.js';
 import { buildWorld, ground, bound, between } from './world.js';
 import { buildFacility, inFacility } from './facility.js';
 import { buildComputer } from './computer.js';
-import { createOS, cleanName, DEFAULT } from './os.js';
+import { createOS, cleanName, DEFAULT, LOUD, cleanLoud } from './os.js';
 import { createNet, readPose } from './net.js';
 import { createBaby } from './baby.js';
 import { buildKeyboard } from './keyboard.js';
@@ -68,6 +68,7 @@ const store = { get() { try { return JSON.parse(localStorage.getItem('monkey-me'
 const OLD = { green: ['#2fa82a', '#8f9696'], grey: ['#8c9694', '#46494c'], silver: ['#d9dee3', '#8f9696'], ember: ['#e8741c', '#8f9696'] }, hex6 = (h, d) => /^#[0-9a-f]{6}$/.test(h) ? h : d;
 const kept = { ...store.get(), ...(OLD[saved.skin] && { fur: OLD[saved.skin][0], skin: OLD[saved.skin][1] }), ...saved.me };
 const me = { name: cleanName(kept.name) || 'MONKEY ' + (100 + Math.floor(Math.random() * 900)), fur: hex6(kept.fur, DEFAULT.fur), skin: hex6(kept.skin, DEFAULT.skin), sound: kept.sound !== false, baby: cleanName(kept.baby) };
+for (const k in LOUD) me[k] = cleanLoud(kept[k], LOUD[k]); // volumes from the Settings window
 const paint = () => { monkey.setColor(me.fur, me.skin); if (twin) twin.setColor(me.fur, me.skin); net.refresh(); }, save = () => { store.set(me); net.refresh(); $('snd').textContent = me.sound ? '🔊' : '🔇'; $('snd').setAttribute('aria-pressed', me.sound); };
 let twin = null, using = false, useMix = 0, osT = 0, prevT = 0, colorT = 0;
 const baby = createBaby({ scene, world, me, onSave: () => store.set(me), shells: coarse ? 2 : 4, calm }); baby.onNamed = () => baby.come(P.pos);

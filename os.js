@@ -9,6 +9,9 @@ const ROWS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 export const cleanCode = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 export const cleanName = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/^ +/, '').slice(0, 12);
 
+// ---- volumes: whole numbers from 0 to 10, where 5 is normal
+export const LOUD = { volume: 5, music: 5, voices: 5 }, cleanLoud = (n, d = 5) => Number.isInteger(n) && n >= 0 && n <= 10 ? n : d, loudness = n => (n / 5) ** 1.5;
+
 // ---- sound: every effect is synthesised, nothing is sampled
 function makeSound(me) {
   let ac, out;
@@ -21,7 +24,7 @@ function makeSound(me) {
     on: () => note(60, 0, .5, .25, 'sine', 170), chime: () => { [[233, 0], [349, .16], [466, .32], [587, .5], [880, .78], [698, 1.05]].forEach(([f, t]) => { note(f, t, 2.1, .1); note(f * 2.003, t, 1.3, .03, 'sine'); }); note(116.5, 0, 3.1, .14, 'sine'); note(174.6, .5, 2.7, .08, 'sine'); },
     join: () => { note(523, 0, .12, .1); note(784, .1, .25, .1); }, leave: () => { note(523, 0, .12, .08); note(349, .1, .25, .08); }, tap: () => note(150, 0, .07, .16, 'triangle', 70), bad: () => note(196, 0, .22, .09, 'square', 150),
   };
-  return k => { if (!me.sound) return; try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = .8; out.connect(ac.destination); } if (ac.state === 'suspended') ac.resume().catch(() => {}); FX[k](); } catch { /* no audio here */ } };
+  return k => { if (!me.sound) return; try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.connect(ac.destination); } out.gain.value = .8 * loudness(me.volume); if (ac.state === 'suspended') ac.resume().catch(() => {}); FX[k](); } catch { /* no audio here */ } };
 }
 
 // ---- the spinning block monkey on the startup screen
@@ -51,7 +54,7 @@ export function createOS({ me, net, baby, canvas = document.createElement('canva
     if (!o.off) hits.push({ id, x, y, w, h, fn, label: o.say || label, quiet: o.quiet });
   }
   function win(title, x, y, w, h) { box(x + 5, y + 6, w, h, '#0004'); bevel(x, y, w, h); const k = g.createLinearGradient(x, 0, x + w, 0); k.addColorStop(0, NAVY); k.addColorStop(1, '#2f83d6'); g.fillStyle = k; g.fillRect(x + 5, y + 5, w - 11, 32); text(title, x + 15, y + 22, 17, { bold: true, color: '#fff' }); btn('close', x + w - 43, y + 8, 34, 27, '×', () => open('welcome'), { px: 21, say: 'Close window' }); }
-  const open = w => { S.win = w; S.focus = null; if (w === 'online') S.code = ''; say?.({ welcome: 'Desktop', online: 'Play online', color: 'Color my monkey', name: 'Change name', baby: 'Name the baby monkey' }[w]); };
+  const open = w => { S.win = w; S.focus = null; if (w === 'online') S.code = ''; say?.({ welcome: 'Desktop', online: 'Play online', color: 'Color my monkey', name: 'Change name', baby: 'Name the baby monkey', settings: 'Settings' }[w]); };
   function keypad(x, y, type, extra) { ROWS.forEach((r, j) => [...r].forEach((c, i) => btn('k' + c, x + i * 48, y + j * 43, 46, 41, c, () => type(c), { px: 18, quiet: true }))); btn('kdel', x + 9 * 48, y + 86, 46, 41, '←', () => type('<'), { px: 20, say: 'Delete', quiet: true }); extra(x + 7 * 48, y + 129, 142, 41); }
   const typeCode = c => { sfx('key'); S.code = c === '<' ? S.code.slice(0, -1) : cleanCode(S.code + c); if (net.state.error) net.state.error = ''; };
   const typeName = c => { sfx('key'); me.name = c === '<' ? me.name.slice(0, -1) : cleanName(me.name + c); onSave(); };
@@ -99,7 +102,7 @@ export function createOS({ me, net, baby, canvas = document.createElement('canva
     win('Welcome', X, 18, WW, 400); text('Version ' + (window.VERSION ?? '?'), X + WW - 56, 40, 14, { align: 'right', color: '#fff' }); monkeyFace(X + 28, 78, 11); text('Hi, ' + (me.name || 'MONKEY') + '!', X + 152, 98, 27, { bold: true, max: 330 }); text(net.state.code ? `You are in room ${net.state.code}.` : 'Enter the same code as your', X + 152, 136, 17); text(net.state.code ? 'Your friends can type it in to join you.' : 'friends to play together.', X + 152, 159, 17);
     btn('w1', X + 26, 194, 450, 62, net.state.code ? 'Room and players' : 'Play online', () => open('online'), { px: 23 });
     btn('w2', X + 26, 266, 138, 62, 'My colors', () => open('color'), { px: 17 }); btn('w3', X + 174, 266, 138, 62, 'My name', () => open('name'), { px: 17 }); btn('w4', X + 322, 266, 154, 62, baby.name ? 'Rename the baby' : 'Name the baby', () => open('baby'), { px: 17 });
-    btn('go', X + 26, 338, 450, 62, net.state.code ? 'Go play' : 'Play alone', onExit, { px: 23, face: S.hover === 'go' ? '#ffe066' : '#ffd21f' });
+    btn('w5', X + 26, 338, 138, 62, 'Settings', () => open('settings'), { px: 17 }); btn('go', X + 174, 338, 302, 62, net.state.code ? 'Go play' : 'Play alone', onExit, { px: 23, face: S.hover === 'go' ? '#ffe066' : '#ffd21f' });
   }
   function online() {
     const n = net.state; win(n.code ? 'Room ' + n.code : 'Play online', X, 18, WW, 400);
@@ -129,11 +132,23 @@ export function createOS({ me, net, baby, canvas = document.createElement('canva
   }
   function nameWin() { win('Change my name', X, 18, WW, 400); field(me.name, X + 11, 64, 478, 60, 32); text('Other players see this above your head.', X + WW / 2, 145, 15, { align: 'center' }); keypad(X + 11, 168, typeName, (x, y, w, h) => btn('ksp', x, y, w, h, 'Space', () => typeName(' '), { quiet: true })); btn('done', X + 11, 350, 478, 54, 'Done', () => open('welcome'), { px: 20, face: S.hover === 'done' ? '#ffe066' : '#ffd21f' }); }
   function babyWin() { win('Name the baby monkey', X, 18, WW, 400); field(baby.name, X + 11, 64, 478, 60, 32); text(net.state.code ? 'Everyone in your room will see his new name.' : 'He lives here in the facility. Look for him walking around!', X + WW / 2, 145, 15, { align: 'center', max: 470 }); keypad(X + 11, 168, typeBaby, (x, y, w, h) => btn('ksp', x, y, w, h, 'Space', () => typeBaby(' '), { quiet: true })); btn('done', X + 11, 350, 478, 54, 'Done', named, { px: 20, face: S.hover === 'done' ? '#ffe066' : '#ffd21f' }); }
+  // Each row is − bar +. The bar can be dragged too.
+  const turn = (k, n) => { n = Math.max(0, Math.min(10, n)); if (n === me[k]) return; me[k] = n; sfx('key'); onSave(); };
+  function dial(i, k, label, color) {
+    const y = 58 + i * 94, n = me[k], x = X + 88, w = 326; text(label, X + 16, y + 14, 18, { bold: true }); text(n ? n === 5 ? 'Normal' : n * 10 + '%' : 'Off', X + 486, y + 14, 16, { align: 'right', color: n ? INK : '#b01010' });
+    btn(k + '-', X + 14, y + 30, 66, 54, '−', () => turn(k, me[k] - 1), { px: 30, off: !n, quiet: true, say: label + ' down' }); btn(k + '+', X + 422, y + 30, 66, 54, '+', () => turn(k, me[k] + 1), { px: 30, off: n === 10, quiet: true, say: label + ' up' });
+    bevel(x, y + 30, w, 54, true, '#fff'); for (let j = 0; j < 10; j++) { const h = 14 + j * 3; box(x + 10 + j * 31, y + 74 - h, 26, h, j < n ? color : '#d4d4d4'); } if (S.focus === k) ring(k, x, y + 30, w, 54);
+    hits.push({ id: k, x: x + 2, y: y + 30, w: w - 4, h: 54, label: `${label} ${n}`, drag: px => turn(k, Math.ceil((px - x - 10) / 31)), nudge: d => turn(k, me[k] + d) });
+  }
+  function settings() {
+    win('Settings', X, 18, WW, 400); dial(0, 'volume', 'Game sounds', '#38b52f'); dial(1, 'music', 'Radio music', '#e8741c'); dial(2, 'voices', 'Players\' voices', '#3f8cff');
+    // voice chat goes here: a strip at X + 14, 350, 474 wide, 54 high
+  }
   function desktop() {
     box(0, 0, W, H, TEAL); icon('online', 14, 'Online', () => open('online')); icon('color', 97, 'Colors', () => open('color')); icon('name', 180, 'Name', () => open('name')); icon('baby', 263, 'Baby', () => open('baby')); icon('go', 346, 'Go play', onExit);
-    ({ welcome, online, color, name: nameWin, baby: babyWin })[S.win]();
+    ({ welcome, online, color, name: nameWin, baby: babyWin, settings })[S.win]();
     bevel(0, 434, W + 2, 48); btn('start', 5, 440, 124, 36, '', () => open('welcome'), { say: 'Main menu' }); monkeyFace(13, 446, 2.7); text('Monkey', 46, 459, 16, { bold: true });
-    text(net.state.code ? `Room ${net.state.code}, ${net.state.players.length} playing` : 'Not in a room', 144, 459, 15); btn('snd', 452, 440, 100, 36, me.sound ? 'Sound on' : 'Sound off', () => { me.sound = !me.sound; onSave(); }, { px: 13 }); bevel(556, 440, 80, 36, true); text(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), 595, 459, 14, { align: 'center', max: 68 });
+    text(net.state.code ? `Room ${net.state.code}, ${net.state.players.length} playing` : 'Not in a room', 140, 459, 15, { max: 198 }); btn('set', 344, 440, 102, 36, 'Settings', () => open('settings'), { px: 14 }); btn('snd', 452, 440, 100, 36, me.sound ? 'Sound on' : 'Sound off', () => { me.sound = !me.sound; onSave(); }, { px: 13 }); bevel(556, 440, 80, 36, true); text(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), 595, 459, 14, { align: 'center', max: 68 });
   }
   const lines = document.createElement('canvas'); lines.width = 4; lines.height = 4; { const q = lines.getContext('2d'); q.fillStyle = '#00000017'; q.fillRect(0, 0, 4, 2); } const scan = g.createPattern(lines, 'repeat');
   const glass = g.createRadialGradient(W / 2, H / 2, 260, W / 2, H / 2, 430); glass.addColorStop(0, '#0000'); glass.addColorStop(1, '#0006');

@@ -2,6 +2,7 @@
 // Every sound is worked out here in code, nothing is sampled. sound.update() watches the game and plays what fits.
 import { F, DOOR, inFacility } from './facility-plan.js';
 import { ground } from './world.js';
+import { loudness } from './os.js';
 
 const SR = 32000, TAU = Math.PI * 2, { sin, cos, exp, random, min, max, hypot, floor } = Math;
 const clamp = (x, a, b) => min(b, max(a, x)), smooth = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, R = (a, b) => a + (b - a) * random(), pick = a => a[floor(random() * a.length)];
@@ -86,7 +87,7 @@ export function areaMix(p) {
 }
 
 export function createSound({ me, world }) {
-  const bank = {}, S = { area: 'lobby', mix: null, log: [], count: 0 }; let ac = null, N = null, dead = false, muted = null;
+  const bank = {}, S = { area: 'lobby', mix: null, log: [], count: 0 }; let ac = null, N = null, dead = false, heard = null;
   // Sounds are made in small pieces while the game loads, so nothing stutters.
   const jobs = Object.entries(MAKE).sort(([, a], [, b]) => a[0] - b[0]).flatMap(([k, [n, f]]) => Array.from({ length: n }, () => [k, f]));
   (function work() { const j = jobs.shift(); if (!j) return; try { (bank[j[0]] ??= []).push(j[1]()); } catch { dead = true; return; } setTimeout(work, 12); })();
@@ -161,7 +162,7 @@ export function createSound({ me, world }) {
   function update(dt, { P, hands, vr, cam, baby, others, floorAt }) {
     const mix = S.mix = areaMix(P.pos); S.area = mix.lobby > mix.jungle ? 'lobby' : 'jungle'; if (!N || dt <= 0 || ac.state !== 'running') return;
     try {
-      if (muted !== !me.sound) { muted = !me.sound; ease(N.master.gain, muted ? 0 : 1, .06); }
+      const loud = me.sound ? loudness(me.volume) : 0; if (heard !== loud) { heard = loud; ease(N.master.gain, loud, .06); }
       bed('room', 'room', .2, N.lobby); bed('wind', 'wind', .3, N.jungle); bed('bugs', 'bugs', .022, N.jungle); if (!N.beds.rush && !bed('rush', 'rush', 0, N.master)) return;
       for (const [k, at, vol] of MACHINES) if (!N.beds[k] && bank[k]) bed(k, k, vol, place(at, N.lobby, .9, 1.6));
       ease(N.lobby.gain, mix.lobby); ease(N.jungle.gain, mix.jungle); ease(N.muffle.frequency, 650 * 26 ** mix.clear); ease(N.wet.gain, .32 * smooth(mix.lobby, .5, 1));
