@@ -10,6 +10,7 @@ import { createBaby } from './baby.js';
 import { buildKeyboard } from './keyboard.js';
 import { createVR } from './vr.js';
 import { createSound } from './sound.js';
+import { createVoice } from './voice.js';
 import { buildRadio } from './radio.js';
 
 const $ = i => document.getElementById(i), v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils;
@@ -45,6 +46,7 @@ addEventListener('keydown', e => {
   if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
   if (!e.repeat && nearRadio()) { const i = e.code === 'KeyE' ? 0 : ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code) + 1; if (i || e.code === 'KeyE') { radio.press(i); return; } }
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
+  if (e.code === 'KeyV' && !e.repeat && net.state.code) { voice.toggle(); return; }
   if (map[e.code]) { keys.add(map[e.code]); e.preventDefault(); if (look && map[e.code] !== 's') setLook(false); }
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { jumpBuf = .14; if (look) setLook(false); } }
 });
@@ -69,15 +71,17 @@ $('look').onclick = () => { setLook(!look); $('look').blur(); };
 const store = { get() { try { return JSON.parse(localStorage.getItem('monkey-me')) || {}; } catch { return {}; } }, set(o) { try { localStorage.setItem('monkey-me', JSON.stringify(o)); } catch { /* private window */ } } };
 const OLD = { green: ['#2fa82a', '#8f9696'], grey: ['#8c9694', '#46494c'], silver: ['#d9dee3', '#8f9696'], ember: ['#e8741c', '#8f9696'] }, hex6 = (h, d) => /^#[0-9a-f]{6}$/.test(h) ? h : d;
 const kept = { ...store.get(), ...(OLD[saved.skin] && { fur: OLD[saved.skin][0], skin: OLD[saved.skin][1] }), ...saved.me };
-const me = { name: cleanName(kept.name) || 'MONKEY ' + (100 + Math.floor(Math.random() * 900)), fur: hex6(kept.fur, DEFAULT.fur), skin: hex6(kept.skin, DEFAULT.skin), sound: kept.sound !== false, baby: cleanName(kept.baby) };
+const me = { name: cleanName(kept.name) || 'MONKEY ' + (100 + Math.floor(Math.random() * 900)), fur: hex6(kept.fur, DEFAULT.fur), skin: hex6(kept.skin, DEFAULT.skin), sound: kept.sound !== false, mic: kept.mic !== false, baby: cleanName(kept.baby) };
 for (const k in LOUD) me[k] = cleanLoud(kept[k], LOUD[k]); // volumes from the Settings window
 const paint = () => { monkey.setColor(me.fur, me.skin); if (twin) twin.setColor(me.fur, me.skin); net.refresh(); }, save = () => { store.set(me); net.refresh(); $('snd').textContent = me.sound ? '🔊' : '🔇'; $('snd').setAttribute('aria-pressed', me.sound); };
 let twin = null, using = false, useMix = 0, osT = 0, prevT = 0, colorT = 0;
 const baby = createBaby({ scene, world, me, onSave: () => store.set(me), shells: coarse ? 2 : 4, calm }); baby.onNamed = () => baby.come(P.pos);
 const sound = createSound({ me, world }), radio = buildRadio({ scene, me, sound, calm, click: () => os.sfx('click') });
 const net = createNet({ scene, me, baby, radio, getPose: () => readPose(monkey), shells: coarse ? 2 : 4, onChange: k => { if (k) os.sfx(k); hud(); } });
-const os = createOS({ me, net, baby, calm, onExit: () => setUse(false), onSave: save, say: s => $('say').textContent = s, onColor: () => { paint(); clearTimeout(colorT); colorT = setTimeout(save, 250); } });
+const os = createOS({ me, net, baby, voice: () => voice, calm, onExit: () => setUse(false), onSave: save, say: s => $('say').textContent = s, onColor: () => { paint(); clearTimeout(colorT); colorT = setTimeout(save, 250); } });
 const pc = buildComputer(scene, os.canvas);
+const voice = createVoice({ me, net, sound, monkey, onChange: k => { save(); hud(); if (k === 'on' || k === 'off' && net.state.code) os.sfx(k === 'on' ? 'join' : 'leave'); $('say').textContent = { on: 'Microphone on', off: 'Microphone off', blocked: 'Your browser blocked the microphone', missing: 'No microphone was found' }[k] ?? ''; } });
+$('mic').onclick = () => { voice.toggle(); $('mic').blur(); };
 const toggleSound = () => { me.sound = !me.sound; save(); };
 $('snd').onclick = () => { toggleSound(); $('snd').blur(); };
 // the radio: buttons on the page while you stand near it, or click the real ones
@@ -87,7 +91,7 @@ radio.onChange = () => { rb.forEach((b, i) => b.setAttribute('aria-pressed', i ?
 let tapAt = null; canvas.addEventListener('pointerdown', e => { tapAt = using ? null : [e.clientX, e.clientY]; });
 canvas.addEventListener('pointerup', e => { if (!tapAt || using || Math.hypot(e.clientX - tapAt[0], e.clientY - tapAt[1]) > 8 || radio.away(P.pos) > 3.5) return; mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(mouse, cam); const h = ray.intersectObject(radio.root, true)[0]; let o = h?.object; while (o && o.userData.i == null) o = o.parent; if (o) radio.press(o.userData.i); });
 const kb = buildKeyboard(pc.root, k => os.key({ key: k, shiftKey: false }));
-const hud = () => { const n = net.state; $('room').hidden = !n.code; $('room').textContent = n.lost ? `Room ${n.code}, reconnecting…` : `Room ${n.code}, ${n.players.length} playing`; };
+const hud = () => { const n = net.state; const on = voice.S.mic === 'on', mic = $('mic'); mic.hidden = !n.code || !voice.S.supported; mic.textContent = on ? '🎤' : '🎤 off'; mic.setAttribute('aria-pressed', on); $('room').hidden = !n.code; $('room').textContent = n.lost ? `Room ${n.code}, reconnecting…` : `Room ${n.code}, ${n.players.length} playing`; };
 function setUse(on) {
   using = on; keys.clear(); stick.set(0, 0, 0); nub.style.transform = ''; drags.clear(); document.body.classList.toggle('pc', on); if (on && look) setLook(false); canvas.style.cursor = ''; canvas.focus({ preventScroll: true });
   if (on) { if (os.S.phase === 'desk') os.open(net.state.code ? 'online' : 'welcome'); const d = tmp.copy(pc.centre).sub(P.pos); P.yaw = Math.atan2(d.x, d.z); C.yaw = P.yaw + Math.PI; C.pitch = .22; }
@@ -107,7 +111,7 @@ const stage = new T.Scene(), stageCam = new T.PerspectiveCamera(28, 192 / 272, .
 stage.add(new T.HemisphereLight(0xeaf6ff, 0x7d8a60, 2)); { const l = new T.DirectionalLight(0xfff4e0, 2.6); l.position.set(1.5, 2.5, 3); stage.add(l); }
 function preview(dt) { // a second monkey turning on the Colors window, drawn off to the side and copied to the screen
   if (!twin) { twin = spawnMonkey(coarse ? 3 : 7); twin.setColor(me.fur, me.skin); stage.add(twin.root); }
-  const r = twin.root; r.rotation.y = calm ? .3 : Math.sin(P.t * .7) * .75; r.updateMatrixWorld(true); for (const a of twin.arms) { r.localToWorld(a.target.copy(a.rest)); a.dir.copy(a.along).applyQuaternion(r.quaternion); a.nor.copy(a.palm).applyQuaternion(r.quaternion); a.curl = .12; } twin.solve(dt); twin.face(dt);
+  const r = twin.root; r.rotation.y = calm ? .3 : Math.sin(P.t * .7) * .75; r.updateMatrixWorld(true); for (const a of twin.arms) { r.localToWorld(a.target.copy(a.rest)); a.dir.copy(a.along).applyQuaternion(r.quaternion); a.nor.copy(a.palm).applyQuaternion(r.quaternion); a.curl = .12; } twin.mouth = monkey.mouth; twin.solve(dt); twin.face(dt);
   stageCam.position.set(0, .62, 3.7); stageCam.lookAt(0, .5, 0); const q = renderer.getPixelRatio(), w = Math.min(shot.width, canvas.width), h = Math.min(shot.height, canvas.height);
   renderer.setViewport(0, 0, w / q, h / q); renderer.setScissor(0, 0, w / q, h / q); renderer.setScissorTest(true); renderer.render(stage, stageCam); shot.getContext('2d').drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, shot.width, shot.height); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); os.S.preview = shot;
 }
@@ -249,17 +253,17 @@ P.pos.y = floorAt(P.pos.x, P.pos.z, P.pos.y + 2); C.at.copy(P.pos).add(v(0, .8, 
 for (const h of hands) h.pos.copy(P.pos).add(v(h.sx * .3, .03, .1));
 
 // ---- VR
-const vr = createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio,
+const vr = createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, onMic: () => { if (net.state.code) voice.toggle(); }, radio,
   onStart() { sound.start(); os.S.vr = true; setUse(false); useMix = 0; document.body.classList.add('vr'); P.pos.copy(pc.centre).addScaledVector(pc.normal, .56); P.pos.y = ground(P.pos.x, P.pos.z); P.yaw = Math.atan2(-pc.normal.x, -pc.normal.z); monkey.shells.forEach((s, i) => s.visible = i % 3 === 2); baby.dress(1); world.grass.count = Math.min(world.grass.count, 9000); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; },
   onEnd() { os.S.vr = false; document.body.classList.remove('vr'); cam.fov = 50; size(); monkey.shells.forEach(s => s.visible = true); for (const h of hands) { h.pos.copy(P.pos); h.mode = 'air'; } P.h = .115; C.yaw = P.yaw + Math.PI; } });
-$('vr').onclick = () => vr.start().catch(() => { $('say').textContent = 'VR did not start.'; $('vr').textContent = 'VR did not start. Try again'; });
+$('vr').onclick = async () => { const asked = await voice.prime(); vr.start().catch(() => { $('say').textContent = 'VR did not start.'; $('vr').textContent = asked ? 'Press again to enter VR' : 'VR did not start. Try again'; }); }; // answering the microphone question can use up the click that VR needs
 navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => $('vr').hidden = !ok).catch(() => {}); // embedded pages are usually not allowed to use a headset
 function vrStep(dt) { vr.update(dt); follow(vr.S.head, P.pos); computer(dt); net.update(dt, { position: vr.S.head }); if (!calm) world.time.value += dt; }
 let vrSlow = 0; const vrTune = dt => { vrSlow = clamp(vrSlow + (dt > .0165 ? 1 : -1), 0, 200); if (vrSlow === 200) { vrSlow = 0; if (world.grass.count > 3000) world.grass.count = 3000; else monkey.shells.forEach(s => s.visible = false); } };
 
 const crowd = []; // everyone the baby notices
 function minder(dt) { crowd.length = 0; crowd.push({ x: P.pos.x, z: P.pos.z, eye: vr.S.on ? vr.S.head.y : P.pos.y + .9 }); for (const o of net.others.values()) if (o.monkey) { const p = o.monkey.root.position; crowd.push({ x: p.x, z: p.z, eye: p.y + .8 }); } baby.update(dt, crowd, vr.S.on ? vr.S.head : cam.position, using); }
-function step(dt) { play(dt); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); for (const o of net.others.values()) if (o.monkey) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); radio.update(dt); sound.update(dt, { P, hands, vr, cam, baby, others: net.others.values(), floorAt }); }
+function step(dt) { voice.update(dt); play(dt); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); for (const o of net.others.values()) if (o.monkey) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); radio.update(dt); sound.update(dt, { P, hands, vr, cam, baby, others: net.others.values(), floorAt }); }
 const shadowed = [];
 function play(dt) { if (vr.S.on) { vrStep(dt); return; } for (let n = Math.max(1, Math.ceil(dt / .017)), i = 0; i < n; i++) { move(dt / n); animate(dt / n); } camera(dt); computer(dt); net.update(dt, cam); if (!calm) world.time.value += dt; }
 // Slow computer: drop sharpness first, then fur layers and grass.
@@ -268,5 +272,5 @@ function tune(dt) { if (++frames < 60 || document.hidden) return; slow += (dt > 
 // The game opens on the computer, switched off. After a live update, players carry on where they were.
 paint(); save(); if (Array.isArray(saved.pos)) { os.skip(); if (saved.code) net.join(saved.code); } else { setUse(true); useMix = 1; }
 let last = performance.now();
-if (window.__test) window.__game = { P, C, keys, step, render: () => renderer.render(scene, cam), setLook, setUse, vr, kb, sound, radio, renderer, scene, os, net, pc, me, baby, cam, monkey, hands, world, jump: () => jumpBuf = .14, info: renderer.info };
+if (window.__test) window.__game = { P, C, keys, step, render: () => renderer.render(scene, cam), setLook, setUse, vr, kb, sound, voice, radio, renderer, scene, os, net, pc, me, baby, cam, monkey, hands, world, jump: () => jumpBuf = .14, info: renderer.info };
 if (window.__test !== 1) renderer.setAnimationLoop(t => { const dt = clamp((t - last) / 1000, 0, .1); last = t; if (vr.S.on) vrTune(dt); else tune(dt); step(dt); renderer.render(scene, cam); });

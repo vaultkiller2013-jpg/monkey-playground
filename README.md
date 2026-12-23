@@ -20,9 +20,13 @@ The radio on the lounge table has an on/off button and three channels with origi
 
 Press M, the speaker button or **Sound on** on the computer to mute.
 
+## Voice chat
+
+In a room, players hear each other from where their monkeys stand, and each monkey's mouth opens as wide as its player is loud. The browser asks for the microphone when you join. Press V, the microphone button, the left thumbstick in VR, or **Microphone** in **Settings** on the computer to switch yours on or off. Settings also turns everyone's voices up or down, and pressing a name in the room window mutes that player for you. The code is in `voice.js`. Voices go straight between players and are never recorded.
+
 ## Playing online
 
-Up to 12 players can share a code. Browsers connect directly to the player who opened the room, so that player's browser and the others can see each other's internet (IP) address. The public [PeerJS](https://peerjs.com) service introduces them. Share codes only with people you trust. Nothing is stored.
+Up to 12 players can share a code. Browsers connect directly to each other for voice, and to the player who opened the room for everything else, so everyone in a room can see each other's internet (IP) address. The public [PeerJS](https://peerjs.com) service introduces them. Share codes only with people you trust. Nothing is stored.
 
 ## Run it yourself
 

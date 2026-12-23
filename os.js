@@ -38,7 +38,7 @@ FACE.forEach((row, r) => [...row].forEach((c, x) => {
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(n => { const a = n[0] ? [0, 1, 0] : [1, 0, 0], b = n[2] ? [0, 1, 0] : [0, 0, 1]; return { n, c: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => n.map((v, q) => (v + a[q] * i + b[q] * j) / 2)) }; });
 const quads = []; for (const [id, c] of cubes) { const [x, r, z] = id.split(',').map(Number); for (const s of SIDES) if (!cubes.has([x + s.n[0], r - s.n[1], z + s.n[2]].join())) quads.push({ k: c.k, n: s.n, p: s.c.map(q => [q[0] + c.x, q[1] + c.y, q[2] + c.z]) }); }
 
-export function createOS({ me, net, baby, canvas = document.createElement('canvas'), onExit, onColor, onSave, say, calm }) {
+export function createOS({ me, net, baby, voice, canvas = document.createElement('canvas'), onExit, onColor, onSave, say, calm }) {
   canvas.width = W * SS; canvas.height = H * SS; const g = canvas.getContext('2d'), sfx = makeSound(me);
   const S = { phase: 'off', t: 0, win: 'welcome', code: '', part: 'fur', focus: null, drag: null, hover: null, preview: null, fired: 0 };
   document.fonts?.load('30px VT323').catch(() => {});
@@ -108,7 +108,9 @@ export function createOS({ me, net, baby, canvas = document.createElement('canva
     const n = net.state; win(n.code ? 'Room ' + n.code : 'Play online', X, 18, WW, 400);
     if (n.code) {
       text('Room code', X + 24, 76, 16); text(n.code, X + 24, 112, 48, { bold: true, color: NAVY }); text('Friends type this code', X + 478, 98, 16, { align: 'right' }); text('on their computer to join.', X + 478, 120, 16, { align: 'right' });
-      bevel(X + 22, 146, 458, 194, true, '#fff'); n.players.slice(0, 10).forEach((p, i) => { const x = X + 40 + (i % 2) * 224, y = 170 + (i >> 1) * 34; box(x, y - 11, 22, 22, INK); box(x + 2, y - 9, 18, 18, p.fur); text(p.name + (p.me ? ' (you)' : ''), x + 32, y + 1, 16, { bold: p.me, max: 180 }); });
+      bevel(X + 22, 146, 458, 194, true, '#fff'); n.players.slice(0, 10).forEach((p, i) => { const x = X + 40 + (i % 2) * 224, y = 170 + (i >> 1) * 34; box(x, y - 11, 22, 22, INK); box(x + 2, y - 9, 18, 18, p.fur); const V = voice(), off = p.id && V.muted.has(p.id); text(p.name + (p.me ? ' (you)' : off ? ' (muted)' : ''), x + 32, y + 1, 16, { bold: p.me, max: 158, color: off ? '#b01010' : INK }); const l = p.me ? V.S.level : off ? 0 : V.level(p.id); for (let j = 0; j < 3; j++) if (l > .08 + j * .27) box(x + 194 + j * 6, y + 7 - j * 4, 4, 5 + j * 4, '#38b52f');
+        if (p.id) { ring('p' + p.id, x - 6, y - 16, 224, 32); hits.push({ id: 'p' + p.id, x: x - 6, y: y - 16, w: 224, h: 32, fn: () => V.mute(p.id), label: (off ? 'Unmute ' : 'Mute ') + p.name }); } });
+      if (n.players.length > 1 && n.players.length < 9 && !n.lost) text('Press a name to mute that player.', X + 251, 326, 14, { align: 'center', color: '#555' });
       if (n.players.length > 10) text(`and ${n.players.length - 10} more`, X + 466, 330, 13, { align: 'right' }); else if (n.players.length < 2) text('Nobody else is here yet.', X + 251, 250, 17, { align: 'center', color: '#555' }); if (n.lost) text('Lost connection. Reconnecting…', X + 251, 326, 15, { align: 'center', color: '#b01010' });
       btn('leave', X + 22, 350, 180, 54, 'Leave room', () => { net.leave(); sfx('leave'); }); btn('go', X + 212, 350, 268, 54, 'Go play', onExit, { px: 21, face: S.hover === 'go' ? '#ffe066' : '#ffd21f' }); return;
     }
@@ -142,7 +144,10 @@ export function createOS({ me, net, baby, canvas = document.createElement('canva
   }
   function settings() {
     win('Settings', X, 18, WW, 400); dial(0, 'volume', 'Game sounds', '#38b52f'); dial(1, 'music', 'Radio music', '#e8741c'); dial(2, 'voices', 'Players\' voices', '#3f8cff');
-    // voice chat goes here: a strip at X + 14, 350, 474 wide, 54 high
+    const V = voice(), k = V.S.mic, on = me.mic, room = !!net.state.code; // your microphone, with a bar that follows your voice
+    btn('mic', X + 14, 350, 178, 54, on && k !== 'blocked' && k !== 'missing' ? 'Microphone on' : 'Microphone off', V.toggle, { px: 16, off: !V.S.supported, on: on && k === 'on' });
+    if (k === 'on') { bevel(X + 204, 362, 284, 30, true, '#fff'); for (let j = 0; j < 17; j++) box(X + 211 + j * 16, 369, 13, 16, j < V.S.level * 17 ? j > 13 ? '#d92b2b' : '#38b52f' : '#d4d4d4'); }
+    else { const [a, b] = !V.S.supported || k === 'missing' && on ? ['No microphone was found.', ''] : k === 'blocked' && on ? ['Your browser blocked it. Allow the', 'microphone for this page, then reload.'] : k === 'asking' ? ['Your browser is asking to use', 'your microphone.'] : !on ? ['Friends can\'t hear you.', room ? 'Press the button to talk.' : ''] : ['It switches on when you join a room,', 'so friends can hear you.']; text(a, X + 204, b ? 367 : 377, 14, { max: 284 }); if (b) text(b, X + 204, 388, 14, { max: 284 }); }
   }
   function desktop() {
     box(0, 0, W, H, TEAL); icon('online', 14, 'Online', () => open('online')); icon('color', 97, 'Colors', () => open('color')); icon('name', 180, 'Name', () => open('name')); icon('baby', 263, 'Baby', () => open('baby')); icon('go', 346, 'Go play', onExit);

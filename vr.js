@@ -10,7 +10,7 @@ const SCALE = 1, PALM = .035; // human reach to monkey reach, hand thickness
 const BUBBLE = .12, LOW = [.18, .4], SINK = .32; // head size, how near the ground the eyes rest, and how far the computer is lowered to match
 const GRAVITY = 9.8 * SCALE, LAUNCH = { min: .4, boost: 1.25, max: 6.5, window: .1 }; // how fast a push must be to throw you, how hard, and over how many seconds it is measured
 
-export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio, onStart, onEnd }) {
+export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio, onMic, onStart, onEnd }) {
   const rig = new T.Group(); scene.add(rig); rig.add(cam);
   const S = { on: false, head: v(0, LOW[1], 0), eye: LOW[1], lean: .1, fresh: true, turned: false, trail: [], safe: v() };
   const last = v(), local = v(), quat = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = v(), b = v(), m4 = new T.Matrix4(), m5 = new T.Matrix4(), scl = v();
@@ -81,6 +81,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     // moving your real head moves the monkey; small ups and downs only stretch or crouch
     a.copy(local).sub(last).multiplyScalar(SCALE).applyQuaternion(rig.quaternion); last.copy(local); P.pos.x += a.x; P.pos.z += a.z; const want = S.eye + a.y; S.eye = clamp(want, ...LOW); P.pos.y += want - S.eye;
     collide(); seat();
+    { const h = hands.find(h => h.live && h.side === 'left' && !h.src.hand), down = !!h?.src.gamepad?.buttons[3]?.pressed; if (down && !S.micDown) { onMic(); buzz(h, .6, 40); } S.micDown = down; } // clicking the left thumbstick switches your microphone
     let turn = 0; for (const h of hands) { const g = h.src?.gamepad; if (g && !h.src.hand && h.side === 'right') turn = g.axes[2] ?? g.axes[0] ?? 0; }
     if (Math.abs(turn) > .7) { if (!S.turned) spin(-Math.sign(turn) * Math.PI / 6); S.turned = true; } else if (Math.abs(turn) < .4) S.turned = false;
     // fall and glide first

@@ -23,12 +23,13 @@ export function createP2P(options = {}) {
       c.on('data', m => { if (links.get(k) !== c || !m || typeof m.i !== 'string' || m.i.length > 40 || m.i === me || !small(m.p)) return; if (key && key !== m.i || !key && table.has(m.i)) return; key = m.i; c.at = Date.now(); table.set(key, m.p); rebuild(); all({ i: key, p: m.p }, c); });
       const bye = () => { if (links.get(k) !== c) return; links.delete(k); if (key && table.delete(key)) { rebuild(); all({ x: key }); } }; c.on('close', bye); c.on('error', bye); c.bye = bye;
     }
+    const settle = p => { peer = p; mine = { ...mine, v: p.id }; on = true; p.on('call', c => room.onCall ? room.onCall(c) : c.close()); rebuild(); }; // v tells the others where to send voice calls
     const open = pid => new Promise((ok, no) => { // reach the introduction service, asking for a name or taking any
       const p = pid ? new window.Peer(pid, options) : new window.Peer(options), t = setTimeout(() => { p.destroy(); no(fail('upstream_error')); }, 9000);
       p.on('open', () => { clearTimeout(t); ok(p); }); p.on('error', e => { clearTimeout(t); if (!p.open || e.type === 'unavailable-id') { p.destroy(); no(fail(e.type)); } }); p.on('disconnected', () => { if (!p.destroyed && p === peer) setTimeout(() => { if (p === peer && !p.destroyed && p.disconnected) p.reconnect(); }, 1500); });
     });
     async function attempt() {
-      try { const p = await open(id); if (gone) { p.destroy(); return; } peer = p; p.on('connection', serve); on = true; rebuild(); return; } catch (e) { if (e.code !== 'unavailable-id') throw e; }
+      try { const p = await open(id); if (gone) { p.destroy(); return; } settle(p); p.on('connection', serve); return; } catch (e) { if (e.code !== 'unavailable-id') throw e; }
       const p = await open(); if (gone) { p.destroy(); return; }
       await new Promise((ok, no) => {
         const c = p.connect(id, { reliable: false, serialization: 'json' }), t = setTimeout(() => stop('no-host'), 9000); let good = false;
@@ -36,7 +37,7 @@ export function createP2P(options = {}) {
         p.on('error', e => { if (!good) stop(e.type === 'peer-unavailable' ? 'no-host' : 'upstream_error'); }); c.on('close', () => stop('no-host')); c.on('error', () => stop('no-host'));
         c.on('data', m => {
           if (!m || typeof m !== 'object') return; seen = Date.now(); if (m.full) { stop('full'); return; }
-          if (m.hi && Array.isArray(m.all) && !good) { good = true; clearTimeout(t); peer = p; host = c; on = true; for (const q of m.all.slice(0, MAX)) if (Array.isArray(q) && typeof q[0] === 'string' && q[0] !== me && small(q[1])) table.set(q[0], q[1]); rebuild(); send(c, { i: me, p: mine }); ok(); return; }
+          if (m.hi && Array.isArray(m.all) && !good) { good = true; clearTimeout(t); host = c; for (const q of m.all.slice(0, MAX)) if (Array.isArray(q) && typeof q[0] === 'string' && q[0] !== me && small(q[1])) table.set(q[0], q[1]); settle(p); send(c, { i: me, p: mine }); ok(); return; }
           if (typeof m.x === 'string') { if (table.delete(m.x)) rebuild(); } else if (typeof m.i === 'string' && m.i !== me && small(m.p) && (table.has(m.i) || table.size < MAX)) { table.set(m.i, m.p); rebuild(); }
         });
       });
@@ -46,7 +47,7 @@ export function createP2P(options = {}) {
     const beat = setInterval(() => { if (!on) return; const now = Date.now(); if (host) { send(host, { i: me, p: mine }); if (now - seen > QUIET) { shut(); again(); } } else { all({ i: me, p: mine }); for (const c of [...links.values()]) if (now - c.at > QUIET) { c.bye(); c.close(); } } }, 2000); // also runs while the tab is in the background
     const end = () => { gone = true; clearInterval(beat); removeEventListener('pagehide', end); shut(); if (live === room) live = null; };
     const room = {
-      name, peers: () => list, connected: () => on, onPeers(fn, bad) { if (bad) errors.add(bad); return () => errors.delete(bad); }, leave: async () => end(),
+      name, me, onCall: null, get peer() { return on ? peer : null; }, peers: () => list, connected: () => on, onPeers(fn, bad) { if (bad) errors.add(bad); return () => errors.delete(bad); }, leave: async () => end(),
       async presence(patch) { mine = { ...mine, ...patch }; for (const k in mine) if (mine[k] === null) delete mine[k]; rebuild(); if (on) host ? send(host, { i: me, p: mine }) : all({ i: me, p: mine }); },
     };
     rebuild(); addEventListener('pagehide', end); live = room; try { await connect(5); } catch (e) { end(); throw e; } wasIn = true; return room;

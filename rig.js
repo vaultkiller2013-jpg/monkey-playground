@@ -1,10 +1,21 @@
 // The player character: loads the model, adds fur, and poses the arms so the hands really grip the world.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const UP = v(0, 1, 0);
 const lin = h => new T.Color(h), SKIN0 = '#8f9696', FUR0 = '#2fa82a'; // the colors painted on the model itself
+
+// The mouth. The model has none that opens, so the skin below the painted lips is pulled down and a hole is cut between them.
+// lips(x) is the height of the mouth line on the model, and gape how far the lower lip drops at that spot.
+const JAW = .036, MOUTH = `uniform float uMouth; float lips(float x){return .607+2.1*x*x;} float gape(float x){return uMouth*${JAW}*max(0.,1.-x*x*x*x/.0000152);}`;
+let inside; // what you see through the hole, shared by every monkey
+function mouthParts() {
+  if (inside) return inside; const mat = (c, r, o) => new T.MeshStandardMaterial({ color: c, roughness: r, ...o }), ball = (x, y, z) => new T.SphereGeometry(1, 28, 18).scale(x, y, z);
+  const teeth = [-2.5, -1.5, -.5, .5, 1.5, 2.5].map(i => { const x = i * .0125; return new T.SphereGeometry(1, 10, 8).scale(.0066, Math.abs(i) > 2 ? .0095 : .0075, .004).translate(x, .607 + 2.1 * x * x - .003, .178 - 6 * x * x); });
+  return inside = { throat: [ball(.082, .046, .068), mat(0x4a1216, .9, { side: T.BackSide })], tongue: [ball(.036, .011, .042), mat(0xc9545c, .45)], teeth: [mergeGeometries(teeth), mat(0xf4efe0, .35)] };
+}
 
 let pristine; // untouched copy that every other player's monkey is cloned from
 export async function loadMonkey(base64, shells) {
@@ -28,7 +39,7 @@ class Monkey {
     scene.traverse(o => { if (o.isBone) this.bones[o.name] = o; if (o.isSkinnedMesh) this.mesh = o; });
     this.restPos = {}; scene.updateMatrixWorld(true);
     for (const k in this.bones) this.restPos[k] = this.bones[k].getWorldPosition(v());
-    this.uniforms = { uFur: { value: v(1, 1, 1) }, uSkin: { value: v(1, 1, 1) }, uKeep: { value: 1 } };
+    this.uniforms = { uFur: { value: v(1, 1, 1) }, uSkin: { value: v(1, 1, 1) }, uKeep: { value: 1 }, uMouth: { value: 0 } };
     const map = this.mesh.material.map; map.anisotropy = 8;
     this.mesh.material = this.material(map, 0);
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
@@ -39,20 +50,25 @@ class Monkey {
       this.mesh.parent.add(m); this.shells.push(m);
     }
     this.arms = ['L', 'R'].map(s => this.makeArm(s));
+    this.mouth = this.mouthNow = 0; this.inside = new T.Group(); this.inside.position.copy(this.restPos.head).negate(); this.inside.visible = false; this.bones.head.add(this.inside); const parts = mouthParts(); // mouth: 0 shut, 1 wide open
+    for (const k in parts) { const m = this[k] = new T.Mesh(...parts[k]); m.receiveShadow = true; this.inside.add(m); } this.throat.position.set(0, .597, .112);
     this.blink = 2; this.lid = 0; this.gaze = new T.Vector2(); this.gazeTo = new T.Vector2(); this.gazeT = 0;
   }
   material(map, h) {
-    const m = new T.MeshStandardMaterial({ map, roughness: h ? .95 : .72, metalness: 0 });
+    const m = new T.MeshStandardMaterial({ map, roughness: h ? .95 : .72, metalness: 0, side: h ? T.FrontSide : T.DoubleSide, shadowSide: T.BackSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.uniforms, { uH: { value: h } });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float _fur;varying float vFur;uniform float uH;')
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float _fur;varying float vFur;varying vec3 vLip;uniform float uH;' + MOUTH)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vFur=_fur; float grow=smoothstep(.0,.012,_fur);
-          transformed+=(normal*uH*.0125+vec3(0.,-.007,0.)*uH*uH)*grow;`);
+          transformed+=(normal*uH*.0125+vec3(0.,-.007,0.)*uH*uH)*grow;
+          float drop=gape(position.x)*(1.-smoothstep(lips(position.x)-.005,lips(position.x)+.002,position.y))*smoothstep(.07,.165,position.z)*step(.5,position.y);
+          transformed.y-=drop; transformed.z-=drop*.25; vLip=vec3(position.x,transformed.y,position.z);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-          varying float vFur;uniform float uH,uKeep;uniform vec3 uFur,uSkin;
+          varying float vFur;varying vec3 vLip;${MOUTH}uniform float uH,uKeep;uniform vec3 uFur,uSkin;
           float hsh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
+          if(uMouth>.02&&vLip.z>.12&&vLip.y<lips(vLip.x)&&vLip.y>lips(vLip.x)-gape(vLip.x))discard;
           float lum=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
           float isFur=smoothstep(-.0015,.0015,vFur);
           vec3 re=mix(diffuseColor.rgb*uSkin,mix(uFur*lum*4.6,diffuseColor.rgb,uKeep),isFur);
@@ -62,7 +78,8 @@ class Monkey {
             vec2 o=vec2(hsh(c+7.),hsh(c+19.))*.4-.2;
             if(n<uH*.85||length(fract(g)-.5+o)>.62*(1.-uH*.75))discard;
             diffuseColor.rgb*=.72+.5*uH+.2*(n-.5);
-          }else diffuseColor.rgb*=mix(1.,.72,isFur*step(.001,vFur));`);
+          }else diffuseColor.rgb*=mix(1.,.72,isFur*step(.001,vFur));
+          if(!gl_FrontFacing)diffuseColor.rgb=vec3(.07,.007,.01); // the inside of the head, seen through the mouth`);
     };
     m.customProgramCacheKey = () => 'monkey';
     return m;
@@ -129,6 +146,7 @@ class Monkey {
     }
   }
   face(dt, rand = Math.random) {
+    this.mouthNow += (this.mouth - this.mouthNow) * Math.min(1, dt * 40); const wide = this.uniforms.uMouth.value = this.mouthNow < .02 ? 0 : this.mouthNow; this.inside.visible = wide > 0; this.tongue.position.set(0, .592 - wide * JAW * .8, .128);
     this.blink -= dt; if (this.blink < -.16) this.blink = 1.6 + rand() * 3.5;
     const shut = this.blink < 0 ? Math.sin(-this.blink / .16 * Math.PI) : 0;
     this.gazeT -= dt; if (this.gazeT < 0) { this.gazeT = .8 + rand() * 2.2; rand() < .4 ? this.gazeTo.set(0, 0) : this.gazeTo.set(rand() * .5 - .25, rand() * .24 - .12); }

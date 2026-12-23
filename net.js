@@ -14,7 +14,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio })
   const state = { status: 'connecting', code: '', error: '', players: [], lost: false, open: !!window.claude?.use || PUBLIC_ON_WEB }, others = new Map();
   let lobby = null, room = null, shared = false, sent = 0, offAt = 0, joinedAt = 0, turn = 0;
   const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: me.fur, s: me.skin }), quiet = p => p?.catch?.(() => {});
-  const refresh = () => { state.players = state.code ? [{ name: cleanName(me.name) || 'MONKEY', fur: me.fur, me: true }, ...[...others.values()].map(o => ({ name: o.name, fur: o.fur }))] : []; };
+  const refresh = () => { state.players = state.code ? [{ name: cleanName(me.name) || 'MONKEY', fur: me.fur, me: true }, ...[...others].map(([id, o]) => ({ id, name: o.name, fur: o.fur }))] : []; };
 
   const ready = (async () => { let r = null; if (!window.claude?.use) r = createP2P(window.PEER_OPTIONS); else try { r = await window.claude?.use?.('room') ?? null; } catch { /* treated as unavailable */ } lobby = r; state.status = r ? 'ready' : 'none'; })();
 
