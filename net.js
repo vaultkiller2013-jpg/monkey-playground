@@ -11,7 +11,7 @@ import { createP2P } from './p2p.js';
 export const POSE = 34, VR_POSE = POSE + 8, MAX_SHOWN = 11;
 const PUBLIC_ON_WEB = false; // set to true to offer the public jungle on the game's own web page, where players can see each other's IP addresses
 const HEX = /^#[0-9a-f]{6}$/, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LAG = 160, BANNED = 'The owner has banned you from playing in rooms.';
-const okPose = p => Array.isArray(p) && (p.length === POSE || p.length === VR_POSE) && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 60 && Math.abs(p[1]) < 60 && p.slice(POSE).every(n => n >= 0 && n <= 1);
+const okPose = p => Array.isArray(p) && (p.length === POSE || p.length === VR_POSE) && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 90 && Math.abs(p[1]) < 60 && p.slice(POSE).every(n => n >= 0 && n <= 1);
 
 // The name tag above a monkey: name, title, and the VIP title and OG badge from the shop.
 export function drawTag(sprite, { name, title, wear }) {
@@ -22,7 +22,7 @@ export function drawTag(sprite, { name, title, wear }) {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; sprite.material.map?.dispose(); sprite.material.map = t; sprite.material.needsUpdate = true;
 }
 
-export function createNet({ scene, me, getPose, onChange, shells, baby, radio, mods, hidden, title, wear, bans, hammer }) {
+export function createNet({ scene, me, getPose, onChange, shells, baby, radio, sector, mods, hidden, title, wear, bans, hammer }) {
   const state = { status: 'connecting', code: '', error: '', players: [], lost: false, open: !!window.claude?.use || PUBLIC_ON_WEB }, others = new Map();
   let lobby = null, room = null, shared = false, sent = 0, offAt = 0, joinedAt = 0, turn = 0, proof = null, proofFor = '', order = null, told2 = 0, trial = 0; const kicked = new Map(), proofs = new Map();
   const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: mods.S.fur ?? me.fur, s: me.skin, id: proof, bv: bans.S.at || null, or: order && order.until > performance.now() ? order.signed : null }), quiet = p => p?.catch?.(() => {});
@@ -36,15 +36,15 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, m
     try { next = await lobby.join('jungle-' + code.toLowerCase()); }
     catch (e) { if (e?.code === 'not_permitted') { next = lobby; own = true; } else if (e?.code === 'full') state.error = 'That room is full. Try another code.'; else state.error = ['not_granted', 'revoked'].includes(e?.code) ? 'You need an invite to this game to play online.' : 'Could not join. Try again in a moment.'; } // no named rooms here: share the lobby and sort by code
     if (me2 !== turn) return false; state.status = 'ready'; if (!next) { onChange('bad'); return false; }
-    room = next; shared = own; state.code = code; joinedAt = performance.now(); offAt = 0; sent = 0; baby.join(); radio.join();
-    const here = room; trial = bans.out ? performance.now() + 3000 : 0; if ('onOrder' in room) room.onOrder = o => bans.take(o).then(ok => { if (ok) refresh(); }); room.onPeers(() => {}, () => { if (room === here) { room = null; clear(); baby.leave(); state.code = ''; state.error = 'The connection closed. Join again.'; refresh(); onChange('leave'); } });
+    room = next; shared = own; state.code = code; joinedAt = performance.now(); offAt = 0; sent = 0; baby.join(); radio.join(); sector.join();
+    const here = room; trial = bans.out ? performance.now() + 3000 : 0; if ('onOrder' in room) room.onOrder = o => bans.take(o).then(ok => { if (ok) refresh(); }); room.onPeers(() => {}, () => { if (room === here) { room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.error = 'The connection closed. Join again.'; refresh(); onChange('leave'); } });
     push(); refresh(); onChange('join'); return true;
   }
   const make = () => { const r = crypto.getRandomValues(new Uint32Array(4)); return join([...r].map(n => LETTERS[n % LETTERS.length]).join('')); };
   function clear() { for (const o of others.values()) drop(o); others.clear(); mods.leave(); kicked.clear(); proofs.clear(); proof = order = null; proofFor = ''; trial = 0; }
-  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, hm: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
-  function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
-    const p = getPose().map(n => Math.round(n * 1000) / 1000); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
+  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, hm: null, sk: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
+  function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
+    const p = getPose().map(n => Math.round(n * 1000) / 1000); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
 
   // ---- other players
   function tag(o) { if (!o.tag) { o.tag = new T.Sprite(new T.SpriteMaterial({ depthWrite: false, toneMapped: false })); o.tag.scale.set(.96, .3, 1); o.tag.center.set(.5, .3); scene.add(o.tag); } drawTag(o.tag, o); }
@@ -106,7 +106,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, m
     for (const [id, o] of others) if (!seen.has(id)) { drop(o); others.delete(id); changed = true; onChange('leave'); } else show(o, now, dt, cam);
     gossip(told, now); if (!bans.out) trial = 0; else if (!trial) trial = now + 1500; else if (now > trial) { sendOff(BANNED); return; } // someone who was banned waits a moment, in case the owner has lifted it
     if (mineId && proofFor !== mineId) { proofFor = mineId; bans.prove(place(mineId)).then(p => { if (proofFor === mineId) proof = p; }); }
-    baby.hear(told, mineId); radio.hear(told); mods.hear(told, others); if (changed) refresh();
+    baby.hear(told, mineId); radio.hear(told); sector.hear(told, mineId); mods.hear(told, others); if (changed) refresh();
   }
   return { state, kick, ban, join, make, leave, update, refresh, others, get room() { return room; } };
 }

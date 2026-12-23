@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { plan, mesh, ART, LIGHT, CLOCK, REELS, SKY, F, inFacility } from './facility-plan.js';
 import light from './facility-light.js';
+import { inSector } from './sector-plan.js';
 export { inFacility };
 
 const sheet = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -32,7 +33,6 @@ function pictures(g) {
   on('name', (w, h) => { box(0, 0, w, h, cream); box(12, 12, w - 24, h - 24, terra, 14); box(20, 20, w - 40, h - 40, cream, 10); monkey(140, 122, 1.2); text('MONKEY FACILITY', 610, 108, 92, terra, { max: 720 }); text('EST. 1964   ·   ALL MONKEYS WELCOME', 610, 190, 32, brown, { f: F2, max: 720 }); age(w, h); });
   on('jungle', (w, h) => { box(0, 0, w, h, green); box(8, 8, w - 16, h - 16, cream, 10); box(14, 14, w - 28, h - 28, green, 8); text('TO THE JUNGLE', w / 2, h / 2 + 3, 58, cream, { max: 440 }); });
   on('terminal', (w, h) => { box(0, 0, w, h, cream); box(0, 0, w, 14, terra); box(0, h - 14, w, 14, terra); text('PLAYER TERMINAL', w / 2, 56, 52, brown, { max: 470 }); text('CODES  ·  COLORS  ·  NAMES', w / 2, 95, 23, terra, { f: F2 }); });
-  on('sector', (w, h) => { box(0, 0, w, h, '#d8c8a6'); for (let i = 0; i < 8; i++) { const y = i * 80; box(0, y, w, 78, i % 2 ? '#d9c9a8' : '#dfd0b1'); box(0, y + 74, w, 6, '#a8946d'); box(0, y, w, 4, '#efe3c8'); } box(0, h - 60, w, 60, brown); for (let i = -1; i < 12; i++) { g.fillStyle = must; g.beginPath(); g.moveTo(i * 60, h); g.lineTo(i * 60 + 30, h); g.lineTo(i * 60 + 70, h - 60); g.lineTo(i * 60 + 40, h - 60); g.fill(); } text('B', w / 2, 210, 230, terra); text('SECTOR B', w / 2, 352, 50, brown); box(116, 408, 280, 104, cream, 8); box(116, 408, 280, 26, terra, 6); text('OPENING SOON', w / 2, 464, 34, terra); text('Please keep swinging', w / 2, 495, 18, brown, { f: F2 }); age(w, h); });
   on('notice', (w, h) => { box(0, 0, w, h, '#c79560'); speck(g, w, h, 5000, ['#a9764470', '#e0b58270', '#8c5c3250'], 2, 6);
     const sheet = (x, y, sw, sh, a, c, fn) => { g.save(); g.translate(x + sw / 2, y + sh / 2); g.rotate(a); g.fillStyle = '#3a200e44'; g.fillRect(-sw / 2 + 6, -sh / 2 + 8, sw, sh); g.fillStyle = c; g.fillRect(-sw / 2, -sh / 2, sw, sh); fn(sw, sh); dot(0, -sh / 2 + 16, 9, terra); dot(-2, -sh / 2 + 13, 3, '#f7b79a'); g.restore(); };
     text('NOTICE BOARD', w / 2, 44, 48, cream); sheet(40, 86, 280, 380, -.03, '#fff8e6', (a, b) => { text('PLAY WITH', 0, -120, 42, terra); text('FRIENDS', 0, -76, 42, terra); ['1. Use the terminal', '2. Make a new code', '3. Share the code', '4. Swing together'].forEach((s, i) => text(s, -116, -10 + i * 42, 24, brown, { f: F2, a: 'left', max: 236 })); });
@@ -79,11 +79,11 @@ export async function buildFacility(scene) {
   // dust drifting in the skylight
   const N = 90, dust = new Float32Array(N * 3), home = Array.from({ length: N }, () => [R(-1.1, 2.7), R(.2, 3.3), R(28, 31), R(0, 6.3)]), dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(dust, 3)); const motes = new T.Points(dg, new T.PointsMaterial({ color: 0xffe9bf, size: .014, transparent: true, opacity: .55, depthWrite: false })); motes.frustumCulled = false; group.add(motes);
   // soft shadows under hands and bodies, since the baked floor cannot catch real ones
-  const blob = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, color: 0x24140a, map: tex(sheet(64, 64, g => { const k = g.createRadialGradient(32, 32, 0, 32, 32, 32); k.addColorStop(0, '#ffffffa8'); k.addColorStop(.5, '#ffffff58'); k.addColorStop(1, '#ffffff00'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); })), polygonOffset: true, polygonOffsetFactor: -2 }), 40); blob.frustumCulled = false; blob.renderOrder = 1; group.add(blob); scene.add(group);
+  const blob = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, color: 0x24140a, map: tex(sheet(64, 64, g => { const k = g.createRadialGradient(32, 32, 0, 32, 32, 32); k.addColorStop(0, '#ffffffa8'); k.addColorStop(.5, '#ffffff58'); k.addColorStop(1, '#ffffff00'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); })), polygonOffset: true, polygonOffsetFactor: -2 }), 40); blob.frustumCulled = false; blob.renderOrder = 1; scene.add(group); scene.add(blob);
   const X = new T.Matrix4(), q = new T.Vector3(); let n = 0;
   return {
-    boxes: P.boxes, posts: P.posts, group,
+    boxes: P.boxes, posts: P.posts, group, blob,
     update(t) { clock(); reels.forEach((m, i) => { m.rotation.z = -t * (i % 2 ? .9 : 1.15); }); home.forEach(([x, y, z, a], i) => { dust[i * 3] = x + Math.sin(t * .13 + a) * .35; dust[i * 3 + 1] = .1 + (y + t * .03) % 3.2; dust[i * 3 + 2] = z + Math.cos(t * .11 + a * 2) * .35; }); dg.attributes.position.needsUpdate = true; },
-    shadows(monkeys, floorAt) { n = 0; const put = (p, size, reach) => { if (n >= 40 || !inFacility(p.x, p.z)) return; const f = floorAt(p.x, p.z, p.y), k = 1 - (p.y - f) / reach; if (k <= .02) return; const s = size * (.45 + .55 * k); blob.setMatrixAt(n++, X.makeScale(s, 1, s).setPosition(p.x, f + .034, p.z)); }; for (const m of monkeys) { const k = m.root.scale.x; put(m.root.position, .95 * k, 1.6); for (const a of m.arms) put(q.copy(a.target), .3 * k, .5); } blob.count = n; blob.instanceMatrix.needsUpdate = true; },
+    shadows(monkeys, floorAt) { n = 0; const put = (p, size, reach) => { if (n >= 40 || !inFacility(p.x, p.z) && !inSector(p.x, p.z)) return; const f = floorAt(p.x, p.z, p.y), k = 1 - (p.y - f) / reach; if (k <= .02) return; const s = size * (.45 + .55 * k); blob.setMatrixAt(n++, X.makeScale(s, 1, s).setPosition(p.x, f + .034, p.z)); }; for (const m of monkeys) { const k = m.root.scale.x; put(m.root.position, .95 * k, 1.6); for (const a of m.arms) put(q.copy(a.target), .3 * k, .5); } blob.count = n; blob.instanceMatrix.needsUpdate = true; },
   };
 }

@@ -16,6 +16,16 @@ The river can be swum in. In VR, push the water back with your palms, and scoop 
 
 On a computer, jump again beside a wall to kick off it.
 
+## Sector B
+
+The striped door in the lobby's west wall opens when you come close. Behind it is a dark, abandoned factory with eight rooms, catwalks and a crawlway. Somewhere inside is a key, in one of six places, and it opens the huge door. The map on the wall by the entrance marks the places with question marks, and the key jingles when you are near. In VR, touch the key and then the lock with your hand. Otherwise walk up to them.
+
+Everyone in a room shares the key and the doors. If the one who carries it leaves, it goes back. When everybody has left Sector B, the huge door shuts and the key moves somewhere else. Getting into the vault gives 250 coins once a day. The lobby stays safe: nothing from Sector B comes out.
+
+It is spooky, not gory. Lamps fail slowly instead of flashing, and with reduced motion switched on they stay steady.
+
+`sector-plan.js` describes the map, `sector.js` draws it and runs the key and the doors, and `sector-light.js` is its light. After changing the plan run `node source/bake-facility.mjs sector` (see "Changing the facility"). While the lobby door is shut only one side of it is drawn, so the factory does not slow the jungle down, or the other way round.
+
 ## The vent, titles and the mod menu
 
 A vent in the back wall of the lobby opens for owners and admins. Type a passcode on the keypad beside it once, and that browser is remembered. The passcode also gives you a title above your name: OWNER, ADMIN or BETA TEST. Beta testers get the title only. While you are near the keypad, other players are not told where you are, so nobody can watch you type.

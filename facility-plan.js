@@ -11,11 +11,12 @@ export const KEYPAD = { x: -7.76, y: .56, z: 35.93, w: .8, h: .5 };             
 export const TAGS = { x: -8.66, y: .52, z: 39.6, w: .8, h: .7 };                                // the board where you pick your tag, on the room's side wall
 export const BANS = { x: -5.4, y: .7, z: 38.145, w: .92, h: .79 };                                // the owner's ban menu, on the room's near wall beside the way in
 export const inVent = (x, z, m = 0) => z > F.z1 + F.wall - m && (z < VENT.z ? x > VENT.x0 - m && x < VENT.x1 + m : x > VENT.room.x0 - m && x < VENT.room.x1 + m && z < VENT.room.z1 + m); // everything past the lobby's wall
+export const SECTOR_DOOR = { z0: 28.2, z1: 30.8, h: 2.56, x: -9.15 };                            // the way into Sector B, in the west wall. sector.js moves it
 export const CLOCK = { x: .8, y: 2.46, z: 35.96 }, REELS = [-3.8, -3.25].flatMap(x => [1.25, .883].map(y => ({ x, y, z: 35.4 }))); // moving parts, added by facility.js
 export const LIGHT = { width: 1024, range: 4 };                                // light texture width, and the brightness that pure white stands for
 export const inFacility = (x, z, m = 0) => x > F.x0 - F.wall - m && x < F.x1 + F.wall + m && z > F.z0 - F.wall - m && z < F.z1 + F.wall + m || x > PORCH.x0 - m && x < PORCH.x1 + m && z > PORCH.z0 - m && z <= F.z0 || inVent(x, z, m);
 // pictures drawn into one texture: x, y, width, height in pixels
-export const ART = { size: 2048, safe: [0, 0, 1024, 512], name: [1024, 0, 1024, 256], jungle: [1024, 256, 512, 128], terminal: [1536, 256, 512, 128], sector: [1024, 384, 512, 640], notice: [0, 512, 1024, 512], vend: [1536, 384, 384, 768], locker: [1536, 1152, 256, 512], reels: [1792, 1152, 256, 512], swing: [0, 1024, 384, 512], team: [384, 1024, 384, 512], floor: [768, 1024, 512, 512], clock: [1280, 1024, 256, 256], gauge: [1280, 1280, 256, 256], crate: [0, 1536, 256, 256], arrow: [256, 1536, 512, 128], mirror: [768, 1536, 512, 128], vent: [256, 1664, 512, 128], mods: [256, 1792, 512, 128], club: [768, 1664, 384, 384] };
+export const ART = { size: 2048, safe: [0, 0, 1024, 512], name: [1024, 0, 1024, 256], jungle: [1024, 256, 512, 128], terminal: [1536, 256, 512, 128], notice: [0, 512, 1024, 512], vend: [1536, 384, 384, 768], locker: [1536, 1152, 256, 512], reels: [1792, 1152, 256, 512], swing: [0, 1024, 384, 512], team: [384, 1024, 384, 512], floor: [768, 1024, 512, 512], clock: [1280, 1024, 256, 256], gauge: [1280, 1280, 256, 256], crate: [0, 1536, 256, 256], arrow: [256, 1536, 512, 128], mirror: [768, 1536, 512, 128], vent: [256, 1664, 512, 128], mods: [256, 1792, 512, 128], club: [768, 1664, 384, 384] };
 export const C = { white: 0xfaf8f3, cream: 0xf0dfc0, terra: 0xc4613a, mustard: 0xd99f38, brown: 0x5a3a24, oak: 0xc08a54, dark: 0x3a2c22, brass: 0xb78d48, steel: 0xb9ae9c, leaf: 0x4f8a35, roof: 0x8a5a42 };
 
 const FINE = 1.7; // how sharp the baked light is
@@ -67,7 +68,7 @@ export function plan() {
     const put = (a, b, y0, y1) => { if (b - a < .01 || y1 - y0 < .01) return; const o = { m: 'plaster', c: C.white, d: 5, skip: axis === 'x' ? 'tbew' : 'tbns', face: {}, shade: true }; const out = { e: 'w', w: 'e', n: 's', s: 'n' }[inner]; o.face[out] = { d: inner === 'n' ? 5 : 2.5, m: 'plaster', c: 0xf3e7d2 }; if (y0 > 0) o.skip = o.skip.replace('b', ''); if (y1 < H) o.skip = o.skip.replace('t', ''); const e = .001; axis === 'x' ? box(a - e, y0, p0, b + e, y1, p1, o) : box(p0, y0, a - e, p1, y1, b + e, o); }; // pieces overlap a hair so no light shows between them
     let at = a0; for (const [a, b, s, t] of holes) { put(at, a, -.6, H); put(a, b, -.6, s); put(a, b, t, H); at = b; for (const [q, k] of [[a, 1], [b, -1]]) axis === 'x' ? rect('plaster', C.white, [q, s, k > 0 ? p1 : p0], [0, 0, -k * (p1 - p0)], [0, t - s, 0], 5, (u, v) => [u * .3, v]) : rect('plaster', C.white, [k > 0 ? p0 : p1, s, q], [k * (p1 - p0), 0, 0], [0, t - s, 0], 5, (u, v) => [u * .3, v]); } put(at, a1, -.6, H);
   }
-  wall('x', X0, X1, Z0, z0, [[DOOR.x0, DOOR.x1, -.6, DOOR.h], winS], 'n'); wall('x', X0, X1, z1, Z1, [[VENT.x0, VENT.x1, -.6, VENT.h]], 's'); wall('z', z0, z1, X0, x0, [], 'e'); wall('z', z0, z1, x1, X1, winE, 'w');
+  wall('x', X0, X1, Z0, z0, [[DOOR.x0, DOOR.x1, -.6, DOOR.h], winS], 'n'); wall('x', X0, X1, z1, Z1, [[VENT.x0, VENT.x1, -.6, VENT.h]], 's'); wall('z', z0, z1, X0, x0, [[SECTOR_DOOR.z0, SECTOR_DOOR.z1, -.6, SECTOR_DOOR.h]], 'e'); wall('z', z0, z1, x1, X1, winE, 'w');
   for (const [a, b] of [[Z0, z0], [z1, Z1]]) { rect('plaster', 0xf3e7d2, [X1, -.6, b], [0, 0, a - b], [0, H + .6, 0], 2.5, (u, v) => [b - W * u, v * 4 - .6]); rect('plaster', 0xf3e7d2, [X0, -.6, a], [0, 0, b - a], [0, H + .6, 0], 2.5, (u, v) => [a + W * u, v * 4 - .6]); } // outside corners
   // ---- floor, ceiling and roof
   rect('floor', 0xffffff, [x0, 0, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], 7, (u, v) => [x0 + (x1 - x0) * u, z1 + (z0 - z1) * v]);
@@ -137,9 +138,9 @@ export function plan() {
   soft(5.6, 0, 35.68, .36, 1, .36, { c: C.white, r: .05, b: .03 }); soft(5.6, 1, 35.68, .28, .4, .28, { r: .14, b: .07, c: 0xbfdde0 }); soft(5.6, .74, 35.48, .16, .03, .1, { r: .02, b: .005, c: C.terra, ghost: 1 }); hang('team', 's', 7.1, 1.75, z1, .9, 1.2);
   // bookcase
   { const a = 6.5, b = 8.4; box(a, 0, 35.62, b, .06, z1, { m: 'wood', c: C.oak, ghost: 1 }); box(a, .846, 35.62, b, .912, z1, { m: 'wood', c: C.oak, ghost: 1 }); box(a, .42, 35.62, b, .46, z1, { m: 'wood', c: C.oak, ghost: 1 }); for (const x of [a, 7.42, b - .06]) box(x, .06, 35.62, x + .06, .846, z1, { m: 'wood', c: C.oak, ghost: 1 }); solid(a, 0, 35.62, b, .912, z1); const cs = [C.terra, C.mustard, C.cream, C.brown, 0x7d8a5a, 0xa8482c]; let n = 0; for (const y of [.06, .46]) for (const [p, q] of [[a + .09, 7.36], [7.52, b - .12]]) for (let x = p; x < q;) { const w = .04 + (n * 7 % 5) * .009, h = .24 + (n * 5 % 4) * .025; if (n % 9 !== 7) box(x, y, 35.7, x + w - .004, y + h, 35.92, { c: cs[n * 4 % 6], d: 2, ghost: 1, skip: 'nb' }); x += w; n++; } }
-  // ---- west wall: snack machine, the closed door to the next sector, lockers
+  // ---- west wall: snack machine, the frame of the door to Sector B, lockers
   box(x0, 0, 24.9, -8.2, 1.95, 25.95, { c: C.terra, skip: 'wb' }); pic('vend', 'e', -8.188, .99, 25.425, .92, 1.84);
-  box(x0, 0, 28.04, x0 + .1, 2.72, 28.2, { c: C.terra, skip: 'wb' }); box(x0, 0, 30.8, x0 + .1, 2.72, 30.96, { c: C.terra, skip: 'wb' }); box(x0, 2.56, 28.2, x0 + .1, 2.72, 30.8, { c: C.terra, skip: 'w' }); box(x0, 0, 28.2, x0 + .04, 2.56, 30.8, { c: C.steel, skip: 'wb', ghost: 1 }); pic('sector', 'e', x0 + .052, 1.28, 29.5, 2.05, 2.52);
+  box(x0, 0, 28.04, x0 + .1, 2.72, 28.2, { c: C.terra, skip: 'wb' }); box(x0, 0, 30.8, x0 + .1, 2.72, 30.96, { c: C.terra, skip: 'wb' }); box(x0, 2.56, 28.2, x0 + .1, 2.72, 30.8, { c: C.terra, skip: 'w' }); rect('floor', 0xe9d8bd, [X0, 0, 30.8], [W, 0, 0], [0, 0, -2.6], 6, (u, v) => [X0 + W * u, 30.8 - 2.6 * v]); casts.push([X0, 0, 28.2, X0 + .12, 2.56, 30.8]); // the shut door, for the light
   box(x0, 0, 32.6, -8.5, 1.9, 35.3, { c: 0xd9b27a, skip: 'wb' }); for (let i = 0; i < 6; i++) pic('locker', 'e', -8.488, .97, 32.825 + i * .45, .43, 1.8); hang('swing', 'e', x0, 1.75, 27, .9, 1.2);
   // ---- front wall: the safe zone board
   hang('safe', 'n', -6.3, 1.8, z0, 2.5, 1.25); box(-7.6, .4, 23.08, -5, .46, 23.52, { m: 'wood', c: C.oak }); for (const x of [-7.4, -5.27]) box(x, 0, 23.12, x + .07, .4, 23.48, { c: C.brown, skip: 'tb' }); solid(-7.6, 0, 23.08, -5, .46, 23.52);
@@ -175,11 +176,13 @@ export function plan() {
 
   plants.forEach(grow);
 
-  // ---- give every surface its place in the light texture
-  const S = LIGHT.width, order = patches.filter(p => p.m !== 'glow').sort((a, b) => b.tex[1] - a.tex[1]); let x = 0, y = 0, row = 0;
+  return { patches, casts, boxes, posts, glass, lamps, size: pack(patches, LIGHT.width), range: LIGHT.range };
+}
+// Gives every surface its place in the light texture, S pixels wide. Returns the size of that texture.
+export function pack(patches, S) {
+  const order = patches.filter(p => p.m !== 'glow').sort((a, b) => b.tex[1] - a.tex[1]); let x = 0, y = 0, row = 0;
   for (const p of order) { if (x + p.tex[0] > S) { x = 0; y += row; row = 0; } p.at = [x, y]; x += p.tex[0]; row = Math.max(row, p.tex[1]); }
-  const size = [S, y + row]; for (const p of patches) p.luv = p.at ? (u, v) => [(p.at[0] + .5 + u * (p.tex[0] - 1)) / size[0], (p.at[1] + .5 + v * (p.tex[1] - 1)) / size[1]] : () => [0, 0];
-  return { patches, casts, boxes, posts, glass, lamps, size };
+  const size = [S, y + row]; for (const p of patches) p.luv = p.at ? (u, v) => [(p.at[0] + .5 + u * (p.tex[0] - 1)) / size[0], (p.at[1] + .5 + v * (p.tex[1] - 1)) / size[1]] : () => [0, 0]; return size;
 }
 // Turns the surfaces into triangles: { position, uv, light uv, color index } per material.
 export function mesh(patches) {

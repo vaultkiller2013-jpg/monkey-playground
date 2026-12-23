@@ -1,11 +1,12 @@
 // Works out the light inside the facility by following rays from every surface, and saves it as facility-light.js.
 // Run it after changing facility-plan.js:  npm i three three-mesh-bvh pngjs && node source/bake-facility.mjs
+// Sector B has its own light: change sector-plan.js, then run  node source/bake-facility.mjs sector
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs'; import os from 'node:os'; import { createRequire } from 'node:module';
-const req = createRequire(process.cwd() + '/'), { plan, mesh, LIGHT } = await import(new URL('../facility-plan.js', import.meta.url));
+const req = createRequire(process.cwd() + '/'), { mesh } = await import(new URL('../facility-plan.js', import.meta.url)), WHAT = process.argv[2] === 'sector' ? 'sector' : 'facility', { plan } = await import(new URL(`../${WHAT}-plan.js`, import.meta.url));
 const load = n => req(n), T = await load('three'), P = plan(), [W, H] = P.size, N = W * H, RAYS = +(process.env.RAYS || 160);
 const SUN = [1, .87, .63].map(v => v * 1), SUND = new T.Vector3(12, 17, 8).normalize(), SKYC = [.40, .47, .52], GROUND = [.14, .16, .08], LAMP = [1, .92, .81].map(v => v * +(process.env.LAMP || 4.4)), BOUNCE = 5;
-const AVG = { floor: [.70, .58, .44], tile: [.92, .92, .92], art: [.8, .8, .8], wood: [.85, .85, .85] };
+const AVG = { floor: [.70, .58, .44], tile: [.92, .92, .92], art: [.8, .8, .8], wood: [.85, .85, .85], ...(WHAT === 'sector' && { floor: [.6, .6, .6], conc: [.7, .7, .7], rust: [.6, .55, .5], art: [.5, .5, .5], brick: [.6, .6, .6], grate: [.4, .4, .4] }) };
 const lin = P.patches.map(p => { const c = new T.Color(p.c), a = AVG[p.m] || [1, 1, 1]; return [c.r * a[0], c.g * a[1], c.b * a[2]]; });
 
 if (!isMainThread) {
@@ -30,21 +31,21 @@ if (!isMainThread) {
       }
       if (back > RAYS * .3) { HT.fill(-1, q * RAYS, q * RAYS + RAYS); continue; } OK[q] = 1; const w = 1 / RAYS; R *= w; G *= w; B *= w;
       const cs = nn.dot(SUND); if (cs > 0) { let s = 0; for (let r = 0; r < 6; r++) { ray.origin.copy(o); ray.direction.copy(SUND).add(b.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(.03)).normalize(); if (!cast(Infinity)) s++; } s *= cs / 6; R += SUN[0] * s; G += SUN[1] * s; B += SUN[2] * s; }
-      for (const l of P.lamps) { b.set(l.x, l.y, l.z).sub(o); const d2 = b.lengthSq(); if (b.dot(nn) < -.4 || d2 > 160) continue; let s = 0; const K = 8; for (let r = 0; r < K; r++) { const f = (r + Math.random()) / K * 6.28318, m = Math.sqrt(Math.random()) * l.r; ray.origin.copy(o); b.set(l.x + Math.cos(f) * m, l.y, l.z + Math.sin(f) * m).sub(o); const L = b.length(); ray.direction.copy(b).divideScalar(L); const cn = ray.direction.dot(nn), cl = ray.direction.y; if (cn <= 0 || cl <= 0) continue; if (!cast(L - .01)) s += cn * (.45 + .55 * cl) / Math.max(.15, L * L); } s *= l.power / K; R += LAMP[0] * s; G += LAMP[1] * s; B += LAMP[2] * s; }
+      for (const l of P.lamps) { b.set(l.x, l.y, l.z).sub(o); const d2 = b.lengthSq(); if (b.dot(nn) < -.4 || d2 > 160) continue; let s = 0; const K = 8; for (let r = 0; r < K; r++) { const f = (r + Math.random()) / K * 6.28318, m = Math.sqrt(Math.random()) * l.r; ray.origin.copy(o); b.set(l.x + Math.cos(f) * m, l.y, l.z + Math.sin(f) * m).sub(o); const L = b.length(); ray.direction.copy(b).divideScalar(L); const cn = ray.direction.dot(nn), cl = ray.direction.y; if (cn <= 0 || cl <= 0) continue; if (!cast(L - .01)) s += cn * (.45 + .55 * cl) / Math.max(.15, L * L); } s *= l.power / K; const c = l.c ?? LAMP; R += c[0] * s; G += c[1] * s; B += c[2] * s; }
       D[q * 3] = R; D[q * 3 + 1] = G; D[q * 3 + 2] = B;
     }
   }); parentPort.postMessage('done');
 } else {
   const { PNG } = await load('pngjs'), sh = n => new SharedArrayBuffer(n), direct = sh(N * 12), hits = sh(N * RAYS * 4), ok = sh(N), n = os.cpus().length, t = Date.now(); new Int32Array(hits).fill(-1);
-  await Promise.all(Array.from({ length: n }, (_, k) => new Promise((y, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { k, n, direct, hits, ok } }); w.on('message', y); w.on('error', no); }))); console.log('rays', (Date.now() - t) / 1000, 's', W, H);
+  await Promise.all(Array.from({ length: n }, (_, k) => new Promise((y, no) => { const w = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2), workerData: { k, n, direct, hits, ok } }); w.on('message', y); w.on('error', no); }))); console.log('rays', (Date.now() - t) / 1000, 's', W, H);
   const D = new Float32Array(direct), HT = new Int32Array(hits), OK = new Uint8Array(ok), own = new Int32Array(N).fill(-1); P.patches.forEach((p, id) => { if (p.at) for (let j = 0; j < p.tex[1]; j++) for (let i = 0; i < p.tex[0]; i++) own[(p.at[1] + j) * W + p.at[0] + i] = id; });
   // smooth inside each surface, and fill in spots that are hidden inside something
   const tidy = L => P.patches.forEach(p => { if (!p.at) return; const [w, h] = p.tex, g = p.at, src = new Float32Array(w * h * 3); let good = Uint8Array.from({ length: w * h }, (_, i) => OK[(g[1] + (i / w | 0)) * W + g[0] + i % w]); for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) src[i * 3 + c] = L[((g[1] + (i / w | 0)) * W + g[0] + i % w) * 3 + c];
     for (let pass = 0; pass < 60 && good.some(v => !v) && good.some(v => v); pass++) { const next = good.slice(); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = j * w + i; if (good[q]) continue; let s = [0, 0, 0], k = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= w || y >= h || !good[y * w + x]) continue; k++; for (let c = 0; c < 3; c++) s[c] += src[(y * w + x) * 3 + c]; } if (k) { for (let c = 0; c < 3; c++) src[q * 3 + c] = s[c] / k; next[q] = 1; } } good = next; }
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (let c = 0; c < 3; c++) { let s = 0, k = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= w || y >= h) continue; const m = (a ? 1 : 2) * (b ? 1 : 2); s += src[(y * w + x) * 3 + c] * m; k += m; } L[((g[1] + j) * W + g[0] + i) * 3 + c] = s / k; } });
   tidy(D); let L = D.slice(); for (let b = 0; b < BOUNCE; b++) { const X = new Float32Array(N * 3); for (let q = 0; q < N; q++) { if (own[q] < 0 || !OK[q]) continue; for (let r = 0; r < RAYS; r++) { const h = HT[q * RAYS + r]; if (h < 0 || own[h] < 0) continue; const a = lin[own[h]]; for (let c = 0; c < 3; c++) X[q * 3 + c] += L[h * 3 + c] * a[c]; } for (let c = 0; c < 3; c++) X[q * 3 + c] = D[q * 3 + c] + X[q * 3 + c] / RAYS; } tidy(X); L = X; }
-  const png = new PNG({ width: W, height: H }), enc = v => { v = Math.min(1, Math.max(0, v / LIGHT.range)); return Math.round(255 * (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055)); };
+  const png = new PNG({ width: W, height: H }), enc = v => { v = Math.min(1, Math.max(0, v / P.range)); return Math.round(255 * (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055)); };
   for (let q = 0; q < N; q++) { for (let c = 0; c < 3; c++) png.data[q * 4 + c] = enc(L[q * 3 + c]); png.data[q * 4 + 3] = 255; }
   const mean = {}; for (let q = 0; q < N; q++) if (own[q] >= 0) { const m = P.patches[own[q]].m, a = mean[m] ??= [0, 0, 0, 0]; a[3]++; for (let c = 0; c < 3; c++) a[c] += L[q * 3 + c]; } for (const m in mean) console.log(m, mean[m].slice(0, 3).map(v => (v / mean[m][3]).toFixed(2)).join(' '));
-  const buf = PNG.sync.write(png); writeFileSync(new URL('../facility-light.js', import.meta.url), `// Made by source/bake-facility.mjs. Do not edit.\nexport default 'data:image/png;base64,${buf.toString('base64')}';\n`); console.log('saved', buf.length, (Date.now() - t) / 1000, 's');
+  const buf = PNG.sync.write(png); writeFileSync(new URL(`../${WHAT}-light.js`, import.meta.url), `// Made by source/bake-facility.mjs. Do not edit.\nexport default 'data:image/png;base64,${buf.toString('base64')}';\n`); console.log('saved', buf.length, (Date.now() - t) / 1000, 's');
 }

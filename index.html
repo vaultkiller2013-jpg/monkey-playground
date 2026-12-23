@@ -21,9 +21,10 @@ button:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}#look{padding:
 #shop{width:340px;max-width:calc(100% - 32px);z-index:1}#shoptabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}#shop button{padding:0 6px}#shop button[aria-pressed=true]{background:#ffd21f}#shop button:disabled{background:#54665a;color:#dfe8dc;cursor:default}#shoplist button{padding:6px 6px 8px;background:#f3e4c0;line-height:1.2}#shoplist img{display:block;width:84px;height:84px;margin:0 auto}#shoplist span,#shoplist small{display:block}#shoplist small{font-size:13px}
 #shopbar{position:sticky;bottom:-14px;margin:0 -14px -14px;padding:10px 14px 14px;background:#14301c}#shop #shopinfo{margin:0 0 8px}#shop #shopgo{width:100%}#shop #shopgo:enabled{background:#ffd21f}
 #coins{align-self:center;padding:6px 14px;border-radius:12px;background:#12351acc;color:#ffd21f;white-space:nowrap}#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);margin:0;padding:12px 20px;border-radius:14px;background:#ffd21f;color:#3a2417;font-size:18px;text-align:center;width:max-content;max-width:calc(100% - 32px);box-shadow:0 3px 0 #1d5a24;z-index:2;pointer-events:none}
+#goal{position:fixed;left:50%;top:62px;transform:translateX(-50%);margin:0;padding:8px 18px;border-radius:12px;background:#0b0d0ed8;color:#ffd21f;font-size:18px;text-align:center;width:max-content;max-width:calc(100% - 32px);pointer-events:none}
 #exit{display:none;position:fixed;right:16px;top:16px;padding:0 16px}[hidden]{display:none!important}
 #room{position:fixed;left:50%;top:18px;transform:translateX(-50%);margin:0;padding:8px 16px;border-radius:12px;background:#12351acc;color:#fff;white-space:nowrap;pointer-events:none}
-.pc h1,.pc #keys,.pc #bar,.pc #room,.pc #touch{display:none!important}.pc #exit{display:block}
+.pc h1,.pc #keys,.pc #bar,.pc #room,.pc #goal,.pc #touch{display:none!important}.pc #exit{display:block}
 @media(max-height:480px){.pc #exit{display:none}}
 #ver{position:fixed;right:10px;bottom:8px;margin:0;padding:2px 10px;border-radius:8px;background:#12351acc;font-size:14px;color:#fff;pointer-events:none}
 #vr{position:fixed;left:16px;bottom:16px;padding:0 18px;background:#ffd21f}.vr>:not(canvas){display:none!important}
@@ -34,13 +35,13 @@ button:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}#look{padding:
 #jump{position:fixed;right:26px;bottom:40px;width:92px;height:92px;border-radius:50%;touch-action:none;user-select:none;-webkit-user-select:none}
 #msg{position:fixed;inset:0;display:grid;place-content:center;text-align:center;font-size:20px;background:#bfe6ee;padding:24px}
 @media(pointer:coarse){#touch{display:block}#keys{display:none}}
-@media(max-width:760px){h1{font-size:24px;left:14px;top:72px}#keys{left:14px;top:100px;font-size:14px;max-width:240px}#bar{right:12px;top:12px;flex-direction:column-reverse;align-items:flex-end}#room{left:14px;top:20px;transform:none;padding:6px 12px;font-size:14px}}
+@media(max-width:760px){#goal{top:auto;bottom:250px;font-size:15px}h1{font-size:24px;left:14px;top:72px}#keys{left:14px;top:100px;font-size:14px;max-width:240px}#bar{right:12px;top:12px;flex-direction:column-reverse;align-items:flex-end}#room{left:14px;top:20px;transform:none;padding:6px 12px;font-size:14px}}
 @media(min-height:481px) and (pointer:coarse){#shop{max-height:calc(100% - 256px)}}
 @media(max-width:760px) and (pointer:coarse){#use,#radio{bottom:170px}}
 </style>
-<!-- For each release, change every 22 below. New addresses make browsers and headsets fetch the new files. -->
-<script>window.VERSION=22</script>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/","./baby.js":"./baby.js?v=22","./computer.js":"./computer.js?v=22","./facility.js":"./facility.js?v=22","./facility-plan.js":"./facility-plan.js?v=22","./facility-light.js":"./facility-light.js?v=22","./forest.js":"./forest.js?v=22","./shapes.js":"./shapes.js?v=22","./water.js":"./water.js?v=22","./keyboard.js":"./keyboard.js?v=22","./music.js":"./music.js?v=22","./mods.js":"./mods.js?v=22","./panel.js":"./panel.js?v=22","./staff.js":"./staff.js?v=22","./vent.js":"./vent.js?v=22","./bans.js":"./bans.js?v=22","./hammers.js":"./hammers.js?v=22","./banmenu.js":"./banmenu.js?v=22","./mirror.js":"./mirror.js?v=22","./net.js":"./net.js?v=22","./os.js":"./os.js?v=22","./p2p.js":"./p2p.js?v=22","./radio.js":"./radio.js?v=22","./rig.js":"./rig.js?v=22","./sound.js":"./sound.js?v=22","./voice.js":"./voice.js?v=22","./vr.js":"./vr.js?v=22","./cosmetics.js":"./cosmetics.js?v=22","./wallet.js":"./wallet.js?v=22","./shop.js":"./shop.js?v=22","./shop-page.js":"./shop-page.js?v=22","./shop-plan.js":"./shop-plan.js?v=22","./world.js":"./world.js?v=22"}}</script>
+<!-- For each release, change every 23 below. New addresses make browsers and headsets fetch the new files. -->
+<script>window.VERSION=23</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/","./baby.js":"./baby.js?v=23","./computer.js":"./computer.js?v=23","./facility.js":"./facility.js?v=23","./facility-plan.js":"./facility-plan.js?v=23","./sector.js":"./sector.js?v=23","./sector-plan.js":"./sector-plan.js?v=23","./sector-light.js":"./sector-light.js?v=23","./facility-light.js":"./facility-light.js?v=23","./forest.js":"./forest.js?v=23","./shapes.js":"./shapes.js?v=23","./water.js":"./water.js?v=23","./keyboard.js":"./keyboard.js?v=23","./music.js":"./music.js?v=23","./mods.js":"./mods.js?v=23","./panel.js":"./panel.js?v=23","./staff.js":"./staff.js?v=23","./vent.js":"./vent.js?v=23","./bans.js":"./bans.js?v=23","./hammers.js":"./hammers.js?v=23","./banmenu.js":"./banmenu.js?v=23","./mirror.js":"./mirror.js?v=23","./net.js":"./net.js?v=23","./os.js":"./os.js?v=23","./p2p.js":"./p2p.js?v=23","./radio.js":"./radio.js?v=23","./rig.js":"./rig.js?v=23","./sound.js":"./sound.js?v=23","./voice.js":"./voice.js?v=23","./vr.js":"./vr.js?v=23","./cosmetics.js":"./cosmetics.js?v=23","./wallet.js":"./wallet.js?v=23","./shop.js":"./shop.js?v=23","./shop-page.js":"./shop-page.js?v=23","./shop-plan.js":"./shop-plan.js?v=23","./world.js":"./world.js?v=23"}}</script>
 </head><body>
 <canvas id="c" tabindex="0" aria-label="3D monkey game"></canvas>
 <h1>Monkey playground</h1>
@@ -50,12 +51,12 @@ button:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}#look{padding:
 <section id="bans" hidden aria-label="Ban menu"><h2>Ban menu</h2><button id="banx" aria-label="Close ban menu">×</button><p id="bannote" role="status"></p><div id="hammerlist"></div><input id="banfind" type="search" maxlength="12" autocomplete="off" placeholder="Search a name" aria-label="Search a name"><ul id="banlist"></ul><p id="bannone" hidden></p></section>
 <div id="hammer" hidden><button id="swing">Swing (F)</button><button id="stow">Put away</button></div>
 <section id="shop" hidden aria-labelledby="shopname"><h2 id="shopname">Coin shop</h2><button id="shopx" aria-label="Close">×</button><p id="shopcoins"></p><div id="shoptabs" role="group" aria-label="Kinds"></div><div id="shoplist"></div><div id="shopbar"><p id="shopinfo" role="status"></p><button id="shopgo">Buy</button></div></section>
-<p id="toast" hidden></p>
+<p id="toast" hidden></p><p id="goal" role="status" hidden></p>
 <form id="code" hidden autocomplete="off"><h2>Staff vent</h2><button type="button" id="codex" aria-label="Close">×</button><p id="codehint" role="status"></p><div><input id="pass" type="password" maxlength="12" autocomplete="off" autocapitalize="characters" aria-label="Passcode"><button type="submit">Enter</button></div></form>
 <div id="touch"><div id="stick"><div id="nub"></div></div><button id="jump">Jump</button></div>
-<p id="room" hidden></p><button id="use" hidden>Use computer</button><div id="radio" role="group" aria-label="Radio"><button>Radio off</button><button aria-label="Channel 1">1</button><button aria-label="Channel 2">2</button><button aria-label="Channel 3">3</button></div><p id="ver">Version 22</p><button id="vr" hidden>Enter VR</button><button id="exit">Leave computer</button><div id="say" aria-live="polite"></div>
+<p id="room" hidden></p><button id="use" hidden>Use computer</button><div id="radio" role="group" aria-label="Radio"><button>Radio off</button><button aria-label="Channel 1">1</button><button aria-label="Channel 2">2</button><button aria-label="Channel 3">3</button></div><p id="ver">Version 23</p><button id="vr" hidden>Enter VR</button><button id="exit">Leave computer</button><div id="say" aria-live="polite"></div>
 <div id="msg" role="status">Waking up the monkey…</div>
 <script src="monkey-model.js"></script>
-<script type="module" src="game.js?v=22"></script>
+<script type="module" src="game.js?v=23"></script>
 <script>addEventListener('error',()=>{const m=document.getElementById('msg');if(m)m.textContent='The game could not start. Reload the page, or try a browser with WebGL turned on.'},true)</script>
 </body></html>
