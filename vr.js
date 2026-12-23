@@ -3,6 +3,7 @@
 // computer. The right thumbstick only turns you.
 import * as T from 'three';
 import { bound, pushOut, between } from './world.js';
+import { swimVR } from './water.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp } = T.MathUtils, UP = v(0, 1, 0), ONE = v(1, 1, 1);
 const SCALE = 1, PALM = .035; // human reach to monkey reach, hand thickness
@@ -39,6 +40,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     for (const c of world.colliders) { const dx = out.x - c.x, dz = out.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + PALM, slack = held && c.top + PALM - out.y > R - d ? .03 : 0; if (d >= R + slack || out.y >= c.top + PALM) continue; hit = true; if (c.top + PALM - out.y < R - d) { out.y = c.top + PALM; face.set(0, 1, 0); } else if (face.set(dx / d, 0, dz / d), d < R) { out.x = c.x + dx / d * R; out.z = c.z + dz / d * R; } }
     // walls, ceiling and furniture: a hand stops at the first face between it and the head, so it can never reach through
     const reach = held ? PALM + .03 : PALM, w = between(solid, S.head, out, reach); if (w) { hit = true; const at = w.face - w.side * (reach - PALM); if ((out[w.axis] - at) * w.side < 0) out[w.axis] = at; face.set(0, 0, 0)[w.axis] = w.side; }
+    if (world.shapes.touch(S.head, out, PALM, held ? .03 : 0, face)) hit = true; // branches, ramps and bridges
     return hit;
   }
   function lower(by) { pc.setLow(by > 0); pc.root.position.y -= by; pc.root.updateMatrixWorld(true); pc.centre.y -= by; for (const b of world.boxes) if (b.pc) { b.y0 -= by; b.y1 -= by; } }
@@ -54,7 +56,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   function collide() {
     bound(P.pos); { // the head never passes through a wall, however fast it moves
       const eye = S.eye, to = v(P.pos.x, P.pos.y + eye, P.pos.z), n = S.fresh ? 1 : Math.min(40, Math.max(1, Math.ceil(to.distanceTo(S.safe) / .1))), step = S.fresh ? to.clone() : S.safe.clone(), d = to.clone().sub(step).divideScalar(n); if (S.fresh) d.set(0, 0, 0);
-      for (let i = 0; i < n; i++) { step.add(d); pushOut(world.boxes, step, BUBBLE, P.vel); } S.safe.copy(step); P.pos.set(step.x, step.y - eye, step.z);
+      for (let i = 0; i < n; i++) { step.add(d); pushOut(world.boxes, step, BUBBLE, P.vel); world.shapes.push(step, BUBBLE, P.vel); } S.safe.copy(step); P.pos.set(step.x, step.y - eye, step.z);
     }
     const chin = P.pos.y + S.eye - BUBBLE;
     for (const c of world.colliders) { const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + BUBBLE; if (d < R && chin < c.top - .02) { P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const n = (P.vel.x * dx + P.vel.z * dz) / d; if (n < 0) { P.vel.x -= n * dx / d; P.vel.z -= n * dz / d; } } }
@@ -89,6 +91,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     if (Math.abs(turn) > .7) { if (!S.turned) spin(-Math.sign(turn) * Math.PI / 6); S.turned = true; } else if (Math.abs(turn) < .4) S.turned = false;
     // fall and glide first
     const from = P.pos.clone(); P.vel.y -= GRAVITY * dt; P.pos.addScaledVector(P.vel, dt); let down = collide(); if (down) { const k = Math.exp(-dt * 5); P.vel.x *= k; P.vel.z *= k; } seat(); readHands();
+    swimVR(S, P, hands, dt, GRAVITY);
     // then the hands: one that touches something stays put, and the body moves instead
     const push = v(), going = (S.held ? S.pace : v().copy(P.vel)).setY(0), flat = v(); let n = 0, holds = 0;
     for (const h of hands) { // how fast each hand moves by itself, apart from the body

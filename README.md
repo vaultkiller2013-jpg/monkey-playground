@@ -8,6 +8,14 @@ A 3D browser game where you play a furry, legless monkey who runs on long arms. 
 - **VR headset:** Open the page in the headset's browser and choose **Enter VR**. Your hands are the only way to move. Push off the ground, trees and rocks to run, jump and climb. A hand that only brushes past something slides along it. Turn with the right thumbstick. Your fingers bend with your own: trigger for the pointer, grip for the others, or bare hands if the headset tracks them. Press keys and screen buttons with the yellow pointer fingertip. Hold the grip button on the keyboard to move it, or pinch its yellow bar with bare hands.
 - **Phone:** Use the on-screen stick and jump button.
 
+## The forest
+
+A training trail starts by the facility door: climb the pole, jump between two walls, then run up a ramp into the trees. Walkways go from deck to deck over the river and down again, and a bridge crosses it lower down. Every branch holds your weight. `forest.js` builds the course and `shapes.js` works out what sloped planks and branches feel like.
+
+The river can be swum in. In VR, push the water back with your palms, and scoop down to rise. On a computer, Space jumps out and Shift dives. Logs float and sink a little under you. The code is in `water.js`.
+
+On a computer, jump again beside a wall to kick off it.
+
 ## The baby monkey
 
 A little baby monkey wanders the facility, waves when you come close and gets out of your way. Pick **Name the baby** on the computer to name him. Your browser remembers the name. In a room, everyone sees the same baby, and anyone can rename him. His code is in `baby.js`.

@@ -1,7 +1,7 @@
 // Everything you hear outside the computer's own beeps: the background noise of each area, and the sounds of moving.
 // Every sound is worked out here in code, nothing is sampled. sound.update() watches the game and plays what fits.
 import { F, DOOR, inFacility } from './facility-plan.js';
-import { ground } from './world.js';
+import { ground, offPath, riverZ, WATER as RIVER } from './world.js';
 import { loudness } from './os.js';
 
 const SR = 32000, TAU = Math.PI * 2, { sin, cos, exp, random, min, max, hypot, floor } = Math;
@@ -35,6 +35,9 @@ const thud = (f, a, d) => [f, a, d], MAKE = {
   dirt: [4, () => shot(.2, pat(900, .5, .035, [thud(92, .7, .045)], 1))],
   bark: [4, () => shot(.26, pat(1700, .6, .05, [thud(150, .5, .04), [305, .4, .03]], 1))],
   rock: [4, () => shot(.16, pat(2300, .8, .012, [thud(115, .5, .03), [690, .22, .018], [1480, .12, .012]]))],
+  splash: [3, () => shot(1, () => { const f = filter('band', 900, .5), h = filter('high', 2600, .6), pops = Array.from({ length: 9 }, () => [R(.1, .75), R(420, 1100), R(.03, .07)]); return t => { const n = noise(); let s = f(n) * 2.2 * min(1, t / .006) * exp(-t / .13) + h(n) * .8 * min(1, t / .02) * exp(-t / .24); for (const [a, p, l] of pops) if (t >= a) s += .22 * sin(TAU * p * (t - a) * (1 + (t - a) * 6)) * exp(-(t - a) / l); return s; }; })],
+  paddle: [4, () => shot(.42, () => { const f = filter('band', R(560, 900), .8), p = R(260, 420); return t => f(noise()) * 2 * hump(min(1, t / .36)) ** 1.5 + .3 * sin(TAU * p * t * (1 + t * 3)) * hump(t / .2); })],
+  stream: [1, () => loop(8, c => { const f = filter('band', 1100, .4), l = filter('low', 420, .7), b = Array.from({ length: 34 }, () => [R(.1, 7.6), R(320, 980), R(.04, .11)]); return t => { let s = f(noise()) * .55 * (1 + .25 * sin(TAU * t / 2 + c)) + l(noise()) * .7; for (const [a, p, d] of b) if (t >= a && t < a + d * 5) s += .16 * sin(TAU * p * (t - a) * (1 + (t - a) * 3)) * exp(-(t - a) / d); return s; }; })],
   land: [3, () => shot(.32, pat(260, .6, .06, [thud(62, 1, .09), [104, .5, .05]]))],
   jump: [3, () => shot(.32, sweep(380, 1250, .32, .7, hump))],
   drip: [3, () => { const f = R(900, 1300); return shot(.25, voice(.25, k => f * (1 + k * 1.2), (k, t) => min(1, t / .003) * exp(-t / .035))); }],
@@ -72,13 +75,14 @@ const DOORWAY = [(DOOR.x0 + DOOR.x1) / 2, 1.3, F.z0], LOUD = { tile: .5, rug: .5
 
 // What is at this spot: tells a hand on tile from one on grass.
 export function surface(p, world) {
+  const s = p.y > ground(p.x, p.z) + .08 && world.shapes.near(p, .16); if (s) return s.rod ? 'bark' : 'wood';
+  if (!inFacility(p.x, p.z, .1)) for (const b of world.boxes) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'wood';
   for (const c of world.colliders) if (hypot(p.x - c.x, p.z - c.z) < c.r + .13 && p.y < c.top + .12 && (p.y > ground(p.x, p.z) + .1 || p.y > c.top - .1)) return inFacility(p.x, p.z) ? 'wall' : c.wood || c.top >= 1e3 ? 'bark' : 'rock';
   if (inFacility(p.x, p.z, .1)) {
     if (p.y < .09) return Math.abs(p.x - .8) < 2.45 && Math.abs(p.z - 29.45) < 1.85 ? 'rug' : 'tile';
     let best = 'wood', d = .15; for (const b of world.boxes) { const q = hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)); if (q < d) { d = q; best = b.pc ? 'metal' : b.sound || 'wood'; } } return best;
   }
-  const r = hypot(p.x, p.z), n = (x, z) => sin(x * .9 + sin(z * 1.3) * 1.2) * sin(z * .8 + sin(x * 1.1)); // the same paths that world.js paints
-  return Math.abs(r - 9 - n(p.x * .3, p.z * .3) * 1.5) < 1 || p.z > 9 && p.z < 24 && Math.abs(p.x + 1 + sin(p.z * .5) * .35) < 1.4 ? 'dirt' : 'grass';
+  return offPath(p.x, p.z) < 1 || p.y < RIVER + .12 ? 'dirt' : 'grass';
 }
 // How much of each area is heard here, blending through the open door. `clear` is 1 outdoors and falls the deeper you are inside.
 export function areaMix(p) {
@@ -86,7 +90,7 @@ export function areaMix(p) {
   return inside ? { lobby: .55 + .45 * smooth(d, 0, 3), jungle: .1 + .62 * (1 - smooth(d, 0, 8)), clear: 1 - smooth(d, -1, 7) } : { lobby: .55 * (1 - smooth(d, 0, 6)), jungle: .72 + .28 * smooth(d, 0, 4), clear: 1 };
 }
 
-export function createSound({ me, world }) {
+export function createSound({ me, world, water }) {
   const bank = {}, S = { area: 'lobby', mix: null, log: [], count: 0 }; let ac = null, N = null, dead = false, heard = null;
   // Sounds are made in small pieces while the game loads, so nothing stutters.
   const jobs = Object.entries(MAKE).sort(([, a], [, b]) => a[0] - b[0]).flatMap(([k, [n, f]]) => Array.from({ length: n }, () => [k, f]));
@@ -153,6 +157,7 @@ export function createSound({ me, world }) {
       if (h.fast && h.v < .4 * size) { if (h.t <= 0 && (q.y - floorAt(q.x, q.z, q.y) < .1 * size || size === 1 && world.colliders.some(c => q.y < c.top && hypot(q.x - c.x, q.z - c.z) < c.r + .12))) { touch(q, h.fast / 8, size < 1 ? .45 : .9, 2 - size); h.t = .1; } h.fast = 0; } });
   }
 
+  if (water) water.onSplash = (kind, p, k) => { const drip = kind === 'drips'; play(drip ? 'drip' : kind, { at: [p.x, p.y, p.z], vol: drip ? .1 : kind === 'splash' ? .2 + .6 * k : .1 + .7 * k, rate: kind === 'splash' ? 1.25 - .4 * k : 1 }); };
   let mood = null;
   function little(dt, baby, floorAt) { // he only makes a sound where he is close enough to be seen
     const B = baby.B; if (!baby.monkey.root.visible) { mood = B.actId; return; } other(dt, baby.monkey, floorAt, .4);
@@ -165,7 +170,8 @@ export function createSound({ me, world }) {
       const loud = me.sound ? loudness(me.volume) : 0; if (heard !== loud) { heard = loud; ease(N.master.gain, loud, .06); }
       bed('room', 'room', .2, N.lobby); bed('wind', 'wind', .3, N.jungle); bed('bugs', 'bugs', .022, N.jungle); if (!N.beds.rush && !bed('rush', 'rush', 0, N.master)) return;
       for (const [k, at, vol] of MACHINES) if (!N.beds[k] && bank[k]) bed(k, k, vol, place(at, N.lobby, .9, 1.6));
-      ease(N.lobby.gain, mix.lobby); ease(N.jungle.gain, mix.jungle); ease(N.muffle.frequency, 650 * 26 ** mix.clear); ease(N.wet.gain, .32 * smooth(mix.lobby, .5, 1));
+      ease(N.lobby.gain, mix.lobby); ease(N.jungle.gain, mix.jungle); ease(N.muffle.frequency, water?.S.under ? 420 : 650 * 26 ** mix.clear, water?.S.under ? .05 : .25);
+      { const at = [clamp(P.pos.x, -40, 40), RIVER, riverZ(P.pos.x)]; if (!N.beds.stream) { if (bank.stream) { N.river = place(at, N.jungle, 2.6, 1.7); bed('stream', 'stream', .5, N.river); } } else move(N.river, at); } // the river is heard from its nearest point ease(N.wet.gain, .32 * smooth(mix.lobby, .5, 1));
       // your ears: at the monkey, facing the way you look
       const L = ac.listener, e = cam.matrixWorld.elements, head = vr.S.on ? vr.S.head : P.pos, y = head.y + (vr.S.on ? 0 : .7);
       if (L.positionX) { L.positionX.value = head.x; L.positionY.value = y; L.positionZ.value = head.z; L.forwardX.value = -e[8]; L.forwardY.value = -e[9]; L.forwardZ.value = -e[10]; L.upX.value = e[4]; L.upY.value = e[5]; L.upZ.value = e[6]; } else { L.setPosition(head.x, y, head.z); L.setOrientation(-e[8], -e[9], -e[10], e[4], e[5], e[6]); }

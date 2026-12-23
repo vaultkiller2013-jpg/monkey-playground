@@ -7,14 +7,22 @@ const n2 = (x, z) => Math.sin(x * .9 + Math.sin(z * 1.3) * 1.2) * Math.sin(z * .
 import { computerBoxes } from './computer.js';
 import { inFacility } from './facility-plan.js';
 import { radioBox } from './radio.js';
-export const EDGE = 30;
+import { rod, createShapes } from './shapes.js';
+import { buildCourse } from './forest.js';
+export const EDGE = 36, MID = -8; // how far you can go, measured from the point x 0, z MID
+export const WATER = -.35, SHORE = 3.7; // the river's surface, and how far its edge is from its middle
+export const riverZ = x => -18 + 1.8 * Math.sin(x * .13 + .4);
+const { smoothstep, lerp } = T.MathUtils;
+// Trails people walk: past the training course, over the bridge and into the far forest.
+const TRAILS = [[[-1.5, 16.6], [-6.4, 15.4]], [[-8.9, 9.4], [-9.8, 9.2], [-12.7, 11.2]], [[-10.4, 8.6], [-10.9, 5], [-11.2, 1.8]], [[3, -8.6], [3, -12.2]], [[3, -21.4], [1, -25], [-5.5, -27.5], [-8, -33]], [[3, -21.4], [12, -23.6], [16.4, -24.6], [18, -31]]];
+const toTrail = (x, z) => { let m = 1e9; for (const t of TRAILS) for (let i = 1; i < t.length; i++) { const [a, b] = t[i - 1], dx = t[i][0] - a, dz = t[i][1] - b, u = T.MathUtils.clamp(((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz), 0, 1); m = Math.min(m, Math.hypot(x - a - dx * u, z - b - dz * u)); } return m; };
+// How far this spot is from the middle of a path, in metres.
+export const offPath = (x, z) => Math.min(Math.abs(Math.hypot(x, z) - 9 - n2(x * .3, z * .3) * 1.5), z > 9 && z < 24 ? Math.abs(x + 1 + Math.sin(z * .5) * .35) - .4 : 1e9, toTrail(x + n2(x, z) * .2, z) + .1);
 const flat = (x, z) => { const dx = Math.max(0, Math.abs(x) - 9.3), dz = Math.max(0, 20.6 - z, z - 36.3); return T.MathUtils.smoothstep(Math.hypot(dx, dz), 1.2, 7); }; // 0 at the facility, 1 out in the jungle
-export const ground = (x, z) => {
-  const r = Math.hypot(x, z);
-  return flat(x, z) * wild(x, z, r);
-};
-const wild = (x, z, r) => {
-  return n2(x * .22, z * .22) * .55 * T.MathUtils.smoothstep(r, 3, 14) + T.MathUtils.smoothstep(r, 28, 52) * 4.2 + T.MathUtils.smoothstep(r, 26, 60) * n2(x * .1, z * .1) * 1.6;
+export const ground = (x, z) => flat(x, z) * wild(x, z);
+const wild = (x, z) => {
+  const r = Math.hypot(x, z - MID), d = Math.abs(z - riverZ(x)), hills = n2(x * .22, z * .22) * .55 * smoothstep(Math.hypot(x, z), 3, 14) + smoothstep(r, 34, 58) * 4.2 + smoothstep(r, 32, 66) * n2(x * .1, z * .1) * 1.6;
+  if (d > 9) return hills; const bank = lerp(.05, hills, smoothstep(d, 4.5, 9)); return lerp(-2, bank, smoothstep(d, .5, 5)); // the river bed
 };
 const paint = (g, f) => {
   g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); const p = g.attributes.position, n = g.attributes.normal, c = new Float32Array(p.count * 3), k = new T.Color();
@@ -27,7 +35,7 @@ const rough = (g, amt, f) => { g = weld(g); // push points about without opening
 };
 
 // Players stay in the clearing or inside the facility.
-export const bound = p => { const r = Math.hypot(p.x, p.z); if (r > EDGE && !(p.z > 22 && inFacility(p.x, p.z, .5))) { p.x *= EDGE / r; p.z *= EDGE / r; } };
+export const bound = p => { const z = p.z - MID, r = Math.hypot(p.x, z); if (r > EDGE && !(p.z > 22 && inFacility(p.x, p.z, .5))) { p.x *= EDGE / r; p.z = MID + z * EDGE / r; } };
 // Boxes: walls, ceiling and furniture. Pushes a ball at p out of them and returns the way it was pushed, or null.
 const near = new T.Vector3(), away = new T.Vector3();
 export function pushOut(boxes, p, r, vel) {
@@ -49,15 +57,16 @@ export function between(boxes, a, b, m) {
 }
 
 export function buildWorld(scene, facility) {
-  const colliders = [], canopies = [], solid = [], leaves = [], leafAt = [];
+  const colliders = [], canopies = [], shapes = [], solid = [], leaves = [], leafAt = [];
   const at = (g, x, y, z, ry = 0) => g.applyMatrix4(new T.Matrix4().makeRotationY(ry).setPosition(x, y, z));
   // ground
-  const gg = new T.PlaneGeometry(240, 240, 220, 220).rotateX(-Math.PI / 2), gp = gg.attributes.position;
+  const N = 148, line = (i, mid) => { const t = i / N * 2 - 1, a = Math.abs(t); return mid + Math.sign(t) * (a < .82 ? a * 56 : 45.9 + ((a - .82) / .18) ** 2 * 74 + (a - .82) * 30); }; // fine where you walk, coarse far away
+  const gg = new T.PlaneGeometry(1, 1, N, N).rotateX(-Math.PI / 2), gp = gg.attributes.position; for (let i = 0; i < gp.count; i++) { gp.setX(i, line(i % (N + 1), 0)); gp.setZ(i, line(Math.floor(i / (N + 1)), MID)); }
   for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i); gp.setY(i, ground(x, z) - (inFacility(x, z) ? .12 : 0)); }
   gg.computeVertexNormals(); const gc = new Float32Array(gp.count * 3), k = new T.Color();
   for (let i = 0; i < gp.count; i++) {
-    const x = gp.getX(i), z = gp.getZ(i), t = .5 + .5 * n2(x * .5 + 3, z * .5), path = 1 - T.MathUtils.smoothstep(Math.abs(Math.hypot(x, z) - 9 - n2(x * .3, z * .3) * 1.5), .5, 1.5), way = (1 - T.MathUtils.smoothstep(Math.abs(x + 1 + Math.sin(z * .5) * .35), .9, 1.9)) * T.MathUtils.smoothstep(z, 8, 10) * (z < 24 ? 1 : 0);
-    k.setRGB(.07 + .07 * t, .19 + .09 * t, .025).lerp(new T.Color(.27, .16, .075), Math.max(path, way) * .85); k.toArray(gc, i * 3);
+    const x = gp.getX(i), z = gp.getZ(i), t = .5 + .5 * n2(x * .5 + 3, z * .5), way = 1 - smoothstep(offPath(x, z), .5, 1.5), sand = 1 - smoothstep(gp.getY(i), WATER + .02, WATER + .3);
+    k.setRGB(.07 + .07 * t, .19 + .09 * t, .025).lerp(new T.Color(.27, .16, .075), way * .85); if (sand && Math.abs(z - riverZ(x)) < 6) k.lerp(new T.Color(.30 + .08 * t, .24 + .06 * t, .14), sand); k.toArray(gc, i * 3);
   }
   gg.setAttribute('color', new T.BufferAttribute(gc, 3));
   const soil = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
@@ -74,17 +83,27 @@ export function buildWorld(scene, facility) {
   const bark = (k, x, y, z) => { const t = .5 + .5 * Math.sin(Math.atan2(z, x) * 14 + Math.sin(y * 3) * 1.5); k.setRGB(.20 + .13 * t, .11 + .08 * t, .055 + .04 * t); if (y < .5) k.lerp(new T.Color(.08, .2, .04), (.5 - y) * .8); };
   const trunk = (r, h) => rough(new T.CylinderGeometry(r * .94, r, h, 22, Math.ceil(h * 2.5)).translate(0, h / 2, 0), .04, 5);
   const roots = r => { const out = []; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + R(-.2, .2); out.push(paint(new T.ConeGeometry(r * .42, r * 1.7, 7).rotateZ(1.15).translate(r * .95, .06, 0).rotateY(a), bark)); } return out; };
-  const leafy = (r, x, y, z, hue) => { const g = weld(new T.IcosahedronGeometry(r, 4)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), q = 1 + .13 * Math.sin(a * 5 / r) * Math.sin(b * 5 / r + 1) * Math.sin(c * 5 / r + 2) + .06 * Math.sin(a * 13 / r + b * 9 / r); p.setXYZ(i, a * q, b * q * .72, c * q); } g.computeVertexNormals();
-    const far = Math.hypot(x, z) > 31, N = far ? 70 : 230, nn = g.attributes.normal; // loose leaves over the surface
-    for (let i = 0; i < N; i++) { const j = Math.floor(R(0, p.count)); leafAt.push([x + p.getX(j) * 1.01, y + p.getY(j) * 1.01, z + p.getZ(j) * 1.01, nn.getX(j), nn.getY(j), nn.getZ(j), hue, far ? 1.9 : 1]); }
+  const leafy = (r, x, y, z, hue, fine = 0) => { const far = Math.hypot(x, z - MID) > 38, g = weld(new T.IcosahedronGeometry(r, fine || (far ? 2 : 3))), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), q = 1 + .13 * Math.sin(a * 5 / r) * Math.sin(b * 5 / r + 1) * Math.sin(c * 5 / r + 2) + .06 * Math.sin(a * 13 / r + b * 9 / r); p.setXYZ(i, a * q, b * q * .72, c * q); } g.computeVertexNormals();
+    const N = fine ? 80 : far ? 46 : 190, nn = g.attributes.normal; // loose leaves over the surface
+    for (let i = 0; i < N; i++) { const j = Math.floor(R(0, p.count)); leafAt.push([x + p.getX(j) * 1.01, y + p.getY(j) * 1.01, z + p.getZ(j) * 1.01, nn.getX(j), nn.getY(j), nn.getZ(j), hue, far ? 2.3 : fine ? .62 : 1.1]); }
     return at(paint(g, (k, X, Y, Z, ny) => { const t = .5 + .5 * ny, m = .75 + .5 * Math.sin(X * 9) * Math.sin(Y * 11) * Math.sin(Z * 9 + 1); k.setRGB((.035 + .09 * t) * hue * m, (.10 + .19 * t) * m, .02 + .02 * t); }), x, y, z); };
-  const tree = (x, z, r, h) => {
-    const y = ground(x, z) - .1; const parts = [paint(trunk(r, h + 1), bark), ...roots(r)];
+  // A branch you can hold and stand on: thick at the trunk, bent upwards, with leaves past the end.
+  const branch = (x, y, z, a, r, len, thick, hue) => {
+    const dx = Math.sin(a), dz = Math.cos(a), p = (d, up) => new T.Vector3(x + dx * d, y + up, z + dz * d), q = [p(r * .6, 0), p(r + len * .55, len * .1), p(r + len, len * .3)], up = new T.Vector3(0, 1, 0), wood = (k, X, Y, Z) => { const t = .5 + .5 * Math.sin((X + Z) * 7 + Y * 23); k.setRGB(.20 + .13 * t, .11 + .08 * t, .055 + .04 * t); };
+    const limb = (u, w, r0, r1, n = 9) => { const d = w.clone().sub(u), l = d.length(); solid.push(paint(new T.CylinderGeometry(r1, r0, l, n, 2).applyQuaternion(new T.Quaternion().setFromUnitVectors(up, d.divideScalar(l))).translate((u.x + w.x) / 2, (u.y + w.y) / 2, (u.z + w.z) / 2), wood)); };
+    limb(q[0], q[1], thick * 1.35, thick); limb(q[1], q[2], thick, thick * .75); shapes.push(rod(q[0], q[1], thick * 1.05), rod(q[1], q[2], thick * .9));
+    const side = R(.5, .8) * (R() < .5 ? -1 : 1), t = p(r + len * .75, len * .2), e = t.clone().add(new T.Vector3(Math.sin(a + side) * .7, .35, Math.cos(a + side) * .7)), f = p(r + len + .35, len * .3 + .4); limb(t, e, thick * .55, thick * .25, 6); limb(q[2], f, thick * .7, thick * .3, 6);
+    leaves.push(leafy(R(.5, .68), f.x, f.y + .15, f.z, hue, 2), leafy(R(.36, .5), e.x, e.y + .1, e.z, hue, 2));
+  };
+  const tree = (x, z, r, h, { deck = 0, hole = 0 } = {}) => {
+    const y = ground(x, z) - .1; const parts = [paint(trunk(r, h + 1), bark), ...roots(r)], hue = R(.8, 1.5);
     for (let i = 0; i < 4; i++) { const a = i * 1.57 + R(0, 1); parts.push(paint(new T.CylinderGeometry(.06, .16, 2, 8).translate(0, 1, 0).rotateZ(-1).rotateY(a).translate(0, h - .4, 0), bark)); }
     parts.forEach(g => solid.push(at(g, x, y, z)));
-    const c = R(2.1, 2.7), hue = R(.8, 1.5); leaves.push(leafy(c, x, y + h + 1.5, z, hue));
+    // branches wind around the trunk like stairs, an easy reach apart, and leave room around a deck
+    let a = R(0, 6.283); for (let b = 1.05; b < h - .7; b += .72) { a += 2.1 + R(-.25, .25); if (deck && b > deck - .75 && b < deck + 1.35) continue; if (deck && b < deck) a = hole + (Math.sin(b * 40) > 0 ? .75 : -.75); branch(x, y + b, z, a, r, deck && b < deck ? R(.7, .9) : R(1.25, 1.9) * (b > h - 1.6 ? .8 : 1), R(.085, .115), hue); }
+    const c = R(2.1, 2.7); leaves.push(leafy(c, x, y + h + 1.5, z, hue));
     for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + R(); leaves.push(leafy(R(1.2, 1.8), x + Math.cos(a) * c * .85, y + h + R(.7, 1.6), z + Math.sin(a) * c * .85, hue)); }
-    colliders.push({ x, z, r, top: 1e3, climbTo: y + h - 2.2 }); canopies.push({ x, y: y + h + 1.1, z, r: c * 1.75, ry: 1.75 });
+    colliders.push({ x, z, r, top: 1e3, climbTo: y + h - 1.7 }); canopies.push({ x, y: y + h + 1.1, z, r: c * 1.75, ry: 1.75 });
   };
   const stump = (x, z, r, h) => {
     const y = ground(x, z) - .1; [paint(trunk(r, h + .1), bark), ...roots(r)].forEach(g => solid.push(at(g, x, y, z)));
@@ -98,18 +117,24 @@ export function buildWorld(scene, facility) {
     solid.push(at(p, x, y, z, R(0, 6))); colliders.push({ x, z, r: r * .96, top: y + h, climbTo: h > 1.5 ? 1e3 : 0 });
   };
   colliders.push(...facility.posts); const boxes = [...facility.boxes, ...computerBoxes, radioBox];
-  tree(-4.6, -5.6, .42, 4.6); tree(5.4, -7.4, .5, 5.6); tree(8.6, 3.2, .45, 5); tree(-8.4, 4.6, .5, 5.2); tree(1.5, 11, .46, 5.4); tree(-13, -8, .55, 6); tree(14, -11, .5, 5.8); tree(-3, -15, .5, 6.2);
+  tree(-4.6, -5.6, .42, 4.6); tree(5.4, -7.4, .5, 5.6); tree(8.6, 3.2, .45, 5); tree(-8.4, 4.6, .5, 5.2); tree(1.5, 11, .46, 5.4); tree(14.5, -10.6, .5, 5.8); tree(-5.4, -12.4, .5, 6.2);
   stump(2.6, -3.6, .55, .6); stump(3.9, -5, .6, 1.25); stump(1.2, -7.6, .7, 3.1); stump(-1.6, -9.4, .75, 4.4); stump(-6.4, -.6, .6, .8); stump(6, 8, .7, 2.4);
   rock(-2.7, 4.2, .85, .7); rock(-4.4, 5.8, 1.1, 1.35); rock(11.5, -2.8, 1.5, 1.2); rock(13.2, -6, 1.3, 2.4); rock(-10.6, -2, 1.2, 1); rock(4.6, 13, 1.4, 1.5);
-  for (let i = 0; i < 110; i++) { const a = i * 2.39996, r = 33.5 + i * .33 + R(-1, 1), x = Math.cos(a) * r, z = Math.sin(a) * r, y = ground(x, z) - .3, h = R(5, 9); if (Math.abs(x) < 14.5 && z > 17 && z < 42) continue; solid.push(at(paint(trunk(R(.35, .6), h), bark), x, y, z)); const hue = R(.7, 1.4); leaves.push(leafy(R(2.8, 4), x, y + h, z, hue), leafy(R(2, 3), x + R(-2, 2), y + h - R(.8, 2), z + R(-2, 2), hue)); }
-  const mesh = (list, mat) => { const m = new T.Mesh(mergeGeometries(list), mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
-  mesh(solid, new T.MeshStandardMaterial({ vertexColors: true, roughness: .95 })); mesh(leaves, new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }));
+  // the far forest over the river, and a few more trees on this side
+  tree(17, -31.5, .55, 7.6); tree(22.5, -25.5, .5, 6.8); tree(-20, -28, .6, 8.2); tree(3.4, -38, .6, 8.4); tree(-9.4, -37.4, .55, 7.4); tree(12.4, -37, .5, 7); tree(20.5, -4, .5, 6.4); tree(19, 7.5, .55, 6.8); tree(-23, -6.5, .5, 6.6);
+  rock(-15.5, -33, 1.3, 1.1); rock(1.8, -26.8, .9, .8); rock(21, -31, 1.4, 1.7); rock(-24.5, 6, 1.4, 2); stump(-6, -24.2, .6, 1); stump(12.6, -30.4, .65, 1.6);
+  const course = buildCourse({ scene, tree, rock, solid, shapes, boxes, colliders, paint, R });
+  for (let i = 0; i < 120; i++) { const a = i * 2.39996, r = 39.5 + i * .3 + R(-1, 1), x = Math.cos(a) * r, z = MID + Math.sin(a) * r, y = ground(x, z) - .3, h = R(5, 9); if (Math.abs(x) < 14.5 && z > 17 && z < 42 || Math.abs(z - riverZ(x)) < 6.5) continue; solid.push(at(paint(new T.CylinderGeometry(.42, R(.45, .6), h, 9, 2).translate(0, h / 2, 0), bark), x, y, z)); const hue = R(.7, 1.4); leaves.push(leafy(R(2.8, 4), x, y + h, z, hue), leafy(R(2, 3), x + R(-2, 2), y + h - R(.8, 2), z + R(-2, 2), hue)); }
+  // Split into pieces of the map, so a headset only draws the ones in view. Far trees cast no shadows.
+  const piece = (x, z) => { const far = Math.hypot(x, z - MID) > 38; return far ? 'f' + Math.floor((Math.atan2(z - MID, x) / 6.2832 + .5) * 7.999) : 'n' + (x < -9 ? 0 : x < 6 ? 1 : 2) + (z < -18 ? 0 : z < 1 ? 1 : 2); };
+  const sort = (list, where) => { const m = new Map(); for (const o of list) { const k = piece(...where(o)); (m.get(k) ?? m.set(k, []).get(k)).push(o); } return m; }, middle = g => { g.computeBoundingBox(); const b = g.boundingBox; return [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2]; };
+  const stuff = new T.MeshStandardMaterial({ vertexColors: true, roughness: .93 }); for (const [k, list] of sort([...solid, ...leaves], middle)) { const m = new T.Mesh(mergeGeometries(list), stuff); m.castShadow = k[0] === 'n'; m.receiveShadow = true; scene.add(m); }
 
   { // canopy leaves
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, .07, .11, .02, 0, .26, -.03, 0, 0, 0, 0, .26, -.03, -.07, .11, .02], 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-    const m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .7 }), leafAt.length), M = new T.Matrix4(), q = new T.Quaternion(), q2 = new T.Quaternion(), Z = new T.Vector3(0, 0, 1), n = new T.Vector3(), c = new T.Color();
-    leafAt.forEach(([x, y, z, a, b, d, hue, big], i) => { n.set(a + R(-.5, .5), b + R(-.4, .4), d + R(-.5, .5)).normalize(); q.setFromUnitVectors(Z, n).multiply(q2.setFromAxisAngle(Z, R(0, 6.283))); const s = R(.8, 1.7) * big; M.compose(new T.Vector3(x, y, z), q, new T.Vector3(s, s, s)); m.setMatrixAt(i, M); const t = R(.7, 1.25); m.setColorAt(i, c.setRGB(.13 * hue * t, .33 * t, .04)); });
-    m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
+    const mat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .7 }), M = new T.Matrix4(), q = new T.Quaternion(), q2 = new T.Quaternion(), Z = new T.Vector3(0, 0, 1), n = new T.Vector3(), c = new T.Color();
+    for (const list of sort(leafAt, l => [l[0], l[2]]).values()) { const m = new T.InstancedMesh(g, mat, list.length); list.forEach(([x, y, z, a, b, d, hue, big], i) => { n.set(a + R(-.5, .5), b + R(-.4, .4), d + R(-.5, .5)).normalize(); q.setFromUnitVectors(Z, n).multiply(q2.setFromAxisAngle(Z, R(0, 6.283))); const s = R(.8, 1.7) * big; M.compose(new T.Vector3(x, y, z), q, new T.Vector3(s, s, s)); m.setMatrixAt(i, M); const t = R(.7, 1.25); m.setColorAt(i, c.setRGB(.13 * hue * t, .33 * t, .04)); });
+    m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); }
   }
   // grass, ferns and flowers, swaying
   const time = { value: 0 }, sway = m => { m.onBeforeCompile = s => { s.uniforms.uT = time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -117,18 +142,20 @@ export function buildWorld(scene, facility) {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);'); }; // light both sides of a blade alike
     return m; };
   const tuft = (blades, w, h, lean) => { const P = [], N = [], C = []; for (let i = 0; i < blades; i++) { const a = i / blades * 6.283 + R(-.4, .4), c = Math.cos(a), s = Math.sin(a), hh = h * R(.7, 1.1), ox = c * .05, oz = s * .05, q = (t, e) => { const ww = w * (1 - t) * e, o = lean * t * t; P.push(ox + c * o - s * ww, hh * t, oz + s * o + c * ww); N.push(0, 1, 0); const b = .5 + .7 * t; C.push(b, b, b); }; q(0, -1); q(0, 1); q(.55, 1); q(0, -1); q(.55, 1); q(.55, -1); q(.55, -1); q(.55, 1); q(1, 0); } const g = new T.BufferGeometry(); [['position', P], ['normal', N], ['color', C]].forEach(([n, a]) => g.setAttribute(n, new T.Float32BufferAttribute(a, 3))); return g; };
-  const scatter = (geo, count, hue, s0, s1, dMax, room = .14) => { // room: how far to stay from trunks, rocks and walls
-    const m = new T.InstancedMesh(geo, sway(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 })), count), M = new T.Matrix4(), q = new T.Quaternion(), c = new T.Color(); let i = 0;
-    while (i < count) { const a = R(0, 6.283), r = Math.sqrt(R()) * dMax, x = Math.cos(a) * r, z = Math.sin(a) * r, path = Math.abs(r - 9 - n2(x * .3, z * .3) * 1.5); if (path < 1.1 || inFacility(x, z, room + .1) || z > 9 && Math.abs(x + 1 + Math.sin(z * .5) * .35) < 1.3 || colliders.some(o => Math.hypot(o.x - x, o.z - z) < o.r + room)) continue; const s = R(s0, s1); M.compose(new T.Vector3(x, ground(x, z) - .02, z), q.setFromAxisAngle(new T.Vector3(0, 1, 0), R(0, 6)), new T.Vector3(s, s * R(.8, 1.2), s)); m.setMatrixAt(i, M); hue(c); m.setColorAt(i++, c); }
-    m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m;
+  const scatter = (geo, count, hue, s0, s1, dMax, room = .14, wet = false, split = false) => { // room: how far to stay from trunks, rocks and walls. wet: along the river's edge
+    const mat = sway(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 })), M = new T.Matrix4(), q = new T.Quaternion(), c = new T.Color(), all = [];
+    while (all.length < count) { const a = R(0, 6.283), r = Math.sqrt(R()) * dMax, x = Math.cos(a) * r, z = MID + Math.sin(a) * r; if (wet && Math.abs(z - riverZ(x)) > 5) continue; const y = ground(x, z); if (offPath(x, z) < 1 || inFacility(x, z, room + .1) || (wet ? y > WATER + .12 || y < WATER - .3 : y < WATER + .16) || colliders.some(o => Math.abs(o.x - x) < o.r + room && Math.hypot(o.x - x, o.z - z) < o.r + room)) continue; const s = R(s0, s1); M.compose(new T.Vector3(x, y - .02, z), q.setFromAxisAngle(new T.Vector3(0, 1, 0), R(0, 6)), new T.Vector3(s, s * R(.8, 1.2), s)); hue(c); all.push([x, z, M.clone(), c.clone()]); }
+    const parts = (split ? [...sort(all, o => o).values()] : [all]).map(list => { const m = new T.InstancedMesh(geo, mat, list.length); list.forEach((o, i) => { m.setMatrixAt(i, o[2]); m.setColorAt(i, o[3]); }); m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); return m; }), full = parts.map(m => m.count); let now = count;
+    return { get count() { return now; }, set count(n) { now = Math.min(n, count); parts.forEach((m, i) => m.count = Math.round(full[i] * now / count)); } }; // fewer everywhere at once
   };
-  const grass = scatter(tuft(7, .011, .2, .1), 26000, c => c.setRGB(R(.09, .2), R(.27, .42), R(.02, .06)), .55, 1.25, 31);
-  scatter(tuft(9, .05, .5, .5), 170, c => c.setRGB(R(.05, .1), R(.22, .34), R(.04, .08)), .7, 1.4, 31, .7);
-  scatter(tuft(7, .035, .13, .13), 260, c => c.setHex([0xffd21f, 0xff6a4d, 0xffffff, 0xd66bff][Math.floor(R(0, 4))]), .6, 1.1, 27, .25);
+  const grass = scatter(tuft(7, .011, .2, .1), 26000, c => c.setRGB(R(.09, .2), R(.27, .42), R(.02, .06)), .55, 1.25, 37, .14, false, true);
+  scatter(tuft(9, .05, .5, .5), 260, c => c.setRGB(R(.05, .1), R(.22, .34), R(.04, .08)), .7, 1.4, 37, .7);
+  scatter(tuft(8, .014, .62, .16), 420, c => c.setRGB(R(.10, .18), R(.26, .36), R(.05, .09)), .7, 1.5, 36, .1, true); // reeds
+  scatter(tuft(7, .035, .13, .13), 420, c => c.setHex([0xffd21f, 0xff6a4d, 0xffffff, 0xd66bff][Math.floor(R(0, 4))]), .6, 1.1, 35, .25);
   // sky
   const sky = new T.Mesh(new T.SphereGeometry(180, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;void main(){vec3 n=normalize(d);float h=max(n.y,0.);vec3 c=mix(vec3(.80,.93,.93),vec3(.23,.58,.86),pow(h,.55));float s=max(dot(n,normalize(vec3(.55,.75,.35))),0.);c+=vec3(1.,.85,.5)*(pow(s,350.)*1.5+pow(s,9.)*.2);
     vec2 p=n.xz/(n.y+.25)*2.2;float f=sin(p.x*1.7+sin(p.y*2.1))*sin(p.y*1.9+sin(p.x*1.3))+.4*sin(p.x*5.+p.y*3.)*sin(p.y*6.-p.x);c=mix(c,vec3(1.),smoothstep(.35,1.,f)*.75*smoothstep(.05,.3,n.y));gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
     }` })); scene.add(sky);
-  return { colliders, canopies, boxes, facility, grass, time, sky };
+  return { colliders, canopies, boxes, shapes: createShapes(shapes), logs: course.logs, facility, grass, time, sky };
 }

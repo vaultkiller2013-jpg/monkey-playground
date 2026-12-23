@@ -1,7 +1,7 @@
 // Movement, climbing, camera and controls.
 import * as T from 'three';
 import { loadMonkey, spawnMonkey } from './rig.js';
-import { buildWorld, ground, bound, between } from './world.js';
+import { buildWorld, ground, bound, between, WATER } from './world.js';
 import { buildFacility, inFacility } from './facility.js';
 import { buildComputer } from './computer.js';
 import { createOS, cleanName, DEFAULT, LOUD, cleanLoud } from './os.js';
@@ -13,6 +13,7 @@ import { createSound } from './sound.js';
 import { createVoice } from './voice.js';
 import { buildRadio } from './radio.js';
 import { buildMirror } from './mirror.js';
+import { buildWater, swimKeys, deep } from './water.js';
 
 const $ = i => document.getElementById(i), v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils;
 const canvas = $('c'), coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -25,7 +26,7 @@ const soft = new T.HemisphereLight(0xdff3ff, 0x6d7a48, 1.5), OUT = [new T.Color(
 const fill = new T.DirectionalLight(0xffffff, .9); scene.add(fill, fill.target); // soft light from the camera so the monkey is never a silhouette
 const sun = new T.DirectionalLight(0xfff0d0, 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
 Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 60 }); scene.add(sun, sun.target);
-const facility = await buildFacility(scene), world = buildWorld(scene, facility), monkey = await loadMonkey(window.MONKEY_GLB, coarse ? 5 : 9);
+const facility = await buildFacility(scene), world = buildWorld(scene, facility), water = buildWater(scene, world), monkey = await loadMonkey(window.MONKEY_GLB, coarse ? 5 : 9);
 scene.add(monkey.root); $('msg').remove();
 
 // ---- state
@@ -77,7 +78,7 @@ for (const k in LOUD) me[k] = cleanLoud(kept[k], LOUD[k]); // volumes from the S
 const paint = () => { monkey.setColor(me.fur, me.skin); if (twin) twin.setColor(me.fur, me.skin); net.refresh(); }, save = () => { store.set(me); net.refresh(); $('snd').textContent = me.sound ? '🔊' : '🔇'; $('snd').setAttribute('aria-pressed', me.sound); };
 let twin = null, using = false, useMix = 0, osT = 0, prevT = 0, colorT = 0;
 const baby = createBaby({ scene, world, me, onSave: () => store.set(me), shells: coarse ? 2 : 4, calm }); baby.onNamed = () => baby.come(P.pos);
-const sound = createSound({ me, world }), radio = buildRadio({ scene, me, sound, calm, click: () => os.sfx('click') });
+const sound = createSound({ me, world, water }), radio = buildRadio({ scene, me, sound, calm, click: () => os.sfx('click') });
 const net = createNet({ scene, me, baby, radio, getPose: () => readPose(monkey), shells: coarse ? 2 : 4, onChange: k => { if (k) os.sfx(k); hud(); } });
 const os = createOS({ me, net, baby, voice: () => voice, calm, onExit: () => setUse(false), onSave: save, say: s => $('say').textContent = s, onColor: () => { paint(); clearTimeout(colorT); colorT = setTimeout(save, 250); } });
 const pc = buildComputer(scene, os.canvas);
@@ -129,7 +130,7 @@ function computer(dt) {
 const camTo = new T.PerspectiveCamera();
 
 // ---- physics
-const floorAt = (x, z, y) => { let h = ground(x, z); for (const b of world.boxes) if (b.y1 < y + .16 && b.y1 > h && x > b.x0 - .04 && x < b.x1 + .04 && z > b.z0 - .04 && z < b.z1 + .04) h = b.y1; for (const c of world.colliders) if (c.top < y + .16 && c.top > h && Math.hypot(x - c.x, z - c.z) < c.r + .04) h = c.top; return h; };
+const floorAt = (x, z, y) => { let h = ground(x, z); for (const b of world.boxes) if (b.y1 < y + .16 && b.y1 > h && x > b.x0 - .04 && x < b.x1 + .04 && z > b.z0 - .04 && z < b.z1 + .04) h = b.y1; for (const c of world.colliders) if (c.top < y + .16 && c.top > h && Math.hypot(x - c.x, z - c.z) < c.r + .04) h = c.top; return world.shapes.floor(x, z, y, h); };
 // Walls and furniture: the monkey is an upright shape TALL high and .24 around.
 const TALL = 1.1;
 function walls() {
@@ -140,36 +141,49 @@ function walls() {
     P.pos.x += dx * out; P.pos.z += dz * out; const vn = P.vel.x * dx + P.vel.z * dz; if (vn < 0) { P.vel.x -= vn * dx; P.vel.z -= vn * dz; }
   }
 }
+// Jumping again in the air next to a wall kicks off it. The same wall works once, so you need two to get up.
+function wallJump() {
+  for (const b of world.boxes) {
+    if (b === P.wall || b.y1 < P.pos.y + .1 || b.y0 > P.pos.y + .8 || b.y1 - b.y0 < 1.2) continue; const dx = P.pos.x - clamp(P.pos.x, b.x0, b.x1), dz = P.pos.z - clamp(P.pos.z, b.z0, b.z1), d = Math.hypot(dx, dz); if (d > .42 || d < .01) continue;
+    jumpBuf = 0; P.wall = b; P.vel.set(dx / d * 3.5, 5.6, dz / d * 3.5); P.yaw = Math.atan2(dx, dz); P.kick = .3; return;
+  }
+}
 const wish = v(), turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 function move(dt) {
-  const ix = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0) + stick.x, iz = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0) + stick.z;
+  let ix = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0) + stick.x, iz = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0) + stick.z;
   const mag = Math.min(1, Math.hypot(ix, iz)), fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw);
   wish.set(fx * iz - fz * ix, 0, fz * iz + fx * ix); if (mag > .05) wish.normalize().multiplyScalar(mag); else wish.set(0, 0, 0);
   jumpBuf -= dt; P.coolT -= dt; const jump = jumpBuf > 0;
   if (P.mode === 'climb') {
-    const c = P.tree, up = iz * 1.9, side = ix; let a = Math.atan2(P.pos.x - c.x, P.pos.z - c.z) + side * 1.5 / (c.r + .3) * dt;
+    const c = P.tree, below = c.deck ? c.deck - P.pos.y : -9, off = below > -9 ? Math.atan2(P.pos.x - c.x, P.pos.z - c.z) - c.hole : 0;
+    if (iz > 0 && below > .05 && below < 1.6) { const d = Math.atan2(Math.sin(off), Math.cos(off)), t = d - Math.sign(d) * Math.min(Math.abs(d), 3.2 * dt); P.pos.x = c.x + Math.sin(c.hole + t); P.pos.z = c.z + Math.cos(c.hole + t); if (Math.abs(t) > .3 && below < TALL + .15) iz = 0; } // go around to the hole in the deck
+    if (iz > 0 && below <= .05 && below > -.1) { const s = Math.sin(off) < 0 ? -1 : 1, h = c.hole; P.mode = 'air'; P.coolT = 1; P.vel.set(Math.cos(h) * s * 2.1, 3, -Math.sin(h) * s * 2.1); return; } // and hop onto the boards
+    const up = iz * 1.9, side = ix; let a = Math.atan2(P.pos.x - c.x, P.pos.z - c.z) + side * 1.5 / (c.r + .3) * dt;
     P.pos.y += up * dt; const R = c.r + .27; P.pos.x = c.x + Math.sin(a) * R; P.pos.z = c.z + Math.cos(a) * R; P.yaw = turn(P.yaw, a + Math.PI, Math.min(1, dt * 12)); P.vel.set(Math.cos(a) * side * 1.5, up, -Math.sin(a) * side * 1.5);
     if (P.pos.y > c.climbTo) P.pos.y = c.climbTo;
     const g = ground(P.pos.x, P.pos.z);
     if (P.pos.y > c.top - .35) { P.mode = 'air'; P.vel.set(-Math.sin(a) * 1.7, 3.4, -Math.cos(a) * 1.7); P.coolT = .7; }
-    else if (jump) { jumpBuf = 0; P.mode = 'air'; const o = iz < -.3 || !iz ? 4 : 3; P.vel.set(Math.sin(a) * o, 5, Math.cos(a) * o); P.yaw = a; P.coolT = .45; }
+    else if (jump) { jumpBuf = 0; P.mode = 'air'; const o = iz < -.3 || !iz ? 4 : 3; P.vel.set(Math.sin(a) * o, 5, Math.cos(a) * o); P.yaw = a; P.coolT = .45; P.wall = null; }
     else if (P.pos.y < g && up <= 0) { P.pos.y = g; P.mode = 'ground'; P.coolT = .4; }
     else if (P.pos.y < g) P.pos.y = g;
     return;
   }
+  const y0 = P.pos.y, swim = swimKeys(P, wish, keys.has('s'), jump, dt); if (swim) jumpBuf = Math.min(jumpBuf, .05); P.kick = Math.max(0, (P.kick || 0) - dt); // kick: just jumped off a wall, so it carries you
   const g0 = P.mode === 'ground', top = keys.has('s') ? 5.4 : 3.1, k = 1 - Math.exp(-dt * (g0 ? 9 : 2.2));
-  if (g0 || mag > .05) { P.vel.x = lerp(P.vel.x, wish.x * top, k); P.vel.z = lerp(P.vel.z, wish.z * top, k); }
-  if (mag > .05) P.yaw = turn(P.yaw, Math.atan2(wish.x, wish.z), 1 - Math.exp(-dt * 9));
-  if (g0 && jump) { jumpBuf = 0; P.vel.y = 5.4; P.mode = 'air'; } else if (P.mode === 'air') P.vel.y -= 13 * dt;
+  if (g0) P.wall = null;
+  if (!swim && !P.kick && (g0 || mag > .05)) { P.vel.x = lerp(P.vel.x, wish.x * top, k); P.vel.z = lerp(P.vel.z, wish.z * top, k); }
+  if (mag > .05 && !P.kick) P.yaw = turn(P.yaw, Math.atan2(wish.x, wish.z), 1 - Math.exp(-dt * 9));
+  if (g0 && jump) { jumpBuf = 0; P.vel.y = 5.4; P.mode = 'air'; } else if (P.mode === 'air') { P.vel.y -= 13 * dt; if (jump) wallJump(); }
   P.pos.addScaledVector(P.vel, dt);
-  bound(P.pos); walls();
+  bound(P.pos); walls(); if (world.shapes.body(P.pos, TALL, .22, P.vel) && P.vel.y > 0) P.vel.y = 0;
   for (const c of world.colliders) {
     const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + .24; if (d > R || P.pos.y > c.top - .13) continue;
     const into = -(wish.x * dx + wish.z * dz) / d;
     if (c.climbTo && into > .45 && P.coolT < 0 && P.pos.y < c.climbTo) { P.mode = 'climb'; P.tree = c; P.pos.y += .05; }
     P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const vn = (P.vel.x * dx + P.vel.z * dz) / d; if (vn < 0) { P.vel.x -= vn * dx / d; P.vel.z -= vn * dz / d; }
   }
-  const f = floorAt(P.pos.x, P.pos.z, P.pos.y);
+  const f = floorAt(P.pos.x, P.pos.z, P.mode === 'air' ? Math.max(P.pos.y, y0) : P.pos.y);
+  if (swim) { if (P.pos.y < f) { P.pos.y = f; P.vel.y = Math.max(0, P.vel.y); if (f > WATER - .5) P.mode = 'ground'; } return; }
   if (P.mode === 'air') { if (P.pos.y <= f && P.vel.y <= 0) { P.squash = Math.min(.17, -P.vel.y * .024); P.pos.y = f; P.vel.y = 0; P.mode = 'ground'; } }
   else if (P.mode === 'ground') { if (P.pos.y - f > .28) P.mode = 'air'; else P.pos.y = f; }
 }
@@ -177,7 +191,7 @@ function move(dt) {
 // ---- body and hands
 const H = v(), Q = v(), fwd = v(), side = v(), tmp = v(), ground3 = v(0, -1, 0); let lastStep = 0;
 function animate(dt) {
-  P.t += dt; const sp = Math.hypot(P.vel.x, P.vel.z), B = monkey.bones, climb = P.mode === 'climb', air = P.mode === 'air', k = r => 1 - Math.exp(-dt * r);
+  P.t += dt; const sp = Math.hypot(P.vel.x, P.vel.z), B = monkey.bones, climb = P.mode === 'climb', swim = P.mode === 'swim', air = P.mode === 'air' || swim, k = r => 1 - Math.exp(-dt * r);
   fwd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); side.set(fwd.z, 0, -fwd.x); // side = the monkey's own left
   lookMix += ((look && P.mode === 'ground' ? 1 : 0) - lookMix) * k(7);
   for (const [i, h] of hands.entries()) {
@@ -186,6 +200,10 @@ function animate(dt) {
       const c = P.tree, a = Math.atan2(P.pos.x - c.x, P.pos.z - c.z) + h.sx * -Math.min(.75, .2 / c.r), reach = v(c.x + Math.sin(a) * (c.r + .045), P.pos.y + .86 + clamp(P.vel.y, -1, 1) * .16, c.z + Math.cos(a) * (c.r + .045));
       if (h.mode !== 'climb' || (h.u >= 1 && other.u > .55 && h.pos.distanceTo(reach) > .26 + i * .02)) { h.mode = 'climb'; h.from.copy(h.pos); h.to.copy(reach); h.u = 0; h.dur = .17; h.arc = v(Math.sin(a), 0, Math.cos(a)).multiplyScalar(.09); h.dirTo.set(0, 1, 0); h.norTo.set(-Math.sin(a), 0, -Math.cos(a)); }
       h.a.curl = .45;
+    } else if (swim) { // breaststroke: reach out, sweep round and back
+      const u = P.t * (1.1 + sp * .55) % 1, a = u < .35 ? u / .35 : 1, b = u < .35 ? 0 : (u - .35) / .65; h.mode = 'swim'; h.u = 1;
+      const out = lerp(lerp(.2, .14, a), .5, Math.sin(b * Math.PI)), ahead = lerp(lerp(.12, .56, a), .1, b); H.copy(P.pos).addScaledVector(side, h.sx * out).addScaledVector(fwd, ahead); H.y += .46 - .12 * Math.sin(b * Math.PI); h.pos.addScaledVector(P.vel, dt); h.pos.lerp(H, k(14));
+      h.dirTo.copy(fwd).addScaledVector(side, h.sx * .5 * b); h.norTo.copy(side).multiplyScalar(h.sx * b).add(ground3).addScaledVector(fwd, -b); h.a.curl = .15;
     } else if (air) {
       const rise = clamp(P.vel.y * .2, -1, 1); h.mode = 'air'; h.u = 1; const s = Math.sin(P.t * 9 + i * 2) * .02;
       H.copy(P.pos).addScaledVector(side, h.sx * lerp(.52, .40, rise * .5 + .5)).addScaledVector(fwd, lerp(.32, -.05, rise * .5 + .5)); H.y += P.h + lerp(.42, .0, rise * .5 + .5) + s;
@@ -211,7 +229,7 @@ function animate(dt) {
   }
   hT = Math.max(hT, .01);
   P.h = lerp(P.h, hT, k(climb || air ? 9 : 22));
-  P.lean = lerp(P.lean, climb ? .02 : air ? clamp(.28 - P.vel.y * .05, -.1, .5) : Math.min(.42, sp * .085) + P.squash * 1.6, k(9));
+  P.lean = lerp(P.lean, climb ? .02 : swim ? .3 + sp * .16 : air ? clamp(.28 - P.vel.y * .05, -.1, .5) : Math.min(.42, sp * .085) + P.squash * 1.6, k(9));
   P.roll = lerp(P.roll, air ? 0 : (lift(l) - lift(r)) * -.1 * Math.min(1, .3 + sp * .3), k(12)); P.twist = lerp(P.twist, air ? 0 : (lift(r) - lift(l)) * .16 * Math.min(1, sp * .4), k(12));
   const m = lookMix, root = monkey.root; root.position.copy(P.pos); root.position.y += lerp(P.h, .2 + breath, m); root.rotation.set(0, P.yaw, 0);
   const lean = P.lean * (1 - m); B.hips.rotation.set(lean * .75, P.twist * .5, P.roll); B.chest.rotation.set(lean * .35, P.twist, P.roll * .5);
@@ -233,14 +251,15 @@ function keepOut(p) {
   }
   for (const c of world.colliders) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + .07; if (d < R && p.y < c.top - .02) { p.x = c.x + dx / d * R; p.z = c.z + dz / d * R; } }
 }
+const probe = v();
 function camera(dt) {
   C.idle += dt; const sp = Math.hypot(P.vel.x, P.vel.z), k = r => 1 - Math.exp(-dt * r);
   if (!look && P.mode === 'climb') C.yaw = turn(C.yaw, P.yaw + Math.PI, k(C.idle > .8 ? 3 : 0)); else if (!look && C.idle > 1 && sp > .8 && !keys.has('b') && stick.z >= -.3) C.yaw = turn(C.yaw, P.yaw + Math.PI, k(1.1));
   if (P.mode === 'climb' && P.pos.y > P.tree.climbTo - 1 && C.idle > .3) C.pitch = lerp(C.pitch, Math.min(C.pitch, -.12), k(3)); // duck under the leaves
   tmp.copy(P.pos); tmp.y += look ? .62 : .8; const body = tmp.clone(); if (!look && mirror.S.mix) { const s = mirror.S.mix * smoothstep(Math.cos(C.yaw), .5, .9) * .62; tmp.x += (P.pos.x > 1.95 ? -1 : 1) * s; } /* step aside at the mirror, so your back does not hide your face */ C.at.x = lerp(C.at.x, tmp.x, k(14)); C.at.z = lerp(C.at.z, tmp.z, k(14)); C.at.y = lerp(C.at.y, tmp.y, k(8));
   const cp = Math.cos(C.pitch), dir = v(Math.sin(C.yaw) * cp, Math.sin(C.pitch), Math.cos(C.yaw) * cp); let d = C.dist * (cam.aspect < .8 ? 1.35 : 1); { const h = between(world.boxes, body, C.at.clone().addScaledVector(dir, d), .13); if (h) d = Math.max(.12, h.t * d); } // measured from the body, which is never inside a wall
-  for (let s = .12; s < d; s += .12) { const x = C.at.x + dir.x * s, y = C.at.y + dir.y * s, z = C.at.z + dir.z * s; if (world.colliders.some(c => y < c.top && Math.hypot(x - c.x, z - c.z) < c.r + .12) || world.canopies.some(c => ((x - c.x) / c.r) ** 2 + ((z - c.z) / c.r) ** 2 + ((y - c.y) / c.ry) ** 2 < 1)) { d = Math.max(.12, s - .12); break; } }
-  C.d = lerp(C.d ?? d, d, d < (C.d ?? d) ? 1 : k(4)); cam.position.copy(C.at).addScaledVector(dir, C.d); cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + .15); { const h = between(world.boxes, body, cam.position, .11); if (h) cam.position.lerpVectors(body, cam.position.clone(), h.t); } cam.lookAt(C.at);
+  for (let s = .12; s < d; s += .12) { const x = C.at.x + dir.x * s, y = C.at.y + dir.y * s, z = C.at.z + dir.z * s; if (world.colliders.some(c => y < c.top && Math.hypot(x - c.x, z - c.z) < c.r + .12) || world.shapes.near(probe.set(x, y, z), .1) || world.canopies.some(c => ((x - c.x) / c.r) ** 2 + ((z - c.z) / c.r) ** 2 + ((y - c.y) / c.ry) ** 2 < 1)) { d = Math.max(.12, s - .12); break; } }
+  C.d = lerp(C.d ?? d, d, d < (C.d ?? d) ? 1 : k(4)); cam.position.copy(C.at).addScaledVector(dir, C.d); cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + .15); if (deep(cam.position.x, cam.position.z) > 0 && P.pos.y + .75 > WATER) cam.position.y = Math.max(cam.position.y, WATER + .12); { const h = between(world.boxes, body, cam.position, .11); if (h) cam.position.lerpVectors(body, cam.position.clone(), h.t); } cam.lookAt(C.at);
   follow(cam.position, C.at);
 }
 const SUN = v(16.5, 23.4, 11), SZ = SUN.clone().normalize(), SX = v(0, 1, 0).cross(SZ).normalize(), SY = SZ.clone().cross(SX);
@@ -264,7 +283,7 @@ let vrSlow = 0; const vrTune = dt => { vrSlow = clamp(vrSlow + (dt > .0165 ? 1 :
 
 const crowd = []; // everyone the baby notices
 function minder(dt) { crowd.length = 0; crowd.push({ x: P.pos.x, z: P.pos.z, eye: vr.S.on ? vr.S.head.y : P.pos.y + .9 }); for (const o of net.others.values()) if (o.monkey) { const p = o.monkey.root.position; crowd.push({ x: p.x, z: p.z, eye: p.y + .8 }); } baby.update(dt, crowd, vr.S.on ? vr.S.head : cam.position, using); }
-function step(dt) { voice.update(dt); play(dt); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); for (const o of net.others.values()) if (o.monkey) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); radio.update(dt); sound.update(dt, { P, hands, vr, cam, baby, others: net.others.values(), floorAt }); }
+function step(dt) { voice.update(dt); play(dt); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); for (const o of net.others.values()) if (o.monkey) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); water.update(dt, P, vr.S.on ? vr.hands : hands, vr.S.on ? vr.S.head : cam.position, vr.S.on ? vr.S.head : null); radio.update(dt); sound.update(dt, { P, hands, vr, cam, baby, others: net.others.values(), floorAt }); }
 const shadowed = [];
 function play(dt) { if (vr.S.on) { vrStep(dt); return; } for (let n = Math.max(1, Math.ceil(dt / .017)), i = 0; i < n; i++) { move(dt / n); animate(dt / n); } camera(dt); computer(dt); net.update(dt, cam); if (!calm) world.time.value += dt; }
 // Slow computer: drop sharpness first, then fur layers and grass.
@@ -276,5 +295,5 @@ paint(); save(); if (Array.isArray(saved.pos)) { os.skip(); if (saved.code) net.
 const inMirror = [], mirror = buildMirror({ renderer, scene, monkey, fill, calm, keep() { inMirror.length = 0; inMirror.push(facility.group, world.sky, scene.getObjectByName('ground'), monkey.root, baby.monkey.root, pc.root, radio.root); for (const o of net.others.values()) if (o.monkey) inMirror.push(o.monkey.root); return inMirror; } });
 function draw(dt) { mirror.update(dt, cam, vr.S.on ? vr.S.head : P.pos, !useMix, vr.S.on); renderer.render(scene, cam); }
 let last = performance.now();
-if (window.__test) window.__game = { P, C, keys, step, render: (dt = .016) => draw(dt), mirror, setLook, setUse, vr, kb, sound, voice, radio, renderer, scene, os, net, pc, me, baby, cam, monkey, hands, world, jump: () => jumpBuf = .14, info: renderer.info };
+if (window.__test) window.__game = { P, C, keys, step, render: (dt = .016) => draw(dt), mirror, setLook, setUse, vr, kb, sound, voice, radio, renderer, scene, os, net, pc, me, baby, cam, monkey, hands, world, water, floorAt, jump: () => jumpBuf = .14, info: renderer.info };
 if (window.__test !== 1) renderer.setAnimationLoop(t => { const dt = clamp((t - last) / 1000, 0, .1); last = t; if (vr.S.on) vrTune(dt); else tune(dt); step(dt); draw(dt); });
