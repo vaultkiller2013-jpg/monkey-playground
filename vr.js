@@ -16,7 +16,7 @@ const GRAVITY = 9.8 * SCALE, LAUNCH = { min: .4, boost: 1.25, max: 6.5, window: 
 const CLING = .045; // how far a holding hand may drift off a surface before it lets go
 const SLIDE = { fast: .9, side: 1.2, spare: .35, press: .3, free: .5, deep: .15, rub: 4 }; // slowest travel that slides on the ground and along sides, how far a push may lag behind it, a deliberate push into a wall, how fast a hand must pull away to let go at once, how deep a hand may be when it first grips, and how quickly sliding hands slow you
 
-export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio, mods, vent, onMic, onStart, onEnd }) {
+export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio, mods, vent, shop, onMic, onStart, onEnd }) {
   const rig = new T.Group(); scene.add(rig); rig.add(cam);
   const S = { on: false, head: v(0, LOW[1], 0), eye: LOW[1], pace: v(), held: false, slid: false, lean: .1, reach: 1, fresh: true, turned: false, trail: [], safe: v() };
   const last = v(), local = v(), quat = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = v(), b = v(), m4 = new T.Matrix4(), m5 = new T.Matrix4(), scl = v();
@@ -85,7 +85,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   }
   // Long arms: hands go further from the head than your real ones, except where you need to press things.
   const longer = h => { if (S.reach < 1.001) return; a.copy(h.pos).sub(S.head).multiplyScalar(S.reach - 1); h.pos.add(a); h.wrist.add(a); h.realTip?.add(a); };
-  const pressing = () => S.head.distanceTo(pc.centre) < 1.7 || radio.away(S.head) < 1.4 || mods.near(S.head) < 1.3 || vent.away(S.head) < 1.3 || mods.S.carry;
+  const pressing = () => S.head.distanceTo(pc.centre) < 1.7 || radio.away(S.head) < 1.4 || mods.near(S.head) < 1.3 || vent.away(S.head) < 1.3 || shop.near(S.head) < 1.3 || mods.S.carry;
   function flying(dt) { // the fly mod: hold A, or pinch with a bare hand, to go where you look. Hands hold on to nothing meanwhile
     if (!mods.has('fly') || !hands.some(h => h.live && !h.hold && (h.src.hand ? h.pinch && !pressing() : h.side === 'right' && h.src.gamepad?.buttons[4]?.pressed))) return false;
     a.set(0, 0, -1).applyQuaternion(quat).applyQuaternion(rig.quaternion).multiplyScalar(7 * mods.speed); P.vel.lerp(a, 1 - Math.exp(-dt * 5)); P.pos.addScaledVector(P.vel, dt); P.pos.y = Math.min(P.pos.y, 30); collide(); P.mode = 'air'; S.held = S.slid = false; S.trail.length = 0; for (const h of hands) h.grip = h.touch = h.was = null; seat(); readHands(); return true;
@@ -142,13 +142,13 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   // the pointer fingertip on the computer: the tip you see is the tip that presses
   const kbAt = v(), face2 = new T.Matrix4();
   function use() {
-    const close = S.head.distanceTo(pc.centre) < 2.2, tuning = radio.away(S.head) < 1.6, carry = mods.S.carry && hands.find(h => h.live && h.side === 'left'), keying = vent.away(S.head) < 1.6, modding = carry || mods.near(S.head) < 1.6;
+    const close = S.head.distanceTo(pc.centre) < 2.2, tuning = radio.away(S.head) < 1.6, carry = mods.S.carry && hands.find(h => h.live && h.side === 'left'), keying = vent.away(S.head) < 1.6, buying = shop.near(S.head) < 1.7, modding = carry || mods.near(S.head) < 1.6;
     mods.small.visible = !!carry; if (carry) { mods.small.position.copy(carry.pos); mods.small.position.y += .2; mods.small.quaternion.setFromRotationMatrix(face2.lookAt(S.head, mods.small.position, UP)); mods.small.updateMatrixWorld(true); } // it floats over your left hand and faces you
     for (const h of hands) if (h.live && h.hold) { m4.compose(h.pos, h.q, ONE).multiply(h.hold); m5.copy(kb.root.parent.matrixWorld).invert().multiply(m4).decompose(kb.root.position, kb.root.quaternion, scl); kb.root.updateMatrixWorld(true); }
     const shove = kb.root.getWorldPosition(a).distanceTo(kbAt) > .008; kbAt.copy(a); if (shove) for (const h of hands) kb.lift(h.i); // a moving keyboard must not type by bumping into a finger
     let over = null; for (const h of hands) {
-      if (!h.live) continue; h.dot.visible = (close || tuning || keying || modding && h !== carry) && !h.hold; h.dot.position.copy(h.tip).addScaledVector(h.dir, .003); if (h.hold) { kb.lift(h.i); continue; }
-      if (close && kb.touch(h.i, h.tip) || tuning && radio.touch(h.i, h.tip) || keying && vent.touch(h.i, h.tip) || modding && mods.touch(h.i, h.tip, h === carry)) buzz(h, .8, 22);
+      if (!h.live) continue; h.dot.visible = (close || tuning || keying || buying || modding && h !== carry) && !h.hold; h.dot.position.copy(h.tip).addScaledVector(h.dir, .003); if (h.hold) { kb.lift(h.i); continue; }
+      if (close && kb.touch(h.i, h.tip) || tuning && radio.touch(h.i, h.tip) || keying && vent.touch(h.i, h.tip) || buying && shop.touch(h.i, h.tip) || modding && mods.touch(h.i, h.tip, h === carry)) buzz(h, .8, 22);
       pc.screen.worldToLocal(a.copy(h.tip)); const on = Math.abs(a.x) < .32 && Math.abs(a.y) < .24, px = [(a.x / .64 + .5) * 640, (.5 - a.y / .48) * 480]; if (on && a.z < .15 && a.z > -.1) over = px;
       if (on && !h.poke && a.z < .02 && a.z > -.12 && h.ahead) { h.poke = true; h.ahead = false; os.down(...px); buzz(h, .8, 22); } else if (h.poke && (a.z > .032 || !on)) { h.poke = false; os.up(...(on ? px : [-9, -9])); } else if (h.poke) os.move(...px); if (a.z > .032) h.ahead = true; else if (!on) h.ahead = false;
     }

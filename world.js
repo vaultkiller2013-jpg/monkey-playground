@@ -7,7 +7,8 @@ const n2 = (x, z) => Math.sin(x * .9 + Math.sin(z * 1.3) * 1.2) * Math.sin(z * .
 import { computerBoxes } from './computer.js';
 import { inFacility } from './facility-plan.js';
 import { radioBox } from './radio.js';
-import { rod, createShapes } from './shapes.js';
+import { SHOP, inShop, level } from './shop-plan.js';
+import { plank, rod, createShapes } from './shapes.js';
 import { buildCourse } from './forest.js';
 export const EDGE = 36, MID = -8; // how far you can go, measured from the point x 0, z MID
 export const WATER = -.35, SHORE = 3.7; // the river's surface, and how far its edge is from its middle
@@ -15,12 +16,12 @@ export const riverZ = x => -18 + 1.8 * Math.sin(x * .13 + .4);
 export const byRiver = (x, z) => Math.abs(z - riverZ(x)) < 5; // hollows further away can be lower than the river, but they are dry
 const { smoothstep, lerp } = T.MathUtils;
 // Trails people walk: past the training course, over the bridge and into the far forest.
-const TRAILS = [[[-1.5, 16.6], [-6.4, 15.4]], [[-8.9, 9.4], [-9.8, 9.2], [-12.7, 11.2]], [[-10.4, 8.6], [-10.9, 5], [-11.2, 1.8]], [[3, -8.6], [3, -12.2]], [[3, -21.4], [1, -25], [-5.5, -27.5], [-8, -33]], [[3, -21.4], [12, -23.6], [16.4, -24.6], [18, -31]]];
+const TRAILS = [[[-1.5, 16.6], [-6.4, 15.4]], [[-8.9, 9.4], [-9.8, 9.2], [-12.7, 11.2]], [[-10.4, 8.6], [-10.9, 5], [-11.2, 1.8]], [[3, -8.6], [3, -12.2]], [[3, -21.4], [1, -24], [-5.5, -27.5], [-8, -33]], [[3, -21.4], [3.3, -26]], [[3, -21.4], [12, -23.6], [16.4, -24.6], [18, -31]]];
 const toTrail = (x, z) => { let m = 1e9; for (const t of TRAILS) for (let i = 1; i < t.length; i++) { const [a, b] = t[i - 1], dx = t[i][0] - a, dz = t[i][1] - b, u = T.MathUtils.clamp(((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz), 0, 1); m = Math.min(m, Math.hypot(x - a - dx * u, z - b - dz * u)); } return m; };
 // How far this spot is from the middle of a path, in metres.
 export const offPath = (x, z) => Math.min(Math.abs(Math.hypot(x, z) - 9 - n2(x * .3, z * .3) * 1.5), z > 9 && z < 24 ? Math.abs(x + 1 + Math.sin(z * .5) * .35) - .4 : 1e9, toTrail(x + n2(x, z) * .2, z) + .1);
 const flat = (x, z) => { const dx = Math.max(0, Math.abs(x) - 9.3), dz = Math.max(0, 20.6 - z, z - 41.6); return T.MathUtils.smoothstep(Math.hypot(dx, dz), 1.2, 7); }; // 0 at the facility, 1 out in the jungle
-export const ground = (x, z) => flat(x, z) * wild(x, z);
+export const ground = (x, z) => level(x, z, flat(x, z) * wild(x, z));
 const wild = (x, z) => {
   const r = Math.hypot(x, z - MID), d = Math.abs(z - riverZ(x)), hills = n2(x * .22, z * .22) * .55 * smoothstep(Math.hypot(x, z), 3, 14) + smoothstep(r, 34, 58) * 4.2 + smoothstep(r, 32, 66) * n2(x * .1, z * .1) * 1.6;
   if (d > 9) return hills; const bank = lerp(.05, hills, smoothstep(d, 4.5, 9)); return lerp(-2, bank, smoothstep(d, .5, 5)); // the river bed
@@ -63,7 +64,7 @@ export function buildWorld(scene, facility) {
   // ground
   const N = 148, line = (i, mid) => { const t = i / N * 2 - 1, a = Math.abs(t); return mid + Math.sign(t) * (a < .82 ? a * 56 : 45.9 + ((a - .82) / .18) ** 2 * 74 + (a - .82) * 30); }; // fine where you walk, coarse far away
   const gg = new T.PlaneGeometry(1, 1, N, N).rotateX(-Math.PI / 2), gp = gg.attributes.position; for (let i = 0; i < gp.count; i++) { gp.setX(i, line(i % (N + 1), 0)); gp.setZ(i, line(Math.floor(i / (N + 1)), MID)); }
-  for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i); gp.setY(i, ground(x, z) - (inFacility(x, z) ? .12 : 0)); }
+  for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i); gp.setY(i, ground(x, z) - (inFacility(x, z) || inShop(x, z) ? .12 : 0)); }
   gg.computeVertexNormals(); const gc = new Float32Array(gp.count * 3), k = new T.Color();
   for (let i = 0; i < gp.count; i++) {
     const x = gp.getX(i), z = gp.getZ(i), t = .5 + .5 * n2(x * .5 + 3, z * .5), way = 1 - smoothstep(offPath(x, z), .5, 1.5), sand = 1 - smoothstep(gp.getY(i), WATER + .02, WATER + .3);
@@ -123,7 +124,8 @@ export function buildWorld(scene, facility) {
   rock(-2.7, 4.2, .85, .7); rock(-4.4, 5.8, 1.1, 1.35); rock(11.5, -2.8, 1.5, 1.2); rock(13.2, -6, 1.3, 2.4); rock(-10.6, -2, 1.2, 1); rock(4.6, 13, 1.4, 1.5);
   // the far forest over the river, and a few more trees on this side
   tree(17, -31.5, .55, 7.6); tree(22.5, -25.5, .5, 6.8); tree(-20, -28, .6, 8.2); tree(3.4, -38, .6, 8.4); tree(-9.4, -37.4, .55, 7.4); tree(12.4, -37, .5, 7); tree(20.5, -4, .5, 6.4); tree(19, 7.5, .55, 6.8); tree(-23, -6.5, .5, 6.6);
-  rock(-15.5, -33, 1.3, 1.1); rock(1.8, -26.8, .9, .8); rock(21, -31, 1.4, 1.7); rock(-24.5, 6, 1.4, 2); stump(-6, -24.2, .6, 1); stump(12.6, -30.4, .65, 1.6);
+  rock(-15.5, -33, 1.3, 1.1); rock(-1.5, -28.3, .9, .8); rock(21, -31, 1.4, 1.7); rock(-24.5, 6, 1.4, 2); stump(-6, -24.2, .6, 1); stump(12.6, -30.4, .65, 1.6);
+  shapes.push(plank(new T.Vector3((SHOP.x0 + SHOP.x1) / 2, SHOP.y + SHOP.h + .145, SHOP.z1 + .1), new T.Vector3((SHOP.x0 + SHOP.x1) / 2, SHOP.y + SHOP.h - .275, SHOP.z1 + 1.045), SHOP.x1 - SHOP.x0 + .5, .05)); // the coin shop's awning
   const course = buildCourse({ scene, tree, rock, solid, shapes, boxes, colliders, paint, R });
   for (let i = 0; i < 120; i++) { const a = i * 2.39996, r = 39.5 + i * .3 + R(-1, 1), x = Math.cos(a) * r, z = MID + Math.sin(a) * r, y = ground(x, z) - .3, h = R(5, 9); if (Math.abs(x) < 14.5 && z > 17 && z < 42 || Math.abs(z - riverZ(x)) < 6.5) continue; solid.push(at(paint(new T.CylinderGeometry(.42, R(.45, .6), h, 9, 2).translate(0, h / 2, 0), bark), x, y, z)); const hue = R(.7, 1.4); leaves.push(leafy(R(2.8, 4), x, y + h, z, hue), leafy(R(2, 3), x + R(-2, 2), y + h - R(.8, 2), z + R(-2, 2), hue)); }
   // Split into pieces of the map, so a headset only draws the ones in view. Far trees cast no shadows.
@@ -145,7 +147,7 @@ export function buildWorld(scene, facility) {
   const tuft = (blades, w, h, lean) => { const P = [], N = [], C = []; for (let i = 0; i < blades; i++) { const a = i / blades * 6.283 + R(-.4, .4), c = Math.cos(a), s = Math.sin(a), hh = h * R(.7, 1.1), ox = c * .05, oz = s * .05, q = (t, e) => { const ww = w * (1 - t) * e, o = lean * t * t; P.push(ox + c * o - s * ww, hh * t, oz + s * o + c * ww); N.push(0, 1, 0); const b = .5 + .7 * t; C.push(b, b, b); }; q(0, -1); q(0, 1); q(.55, 1); q(0, -1); q(.55, 1); q(.55, -1); q(.55, -1); q(.55, 1); q(1, 0); } const g = new T.BufferGeometry(); [['position', P], ['normal', N], ['color', C]].forEach(([n, a]) => g.setAttribute(n, new T.Float32BufferAttribute(a, 3))); return g; };
   const scatter = (geo, count, hue, s0, s1, dMax, room = .14, wet = false, split = false) => { // room: how far to stay from trunks, rocks and walls. wet: along the river's edge
     const mat = sway(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 })), M = new T.Matrix4(), q = new T.Quaternion(), c = new T.Color(), all = [];
-    while (all.length < count) { const a = R(0, 6.283), r = Math.sqrt(R()) * dMax, x = Math.cos(a) * r, z = MID + Math.sin(a) * r; if (wet && Math.abs(z - riverZ(x)) > 5) continue; const y = ground(x, z); if (offPath(x, z) < 1 || inFacility(x, z, room + .1) || (wet ? y > WATER + .12 || y < WATER - .3 : byRiver(x, z) && y < WATER + .16) || colliders.some(o => Math.abs(o.x - x) < o.r + room && Math.hypot(o.x - x, o.z - z) < o.r + room)) continue; const s = R(s0, s1); M.compose(new T.Vector3(x, y - .02, z), q.setFromAxisAngle(new T.Vector3(0, 1, 0), R(0, 6)), new T.Vector3(s, s * R(.8, 1.2), s)); hue(c); all.push([x, z, M.clone(), c.clone()]); }
+    while (all.length < count) { const a = R(0, 6.283), r = Math.sqrt(R()) * dMax, x = Math.cos(a) * r, z = MID + Math.sin(a) * r; if (wet && Math.abs(z - riverZ(x)) > 5) continue; const y = ground(x, z); if (offPath(x, z) < 1 || inFacility(x, z, room + .1) || inShop(x, z, room + .2) || (wet ? y > WATER + .12 || y < WATER - .3 : byRiver(x, z) && y < WATER + .16) || colliders.some(o => Math.abs(o.x - x) < o.r + room && Math.hypot(o.x - x, o.z - z) < o.r + room)) continue; const s = R(s0, s1); M.compose(new T.Vector3(x, y - .02, z), q.setFromAxisAngle(new T.Vector3(0, 1, 0), R(0, 6)), new T.Vector3(s, s * R(.8, 1.2), s)); hue(c); all.push([x, z, M.clone(), c.clone()]); }
     const parts = (split ? [...sort(all, o => o).values()] : [all]).map(list => { const m = new T.InstancedMesh(geo, mat, list.length); list.forEach((o, i) => { m.setMatrixAt(i, o[2]); m.setColorAt(i, o[3]); }); m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); return m; }), full = parts.map(m => m.count); let now = count;
     return { get count() { return now; }, set count(n) { now = Math.min(n, count); parts.forEach((m, i) => m.count = Math.round(full[i] * now / count)); } }; // fewer everywhere at once
   };

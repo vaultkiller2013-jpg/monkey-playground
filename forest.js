@@ -70,7 +70,7 @@ const SIGNS = [ // title, two lines, arrow, where, and the point it faces
   ['1. CLIMB THE POLE', 'Grab it, pull down, then', 'reach up with the other hand.', '', [-6.2, 16.6], [-3, 16.2]],
   ['2. WALL JUMP', 'Jump between the walls. Push', 'off one wall to reach the other.', '', [-11.1, 11.5], [-9.6, 9.4]],
   ['3. UP TO THE TREES', 'Run up the ramp. The walkways', 'go all the way over the river.', '', [-9.9, 2.9], [-9.6, 6]],
-  ['4. BRIDGE', 'The far forest is on the', 'other side. Climb every tree!', '', [4.5, -10.6], [3.4, -7]],
+  ['4. BRIDGE', 'The coin shop and the far', 'forest are on the other side.', '', [4.5, -10.6], [3.4, -7]],
   ['5. SWIM', 'Jump in! Push the water', 'back with your hands.', '', [.9, -11.5], [2, -7]],
 ];
 function signs(scene, post) {

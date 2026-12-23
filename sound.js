@@ -45,6 +45,7 @@ const thud = (f, a, d) => [f, a, d], MAKE = {
   clank: [3, () => { const f = R(170, 240); return shot(1.6, () => t => ring([[f, .8, .3], [f * 2.76, .4, .35], [f * 5.4, .14, .2]], t) * min(1, t / .004) + (t > .23 ? .5 * ring([[f * 1.02, .7, .25], [f * 2.8, .3, .3]], t - .23) : 0)); }],
   tick: [2, () => shot(.05, pat(2600, 2, .004, [[1750, .3, .006]]))],
   reel: [2, () => shot(1.4, () => { const f = filter('band', 1300, 3); return t => f(noise()) * hump(t / 1.4) * (.35 + .65 * (sin(TAU * 13 * t) > .2 ? 1 : 0)) + .1 * sin(TAU * 240 * t) * hump(t / 1.4); })],
+  coin: [1, () => shot(.9, () => t => [[0, 987.77], [.085, 1318.5]].reduce((s, [a, f]) => t < a ? s : s + ring([[f, .42, .22], [f * 2, .12, .12], [f * 3, .05, .06]], t - a) * min(1, (t - a) / .003), 0))],
   chime: [1, () => shot(3.4, () => t => [[0, 523.25], [.55, 659.25], [1.1, 783.99]].reduce((s, [a, f]) => t < a ? s : s + ring([[f, .5, .7], [f * 2, .12, .4], [f * 3, .04, .2]], t - a) * min(1, (t - a) / .01), 0))],
   // birds, from small and quick to slow whistles
   trill: [2, () => { const f = R(3300, 4100); return shot(1.1, voice(1.1, (k, t) => f + 420 * sin(TAU * 17 * t) - 500 * k, k => hump(k) ** .6)); }],

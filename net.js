@@ -4,6 +4,8 @@ import * as T from 'three';
 import { spawnMonkey } from './rig.js';
 import { cleanCode, cleanName, DEFAULT } from './os.js';
 import { TITLES } from './staff.js';
+import { ITEMS, dress, drawVip, drawOG } from './cosmetics.js';
+import { cleanWear } from './wallet.js';
 import { createP2P } from './p2p.js';
 
 export const POSE = 34, VR_POSE = POSE + 8, MAX_SHOWN = 11;
@@ -11,7 +13,16 @@ const PUBLIC_ON_WEB = false; // set to true to offer the public jungle on the ga
 const HEX = /^#[0-9a-f]{6}$/, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LAG = 160;
 const okPose = p => Array.isArray(p) && (p.length === POSE || p.length === VR_POSE) && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 60 && Math.abs(p[1]) < 60 && p.slice(POSE).every(n => n >= 0 && n <= 1);
 
-export function createNet({ scene, me, getPose, onChange, shells, baby, radio, mods, hidden, title }) {
+// The name tag above a monkey: name, title, and the VIP title and OG badge from the shop.
+export function drawTag(sprite, { name, title, wear }) {
+  const c = document.createElement('canvas'); c.width = 384; c.height = 120; const g = c.getContext('2d'), og = wear.includes('og') ? 62 : 0; g.font = 'bold 40px Nunito, Verdana, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = Math.min(370 - og, g.measureText(name).width + 36), x = 192 + og / 2;
+  g.fillStyle = '#0c1f12c8'; g.beginPath(); g.roundRect(x - w / 2, 54, w, 60, 18); g.fill(); g.fillStyle = '#fff'; g.fillText(name, x, 86, w - 30); if (og) drawOG(g, x - w / 2 - 34, 84, 30);
+  const t2 = TITLES[title], vip = wear.includes('vip'); let w2 = 0; if (t2) { g.font = 'bold 30px Nunito, Verdana, sans-serif'; w2 = g.measureText(t2[0]).width + 30; } let left = 192 - (w2 + (vip ? 112 + (t2 ? 8 : 0) : 0)) / 2; // the titles sit above the name
+  if (t2) { g.fillStyle = t2[1]; g.beginPath(); g.roundRect(left, 4, w2, 44, 14); g.fill(); g.fillStyle = '#2a1a0c'; g.fillText(t2[0], left + w2 / 2, 28); left += w2 + 8; } if (vip) drawVip(g, left, 4, 44);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; sprite.material.map?.dispose(); sprite.material.map = t; sprite.material.needsUpdate = true;
+}
+
+export function createNet({ scene, me, getPose, onChange, shells, baby, radio, mods, hidden, title, wear }) {
   const state = { status: 'connecting', code: '', error: '', players: [], lost: false, open: !!window.claude?.use || PUBLIC_ON_WEB }, others = new Map();
   let lobby = null, room = null, shared = false, sent = 0, offAt = 0, joinedAt = 0, turn = 0;
   const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: mods.S.fur ?? me.fur, s: me.skin }), quiet = p => p?.catch?.(() => {});
@@ -31,26 +42,23 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, m
   }
   const make = () => { const r = crypto.getRandomValues(new Uint32Array(4)); return join([...r].map(n => LETTERS[n % LETTERS.length]).join('')); };
   function clear() { for (const o of others.values()) drop(o); others.clear(); mods.leave(); }
-  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
+  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
   function push() { if (!room) return; if (hidden()) { quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
-    const p = getPose().map(n => Math.round(n * 1000) / 1000); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...mods.share(), ti: title() || null, hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
+    const p = getPose().map(n => Math.round(n * 1000) / 1000); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
 
   // ---- other players
-  function tag(o) {
-    const c = document.createElement('canvas'); c.width = 384; c.height = 120; const g = c.getContext('2d'); g.font = 'bold 40px Nunito, Verdana, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = Math.min(370, g.measureText(o.name).width + 36);
-    g.fillStyle = '#0c1f12c8'; g.beginPath(); g.roundRect(192 - w / 2, 54, w, 60, 18); g.fill(); g.fillStyle = '#fff'; g.fillText(o.name, 192, 86, 340);
-    const t2 = TITLES[o.title]; if (t2) { g.font = 'bold 30px Nunito, Verdana, sans-serif'; const w2 = g.measureText(t2[0]).width + 30; g.fillStyle = t2[1]; g.beginPath(); g.roundRect(192 - w2 / 2, 4, w2, 44, 14); g.fill(); g.fillStyle = '#2a1a0c'; g.fillText(t2[0], 192, 28); } // the title sits above the name
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; if (!o.tag) { o.tag = new T.Sprite(new T.SpriteMaterial({ depthWrite: false, toneMapped: false })); o.tag.scale.set(.96, .3, 1); o.tag.center.set(.5, .3); scene.add(o.tag); } o.tag.material.map?.dispose(); o.tag.material.map = t; o.tag.material.needsUpdate = true;
-  }
+  function tag(o) { if (!o.tag) { o.tag = new T.Sprite(new T.SpriteMaterial({ depthWrite: false, toneMapped: false })); o.tag.scale.set(.96, .3, 1); o.tag.center.set(.5, .3); scene.add(o.tag); } drawTag(o.tag, o); }
+  const clothe = o => dress(o.monkey, o.wear.filter(id => ITEMS[id].make));
   function drop(o) { if (o.monkey) { scene.remove(o.monkey.root); o.monkey.dispose(); } if (o.tag) { scene.remove(o.tag); o.tag.material.map?.dispose(); o.tag.material.dispose(); } }
   function hear(o, pr, now) {
     const name = cleanName(pr.n) || 'MONKEY', fur = HEX.test(pr.f) ? pr.f : DEFAULT.fur, skin = HEX.test(pr.s) ? pr.s : DEFAULT.skin, title = pr.hi === 1 ? o.title : Object.hasOwn(TITLES, pr.ti ?? '') ? pr.ti : '';
     if (name !== o.name || fur !== o.fur || skin !== o.skin || title !== o.title) { const renamed = name !== o.name || title !== o.title; Object.assign(o, { name, fur, skin, title }); if (o.monkey) { o.monkey.setColor(fur, skin); if (renamed) tag(o); } refresh(); }
+    if (pr.hi !== 1) { const wear = cleanWear(pr.cs); if (wear.join() !== o.wear.join()) { const extra = w => w.filter(id => ITEMS[id].usd).join(), retag = extra(wear) !== extra(o.wear); o.wear = wear; if (o.monkey) { clothe(o); if (retag) tag(o); } } }
     if (!okPose(pr.p) || !Number.isFinite(pr.t)) return; const last = o.snaps.at(-1);
     if (last && pr.t <= last.t) { if (last.t - pr.t > 5000) o.snaps.length = 0, o.skew = null; else return; }
     const d = now - pr.t; o.skew = o.skew == null || Math.abs(d - o.skew) > 2000 ? d : d < o.skew ? d : o.skew + (d - o.skew) * .02; // sender's clock against ours, favouring the fastest arrivals
     o.snaps.push({ t: pr.t, p: pr.p }); if (o.snaps.length > 12) o.snaps.shift();
-    if (!o.monkey && [...others.values()].filter(q => q.monkey).length < MAX_SHOWN) { o.monkey = spawnMonkey(shells); o.monkey.setColor(o.fur, o.skin); scene.add(o.monkey.root); tag(o); }
+    if (!o.monkey && [...others.values()].filter(q => q.monkey).length < MAX_SHOWN) { o.monkey = spawnMonkey(shells); o.monkey.setColor(o.fur, o.skin); scene.add(o.monkey.root); clothe(o); tag(o); }
   }
   const lerp = T.MathUtils.lerp, out = [];
   function show(o, now, dt, cam) {
@@ -65,7 +73,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, m
     const seen = new Set(), told = []; let changed = false, mineId = '';
     for (const p of room.peers()) {
       if (p.isMe) mineId = p.peer; if (p.sameTab || p.kind === 'agent') continue; const pr = p.presence || {}; if (shared ? pr.r !== state.code : !pr.n) continue; seen.add(p.peer); told.push([p.peer, pr]);
-      let o = others.get(p.peer); if (!o) { others.set(p.peer, o = { snaps: [], skew: null, name: '', fur: '', skin: '', title: '' }); changed = true; if (now - joinedAt > 2500) onChange('join'); }
+      let o = others.get(p.peer); if (!o) { others.set(p.peer, o = { snaps: [], skew: null, name: '', fur: '', skin: '', title: '', wear: [] }); changed = true; if (now - joinedAt > 2500) onChange('join'); }
       if (o.last !== pr) { o.last = pr; o.long = pr.la === 1; o.hidden = pr.hi === 1; if (o.hidden) { o.snaps.length = 0; if (o.monkey) o.monkey.root.visible = o.tag.visible = false; } hear(o, pr, now); }
     }
     for (const [id, o] of others) if (!seen.has(id)) { drop(o); others.delete(id); changed = true; onChange('leave'); } else show(o, now, dt, cam);
