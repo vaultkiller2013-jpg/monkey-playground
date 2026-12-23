@@ -6,6 +6,7 @@ let seed = 7; const R = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; 
 const n2 = (x, z) => Math.sin(x * .9 + Math.sin(z * 1.3) * 1.2) * Math.sin(z * .8 + Math.sin(x * 1.1));
 import { computerBoxes } from './computer.js';
 import { inFacility } from './facility-plan.js';
+import { radioBox } from './radio.js';
 export const EDGE = 30;
 const flat = (x, z) => { const dx = Math.max(0, Math.abs(x) - 9.3), dz = Math.max(0, 20.6 - z, z - 36.3); return T.MathUtils.smoothstep(Math.hypot(dx, dz), 1.2, 7); }; // 0 at the facility, 1 out in the jungle
 export const ground = (x, z) => {
@@ -96,7 +97,7 @@ export function buildWorld(scene, facility) {
     const p = paint(g, (k, a, b, c, ny) => { const t = .5 + .5 * n2(a * 5, c * 5 + b * 4); const s = .5 + .5 * Math.sin(b * 16 + a * 3 + Math.sin(c * 5)); k.setRGB(.14 + .07 * t + .04 * s, .15 + .07 * t + .04 * s, .15 + .07 * t + .035 * s); if (ny > .6) k.lerp(new T.Color(.09, .22, .04), .35 + .5 * t); });
     solid.push(at(p, x, y, z, R(0, 6))); colliders.push({ x, z, r: r * .96, top: y + h, climbTo: h > 1.5 ? 1e3 : 0 });
   };
-  colliders.push(...facility.posts); const boxes = [...facility.boxes, ...computerBoxes];
+  colliders.push(...facility.posts); const boxes = [...facility.boxes, ...computerBoxes, radioBox];
   tree(-4.6, -5.6, .42, 4.6); tree(5.4, -7.4, .5, 5.6); tree(8.6, 3.2, .45, 5); tree(-8.4, 4.6, .5, 5.2); tree(1.5, 11, .46, 5.4); tree(-13, -8, .55, 6); tree(14, -11, .5, 5.8); tree(-3, -15, .5, 6.2);
   stump(2.6, -3.6, .55, .6); stump(3.9, -5, .6, 1.25); stump(1.2, -7.6, .7, 3.1); stump(-1.6, -9.4, .75, 4.4); stump(-6.4, -.6, .6, .8); stump(6, 8, .7, 2.4);
   rock(-2.7, 4.2, .85, .7); rock(-4.4, 5.8, 1.1, 1.35); rock(11.5, -2.8, 1.5, 1.2); rock(13.2, -6, 1.3, 2.4); rock(-10.6, -2, 1.2, 1); rock(4.6, 13, 1.4, 1.5);

@@ -103,7 +103,7 @@ export function createSound({ me, world }) {
         ac = new (window.AudioContext || window.webkitAudioContext)(); const limit = ac.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 5; limit.connect(ac.destination);
         const master = gain(0, limit), sfx = gain(1, master), lobby = gain(0, master), muffle = ac.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 900; muffle.connect(master);
         const jungle = gain(0, muffle), echo = ac.createConvolver(), n = floor(ac.sampleRate * .9), ir = ac.createBuffer(2, n, ac.sampleRate); // the lobby's short, warm echo
-        for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < n; i++) { const t = i / n; l += (noise() - l) * (.55 - .4 * t); d[i] = l * exp(-t * 6.5); } } echo.buffer = ir; const wet = gain(0, echo); echo.connect(master); sfx.connect(wet); lobby.connect(wet); N = { master, sfx, lobby, jungle, muffle, wet, beds: {} };
+        for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < n; i++) { const t = i / n; l += (noise() - l) * (.55 - .4 * t); d[i] = l * exp(-t * 6.5); } } echo.buffer = ir; const wet = gain(0, echo); echo.connect(master); sfx.connect(wet); lobby.connect(wet); N = { master, sfx, lobby, jungle, muffle, wet, out: limit, beds: {} };
       }
       if (ac.state !== 'running' && !document.hidden) ac.resume().catch(() => {});
     } catch { dead = true; ac = null; }

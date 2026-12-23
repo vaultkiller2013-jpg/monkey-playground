@@ -10,7 +10,7 @@ const SCALE = 1, PALM = .035; // human reach to monkey reach, hand thickness
 const BUBBLE = .12, LOW = [.18, .4], SINK = .32; // head size, how near the ground the eyes rest, and how far the computer is lowered to match
 const GRAVITY = 9.8 * SCALE, LAUNCH = { min: .4, boost: 1.25, max: 6.5, window: .1 }; // how fast a push must be to throw you, how hard, and over how many seconds it is measured
 
-export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, onStart, onEnd }) {
+export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio, onStart, onEnd }) {
   const rig = new T.Group(); scene.add(rig); rig.add(cam);
   const S = { on: false, head: v(0, LOW[1], 0), eye: LOW[1], lean: .1, fresh: true, turned: false, trail: [], safe: v() };
   const last = v(), local = v(), quat = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = v(), b = v(), m4 = new T.Matrix4(), m5 = new T.Matrix4(), scl = v();
@@ -30,7 +30,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
 
   // Where a hand touches something solid. The computer is left out, so that typing never shoves you around, but the ground always counts.
   // A hand already holding a trunk keeps its hold a little further out, unless you are springing off it.
-  const face = v(), solid = world.boxes.filter(b => !b.pc); // face: which way the touched surface looks
+  const face = v(), solid = world.boxes.filter(b => !b.pc && !b.touch); // face: which way the touched surface looks
   function surface(p, out, held) {
     let hit = false; out.copy(p); const g = ground(p.x, p.z) + PALM; if (out.y < g) { out.y = g; hit = true; face.set(0, 1, 0); }
     for (const c of world.colliders) { const dx = out.x - c.x, dz = out.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + PALM, slack = held && c.top + PALM - out.y > R - d && (P.vel.x * dx + P.vel.z * dz) / d < .8 ? .05 : 0; if (d >= R + slack || out.y >= c.top + PALM) continue; hit = true; if (c.top + PALM - out.y < R - d) { out.y = c.top + PALM; face.set(0, 1, 0); } else if (face.set(dx / d, 0, dz / d), d < R) { out.x = c.x + dx / d * R; out.z = c.z + dz / d * R; } }
@@ -102,12 +102,12 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   // the pointer fingertip on the computer: the tip you see is the tip that presses
   const kbAt = v();
   function use() {
-    const close = S.head.distanceTo(pc.centre) < 2.2;
+    const close = S.head.distanceTo(pc.centre) < 2.2, tuning = radio.away(S.head) < 1.6;
     for (const h of hands) if (h.live && h.hold) { m4.compose(h.pos, h.q, ONE).multiply(h.hold); m5.copy(kb.root.parent.matrixWorld).invert().multiply(m4).decompose(kb.root.position, kb.root.quaternion, scl); kb.root.updateMatrixWorld(true); }
     const shove = kb.root.getWorldPosition(a).distanceTo(kbAt) > .008; kbAt.copy(a); if (shove) for (const h of hands) kb.lift(h.i); // a moving keyboard must not type by bumping into a finger
     let over = null; for (const h of hands) {
-      if (!h.live) continue; h.dot.visible = close && !h.hold; h.dot.position.copy(h.tip).addScaledVector(h.dir, .003); if (h.hold) { kb.lift(h.i); continue; }
-      if (close && kb.touch(h.i, h.tip)) buzz(h, .8, 22);
+      if (!h.live) continue; h.dot.visible = (close || tuning) && !h.hold; h.dot.position.copy(h.tip).addScaledVector(h.dir, .003); if (h.hold) { kb.lift(h.i); continue; }
+      if (close && kb.touch(h.i, h.tip) || tuning && radio.touch(h.i, h.tip)) buzz(h, .8, 22);
       pc.screen.worldToLocal(a.copy(h.tip)); const on = Math.abs(a.x) < .32 && Math.abs(a.y) < .24, px = [(a.x / .64 + .5) * 640, (.5 - a.y / .48) * 480]; if (on && a.z < .15 && a.z > -.1) over = px;
       if (on && !h.poke && a.z < .02 && a.z > -.12 && h.ahead) { h.poke = true; h.ahead = false; os.down(...px); buzz(h, .8, 22); } else if (h.poke && (a.z > .032 || !on)) { h.poke = false; os.up(...(on ? px : [-9, -9])); } else if (h.poke) os.move(...px); if (a.z > .032) h.ahead = true; else if (!on) h.ahead = false;
     }

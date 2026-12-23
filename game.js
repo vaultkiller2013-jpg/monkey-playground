@@ -10,6 +10,7 @@ import { createBaby } from './baby.js';
 import { buildKeyboard } from './keyboard.js';
 import { createVR } from './vr.js';
 import { createSound } from './sound.js';
+import { buildRadio } from './radio.js';
 
 const $ = i => document.getElementById(i), v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils;
 const canvas = $('c'), coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -42,6 +43,7 @@ addEventListener('keydown', e => {
   if (using) { if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (e.code === 'Escape') setUse(false); else if (!['Shift', 'CapsLock'].includes(e.key)) { kb.flash(e.key); os.key(e); } if (e.key.length === 1 || /^(Tab|Enter|Backspace|Arrow)/.test(e.key)) e.preventDefault(); return; }
   if (e.code === 'KeyE' && !e.repeat && nearPC()) { setUse(true); return; }
   if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
+  if (!e.repeat && nearRadio()) { const i = e.code === 'KeyE' ? 0 : ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code) + 1; if (i || e.code === 'KeyE') { radio.press(i); return; } }
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
   if (map[e.code]) { keys.add(map[e.code]); e.preventDefault(); if (look && map[e.code] !== 's') setLook(false); }
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { jumpBuf = .14; if (look) setLook(false); } }
@@ -72,11 +74,18 @@ for (const k in LOUD) me[k] = cleanLoud(kept[k], LOUD[k]); // volumes from the S
 const paint = () => { monkey.setColor(me.fur, me.skin); if (twin) twin.setColor(me.fur, me.skin); net.refresh(); }, save = () => { store.set(me); net.refresh(); $('snd').textContent = me.sound ? '🔊' : '🔇'; $('snd').setAttribute('aria-pressed', me.sound); };
 let twin = null, using = false, useMix = 0, osT = 0, prevT = 0, colorT = 0;
 const baby = createBaby({ scene, world, me, onSave: () => store.set(me), shells: coarse ? 2 : 4, calm }); baby.onNamed = () => baby.come(P.pos);
-const net = createNet({ scene, me, baby, getPose: () => readPose(monkey), shells: coarse ? 2 : 4, onChange: k => { if (k) os.sfx(k); hud(); } });
+const sound = createSound({ me, world }), radio = buildRadio({ scene, me, sound, calm, click: () => os.sfx('click') });
+const net = createNet({ scene, me, baby, radio, getPose: () => readPose(monkey), shells: coarse ? 2 : 4, onChange: k => { if (k) os.sfx(k); hud(); } });
 const os = createOS({ me, net, baby, calm, onExit: () => setUse(false), onSave: save, say: s => $('say').textContent = s, onColor: () => { paint(); clearTimeout(colorT); colorT = setTimeout(save, 250); } });
-const pc = buildComputer(scene, os.canvas), sound = createSound({ me, world });
+const pc = buildComputer(scene, os.canvas);
 const toggleSound = () => { me.sound = !me.sound; save(); };
 $('snd').onclick = () => { toggleSound(); $('snd').blur(); };
+// the radio: buttons on the page while you stand near it, or click the real ones
+const rb = [...$('radio').querySelectorAll('button')], nearRadio = () => !using && !vr.S.on && radio.away(P.pos) < 1.75;
+rb.forEach((b, i) => b.onclick = () => { radio.press(i); b.blur(); });
+radio.onChange = () => { rb.forEach((b, i) => b.setAttribute('aria-pressed', i ? radio.S.on && radio.S.ch === i - 1 : radio.S.on)); rb[0].textContent = radio.S.on ? 'Radio on' : 'Radio off'; if (document.body.classList.contains('radio')) $('say').textContent = radio.S.on ? `Radio: ${radio.names[radio.S.ch]}` : 'Radio off'; }; radio.onChange();
+let tapAt = null; canvas.addEventListener('pointerdown', e => { tapAt = using ? null : [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', e => { if (!tapAt || using || Math.hypot(e.clientX - tapAt[0], e.clientY - tapAt[1]) > 8 || radio.away(P.pos) > 3.5) return; mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(mouse, cam); const h = ray.intersectObject(radio.root, true)[0]; let o = h?.object; while (o && o.userData.i == null) o = o.parent; if (o) radio.press(o.userData.i); });
 const kb = buildKeyboard(pc.root, k => os.key({ key: k, shiftKey: false }));
 const hud = () => { const n = net.state; $('room').hidden = !n.code; $('room').textContent = n.lost ? `Room ${n.code}, reconnecting…` : `Room ${n.code}, ${n.players.length} playing`; };
 function setUse(on) {
@@ -107,7 +116,7 @@ function computer(dt) {
   kb.update(dt); if (vr.S.on) os.S.preview = null;
   if (using && os.S.phase === 'desk' && os.S.win === 'color' && prevT > .05) { preview(prevT); prevT = 0; }
   if (osT >= every) { os.draw(osT); pc.tex.needsUpdate = true; osT = 0; }
-  $('use').hidden = using || vr.S.on || !nearPC(); useMix += ((using ? 1 : 0) - useMix) * (calm ? 1 : 1 - Math.exp(-dt * 5)); if (useMix < .002) useMix = 0;
+  document.body.classList.toggle('radio', nearRadio()); $('use').hidden = using || vr.S.on || !nearPC(); useMix += ((using ? 1 : 0) - useMix) * (calm ? 1 : 1 - Math.exp(-dt * 5)); if (useMix < .002) useMix = 0;
   monkey.root.visible = useMix < .35 && (look || useMix || !(C.d < .6)) || vr.S.on; if (net.state.code) hud(); if (!useMix) return;
   const f = Math.tan(cam.fov * Math.PI / 360), d = Math.max(.29 / f, .36 / f / cam.aspect), k = useMix * useMix * (3 - 2 * useMix); // the whole screen stays in view on any window shape
   camTo.position.copy(pc.centre).addScaledVector(pc.normal, d); camTo.lookAt(pc.centre); cam.position.lerp(camTo.position, k); cam.quaternion.slerp(camTo.quaternion, k);
@@ -240,7 +249,7 @@ P.pos.y = floorAt(P.pos.x, P.pos.z, P.pos.y + 2); C.at.copy(P.pos).add(v(0, .8, 
 for (const h of hands) h.pos.copy(P.pos).add(v(h.sx * .3, .03, .1));
 
 // ---- VR
-const vr = createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb,
+const vr = createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio,
   onStart() { sound.start(); os.S.vr = true; setUse(false); useMix = 0; document.body.classList.add('vr'); P.pos.copy(pc.centre).addScaledVector(pc.normal, .56); P.pos.y = ground(P.pos.x, P.pos.z); P.yaw = Math.atan2(-pc.normal.x, -pc.normal.z); monkey.shells.forEach((s, i) => s.visible = i % 3 === 2); baby.dress(1); world.grass.count = Math.min(world.grass.count, 9000); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; },
   onEnd() { os.S.vr = false; document.body.classList.remove('vr'); cam.fov = 50; size(); monkey.shells.forEach(s => s.visible = true); for (const h of hands) { h.pos.copy(P.pos); h.mode = 'air'; } P.h = .115; C.yaw = P.yaw + Math.PI; } });
 $('vr').onclick = () => vr.start().catch(() => { $('say').textContent = 'VR did not start.'; $('vr').textContent = 'VR did not start. Try again'; });
@@ -250,7 +259,7 @@ let vrSlow = 0; const vrTune = dt => { vrSlow = clamp(vrSlow + (dt > .0165 ? 1 :
 
 const crowd = []; // everyone the baby notices
 function minder(dt) { crowd.length = 0; crowd.push({ x: P.pos.x, z: P.pos.z, eye: vr.S.on ? vr.S.head.y : P.pos.y + .9 }); for (const o of net.others.values()) if (o.monkey) { const p = o.monkey.root.position; crowd.push({ x: p.x, z: p.z, eye: p.y + .8 }); } baby.update(dt, crowd, vr.S.on ? vr.S.head : cam.position, using); }
-function step(dt) { play(dt); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); for (const o of net.others.values()) if (o.monkey) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); sound.update(dt, { P, hands, vr, cam, baby, others: net.others.values(), floorAt }); }
+function step(dt) { play(dt); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); for (const o of net.others.values()) if (o.monkey) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); radio.update(dt); sound.update(dt, { P, hands, vr, cam, baby, others: net.others.values(), floorAt }); }
 const shadowed = [];
 function play(dt) { if (vr.S.on) { vrStep(dt); return; } for (let n = Math.max(1, Math.ceil(dt / .017)), i = 0; i < n; i++) { move(dt / n); animate(dt / n); } camera(dt); computer(dt); net.update(dt, cam); if (!calm) world.time.value += dt; }
 // Slow computer: drop sharpness first, then fur layers and grass.
@@ -259,5 +268,5 @@ function tune(dt) { if (++frames < 60 || document.hidden) return; slow += (dt > 
 // The game opens on the computer, switched off. After a live update, players carry on where they were.
 paint(); save(); if (Array.isArray(saved.pos)) { os.skip(); if (saved.code) net.join(saved.code); } else { setUse(true); useMix = 1; }
 let last = performance.now();
-if (window.__test) window.__game = { P, C, keys, step, render: () => renderer.render(scene, cam), setLook, setUse, vr, kb, sound, renderer, scene, os, net, pc, me, baby, cam, monkey, hands, world, jump: () => jumpBuf = .14, info: renderer.info };
+if (window.__test) window.__game = { P, C, keys, step, render: () => renderer.render(scene, cam), setLook, setUse, vr, kb, sound, radio, renderer, scene, os, net, pc, me, baby, cam, monkey, hands, world, jump: () => jumpBuf = .14, info: renderer.info };
 if (window.__test !== 1) renderer.setAnimationLoop(t => { const dt = clamp((t - last) / 1000, 0, .1); last = t; if (vr.S.on) vrTune(dt); else tune(dt); step(dt); renderer.render(scene, cam); });
