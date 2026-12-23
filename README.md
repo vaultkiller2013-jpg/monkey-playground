@@ -5,7 +5,7 @@ A 3D browser game where you play a furry, legless monkey who runs on long arms. 
 ## Play
 
 - **Computer:** WASD to run, Shift to sprint, Space to jump, drag to look. Run into a tree to climb it. Press E at the computer.
-- **VR headset:** Open the page in the headset's browser and choose **Enter VR**. Your hands are the only way to move. Push off the ground, trees and rocks to run, jump and climb, and turn with the right thumbstick. Your fingers bend with your own: trigger for the pointer, grip for the others, or bare hands if the headset tracks them. Press keys and screen buttons with the yellow pointer fingertip. Hold the grip button on the keyboard to move it, or pinch its yellow bar with bare hands.
+- **VR headset:** Open the page in the headset's browser and choose **Enter VR**. Your hands are the only way to move. Push off the ground, trees and rocks to run, jump and climb. A hand that only brushes past something slides along it. Turn with the right thumbstick. Your fingers bend with your own: trigger for the pointer, grip for the others, or bare hands if the headset tracks them. Press keys and screen buttons with the yellow pointer fingertip. Hold the grip button on the keyboard to move it, or pinch its yellow bar with bare hands.
 - **Phone:** Use the on-screen stick and jump button.
 
 ## The baby monkey

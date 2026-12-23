@@ -137,7 +137,7 @@ export function createSound({ me, world }) {
     const on = vr.S.on, sp = hypot(P.vel.x, P.vel.y, P.vel.z); let held = 0;
     (on ? vr.hands : hands).forEach((h, i) => {
       const m = mine[i], q = h.pos; m.t -= dt;
-      if (on) { const g = !!h.grip; if (g && !m.grip && m.t <= 0) { touch(h.grip, m.v / 5); m.t = .09; } if (g) held++; m.grip = g; m.v = m.v * .4 + .6 * min(12, hypot(q.x - m.x, q.y - m.y, q.z - m.z) / dt); }
+      if (on) { const g = !!h.touch; if (g && !m.grip && m.t <= 0) { touch(h.touch, m.v / 5); m.t = .09; } if (g) held++; m.grip = g; m.v = m.v * .4 + .6 * min(12, hypot(q.x - m.x, q.y - m.y, q.z - m.z) / dt); }
       else { if ((h.mode === 'ground' || h.mode === 'climb') && m.u < 1 && (h.u >= 1 || h.u < m.u)) touch(q, h.mode === 'climb' ? .45 : .12 + sp * .11); m.u = h.u; m.grip = false; } m.x = q.x; m.y = q.y; m.z = q.z;
     });
     body.push -= dt; const flying = on ? !held && P.mode === 'air' : P.mode === 'air';
