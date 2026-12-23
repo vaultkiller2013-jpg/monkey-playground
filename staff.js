@@ -3,7 +3,7 @@
 // The passcodes are not in here: this page is public, so it only holds fingerprints that cannot be turned back into them.
 // To set or change one, run source/set-passcode.mjs. Everyone who used the old one then has to type the new one.
 // This works in the game itself. It cannot stop someone who rewrites the game in their own browser.
-const PRINTS = { owner: '0e0aa0704a86d91e095035450de105fc8964c54b83898c90ba6e5fc32bd17d55', admin: '', tester: '835c27b3771a81e0abdb0813c2d5e6e20512748a1640952f8bc8c172ed6638ef' };
+const PRINTS = { owner: '0e0aa0704a86d91e095035450de105fc8964c54b83898c90ba6e5fc32bd17d55', admin: '9ec5a39b60564f11576ab0116df85fc05eb0e9ee0e5e9a50f9dba74c46c08b9b', tester: '835c27b3771a81e0abdb0813c2d5e6e20512748a1640952f8bc8c172ed6638ef' };
 export const TITLES = { owner: ['OWNER', '#ffd21f'], admin: ['ADMIN', '#ff8a5c'], tester: ['BETA TEST', '#7fd4ff'] }, VENT_OPENS = ['owner', 'admin']; // best first
 export const SALT = 'monkey-playground staff', ROUNDS = 600000, LONG = 12;
 export const cleanPass = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, LONG);

@@ -37,9 +37,9 @@ button:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}#look{padding:
 @media(min-height:481px) and (pointer:coarse){#shop{max-height:calc(100% - 256px)}}
 @media(max-width:760px) and (pointer:coarse){#use,#radio{bottom:170px}}
 </style>
-<!-- For each release, change every 20 below. New addresses make browsers and headsets fetch the new files. -->
-<script>window.VERSION=20</script>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/","./baby.js":"./baby.js?v=20","./computer.js":"./computer.js?v=20","./facility.js":"./facility.js?v=20","./facility-plan.js":"./facility-plan.js?v=20","./facility-light.js":"./facility-light.js?v=20","./forest.js":"./forest.js?v=20","./shapes.js":"./shapes.js?v=20","./water.js":"./water.js?v=20","./keyboard.js":"./keyboard.js?v=20","./music.js":"./music.js?v=20","./mods.js":"./mods.js?v=20","./panel.js":"./panel.js?v=20","./staff.js":"./staff.js?v=20","./vent.js":"./vent.js?v=20","./mirror.js":"./mirror.js?v=20","./net.js":"./net.js?v=20","./os.js":"./os.js?v=20","./p2p.js":"./p2p.js?v=20","./radio.js":"./radio.js?v=20","./rig.js":"./rig.js?v=20","./sound.js":"./sound.js?v=20","./voice.js":"./voice.js?v=20","./vr.js":"./vr.js?v=20","./cosmetics.js":"./cosmetics.js?v=20","./wallet.js":"./wallet.js?v=20","./shop.js":"./shop.js?v=20","./shop-page.js":"./shop-page.js?v=20","./shop-plan.js":"./shop-plan.js?v=20","./world.js":"./world.js?v=20"}}</script>
+<!-- For each release, change every 21 below. New addresses make browsers and headsets fetch the new files. -->
+<script>window.VERSION=21</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/","./baby.js":"./baby.js?v=21","./computer.js":"./computer.js?v=21","./facility.js":"./facility.js?v=21","./facility-plan.js":"./facility-plan.js?v=21","./facility-light.js":"./facility-light.js?v=21","./forest.js":"./forest.js?v=21","./shapes.js":"./shapes.js?v=21","./water.js":"./water.js?v=21","./keyboard.js":"./keyboard.js?v=21","./music.js":"./music.js?v=21","./mods.js":"./mods.js?v=21","./panel.js":"./panel.js?v=21","./staff.js":"./staff.js?v=21","./vent.js":"./vent.js?v=21","./mirror.js":"./mirror.js?v=21","./net.js":"./net.js?v=21","./os.js":"./os.js?v=21","./p2p.js":"./p2p.js?v=21","./radio.js":"./radio.js?v=21","./rig.js":"./rig.js?v=21","./sound.js":"./sound.js?v=21","./voice.js":"./voice.js?v=21","./vr.js":"./vr.js?v=21","./cosmetics.js":"./cosmetics.js?v=21","./wallet.js":"./wallet.js?v=21","./shop.js":"./shop.js?v=21","./shop-page.js":"./shop-page.js?v=21","./shop-plan.js":"./shop-plan.js?v=21","./world.js":"./world.js?v=21"}}</script>
 </head><body>
 <canvas id="c" tabindex="0" aria-label="3D monkey game"></canvas>
 <h1>Monkey playground</h1>
@@ -50,9 +50,9 @@ button:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}#look{padding:
 <p id="toast" hidden></p>
 <form id="code" hidden autocomplete="off"><h2>Staff vent</h2><button type="button" id="codex" aria-label="Close">×</button><p id="codehint" role="status"></p><div><input id="pass" type="password" maxlength="12" autocomplete="off" autocapitalize="characters" aria-label="Passcode"><button type="submit">Enter</button></div></form>
 <div id="touch"><div id="stick"><div id="nub"></div></div><button id="jump">Jump</button></div>
-<p id="room" hidden></p><button id="use" hidden>Use computer</button><div id="radio" role="group" aria-label="Radio"><button>Radio off</button><button aria-label="Channel 1">1</button><button aria-label="Channel 2">2</button><button aria-label="Channel 3">3</button></div><p id="ver">Version 20</p><button id="vr" hidden>Enter VR</button><button id="exit">Leave computer</button><div id="say" aria-live="polite"></div>
+<p id="room" hidden></p><button id="use" hidden>Use computer</button><div id="radio" role="group" aria-label="Radio"><button>Radio off</button><button aria-label="Channel 1">1</button><button aria-label="Channel 2">2</button><button aria-label="Channel 3">3</button></div><p id="ver">Version 21</p><button id="vr" hidden>Enter VR</button><button id="exit">Leave computer</button><div id="say" aria-live="polite"></div>
 <div id="msg" role="status">Waking up the monkey…</div>
 <script src="monkey-model.js"></script>
-<script type="module" src="game.js?v=20"></script>
+<script type="module" src="game.js?v=21"></script>
 <script>addEventListener('error',()=>{const m=document.getElementById('msg');if(m)m.textContent='The game could not start. Reload the page, or try a browser with WebGL turned on.'},true)</script>
 </body></html>
