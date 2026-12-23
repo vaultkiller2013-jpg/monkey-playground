@@ -2,7 +2,8 @@
 // you have used it there, a small copy comes along: G or the Mods button on a computer or phone, Y on the left controller in VR.
 // Only people who opened the vent can switch anything on. Flying and the rest happen in game.js and vr.js, which ask has().
 import * as T from 'three';
-import { MENU, inVent } from './facility-plan.js';
+import { TITLES } from './staff.js';
+import { MENU, TAGS, inVent } from './facility-plan.js';
 import { screen, label, slab, F1, F2 } from './panel.js';
 
 export const MODS = [
@@ -17,6 +18,8 @@ export const SOUNDS = [['horn', 'Air horn'], ['boing', 'Boing'], ['toot', 'Fart'
 const W = 980, H = 700, SMALL = .4, PLATE = .04, REST = 350; // screen pixels, the size of the copy you carry, how thick a platform is, and the least time between two sounds
 const BUTTONS = [...MODS.map((m, i) => ({ mod: m[0], label: m[1], x: 24 + i % 3 * 316, y: 78 + (i / 3 | 0) * 130, w: 300, h: 116 })), ...SOUNDS.map((s, i) => ({ sound: i, label: s[1], x: 24 + i % 4 * 237, y: 392 + (i / 4 | 0) * 146, w: 221, h: 132 }))];
 
+export const TAG_BUTTONS = [...Object.keys(TITLES), ''].map((tag, i) => ({ tag, label: TITLES[tag]?.[0] ?? 'NO TAG', x: 30, y: 116 + i * 144, w: 740, h: 126 })); // the tag board
+
 export function createMods({ scene, staff, me, monkey, sound, world, calm, coarse, onPaint, muted }) {
   const on = Object.fromEntries(MODS.map(m => [m[0], false])), S = { taken: false, carry: false, hint: '', vr: false, long: 0, fur: null, rev: 0, last: 0, at: -1e9, lit: -1, litT: 0 }; let t = 0, dirty = true;
   const has = k => on[k] && staff.S.in;
@@ -30,6 +33,15 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
   }
   document.fonts?.load?.('400 40px "Lilita One"').then(() => { dirty = true; }).catch(() => {});
 
+  // ---- the tag board: which title you wear above your name
+  const Q = screen(800, 700, TAGS.w, TAGS.h, TAG_BUTTONS), board = Q.mesh(), back = new T.Mesh(new T.BoxGeometry(.035, TAGS.h + .05, TAGS.w + .05), new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 })); board.position.set(TAGS.x, TAGS.y, TAGS.z); board.rotation.y = Math.PI / 2; back.position.set(TAGS.x - .02, TAGS.y, TAGS.z); scene.add(board, back);
+  world.boxes.push({ x0: TAGS.x - .04, x1: TAGS.x, y0: TAGS.y - TAGS.h / 2 - .025, y1: TAGS.y + TAGS.h / 2 + .025, z0: TAGS.z - TAGS.w / 2 - .025, z1: TAGS.z + TAGS.w / 2 + .025, sound: 'metal', touch: true });
+  function drawTags() {
+    const { g } = Q; g.fillStyle = '#14301c'; g.fillRect(0, 0, 800, 700); label(g, 'PICK YOUR TAG', 400, 60, `400 56px ${F1}`, '#ffd21f', 740);
+    for (const b of TAG_BUTTONS) { const can = staff.may(b.tag), on = can && staff.S.tag === b.tag, c = on ? '#fff8e6' : can ? '#24160c' : '#8a8a80'; if (on) { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(b.x - 9, b.y - 9, b.w + 18, b.h + 18, 30); g.fill(); } slab(g, b, !can ? '#33443a' : TITLES[b.tag]?.[1] ?? '#c9bfa8', 22); label(g, b.label, 400, b.y + (on || !can ? 50 : 66), `400 60px ${F1}`, can ? '#24160c' : c, 700); if (on || !can) label(g, on ? 'WEARING' : 'LOCKED', 400, b.y + 98, `800 28px ${F2}`, can ? '#24160c' : c); } Q.tex.needsUpdate = true;
+  }
+  function wear(tag) { const ok = staff.wear(tag); sound.play(ok ? 'tick' : 'buzz', { vol: .5 }); return ok; }
+
   // ---- pressing things
   function press(i) {
     const b = BUTTONS[i]; if (!b || !staff.S.in) return false; S.taken = true; S.lit = i; S.litT = .25; dirty = true; api.onChange?.();
@@ -37,8 +49,8 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
     const now = performance.now(); if (now - S.at < REST) return true; S.at = now; S.rev = S.rev % 1e6 + 1; S.last = b.sound; sound.play(SOUNDS[b.sound][0], { vol: .8 }); return true;
   }
   // the screen on the wall and the one you carry. skip: the hand that carries it
-  function touch(id, tip, skip) { let hit = false; for (const [k, m, size] of [['w', wall, 1], ['s', small, SMALL]]) { if (m === small && (!small.visible || skip)) { P.forget(id + k); continue; } hit = press(P.touch(id + k, m, size, tip)) || hit; } return hit; }
-  const near = p => Math.hypot(p.x - MENU.x, p.z - MENU.z);
+  function touch(id, tip, skip) { let hit = false; for (const [k, m, size] of [['w', wall, 1], ['s', small, SMALL]]) { if (m === small && (!small.visible || skip)) { P.forget(id + k); continue; } hit = press(P.touch(id + k, m, size, tip)) || hit; } const b = skip ? null : TAG_BUTTONS[Q.touch(id + 'b', board, 1, tip)]; return b ? wear(b.tag) || true : hit; }
+  const byBoard = p => Math.hypot(p.x - TAGS.x, p.z - TAGS.z), near = p => Math.min(Math.hypot(p.x - MENU.x, p.z - MENU.z), byBoard(p));
 
   // ---- platforms: two of your own, which are solid, and the other players', which are only to look at
   const steel = new T.MeshStandardMaterial({ color: 0xffd21f, emissive: 0x7a5200, roughness: .5 }), block = new T.BoxGeometry(1, 1, 1), plate = () => { const m = new T.Mesh(block, steel); m.visible = false; m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
@@ -64,8 +76,8 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
     t += dt; if (S.lit >= 0 && (S.litT -= dt) < 0) { S.lit = -1; dirty = true; } S.long += ((has('arms') && !inVent(p.x, p.z, .6) ? 1 : 0) - S.long) * (1 - Math.exp(-dt * 6)); if (S.long < .002) S.long = 0;
     plates.forEach((q, i) => { if (q.half && (q.left -= dt) < 0) clear(i); });
     if (has('rainbow')) { step += dt; hue = (hue + dt * (calm ? .04 : .14)) % 1; if (step > .2) { step = 0; S.fur = '#' + tint.setHSL(hue, .85, .52).getHexString(); monkey.setColor(S.fur, me.skin); } }
-    if (dirty && (near(p) < 9 || small.visible)) draw();
+    if (dirty && (near(p) < 9 || small.visible)) { draw(); drawTags(); }
   }
-  const api = { S, on, has, press, touch, near, place, clear, share, hear, update, small, wall, BUTTONS, box: i => plates[i].box, click: uv => press(P.hit(uv)), leave() { hear([], new Map()); }, get speed() { return (has('speed') ? 1.7 : 1) * (1 + .2 * S.long); }, get gravity() { return has('moon') ? .3 : 1; }, };
+  const api = { S, on, has, press, touch, near, place, clear, share, hear, update, small, wall, board, byBoard, wear, redraw() { dirty = true; }, BUTTONS, clickTag: uv => { const b = TAG_BUTTONS[Q.hit(uv)]; return !!b && wear(b.tag); }, box: i => plates[i].box, click: uv => press(P.hit(uv)), leave() { hear([], new Map()); }, get speed() { return (has('speed') ? 1.7 : 1) * (1 + .2 * S.long); }, get gravity() { return has('moon') ? .3 : 1; }, };
   return api;
 }

@@ -3,9 +3,9 @@ import * as T from 'three';
 import { loadMonkey, spawnMonkey } from './rig.js';
 import { buildWorld, ground, bound, between, WATER } from './world.js';
 import { buildFacility, inFacility } from './facility.js';
-import { VENT } from './facility-plan.js';
+import { VENT, inVent } from './facility-plan.js';
 import { createStaff, TITLES } from './staff.js';
-import { createMods, MODS, SOUNDS } from './mods.js';
+import { createMods, MODS, TAG_BUTTONS } from './mods.js';
 import { buildVent } from './vent.js';
 import { buildComputer } from './computer.js';
 import { createOS, cleanName, DEFAULT, LOUD, cleanLoud } from './os.js';
@@ -88,9 +88,9 @@ let twin = null, using = false, useMix = 0, osT = 0, prevT = 0, colorT = 0;
 const baby = createBaby({ scene, world, me, onSave: () => store.set(me), shells: coarse ? 2 : 4, calm }); baby.onNamed = () => baby.come(P.pos);
 const sound = createSound({ me, world, water }), radio = buildRadio({ scene, me, sound, calm, click: () => os.sfx('click') });
 // the staff vent and its mod menu
-const staff = createStaff({ onChange() {} });
+const staff = createStaff({ onChange() { mods.redraw(); mods.onChange?.(); } });
 const mods = createMods({ scene, staff, me, monkey, sound, world, calm, coarse, onPaint: () => paint(), muted: id => voice.muted.has(id) }), vent = buildVent({ facility, world, staff, sound, onOpen: () => { $('code').hidden = true; $('say').textContent = 'The vent is open'; } });
-const net = createNet({ scene, me, baby, radio, mods, hidden: () => vent.S.hidden, title: () => staff.S.rank, getPose: () => readPose(monkey), shells: coarse ? 2 : 4, onChange: k => { if (k) os.sfx(k); hud(); } });
+const net = createNet({ scene, me, baby, radio, mods, hidden: () => vent.S.hidden, title: () => staff.S.tag, getPose: () => readPose(monkey), shells: coarse ? 2 : 4, onChange: k => { if (k) os.sfx(k); hud(); } });
 const os = createOS({ me, net, baby, staff, voice: () => voice, calm, onExit: () => setUse(false), onSave: save, say: s => $('say').textContent = s, onColor: () => { paint(); clearTimeout(colorT); colorT = setTimeout(save, 250); } });
 const pc = buildComputer(scene, os.canvas);
 const voice = createVoice({ me, net, sound, monkey, onChange: k => { save(); hud(); if (k === 'on' || k === 'off' && net.state.code) os.sfx(k === 'on' ? 'join' : 'leave'); $('say').textContent = { on: 'Microphone on', off: 'Microphone off', blocked: 'Your browser blocked the microphone', missing: 'No microphone was found' }[k] ?? ''; } });
@@ -102,13 +102,14 @@ const rb = [...$('radio').querySelectorAll('button')], nearRadio = () => !using 
 rb.forEach((b, i) => b.onclick = () => { radio.press(i); b.blur(); });
 radio.onChange = () => { rb.forEach((b, i) => b.setAttribute('aria-pressed', i ? radio.S.on && radio.S.ch === i - 1 : radio.S.on)); rb[0].textContent = radio.S.on ? 'Radio on' : 'Radio off'; if (document.body.classList.contains('radio')) $('say').textContent = radio.S.on ? `Radio: ${radio.names[radio.S.ch]}` : 'Radio off'; }; radio.onChange();
 let tapAt = null; canvas.addEventListener('pointerdown', e => { tapAt = using ? null : [e.clientX, e.clientY]; });
-canvas.addEventListener('pointerup', e => { if (!tapAt || using || Math.hypot(e.clientX - tapAt[0], e.clientY - tapAt[1]) > 8 || vr.S.on) return; mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(mouse, cam); { const h = ray.intersectObjects([vent.pad, mods.wall], false)[0]; if (h && h.distance < 6 && h.object === vent.pad && vent.away(P.pos) < 1.8) { const k = vent.key(h); if (k) vent.press(k); return; } if (h && h.distance < 6 && h.object === mods.wall && mods.near(P.pos) < 2.5) { mods.click(h.uv); return; } } if (radio.away(P.pos) > 3.5) return; const h = ray.intersectObject(radio.root, true)[0]; let o = h?.object; while (o && o.userData.i == null) o = o.parent; if (o) radio.press(o.userData.i); });
+canvas.addEventListener('pointerup', e => { if (!tapAt || using || Math.hypot(e.clientX - tapAt[0], e.clientY - tapAt[1]) > 8 || vr.S.on) return; mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(mouse, cam); { const h = ray.intersectObjects([vent.pad, mods.wall, mods.board], false)[0]; if (h && h.distance < 6 && h.object === mods.board && staff.S.in && mods.byBoard(P.pos) < 2.5) { mods.clickTag(h.uv); return; } if (h && h.distance < 6 && h.object === vent.pad && vent.away(P.pos) < 1.8) { const k = vent.key(h); if (k) vent.press(k); return; } if (h && h.distance < 6 && h.object === mods.wall && mods.near(P.pos) < 2.5) { mods.click(h.uv); return; } } if (radio.away(P.pos) > 3.5) return; const h = ray.intersectObject(radio.root, true)[0]; let o = h?.object; while (o && o.userData.i == null) o = o.parent; if (o) radio.press(o.userData.i); });
 const kb = buildKeyboard(pc.root, k => os.key({ key: k, shiftKey: false }));
 const hud = () => { const n = net.state; const on = voice.S.mic === 'on', mic = $('mic'); mic.hidden = !n.code || !voice.S.supported; mic.textContent = on ? '🎤' : '🎤 off'; mic.setAttribute('aria-pressed', on); $('room').hidden = !n.code; $('room').textContent = n.lost ? `Room ${n.code}, reconnecting…` : `Room ${n.code}, ${n.players.length} playing`; };
 // the mod menu on the page, for a computer or a phone
 const mb = mods.BUTTONS.map((b, i) => { const o = document.createElement('button'); o.textContent = b.label; o.onclick = () => { mods.press(i); o.blur(); if (b.mod) $('say').textContent = mods.S.hint; }; $(b.mod ? 'modlist' : 'boardlist').append(o); return o; });
+const tb = TAG_BUTTONS.map(b => { const o = document.createElement('button'); o.textContent = b.label; o.onclick = () => { if (mods.wear(b.tag)) $('say').textContent = b.tag ? 'You are wearing ' + b.label : 'You are wearing no tag'; o.blur(); }; $('taglist').append(o); return o; });
 const nearMenu = () => !using && !vr.S.on && staff.S.in && mods.near(P.pos) < 1.5, setMenu = on => { mods.S.carry = on && staff.S.in; if (on) mods.S.taken = true; mods.onChange(); };
-mods.onChange = () => { $('mods').hidden = !mods.S.carry || mods.S.vr; $('menu').hidden = !mods.S.taken; $('menu').setAttribute('aria-pressed', mods.S.carry); $('modhint').textContent = mods.S.hint || 'Press a mod to switch it on.'; mb.forEach((o, i) => { const k = mods.BUTTONS[i].mod; if (k) o.setAttribute('aria-pressed', mods.on[k]); }); }; $('menu').onclick = () => { setMenu(!mods.S.carry); $('menu').blur(); }; $('modx').onclick = () => { setMenu(false); canvas.focus({ preventScroll: true }); };
+mods.onChange = () => { $('mods').hidden = !mods.S.carry || mods.S.vr; $('menu').hidden = !mods.S.taken; tb.forEach((o, i) => { const k = TAG_BUTTONS[i].tag; o.disabled = !staff.may(k); o.setAttribute('aria-pressed', !o.disabled && staff.S.tag === k); }); $('menu').setAttribute('aria-pressed', mods.S.carry); $('modhint').textContent = mods.S.hint || 'Press a mod to switch it on.'; mb.forEach((o, i) => { const k = mods.BUTTONS[i].mod; if (k) o.setAttribute('aria-pressed', mods.on[k]); }); }; $('menu').onclick = () => { setMenu(!mods.S.carry); $('menu').blur(); }; $('modx').onclick = () => { setMenu(false); canvas.focus({ preventScroll: true }); };
 // the keypad: a small form on the page, or click the real keys
 const nearPad = () => !using && !vr.S.on && !staff.S.in && vent.away(P.pos) < 1.4, setCode = on => { $('code').hidden = !on; $('pass').value = ''; $('codehint').textContent = 'Other players can\'t see you here.'; if (on) { keys.clear(); jumpHeld = false; $('pass').focus(); } else canvas.focus({ preventScroll: true }); };
 $('code').onsubmit = async e => { e.preventDefault(); const pass = $('pass').value; if (!pass || staff.S.busy) return; $('codehint').textContent = 'Checking…'; const ok = await staff.signIn(pass); sound.play(ok ? 'chime' : 'buzz', { vol: .4 }); if (ok) { setCode(false); $('say').textContent = 'Your title is ' + TITLES[staff.S.rank][0]; } else { $('pass').value = ''; $('codehint').textContent = { 'WRONG CODE': 'That passcode is not right.', 'NEEDS HTTPS': 'This needs a secure (https) page.' }[staff.S.error] ?? 'Could not check it. Try again.'; } };
@@ -141,7 +142,7 @@ function computer(dt) {
   kb.update(dt); if (vr.S.on) os.S.preview = null;
   if (using && os.S.phase === 'desk' && os.S.win === 'color' && prevT > .05) { preview(prevT); prevT = 0; }
   if (osT >= every) { os.draw(osT); pc.tex.needsUpdate = true; osT = 0; }
-  document.body.classList.toggle('radio', nearRadio()); { const m = nearMenu() && !mods.S.carry, k = nearPad() && $('code').hidden; $('use').hidden = using || vr.S.on || !(m || k || nearPC()); $('use').textContent = m ? 'Open mod menu' : k ? 'Enter passcode' : 'Use computer'; if (!$('code').hidden && !nearPad()) setCode(false); } useMix += ((using ? 1 : 0) - useMix) * (calm ? 1 : 1 - Math.exp(-dt * 5)); if (useMix < .002) useMix = 0;
+  document.body.classList.toggle('radio', nearRadio()); { const m = nearMenu() && !mods.S.carry, k = nearPad() && $('code').hidden; $('use').hidden = using || vr.S.on || !(m || k || nearPC()); $('use').textContent = m ? mods.byBoard(P.pos) < 1.5 ? 'Pick your tag' : 'Open mod menu' : k ? 'Enter passcode' : 'Use computer'; if (!$('code').hidden && !nearPad()) setCode(false); } useMix += ((using ? 1 : 0) - useMix) * (calm ? 1 : 1 - Math.exp(-dt * 5)); if (useMix < .002) useMix = 0;
   monkey.root.visible = useMix < .35 && (look || useMix || !(C.d < .6)) || vr.S.on; if (net.state.code) hud(); if (!useMix) return;
   const f = Math.tan(cam.fov * Math.PI / 360), d = Math.max(.29 / f, .36 / f / cam.aspect), k = useMix * useMix * (3 - 2 * useMix); // the whole screen stays in view on any window shape
   camTo.position.copy(pc.centre).addScaledVector(pc.normal, d); camTo.lookAt(pc.centre); cam.position.lerp(camTo.position, k); cam.quaternion.slerp(camTo.quaternion, k);
@@ -307,7 +308,7 @@ let vrSlow = 0; const vrTune = dt => { vrSlow = clamp(vrSlow + (dt > .0165 ? 1 :
 const crowd = []; // everyone the baby notices
 function minder(dt) { crowd.length = 0; crowd.push({ x: P.pos.x, z: P.pos.z, eye: vr.S.on ? vr.S.head.y : P.pos.y + .9 }); for (const o of net.others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; crowd.push({ x: p.x, z: p.z, eye: p.y + .8 }); } baby.update(dt, crowd, vr.S.on ? vr.S.head : cam.position, using); }
 function guard(dt) { // the vent: opens for staff, and puts anyone else back in the lobby
-  mods.update(dt, P.pos); if (!vent.update(dt, P.pos, net.others.values())) return; P.pos.set((VENT.x0 + VENT.x1) / 2, 0, 35.2); P.vel.set(0, 0, 0); P.fly = false; P.mode = 'ground'; vr.S.safe.set(P.pos.x, P.pos.y + vr.S.eye, P.pos.z); vr.S.trail.length = 0; for (const h of vr.hands) h.grip = null;
+  $('tags').hidden = !(staff.S.in && inVent(P.pos.x, P.pos.z)); mods.update(dt, P.pos); if (!vent.update(dt, P.pos, net.others.values())) return; P.pos.set((VENT.x0 + VENT.x1) / 2, 0, 35.2); P.vel.set(0, 0, 0); P.fly = false; P.mode = 'ground'; vr.S.safe.set(P.pos.x, P.pos.y + vr.S.eye, P.pos.z); vr.S.trail.length = 0; for (const h of vr.hands) h.grip = null;
 }
 function step(dt) { voice.update(dt); play(dt); guard(dt); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); for (const o of net.others.values()) if (o.monkey && !o.hidden) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); water.update(dt, P, vr.S.on ? vr.hands : hands, vr.S.on ? vr.S.head : cam.position, vr.S.on ? vr.S.head : null); radio.update(dt); sound.update(dt, { P, hands, vr, cam, baby, others: net.others.values(), floorAt }); }
 const shadowed = [];

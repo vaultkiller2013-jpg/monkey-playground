@@ -8,6 +8,7 @@ export const MIRROR = { x0: 1.22, x1: 2.68, y0: .08, y1: 2.04, z: 23.03 };      
 export const VENT = { x0: -7.15, x1: -5.95, h: 1.3, z: 38.1, door: 36.14, in: 36.2, room: { x0: -8.7, x1: -4.4, z1: 41.3, h: 2.5 } }; // the staff vent in the back wall: the duct's width and height, where the duct ends, its shutter, and the room behind it
 export const MENU = { x: -6.55, y: .56, z: 41.005, w: .98, h: .7 };                              // the mod menu's screen, on the far wall of that room
 export const KEYPAD = { x: -7.76, y: .56, z: 35.93, w: .8, h: .5 };                             // the passcode keypad's front, beside the vent
+export const TAGS = { x: -8.66, y: .52, z: 39.6, w: .8, h: .7 };                                // the board where you pick your tag, on the room's side wall
 export const inVent = (x, z, m = 0) => z > F.z1 + F.wall - m && (z < VENT.z ? x > VENT.x0 - m && x < VENT.x1 + m : x > VENT.room.x0 - m && x < VENT.room.x1 + m && z < VENT.room.z1 + m); // everything past the lobby's wall
 export const CLOCK = { x: .8, y: 2.46, z: 35.96 }, REELS = [-3.8, -3.25].flatMap(x => [1.25, .883].map(y => ({ x, y, z: 35.4 }))); // moving parts, added by facility.js
 export const LIGHT = { width: 1024, range: 4 };                                // light texture width, and the brightness that pure white stands for
