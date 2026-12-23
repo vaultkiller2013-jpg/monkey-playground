@@ -88,7 +88,7 @@ export function buildWorld(scene, facility) {
   const stump = (x, z, r, h) => {
     const y = ground(x, z) - .1; [paint(trunk(r, h + .1), bark), ...roots(r)].forEach(g => solid.push(at(g, x, y, z)));
     solid.push(at(paint(new T.CylinderGeometry(r * .97, r * .97, .06, 26, 1).translate(0, h + .1, 0), (k, a, b, c) => { const t = .5 + .5 * Math.sin(Math.hypot(a, c) * 60); k.setRGB(.62 + .1 * t, .42 + .1 * t, .22 + .06 * t); }), x, y, z));
-    colliders.push({ x, z, r, top: y + h + .13, climbTo: h > 1.5 ? 1e3 : 0 });
+    colliders.push({ x, z, r, wood: true, top: y + h + .13, climbTo: h > 1.5 ? 1e3 : 0 });
   };
   const rock = (x, z, r, h) => {
     const y = ground(x, z) - .12, g = weld(new T.CylinderGeometry(r * .9, r * 1.02, h, 30, 7).translate(0, h / 2, 0)), gp = g.attributes.position, ph = R(0, 9);

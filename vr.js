@@ -89,7 +89,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     const push = v(); let n = 0;
     for (const h of hands) {
       if (!h.live || h.hold) { h.grip = null; continue; }
-      if (surface(h.pos, b, h.grip)) { h.face.copy(face); if (!h.grip) { h.grip = b.clone(); buzz(h, .35, 15); os.sfx('tap'); } else if (h.grip.distanceTo(b) > .9) h.grip.copy(b); push.add(h.grip).sub(h.pos); n++; } else h.grip = null;
+      if (surface(h.pos, b, h.grip)) { h.face.copy(face); if (!h.grip) { h.grip = b.clone(); buzz(h, .35, 15); } else if (h.grip.distanceTo(b) > .9) h.grip.copy(b); push.add(h.grip).sub(h.pos); n++; } else h.grip = null;
     }
     if (n) {
       push.divideScalar(n).clampLength(0, .5); a.copy(P.pos); P.pos.add(push); P.vel.set(0, 0, 0); down = collide(); const got = P.pos.clone().sub(a); if (got.distanceTo(push) > .02) for (const h of hands) if (h.grip) h.grip.add(got).sub(push);

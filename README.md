@@ -12,6 +12,10 @@ A 3D browser game where you play a furry, legless monkey who runs on long arms. 
 
 A little baby monkey wanders the facility, waves when you come close and gets out of your way. Pick **Name the baby** on the computer to name him. Your browser remembers the name. In a room, everyone sees the same baby, and anyone can rename him. His code is in `baby.js`.
 
+## Sound
+
+The lobby hums, ticks and gurgles, and the jungle has wind, birds, bugs and frogs that you can hear through the open door. Hands sound different on tile, rug, wood, metal, grass, dirt, bark and rock. Everything is made in `sound.js`, with no sound files. Press M, the speaker button or **Sound on** on the computer to mute.
+
 ## Playing online
 
 Up to 12 players can share a code. Browsers connect directly to the player who opened the room, so that player's browser and the others can see each other's internet (IP) address. The public [PeerJS](https://peerjs.com) service introduces them. Share codes only with people you trust. Nothing is stored.

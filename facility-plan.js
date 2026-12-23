@@ -18,14 +18,14 @@ export function plan() {
   const patch = (m, c, seg, len, d, f, uv) => patches.push({ m, c, seg, tex: len.map(l => Math.max(2, Math.min(256, Math.ceil(l * d * FINE) + 1))), f, uv });
   const rect = (m, c, o, U, V, d, uv, seg = [1, 1]) => patch(m, c, seg, [Math.hypot(...U), Math.hypot(...V)], d, (u, v) => [0, 1, 2].map(i => o[i] + U[i] * u + V[i] * v), uv);
   const plants = []; // grown last, once everything they must not poke through is in place
-  const solid = (x0, y0, z0, x1, y1, z1, shade = false) => boxes.push({ x0, y0, z0, x1, y1, z1, shade }); // shade: also blocks real sunlight
+  const solid = (x0, y0, z0, x1, y1, z1, shade = false, m = 'wood') => boxes.push({ x0, y0, z0, x1, y1, z1, shade, sound: { paint: 'metal', plaster: 'wall', ceil: 'wall' }[m] || m }); // shade: also blocks real sunlight, sound: what a hand on it sounds like
   // A box. `skip` leaves out hidden faces, `face` gives one face another look, `ghost` can be walked through.
   function box(x0, y0, z0, x1, y1, z1, o = {}) {
     const { m = 'paint', c = C.white, d = 5, skip = '', face = {}, ghost } = o, w = x1 - x0, h = y1 - y0, q = z1 - z0, side = (k, ...a) => { if (skip.includes(k)) return; const s = face[k] || {}; rect(s.m || m, s.c ?? c, a[0], a[1], a[2], s.d || d, a[3]); };
     side('e', [x1, y0, z1], [0, 0, -q], [0, h, 0], (u, v) => [z1 - q * u, y0 + h * v]); side('w', [x0, y0, z0], [0, 0, q], [0, h, 0], (u, v) => [z0 + q * u, y0 + h * v]);
     side('n', [x0, y0, z1], [w, 0, 0], [0, h, 0], (u, v) => [x0 + w * u, y0 + h * v]); side('s', [x1, y0, z0], [-w, 0, 0], [0, h, 0], (u, v) => [x1 - w * u, y0 + h * v]);
     side('t', [x0, y1, z1], [w, 0, 0], [0, 0, -q], (u, v) => [x0 + w * u, z1 - q * v]); side('b', [x0, y0, z0], [w, 0, 0], [0, 0, q], (u, v) => [x0 + w * u, z0 + q * v]);
-    if (!ghost) solid(x0, y0, z0, x1, y1, z1, o.shade);
+    if (!ghost) solid(x0, y0, z0, x1, y1, z1, o.shade, m);
   }
   // A soft block with round corners r and a round top edge b. With r at half the width it is a cylinder.
   function soft(x, y0, z, w, h, q, o = {}) {
@@ -37,7 +37,7 @@ export function plan() {
     };
     const vs = [0, up / L, ...(b ? [.33, .67, 1].map(a => (up + arc * a) / L) : []), 1], n = vs.length - 1;
     patches.push({ m, c, seg: [4 * (k + 1), n], vs, tex: [Math.max(9, Math.min(120, Math.ceil(2 * (w + q) * d * FINE))), Math.max(6, Math.ceil(L * d * FINE) + 3)], f: at, uv: (u, v) => [u * 2 * (w + q), v * L] });
-    if (!ghost) solid(x - w / 2, y0, z - q / 2, x + w / 2, y0 + h, z + q / 2);
+    if (!ghost) solid(x - w / 2, y0, z - q / 2, x + w / 2, y0 + h, z + q / 2, false, o.sound || (m === 'paint' ? 'wall' : m));
   }
   function pipe(a, b, r, c = C.terra, m = 'paint') {
     const D = b.map((v, i) => v - a[i]), L = Math.hypot(...D), t = D.map(v => v / L), p = Math.abs(t[1]) > .9 ? [1, 0, 0] : [0, 1, 0], cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -113,8 +113,8 @@ export function plan() {
   const rug = (x, z, w, q, r, y, c) => patch('rug', c, [1, 40], [w, q], 7, (u, v) => { const t = (.5 - v) * q, k = Math.max(0, Math.abs(t) - (q / 2 - r)), half = w / 2 - r + Math.sqrt(Math.max(0, r * r - k * k)); return [x + (u - .5) * 2 * half, y, z + t]; }, (u, v) => { const t = (.5 - v) * q, k = Math.max(0, Math.abs(t) - (q / 2 - r)); return [(u - .5) * 2 * (w / 2 - r + Math.sqrt(Math.max(0, r * r - k * k))), t]; });
   rug(.8, 29.45, 4.9, 3.7, .5, .012, C.terra); rug(.8, 29.45, 4.5, 3.3, .36, .017, 0xecd2a4); rug(.8, 29.45, 4.2, 3, .28, .021, C.mustard); rug(.8, 29.45, 4.08, 2.88, .24, .025, 0xf0dcb6);
   function sofa(x, z, long, c, to) { // `to` is the way it faces: s or w
-    const s = to === 's', at = (a, y, b, w, h, d, o) => s ? soft(x + a, y, z - b, w, h, d, { c, ...o }) : soft(x - b, y, z + a, d, h, w, { c, ...o });
-    at(0, .06, 0, long, .2, .86, { b: .03, ghost: 1 }); at(0, .06, -.34, long, .68, .2, { r: .09, b: .08 }); for (const e of [-1, 1]) at(e * (long / 2 - .1), .06, .02, .2, .5, .84, { r: .09, b: .08 }); const n = Math.round((long - .4) / .8), w = (long - .4) / n; for (let i = 0; i < n; i++) at(-long / 2 + .2 + w * (i + .5), .25, .09, w - .015, .17, .68, { r: .07, b: .06 }); s ? solid(x - long / 2, 0, z - .43, x + long / 2, .42, z + .43) : solid(x - .43, 0, z - long / 2, x + .43, .42, z + long / 2);
+    const s = to === 's', at = (a, y, b, w, h, d, o) => s ? soft(x + a, y, z - b, w, h, d, { c, sound: 'rug', ...o }) : soft(x - b, y, z + a, d, h, w, { c, sound: 'rug', ...o });
+    at(0, .06, 0, long, .2, .86, { b: .03, ghost: 1 }); at(0, .06, -.34, long, .68, .2, { r: .09, b: .08 }); for (const e of [-1, 1]) at(e * (long / 2 - .1), .06, .02, .2, .5, .84, { r: .09, b: .08 }); const n = Math.round((long - .4) / .8), w = (long - .4) / n; for (let i = 0; i < n; i++) at(-long / 2 + .2 + w * (i + .5), .25, .09, w - .015, .17, .68, { r: .07, b: .06 }); s ? solid(x - long / 2, 0, z - .43, x + long / 2, .42, z + .43, false, 'rug') : solid(x - .43, 0, z - long / 2, x + .43, .42, z + long / 2, false, 'rug');
     for (const e of [-1, 1]) for (const g of [-1, 1]) at(e * (long / 2 - .14), 0, g * .32, .06, .07, .06, { c: C.dark, r: .03, b: 0, ghost: 1, k: 2 });
   }
   sofa(.8, 31.05, 2.5, C.terra, 's'); sofa(3.05, 29.3, 1.8, C.mustard, 'w');
