@@ -5,12 +5,14 @@ import * as T from 'three';
 import { SPOT } from './computer.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp } = T.MathUtils, UP = v(0, 1, 0), ONE = v(1, 1, 1);
-const SCALE = 1, EYE = .8, PALM = .035; // human reach to monkey reach, resting eye height, hand thickness
+const SCALE = 1, EYE = .8, PALM = .035; // human reach to monkey reach, eye height at the computer, hand thickness
+// The torso touches nothing. Only a small bubble around the head stops you, so you sink until your hands hold you up.
+const BUBBLE = .12, LOW = [.25, .5], DESK = [.6, .95]; // head size, and how near the ground the eyes may come: anywhere, and at the computer
 const GRAVITY = 9.8 * SCALE, LAUNCH = { min: .4, boost: 1.25, max: 6.5, window: .1 }; // how fast a push must be to throw you, how hard, and over how many seconds it is measured
 
 export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, onStart, onEnd }) {
   const rig = new T.Group(); scene.add(rig); rig.add(cam);
-  const S = { on: false, head: v(0, EYE, 0), eye: EYE, fresh: true, turned: false, trail: [] };
+  const S = { on: false, head: v(0, EYE, 0), eye: EYE, lean: .1, fresh: true, turned: false, trail: [] };
   const last = v(), local = v(), quat = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = v(), b = v(), m4 = new T.Matrix4(), m5 = new T.Matrix4(), scl = v();
   const hands = [0, 1].map(i => {
     const aim = renderer.xr.getController(i), joints = renderer.xr.getHand(i); rig.add(aim, joints);
@@ -26,6 +28,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   function grab(h) { for (const o of hands) if (o !== h) o.hold = null; h.hold = m4.compose(h.pos, h.q, ONE).invert().clone().multiply(kb.root.matrixWorld); buzz(h, .7, 35); }
   function drop(h) { if (!h.hold) return; h.hold = null; buzz(h, .3, 20); kb.root.getWorldPosition(a); if (a.distanceTo(pc.centre) > 2.2 || a.y < ground(a.x, a.z) + .08) kb.home(); } // never lose the keyboard
 
+  const atDesk = () => { a.set(P.pos.x - SPOT.x, 0, P.pos.z - SPOT.z).applyAxisAngle(UP, -SPOT.ry); const yes = Math.abs(a.x) < .8 && a.z > 0 && a.z < 1.15; return yes; };
   // Where a hand touches something solid. The computer is left out so that typing never shoves you around.
   const atPC = p => { a.set(p.x - SPOT.x, 0, p.z - SPOT.z).applyAxisAngle(UP, -SPOT.ry); return Math.abs(a.x) < 1 && Math.abs(a.z) < .75 && p.y > .22 && p.y < 1.5; };
   // A hand already holding a trunk keeps its hold a little further out, unless you are springing off it.
@@ -45,8 +48,10 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   function spin(by) { rig.rotation.y += by; seat(); }
   function collide() {
     const r = Math.hypot(P.pos.x, P.pos.z); if (r > 30) { P.pos.x *= 30 / r; P.pos.z *= 30 / r; }
-    for (const c of world.colliders) { const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + (c.pc ? .1 : .17); if (d < R && P.pos.y < c.top - .13) { P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const n = (P.vel.x * dx + P.vel.z * dz) / d; if (n < 0) { P.vel.x -= n * dx / d; P.vel.z -= n * dz / d; } } }
-    const f = floorAt(P.pos.x, P.pos.z, P.pos.y); if (P.pos.y <= f) { P.pos.y = f; if (P.vel.y < 0) P.vel.y = 0; return true; } return false;
+    const chin = P.pos.y + S.eye - BUBBLE;
+    for (const c of world.colliders) { const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + (c.pc ? .1 : BUBBLE); if (d < R && chin < c.top - .02) { P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const n = (P.vel.x * dx + P.vel.z * dz) / d; if (n < 0) { P.vel.x -= n * dx / d; P.vel.z -= n * dz / d; } } }
+    const f = floorAt(P.pos.x, P.pos.z, chin - .13), gap = f - P.pos.y; if (gap < 0) return false;
+    P.pos.y = gap > .12 ? P.pos.y + .04 : f; if (P.vel.y < 0) P.vel.y = 0; return true; // rise gently onto a stump instead of popping up
   }
   const joint = (h, n) => { const j = h.joints.joints?.[n]; return j?.visible ? j : null; }, place = (j, out) => out.setFromMatrixPosition(m4.multiplyMatrices(rig.matrixWorld, j.matrix));
   const FINGERS = [['pinky-finger', 'ring-finger'], ['middle-finger'], ['index-finger']], j1 = v(), j2 = v();
@@ -69,7 +74,8 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     const t = pose.transform; local.set(t.position.x, t.position.y, t.position.z); quat.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w); e.setFromQuaternion(quat);
     if (S.fresh) { S.fresh = false; last.copy(local); rig.rotation.set(0, P.yaw + Math.PI - e.y, 0); P.vel.set(0, 0, 0); P.mode = 'ground'; }
     // moving your real head moves the monkey; small ups and downs only stretch or crouch
-    a.copy(local).sub(last).multiplyScalar(SCALE).applyQuaternion(rig.quaternion); last.copy(local); P.pos.x += a.x; P.pos.z += a.z; const want = S.eye + a.y; S.eye = clamp(want, .45, .95); P.pos.y += want - S.eye;
+    a.copy(local).sub(last).multiplyScalar(SCALE).applyQuaternion(rig.quaternion); last.copy(local); P.pos.x += a.x; P.pos.z += a.z; const want = S.eye + a.y; const desk = atDesk(), [lo, hi] = desk ? DESK : LOW; S.eye = clamp(want, desk ? Math.min(lo, S.eye) : lo, hi); P.pos.y += want - S.eye;
+    if (desk && S.eye < .74 && !hands.some(h => h.grip)) S.eye = Math.min(.74, S.eye + dt); // the computer lifts you to typing height
     collide(); seat();
     let turn = 0; for (const h of hands) { const g = h.src?.gamepad; if (g && !h.src.hand && h.side === 'right') turn = g.axes[2] ?? g.axes[0] ?? 0; }
     if (Math.abs(turn) > .7) { if (!S.turned) spin(-Math.sign(turn) * Math.PI / 6); S.turned = true; } else if (Math.abs(turn) < .4) S.turned = false;
@@ -107,7 +113,10 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   const fwd = v();
   function body(dt) {
     const yaw = e.y + rig.rotation.y + Math.PI, d = Math.atan2(Math.sin(yaw - P.yaw), Math.cos(yaw - P.yaw)); P.yaw += d * (1 - Math.exp(-dt * (Math.abs(d) > .5 ? 10 : 3))); fwd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw));
-    const r = monkey.root, B = monkey.bones, rest = Math.atan2(Math.sin(yaw - P.yaw), Math.cos(yaw - P.yaw)); r.position.copy(P.pos).addScaledVector(fwd, -.09); r.position.y += Math.max(.02, S.eye - EYE + .1); r.rotation.set(0, P.yaw, 0); B.hips.rotation.set(0, 0, 0); B.chest.rotation.set(0, 0, 0); B.head.rotation.set(-e.x, clamp(rest, -1.2, 1.2), -e.z); B.head.scale.setScalar(.001); monkey.lid = -.08; r.updateMatrixWorld(true);
+    const r = monkey.root, B = monkey.bones, rest = Math.atan2(Math.sin(yaw - P.yaw), Math.cos(yaw - P.yaw)), high = S.head.y - floorAt(S.head.x, S.head.z, S.head.y - BUBBLE);
+    S.lean += (clamp(Math.acos(clamp((high - .02) / .74, 0, 1)), .08, 1.25) - S.lean) * (1 - Math.exp(-dt * 10)); // low to the ground the body tips onto all fours
+    r.rotation.set(0, P.yaw, 0); r.position.copy(S.head); B.hips.rotation.set(S.lean, 0, 0); B.chest.rotation.set(0, 0, 0); B.head.rotation.set(-e.x - S.lean, clamp(rest, -1.2, 1.2), -e.z); B.head.scale.setScalar(.001); monkey.lid = -.08; r.updateMatrixWorld(true);
+    B.head.getWorldPosition(a).sub(S.head); r.position.sub(a).addScaledVector(fwd, -.13); r.position.y -= .722 - monkey.restPos.head.y; r.updateMatrixWorld(true); // hang the body from the eyes
     const mine = i => hands.find(h => h.live && h.side === (i ? 'right' : 'left'));
     monkey.arms.forEach((m, i) => { const h = mine(i); m.curls ??= [0, 0, 0, 0]; m.stretch = true; m.elbow = -1.1; if (h) { m.target.copy(h.wrist); if (h.grip) m.target.add(h.grip).sub(h.pos); m.dir.copy(h.dir); m.nor.copy(h.nor); m.curls = h.curls; } else { m.target.copy(m.rest); r.localToWorld(m.target); m.dir.copy(m.along).applyQuaternion(r.quaternion); m.nor.copy(m.palm).applyQuaternion(r.quaternion); m.curls = [.2, .2, .2, .2]; } });
     monkey.solve(dt); let again = false; monkey.arms.forEach((m, i) => { const h = mine(i); if (h?.realTip && !h.grip) { m.target.add(h.realTip).sub(monkey.pointer(i, a)); again = true; } }); if (again) monkey.solve(0); // line the pointer up with your real fingertip
