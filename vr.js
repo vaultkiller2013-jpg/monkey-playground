@@ -13,7 +13,8 @@ const DRAG = 9; // how quickly the ground stops you when you are resting on it
 const GRAVITY = 9.8 * SCALE, LAUNCH = { min: .4, boost: 1.25, max: 6.5, window: .1 }; // how fast a push must be to throw you, how hard, and over how many seconds it is measured
 
 // When a touching hand slides instead of gripping. On the ground only a hand swinging forward slides, a planted one stops you. Speeds are in meters a second.
-const SLIDE = { fast: .9, spare: .35, press: .3, deep: .15, rub: 4 }; // slowest travel that slides, how far a push may lag behind it, a deliberate push into a wall, how deep a hand may be when it first grips, and how quickly sliding hands slow you
+const CLING = .045; // how far a holding hand may drift off a surface before it lets go
+const SLIDE = { fast: .9, side: 1.2, spare: .35, press: .3, free: .5, deep: .15, rub: 4 }; // slowest travel that slides on the ground and along sides, how far a push may lag behind it, a deliberate push into a wall, how fast a hand must pull away to let go at once, how deep a hand may be when it first grips, and how quickly sliding hands slow you
 
 export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio, mods, vent, onMic, onStart, onEnd }) {
   const rig = new T.Group(); scene.add(rig); rig.add(cam);
@@ -37,12 +38,12 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   // A hand already holding on keeps its hold a little further out, so that a shaky hand does not lose its grip.
   const face = v(), solid = world.boxes.filter(b => !b.pc && !b.touch), blocks = world.boxes.filter(b => !b.plate); // face: which way the touched surface looks
   function surface(p, out, held, own) {
-    if (own && p.x > own.x0 - .06 && p.x < own.x1 + .06 && p.z > own.z0 - .06 && p.z < own.z1 + .06 && p.y < own.y1 + PALM + (held ? .03 : 0)) { out.copy(p); out.y = Math.max(p.y, own.y1 + PALM); face.set(0, 1, 0); return true; } // the platform under this hand holds it even when it is above your head, so you can climb
-    let hit = false; out.copy(p); const g = ground(p.x, p.z) + PALM; if (out.y < g) { out.y = g; hit = true; face.set(0, 1, 0); }
-    for (const c of world.colliders) { const dx = out.x - c.x, dz = out.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + PALM, slack = held && c.top + PALM - out.y > R - d ? .03 : 0; if (d >= R + slack || out.y >= c.top + PALM) continue; hit = true; if (c.top + PALM - out.y < R - d) { out.y = c.top + PALM; face.set(0, 1, 0); } else if (face.set(dx / d, 0, dz / d), d < R) { out.x = c.x + dx / d * R; out.z = c.z + dz / d * R; } }
+    if (own && p.x > own.x0 - .06 && p.x < own.x1 + .06 && p.z > own.z0 - .06 && p.z < own.z1 + .06 && p.y < own.y1 + PALM + (held ? CLING : 0)) { out.copy(p); out.y = Math.max(p.y, own.y1 + PALM); face.set(0, 1, 0); return true; } // the platform under this hand holds it even when it is above your head, so you can climb
+    let hit = false; out.copy(p); const g = ground(p.x, p.z) + PALM; if (out.y < g + (held ? CLING / 3 : 0)) { out.y = g; hit = true; face.set(0, 1, 0); }
+    for (const c of world.colliders) { const dx = out.x - c.x, dz = out.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + PALM, slack = held && c.top + PALM - out.y > R - d ? CLING : 0; if (d >= R + slack || out.y >= c.top + PALM) continue; hit = true; if (c.top + PALM - out.y < R - d) { out.y = c.top + PALM; face.set(0, 1, 0); } else if (face.set(dx / d, 0, dz / d), d < R) { out.x = c.x + dx / d * R; out.z = c.z + dz / d * R; } }
     // walls, ceiling and furniture: a hand stops at the first face between it and the head, so it can never reach through
-    const reach = held ? PALM + .03 : PALM, w = between(solid, S.head, out, reach); if (w) { hit = true; const at = w.face - w.side * (reach - PALM); if ((out[w.axis] - at) * w.side < 0) out[w.axis] = at; face.set(0, 0, 0)[w.axis] = w.side; }
-    if (world.shapes.touch(S.head, out, PALM, held ? .03 : 0, face)) hit = true; // branches, ramps and bridges
+    const reach = held ? PALM + CLING : PALM, w = between(solid, S.head, out, reach); if (w) { hit = true; const at = w.face - w.side * (reach - PALM); if ((out[w.axis] - at) * w.side < 0) out[w.axis] = at; face.set(0, 0, 0)[w.axis] = w.side; }
+    if (world.shapes.touch(S.head, out, PALM, held ? CLING : 0, face)) hit = true; // branches, ramps and bridges
     return hit;
   }
   function lower(by) { pc.setLow(by > 0); pc.root.position.y -= by; pc.root.updateMatrixWorld(true); pc.centre.y -= by; for (const b of world.boxes) if (b.pc) { b.y0 -= by; b.y1 -= by; } }
@@ -115,13 +116,13 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     }
     const touching = hands.filter(h => {
       if (!h.live || h.hold) { h.grip = h.touch = null; return false; }
-      const own = h.plat ? mods.box(h.i) : null; let hit = surface(h.pos, b, h.grip, own); if (hit && h.grip && face.dot(h.vel) > SLIDE.press) hit = surface(h.pos, b, null, own); // moving away lets go at once
+      const own = h.plat ? mods.box(h.i) : null; let hit = surface(h.pos, b, h.grip, own); if (hit && h.grip && face.dot(h.vel) > SLIDE.free) hit = surface(h.pos, b, null, own); // moving away lets go at once
       if (!hit) { h.grip = h.touch = null; return false; } h.face.copy(face); h.floor = face.y > .5; h.touch = (h.touch ?? v()).copy(b); return true;
     });
     const planted = touching.some(h => h.floor);
     for (const h of touching) {
       const deep = h.touch.distanceTo(h.pos), into = -h.vel.dot(h.face), means = into > SLIDE.press || h.vel.y < -SLIDE.press && -h.vel.y > 1.5 * Math.hypot(h.vel.x, h.vel.z); // means: pushing off it, or pulling yourself up
-      flat.copy(going).addScaledVector(h.face, -going.dot(h.face)); const pace = flat.length(), drive = -h.vel.dot(flat) / (pace || 1), lags = pace > SLIDE.fast && drive < pace - SLIDE.spare, against = pace > SLIDE.fast && drive < -SLIDE.press; // you are already moving faster than this hand pushes
+      flat.copy(going).addScaledVector(h.face, -going.dot(h.face)); const pace = flat.length(), drive = -h.vel.dot(flat) / (pace || 1), fast = pace > (h.floor ? SLIDE.fast : SLIDE.side), lags = fast && drive < pace - SLIDE.spare, against = fast && drive < -SLIDE.press; // you are already moving faster than this hand pushes
       const above = h.floor && h.pos.y < ground(h.pos.x, h.pos.z) + PALM, reach = h.grip || above || deep < SLIDE.deep; // a hand that ends up far behind a wall or under a table must not drag you there
       const slide = !reach || (h.floor ? against : !means && (planted || (h.grip ? against : lags)));
       if (slide) { h.grip = null; if (h.floor && reach) { push.y += h.touch.y - h.pos.y; n++; } continue; } // it still holds you up, but never holds you back
@@ -129,7 +130,8 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
       push.add(b.copy(h.grip).sub(h.pos)); n++; holds++;
     }
     if (holds && S.slid) { S.trail.length = 0; from.copy(P.pos); } S.held = holds > 0; if (n) S.slid = !holds; if (n) { // a grip after a slide stops you, and only its own push counts from then on
-      push.y /= n; if (holds) { push.x /= holds; push.z /= holds; } push.clampLength(0, .5); a.copy(P.pos); P.pos.add(push); if (holds) P.vel.set(0, 0, 0); else { const k = Math.exp(-dt * SLIDE.rub); P.vel.set(P.vel.x * k, 0, P.vel.z * k); } down = collide(); const got = P.pos.clone().sub(a); if (got.distanceTo(push) > .02) for (const h of hands) if (h.grip) h.grip.add(got).sub(push);
+      push.y /= n; if (holds) { push.x /= holds; push.z /= holds; } { const most = .03 + dt * (P.vel.length() + Math.max(...touching.map(h => h.vel.length()))), side = Math.hypot(push.x, push.z); if (side > most) { push.x *= most / side; push.z *= most / side; } } push.clampLength(0, .5); a.copy(P.pos); // a hand that catches an edge draws you in over a few frames instead of yanking you
+      P.pos.add(push); if (holds) P.vel.set(0, 0, 0); else { const k = Math.exp(-dt * SLIDE.rub); P.vel.set(P.vel.x * k, 0, P.vel.z * k); } down = collide(); const got = P.pos.clone().sub(a); if (got.distanceTo(push) > .02) for (const h of hands) if (h.grip) h.grip.add(got).sub(push);
       // the speed of the push carries on, so the moment your hands leave the ground you fly
       S.trail.push({ d: P.pos.clone().sub(from), dt }); let time = S.trail.reduce((t, s) => t + s.dt, 0); while (S.trail.length > 1 && time - S.trail[0].dt > LAUNCH.window) time -= S.trail.shift().dt;
       const speed = v(); for (const s of S.trail) speed.add(s.d); speed.divideScalar(Math.max(time, .06)); S.pace.copy(speed); S.air = 0; // short jolts are averaged out, only a real push throws you
