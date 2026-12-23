@@ -1,5 +1,6 @@
 // The player terminal: an old beige computer on a steel office desk in the facility. The screen shows the MonkeyOS canvas.
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const SPOT = { x: -1.3, z: 35.4, ry: Math.PI };
 export const SCREEN = { w: .64, h: .48, y: .87, z: .17 };
@@ -41,6 +42,9 @@ export function buildComputer(scene, canvas) {
   add(new T.CylinderGeometry(.036, .032, .085, 24, 1, true), mat(0xc4613a, .45, { side: T.DoubleSide }), -.7, .502, -.12); add(new T.CylinderGeometry(.034, .034, .004, 24), mat(0x3a1f10, .3), -.7, .53, -.12); add(new T.TorusGeometry(.024, .006, 8, 18), trim, -.742, .502, -.12);
   for (let i = 0; i < 4; i++) add(new T.BoxGeometry(.19, .003, .26), paper, .74, .461 + i * .0032, .2).rotation.y = -.12 + i * .05;
   [0x3a2c22, 0xc4613a, 0xd99f38].forEach((c, i) => { const f = add(new T.BoxGeometry(.09, .004, .09), mat(c, .5), .73 + i * .008, .476 + i * .0045, .21 - i * .006); f.rotation.y = .2 - i * .25; add(new T.BoxGeometry(.05, .0012, .034), paper, 0, .0024, .018, f); });
+  // about a hundred small parts become one mesh per color, which is much quicker to draw
+  root.updateMatrixWorld(true); const fuse = (home, stay) => { const by = new Map(), gone = [], inv = home.matrixWorld.clone().invert(); (function walk(o) { for (const c of o.children) { if (stay.includes(c)) continue; if (c.isMesh) { const g = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone()).applyMatrix4(c.matrixWorld).applyMatrix4(inv); if (!by.has(c.material)) by.set(c.material, []); by.get(c.material).push(g); gone.push(c); } walk(c); } })(home); for (const c of gone) c.removeFromParent(); for (const [m, list] of by) { const o = new T.Mesh(mergeGeometries(list), m); o.castShadow = !m.isMeshBasicMaterial; o.receiveShadow = true; home.add(o); } };
+  mon.remove(screen); fuse(tall, []); fuse(low, []); fuse(root, [tall, low]); mon.add(screen);
   root.updateMatrixWorld(true);
   const centre = screen.getWorldPosition(new T.Vector3()), normal = new T.Vector3(0, 0, 1).applyQuaternion(root.quaternion);
   const setLow = on => { tall.visible = !on; low.visible = on; };

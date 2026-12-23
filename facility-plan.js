@@ -4,10 +4,12 @@
 export const F = { x0: -9, x1: 9, z0: 23, z1: 36, h: 3.4, wall: .3 };         // the room, in metres
 export const DOOR = { x0: -2.6, x1: .6, h: 2.7 }, SKY = { x0: -1.1, x1: 2.7, z0: 28.1, z1: 30.9 }; // the way out, and the skylight
 export const PORCH = { x0: -3.6, x1: 1.6, z0: 20.6 };
+export const MIRROR = { x0: 1.22, x1: 2.68, y0: .08, y1: 2.04, z: 23.03 };                    // the glass, on the wall beside the door
+export const CLOCK = { x: .8, y: 2.46, z: 35.96 }, REELS = [-3.8, -3.25].flatMap(x => [1.25, .883].map(y => ({ x, y, z: 35.4 }))); // moving parts, added by facility.js
 export const LIGHT = { width: 1024, range: 4 };                                // light texture width, and the brightness that pure white stands for
 export const inFacility = (x, z, m = 0) => x > F.x0 - F.wall - m && x < F.x1 + F.wall + m && z > F.z0 - F.wall - m && z < F.z1 + F.wall + m || x > PORCH.x0 - m && x < PORCH.x1 + m && z > PORCH.z0 - m && z <= F.z0;
 // pictures drawn into one texture: x, y, width, height in pixels
-export const ART = { size: 2048, safe: [0, 0, 1024, 512], name: [1024, 0, 1024, 256], jungle: [1024, 256, 512, 128], terminal: [1536, 256, 512, 128], sector: [1024, 384, 512, 640], notice: [0, 512, 1024, 512], vend: [1536, 384, 384, 768], locker: [1536, 1152, 256, 512], reels: [1792, 1152, 256, 512], swing: [0, 1024, 384, 512], team: [384, 1024, 384, 512], floor: [768, 1024, 512, 512], clock: [1280, 1024, 256, 256], gauge: [1280, 1280, 256, 256], crate: [0, 1536, 256, 256], arrow: [256, 1536, 512, 128] };
+export const ART = { size: 2048, safe: [0, 0, 1024, 512], name: [1024, 0, 1024, 256], jungle: [1024, 256, 512, 128], terminal: [1536, 256, 512, 128], sector: [1024, 384, 512, 640], notice: [0, 512, 1024, 512], vend: [1536, 384, 384, 768], locker: [1536, 1152, 256, 512], reels: [1792, 1152, 256, 512], swing: [0, 1024, 384, 512], team: [384, 1024, 384, 512], floor: [768, 1024, 512, 512], clock: [1280, 1024, 256, 256], gauge: [1280, 1280, 256, 256], crate: [0, 1536, 256, 256], arrow: [256, 1536, 512, 128], mirror: [768, 1536, 512, 128] };
 export const C = { white: 0xfaf8f3, cream: 0xf0dfc0, terra: 0xc4613a, mustard: 0xd99f38, brown: 0x5a3a24, oak: 0xc08a54, dark: 0x3a2c22, brass: 0xb78d48, steel: 0xb9ae9c, leaf: 0x4f8a35, roof: 0x8a5a42 };
 
 const FINE = 1.7; // how sharp the baked light is
@@ -80,7 +82,7 @@ export function plan() {
   for (const [a, b, s, t] of winE) win(x1 + W / 2, a, b, s, t, 'z'); win(z0 - W / 2, winS[0], winS[1], winS[2], winS[3], 'x');
   // ---- glazed tile along the bottom of the walls, a terracotta stripe and a skirting board
   const dado = (to, p, a, b) => { for (const [y0, y1, t, m, c, skip] of [[.14, .84, .02, 'tile', C.cream, 'tb'], [.84, .9, .032, 'paint', C.terra, ''], [0, .14, .032, 'paint', C.brown, 'b']]) { const o = { m, c, ghost: 1, skip, d: 5 }; if (to === 'e') box(p, y0, a, p + t, y1, b, { ...o, skip: skip + 'w' }); if (to === 'w') box(p - t, y0, a, p, y1, b, { ...o, skip: skip + 'e' }); if (to === 'n') box(a, y0, p, b, y1, p + t, { ...o, skip: skip + 's' }); if (to === 's') box(a, y0, p - t, b, y1, p, { ...o, skip: skip + 'n' }); } };
-  dado('n', z0, x0, DOOR.x0 - .16); dado('n', z0, DOOR.x1 + .16, x1); dado('s', z1, x0, x1); dado('e', x0, z0, 28.04); dado('e', x0, 30.96, z1); dado('w', x1, z0, z1);
+  dado('n', z0, x0, DOOR.x0 - .16); dado('n', z0, DOOR.x1 + .16, MIRROR.x0 - .08); dado('n', z0, MIRROR.x1 + .08, x1); dado('s', z1, x0, x1); dado('e', x0, z0, 28.04); dado('e', x0, 30.96, z1); dado('w', x1, z0, z1);
   // ---- columns and beams
   for (const x of [-4, 5.6]) for (const z of [26.6, 32.4]) { soft(x, 0, z, .56, .9, .56, { r: .28, b: .03, c: C.mustard, ghost: 1, k: 8 }); soft(x, .9, z, .5, H - .9, .5, { r: .25, b: 0, m: 'plaster', c: C.white, ghost: 1, k: 8 }); soft(x, H - .34, z, .62, .12, .62, { r: .31, b: .02, c: C.brass, ghost: 1, k: 8 }); posts.push({ x, z, r: .27, top: ROOF, climbTo: 2 }); }
   for (const z of [26.6, 32.4]) box(x0, H - .22, z - .1, x1, H, z + .1, { m: 'wood', c: C.oak, skip: 'tew' });
@@ -135,6 +137,8 @@ export function plan() {
   box(x0, 0, 32.6, -8.5, 1.9, 35.3, { c: 0xd9b27a, skip: 'wb' }); for (let i = 0; i < 6; i++) pic('locker', 'e', -8.488, .97, 32.825 + i * .45, .43, 1.8); hang('swing', 'e', x0, 1.75, 27, .9, 1.2);
   // ---- front wall: the safe zone board
   hang('safe', 'n', -6.3, 1.8, z0, 2.5, 1.25); box(-7.6, .4, 23.08, -5, .46, 23.52, { m: 'wood', c: C.oak }); for (const x of [-7.4, -5.27]) box(x, 0, 23.12, x + .07, .4, 23.48, { c: C.brown, skip: 'tb' }); solid(-7.6, 0, 23.08, -5, .46, 23.52);
+  // ---- the mirror's frame. mirror.js puts the glass in
+  { const { x0: a, x1: b, y0: s, y1: t, z } = MIRROR, k = .08; for (const [p, q, y, w] of [[a - k, a, 0, t + k], [b, b + k, 0, t + k], [a, b, 0, s], [a, b, t, t + k]]) box(p, y, z0, q, w, z0 + .07, { m: 'wood', c: C.oak, skip: y ? 's' : 'sb', ghost: 1 }); for (const [p, q, y, w] of [[a, a + .02, s, t], [b - .02, b, s, t], [a + .02, b - .02, s, s + .02], [a + .02, b - .02, t - .02, t]]) box(p, y, z0, q, w, z + .012, { c: C.brass, skip: 's', ghost: 1 }); solid(a - k, 0, z0, b + k, t + k, z0 + .045, false, 'metal'); hang('mirror', 'n', (a + b) / 2, 2.36, z0, 1.1, .275); }
   // ---- crates to climb on, by the window
   const crate = (x, y, z, s) => { box(x, y, z, x + s, y + s, z + s, { m: 'wood', c: 0xb07a45, skip: y ? '' : 'b', d: 6 }); const e = .01, m = [x + s / 2, y + s / 2, z + s / 2], k = s; pic('crate', 'e', x + s + e, m[1], m[2], k, k); pic('crate', 'w', x - e, m[1], m[2], k, k); pic('crate', 'n', m[0], m[1], z + s + e, k, k); pic('crate', 's', m[0], m[1], z - e, k, k); pic('crate', 't', m[0], y + s + e, m[2], k, k); };
   crate(6.55, 0, 23.35, .8); crate(5.55, 0, 23.4, .5); crate(6.75, .81, 23.45, .55); crate(7.5, 0, 23.3, .5);

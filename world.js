@@ -69,7 +69,7 @@ export function buildWorld(scene, facility) {
       .replace('#include <color_fragment>', `#include <color_fragment>
       float fade=exp(-length(vViewPosition)*.07);diffuseColor.rgb*=.72+.3*vn(vG*2.3)+fade*(.5*vn(vG*vec2(26.,19.))+.4*vn(vG*71.)-.45)+.13;`);
   };
-  const gm = new T.Mesh(gg, soil); gm.receiveShadow = true; scene.add(gm);
+  const gm = new T.Mesh(gg, soil); gm.receiveShadow = true; gm.name = 'ground'; scene.add(gm);
 
   const bark = (k, x, y, z) => { const t = .5 + .5 * Math.sin(Math.atan2(z, x) * 14 + Math.sin(y * 3) * 1.5); k.setRGB(.20 + .13 * t, .11 + .08 * t, .055 + .04 * t); if (y < .5) k.lerp(new T.Color(.08, .2, .04), (.5 - y) * .8); };
   const trunk = (r, h) => rough(new T.CylinderGeometry(r * .94, r, h, 22, Math.ceil(h * 2.5)).translate(0, h / 2, 0), .04, 5);
