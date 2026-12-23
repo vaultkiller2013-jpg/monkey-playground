@@ -213,8 +213,8 @@ for (const h of hands) h.pos.copy(P.pos).add(v(h.sx * .3, .03, .1));
 
 // ---- VR
 const vr = createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb,
-  onStart() { setUse(false); useMix = 0; document.body.classList.add('vr'); P.pos.copy(pc.centre).addScaledVector(pc.normal, .56); P.pos.y = ground(P.pos.x, P.pos.z); P.yaw = Math.atan2(-pc.normal.x, -pc.normal.z); monkey.shells.forEach((s, i) => s.visible = i % 3 === 2); world.grass.count = Math.min(world.grass.count, 9000); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; },
-  onEnd() { document.body.classList.remove('vr'); cam.fov = 50; size(); monkey.shells.forEach(s => s.visible = true); for (const h of hands) { h.pos.copy(P.pos); h.mode = 'air'; } P.h = .115; C.yaw = P.yaw + Math.PI; } });
+  onStart() { os.S.vr = true; setUse(false); useMix = 0; document.body.classList.add('vr'); P.pos.copy(pc.centre).addScaledVector(pc.normal, .56); P.pos.y = ground(P.pos.x, P.pos.z); P.yaw = Math.atan2(-pc.normal.x, -pc.normal.z); monkey.shells.forEach((s, i) => s.visible = i % 3 === 2); world.grass.count = Math.min(world.grass.count, 9000); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; },
+  onEnd() { os.S.vr = false; document.body.classList.remove('vr'); cam.fov = 50; size(); monkey.shells.forEach(s => s.visible = true); for (const h of hands) { h.pos.copy(P.pos); h.mode = 'air'; } P.h = .115; C.yaw = P.yaw + Math.PI; } });
 $('vr').onclick = () => vr.start().catch(() => { $('say').textContent = 'VR did not start.'; $('vr').textContent = 'VR did not start. Try again'; });
 navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => $('vr').hidden = !ok).catch(() => {}); // embedded pages are usually not allowed to use a headset
 function vrStep(dt) { vr.update(dt); follow(vr.S.head, P.pos); computer(dt); net.update(dt, { position: vr.S.head }); if (!calm) world.time.value += dt; }

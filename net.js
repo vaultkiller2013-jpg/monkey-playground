@@ -5,10 +5,10 @@ import { spawnMonkey } from './rig.js';
 import { cleanCode, cleanName, DEFAULT } from './os.js';
 import { createP2P } from './p2p.js';
 
-export const POSE = 34, MAX_SHOWN = 11;
+export const POSE = 34, VR_POSE = POSE + 8, MAX_SHOWN = 11;
 const PUBLIC_ON_WEB = false; // set to true to offer the public jungle on the game's own web page, where players can see each other's IP addresses
 const HEX = /^#[0-9a-f]{6}$/, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LAG = 160;
-const okPose = p => Array.isArray(p) && p.length === POSE && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 60 && Math.abs(p[1]) < 60;
+const okPose = p => Array.isArray(p) && (p.length === POSE || p.length === VR_POSE) && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 60 && Math.abs(p[1]) < 60 && p.slice(POSE).every(n => n >= 0 && n <= 1);
 
 export function createNet({ scene, me, getPose, onChange, shells }) {
   const state = { status: 'connecting', code: '', error: '', players: [], lost: false, open: !!window.claude?.use || PUBLIC_ON_WEB }, others = new Map();
@@ -49,11 +49,11 @@ export function createNet({ scene, me, getPose, onChange, shells }) {
     o.snaps.push({ t: pr.t, p: pr.p }); if (o.snaps.length > 12) o.snaps.shift();
     if (!o.monkey && [...others.values()].filter(q => q.monkey).length < MAX_SHOWN) { o.monkey = spawnMonkey(shells); o.monkey.setColor(o.fur, o.skin); scene.add(o.monkey.root); tag(o); }
   }
-  const lerp = T.MathUtils.lerp, out = new Array(POSE);
+  const lerp = T.MathUtils.lerp, out = [];
   function show(o, now, dt, cam) {
     const s = o.snaps, m = o.monkey; if (!m || !s.length) return; const t = now - o.skew - LAG; while (s.length > 2 && s[1].t <= t) s.shift();
-    const a = s[0], b = s[1] ?? a, far = Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) > 3, k = b === a ? 0 : far ? 1 : T.MathUtils.clamp((t - a.t) / (b.t - a.t), 0, 1);
-    for (let i = 0; i < POSE; i++) out[i] = lerp(a.p[i], b.p[i], k); const d = b.p[3] - a.p[3]; out[3] = a.p[3] + Math.atan2(Math.sin(d), Math.cos(d)) * k;
+    const b = s[1] ?? s[0], a = s[0].p.length === b.p.length ? s[0] : b, far = Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) > 3, k = b === a ? 0 : far ? 1 : T.MathUtils.clamp((t - a.t) / (b.t - a.t), 0, 1);
+    out.length = b.p.length; for (let i = 0; i < out.length; i++) out[i] = lerp(a.p[i], b.p[i], k); const d = b.p[3] - a.p[3]; out[3] = a.p[3] + Math.atan2(Math.sin(d), Math.cos(d)) * k;
     applyPose(m, out, dt); const away = cam.position.distanceTo(m.root.position); m.shells.forEach(q => q.visible = away < 9); o.tag.position.copy(m.root.position); o.tag.position.y += 1.28; o.tag.visible = away < 40;
   }
   function update(dt, cam) {
@@ -71,12 +71,13 @@ export function createNet({ scene, me, getPose, onChange, shells }) {
   return { state, join, make, leave, update, refresh, others, get room() { return room; } };
 }
 
-// Pose layout: root xyz, yaw, hips xyz, chest xyz, head xyz, eyelids, then per arm: hand xyz, direction xyz, palm xyz, finger curl.
+// Pose layout: root xyz, yaw, hips xyz, chest xyz, head xyz, eyelids, then per arm: hand xyz, direction xyz, palm xyz, curl.
+// VR players add the bend of each finger, four per arm.
 export function readPose(m) {
   const B = m.bones, r = m.root, e = b => [b.rotation.x, b.rotation.y, b.rotation.z];
-  return [...r.position.toArray(), r.rotation.y, ...e(B.hips), ...e(B.chest), ...e(B.head), m.lid, ...m.arms.flatMap(a => [...a.target.toArray(), ...a.dir.toArray(), ...a.nor.toArray(), a.curl])];
+  return [...r.position.toArray(), r.rotation.y, ...e(B.hips), ...e(B.chest), ...e(B.head), m.lid, ...m.arms.flatMap(a => [...a.target.toArray(), ...a.dir.toArray(), ...a.nor.toArray(), a.curl]), ...(m.arms[0].curls ? m.arms.flatMap(a => a.bend.map(n => Math.min(1, Math.max(0, n)))) : [])];
 }
 export function applyPose(m, p, dt) {
   const B = m.bones; m.root.position.set(p[0], p[1], p[2]); m.root.rotation.set(0, p[3], 0); B.hips.rotation.set(p[4], p[5], p[6]); B.chest.rotation.set(p[7], p[8], p[9]); B.head.rotation.set(p[10], p[11], p[12]); m.lid = p[13]; m.root.updateMatrixWorld(true);
-  m.arms.forEach((a, i) => { const j = 14 + i * 10; a.target.fromArray(p, j); a.dir.fromArray(p, j + 3); a.nor.fromArray(p, j + 6); a.curl = p[j + 9]; }); m.solve(dt); m.face(dt);
+  m.arms.forEach((a, i) => { const j = 14 + i * 10; a.target.fromArray(p, j); a.dir.fromArray(p, j + 3); a.nor.fromArray(p, j + 6); a.curl = p[j + 9]; const k = POSE + i * 4; a.stretch = p.length > POSE; a.curls = a.stretch ? p.slice(k, k + 4) : null; }); m.solve(dt); m.face(dt);
 }

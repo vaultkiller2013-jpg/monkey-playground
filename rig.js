@@ -84,18 +84,27 @@ class Monkey {
       fingers: ['finger1', 'finger2', 'finger3', 'thumb'].map(f => [b[f + 'A' + s], b[f + 'B' + s]]),
       rest: W.clone(), along, palm,
       target: v(), dir: v(), nor: v(), curl: 0, curlNow: 0,
+      curls: null, bend: [0, 0, 0, 0], stretch: false, foreAt: b['foreArm' + s].position.clone(), handAt: b['hand' + s].position.clone(), pad: this.fingertip('finger3B' + s), // finger3 sits beside the thumb: the pointer
     };
   }
+  // Where a finger ends, measured from its last bone.
+  fingertip(name) {
+    const g = this.mesh.geometry, bone = this.mesh.skeleton.bones.findIndex(b => b.name === name), at = this.restPos[name], along = at.clone().sub(this.restPos[name.replace('B', 'A')]).normalize(), si = g.attributes.skinIndex, sw = g.attributes.skinWeight, q = v(); let far = 0;
+    for (let i = 0; i < si.count; i++) for (let j = 0; j < 4; j++) if (si.getComponent(i, j) === bone && sw.getComponent(i, j) > .6) { this.mesh.localToWorld(q.fromBufferAttribute(g.attributes.position, i)).sub(at); far = Math.max(far, q.dot(along)); }
+    return along.multiplyScalar((far || .035) - .004);
+  }
+  pointer(i, out) { const a = this.arms[i], b = a.fingers[2][1]; b.updateWorldMatrix(true, false); return b.localToWorld(out.copy(a.pad)); }
   // Reach each hand's target: shoulder and elbow bend, then the palm lines up with the surface.
   solve(dt) {
     this.root.updateMatrixWorld(true);
     const S = v(), to = v(), pole = v(), E = v(), n = v(), W = v(), q = new T.Quaternion(), pq = new T.Quaternion(), rq = this.root.quaternion;
     for (const a of this.arms) {
       a.upper.getWorldPosition(S); to.copy(a.target).sub(S);
-      const max = (a.l1 + a.l2) * .997, L = T.MathUtils.clamp(to.length(), .12, max); to.normalize();
+      const grow = a.stretch ? T.MathUtils.clamp(to.length() / ((a.l1 + a.l2) * .997), 1, 1.6) : 1, l1 = a.l1 * grow, l2 = a.l2 * grow; a.fore.position.copy(a.foreAt).multiplyScalar(grow); a.hand.position.copy(a.handAt).multiplyScalar(grow); // VR arms may stretch to where the real hand is
+      const max = (l1 + l2) * .997, L = T.MathUtils.clamp(to.length(), .12, max); to.normalize();
       pole.set(a.sx * .75, a.elbow ?? .15, -.75).applyQuaternion(rq); pole.addScaledVector(to, -pole.dot(to)).normalize();
-      const c = (a.l1 ** 2 + L ** 2 - a.l2 ** 2) / (2 * a.l1 * L), h = Math.sqrt(Math.max(0, 1 - c * c));
-      E.copy(S).addScaledVector(to, a.l1 * c).addScaledVector(pole, a.l1 * h); W.copy(S).addScaledVector(to, L);
+      const c = (l1 ** 2 + L ** 2 - l2 ** 2) / (2 * l1 * L), h = Math.sqrt(Math.max(0, 1 - c * c));
+      E.copy(S).addScaledVector(to, l1 * c).addScaledVector(pole, l1 * h); W.copy(S).addScaledVector(to, L);
       const d1 = E.clone().sub(S), d2 = W.clone().sub(E);
       n.copy(pole).cross(to).normalize();                      // bend axis
       // the model's rest bend axis points along +z or -z by side; keep the same handedness
@@ -105,6 +114,7 @@ class Monkey {
       set(a.upper, d1, a.q1); set(a.fore, d2, a.q2);
       q.copy(basis(a.dir, a.nor)).multiply(a.qh); a.fore.getWorldQuaternion(pq).invert(); a.hand.quaternion.copy(pq.multiply(q));
       a.curlNow += (a.curl - a.curlNow) * Math.min(1, dt * 14);
+      if (a.curls) { a.fingers.forEach(([A, B], i) => { const k = (a.bend[i] += (a.curls[i] - a.bend[i]) * Math.min(1, dt * 22)) * -a.sx * (i === 3 ? .7 : 1); A.rotation.z = k * 1.1; B.rotation.z = k * 1.45; }); continue; }
       a.fingers.forEach(([A, B], i) => { const k = (i === 3 ? .5 : 1) * a.curlNow * -a.sx; A.rotation.z = k * .6; B.rotation.z = k; });
     }
   }

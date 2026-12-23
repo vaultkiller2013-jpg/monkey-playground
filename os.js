@@ -19,7 +19,7 @@ function makeSound(me) {
   const FX = {
     click: () => note(1500, 0, .035, .06, 'square', 700), key: () => note(420, 0, .04, .05, 'square', 260), post: () => note(988, 0, .14, .06, 'square'),
     on: () => note(60, 0, .5, .25, 'sine', 170), chime: () => { [[233, 0], [349, .16], [466, .32], [587, .5], [880, .78], [698, 1.05]].forEach(([f, t]) => { note(f, t, 2.1, .1); note(f * 2.003, t, 1.3, .03, 'sine'); }); note(116.5, 0, 3.1, .14, 'sine'); note(174.6, .5, 2.7, .08, 'sine'); },
-    join: () => { note(523, 0, .12, .1); note(784, .1, .25, .1); }, leave: () => { note(523, 0, .12, .08); note(349, .1, .25, .08); }, bad: () => note(196, 0, .22, .09, 'square', 150),
+    join: () => { note(523, 0, .12, .1); note(784, .1, .25, .1); }, leave: () => { note(523, 0, .12, .08); note(349, .1, .25, .08); }, tap: () => note(150, 0, .07, .16, 'triangle', 70), bad: () => note(196, 0, .22, .09, 'square', 150),
   };
   return k => { if (!me.sound) return; try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = .8; out.connect(ac.destination); } if (ac.state === 'suspended') ac.resume().catch(() => {}); FX[k](); } catch { /* no audio here */ } };
 }
@@ -136,7 +136,7 @@ export function createOS({ me, net, canvas = document.createElement('canvas'), o
   const glass = g.createRadialGradient(W / 2, H / 2, 260, W / 2, H / 2, 430); glass.addColorStop(0, '#0000'); glass.addColorStop(1, '#0006');
   function draw(dt) {
     S.t += dt; hits = []; g.setTransform(SS, 0, 0, SS, 0, 0);
-    if (S.phase === 'off') { box(0, 0, W, H, '#07100c'); monkeyFace(W / 2 - 45, 120, 10); text('MonkeyOS 64', W / 2, 260, 46, { mono: true, align: 'center', color: '#7dffb0' }); if (S.t % 1.2 < .85) text(matchMedia('(pointer:coarse)').matches ? 'Tap to switch on' : 'Click or press any key to switch on', W / 2, 312, 30, { mono: true, align: 'center', color: '#7dffb0', max: 540 }); }
+    if (S.phase === 'off') { box(0, 0, W, H, '#07100c'); monkeyFace(W / 2 - 45, 120, 10); text('MonkeyOS 64', W / 2, 260, 46, { mono: true, align: 'center', color: '#7dffb0' }); if (S.t % 1.2 < .85) text(S.vr ? 'Touch any key to switch on' : matchMedia('(pointer:coarse)').matches ? 'Tap to switch on' : 'Click or press any key to switch on', W / 2, 312, 30, { mono: true, align: 'center', color: '#7dffb0', max: 540 }); }
     else if (S.phase === 'boot') boot(); else desktop();
     g.fillStyle = glass; g.fillRect(0, 0, W, H); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = scan; g.fillRect(0, 0, canvas.width, canvas.height);
   }
