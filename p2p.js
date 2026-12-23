@@ -1,8 +1,9 @@
 // Join codes for when the game runs on its own web page. It offers the same calls as the live rooms on Claude.
 // The first player in a room becomes its host. Everyone else connects straight to the host, who passes poses along.
 // The PeerJS service only introduces the browsers to each other. If the host leaves, another player takes over.
-const MAX = 12, QUIET = 12000, BIG = 2000;
+const MAX = 12, QUIET = 12000, BIG = 2000, LONGEST = 14000;
 const small = p => !!p && typeof p === 'object' && !Array.isArray(p) && JSON.stringify(p).length <= BIG;
+const order = m => typeof m?.o === 'string' && typeof m.s === 'string' && m.o.length + m.s.length <= LONGEST ? { o: m.o, s: m.s } : null; // a signed ban list, see bans.js
 const fail = code => Object.assign(new Error(code), { code });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let library; const load = () => library ??= new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = 'lib/peerjs.min.js'; s.onload = ok; s.onerror = () => { library = null; no(fail('upstream_error')); }; document.head.append(s); });
@@ -20,7 +21,7 @@ export function createP2P(options = {}) {
     function serve(c) { // we are the host and someone knocked
       const k = c.peer; let key = null;
       c.on('open', () => { if (links.size >= MAX - 1) { send(c, { full: 1 }); setTimeout(() => c.close(), 400); return; } links.set(k, c); c.at = Date.now(); send(c, { hi: 1, all: [[me, mine], ...table] }); });
-      c.on('data', m => { if (links.get(k) !== c || !m || typeof m.i !== 'string' || m.i.length > 40 || m.i === me || !small(m.p)) return; if (key && key !== m.i || !key && table.has(m.i)) return; key = m.i; c.at = Date.now(); table.set(key, m.p); rebuild(); all({ i: key, p: m.p }, c); });
+      c.on('data', m => { if (links.get(k) === c && m?.o) { const o = order(m.o), now = Date.now(); if (o && now - (c.said || 0) > 250) { c.said = now; all({ o }, c); room.onOrder?.(o); } return; } if (links.get(k) !== c || !m || typeof m.i !== 'string' || m.i.length > 40 || m.i === me || !small(m.p)) return; if (key && key !== m.i || !key && table.has(m.i)) return; key = c.who = m.i; c.at = Date.now(); table.set(key, m.p); rebuild(); all({ i: key, p: m.p }, c); });
       const bye = () => { if (links.get(k) !== c) return; links.delete(k); if (key && table.delete(key)) { rebuild(); all({ x: key }); } }; c.on('close', bye); c.on('error', bye); c.bye = bye;
     }
     const settle = p => { peer = p; mine = { ...mine, v: p.id }; on = true; p.on('call', c => room.onCall ? room.onCall(c) : c.close()); rebuild(); }; // v tells the others where to send voice calls
@@ -36,7 +37,7 @@ export function createP2P(options = {}) {
         const stop = code => { clearTimeout(t); if (good) { if (peer === p) { shut(); again(); } } else { p.destroy(); no(fail(code)); } };
         p.on('error', e => { if (!good) stop(e.type === 'peer-unavailable' ? 'no-host' : 'upstream_error'); }); c.on('close', () => stop('no-host')); c.on('error', () => stop('no-host'));
         c.on('data', m => {
-          if (!m || typeof m !== 'object') return; seen = Date.now(); if (m.full) { stop('full'); return; }
+          if (!m || typeof m !== 'object') return; seen = Date.now(); if (m.o) { const o = order(m.o); if (o) room.onOrder?.(o); return; } if (m.full) { stop('full'); return; }
           if (m.hi && Array.isArray(m.all) && !good) { good = true; clearTimeout(t); host = c; for (const q of m.all.slice(0, MAX)) if (Array.isArray(q) && typeof q[0] === 'string' && q[0] !== me && small(q[1])) table.set(q[0], q[1]); settle(p); send(c, { i: me, p: mine }); ok(); return; }
           if (typeof m.x === 'string') { if (table.delete(m.x)) rebuild(); } else if (typeof m.i === 'string' && m.i !== me && small(m.p) && (table.has(m.i) || table.size < MAX)) { table.set(m.i, m.p); rebuild(); }
         });
@@ -48,6 +49,8 @@ export function createP2P(options = {}) {
     const end = () => { gone = true; clearInterval(beat); removeEventListener('pagehide', end); shut(); if (live === room) live = null; };
     const room = {
       name, me, onCall: null, get peer() { return on ? peer : null; }, peers: () => list, connected: () => on, onPeers(fn, bad) { if (bad) errors.add(bad); return () => errors.delete(bad); }, leave: async () => end(),
+      onOrder: null, order(o) { host ? send(host, { o }) : all({ o }); }, // pass a signed ban list on to everyone
+      drop(who) { for (const c of [...links.values()]) if (c.who === who) { c.bye(); c.close(); } }, // the host can close someone's connection
       async presence(patch) { mine = { ...mine, ...patch }; for (const k in mine) if (mine[k] === null) delete mine[k]; rebuild(); if (on) host ? send(host, { i: me, p: mine }) : all({ i: me, p: mine }); },
     };
     rebuild(); addEventListener('pagehide', end); live = room; try { await connect(5); } catch (e) { end(); throw e; } wasIn = true; return room;

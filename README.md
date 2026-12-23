@@ -24,6 +24,10 @@ The board in the room behind the vent picks the tag you wear: your own title, on
 
 The mod menu is in the same room: fly, platforms, long arms, speed boost, moon gravity, rainbow fur and a soundboard that everyone in your room hears. Once you have used it there it comes with you: press G or the **Mods** button, or Y on the left controller in VR. On a computer, 1 to 8 play the sounds.
 
+The owner also has a **ban menu** in that room, and in the mod menu's panel. It lists the players in your room, the ones you met before and everyone who is banned, with a name search. A kicked player may join again. A banned one is kept out of rooms until you lift it. The menu also hands you the **kick hammer** and the **ban hammer**: press F or click to swing on a computer, or hold the right trigger and swing in VR, where clicking the right stick puts the hammer away.
+
+Kicks and bans are signed with a key that only the owner's passcode opens, and every copy of the game checks the signature, so other players cannot fake one. Players pass the signed ban list on to each other, so it holds while the owner is away. There is no server, so the menu cannot show or ban people outside your room, and a banned player can come back by clearing the browser's data, using another device or changing their copy of the game. A new owner passcode makes a new key, which ends all bans. `bans.js` is the list and the signatures, `banmenu.js` the menu, and `hammers.js` the hammers.
+
 `staff.js` holds only fingerprints of the passcodes. Set one with `node source/set-passcode.mjs admin` (or `owner`, `tester`). The lock works in the game itself. Someone who rewrites the game in their own browser can get past it, or give themselves a title, so keep nothing secret in there. `vent.js` is the vent and keypad, and `mods.js` is the menu.
 
 ## Coins and the coin shop

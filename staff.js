@@ -4,6 +4,8 @@
 // To set or change one, run source/set-passcode.mjs. Everyone who used the old one then has to type the new one.
 // This works in the game itself. It cannot stop someone who rewrites the game in their own browser.
 const PRINTS = { owner: '0e0aa0704a86d91e095035450de105fc8964c54b83898c90ba6e5fc32bd17d55', admin: '9ec5a39b60564f11576ab0116df85fc05eb0e9ee0e5e9a50f9dba74c46c08b9b', tester: '835c27b3771a81e0abdb0813c2d5e6e20512748a1640952f8bc8c172ed6638ef' };
+// The key pair behind kicks and bans. sign: the public half, for checking. box: the private half, locked with the owner's passcode.
+export const SEAL = { sign: 'BMuGpdomtnlkU4nGA7NbjF6eV6IQsauOyliumCY_DZRkyqRJwHiGzPs1tublhW4sZ4-mRyR9ZKBX09mwj4thrVU', box: 'HFdqDZBrzZG0BcGE.vdkPZFe1IxLonzJPu3OCCiD3xLO2v01-mfYUfqKnOWlfiIm5UNaTJajxwrTDbbOWxRzrRQ-yjv7cVzHuWvU9R9d-anOrMfi4eAXF-X8O5_XuYuEntwghtBnE4yZMam69u6SlN8lxoqPA1qb-xouP__JAqQbq8QHCRje5ILh84CRG6uMSu3kV2SPKrH1xLLTqoX9xDrUv2DmViw' };
 export const TITLES = { owner: ['OWNER', '#ffd21f'], admin: ['ADMIN', '#ff8a5c'], tester: ['BETA TEST', '#7fd4ff'] }, VENT_OPENS = ['owner', 'admin']; // best first
 export const SALT = 'monkey-playground staff', ROUNDS = 600000, LONG = 12;
 export const cleanPass = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, LONG);
@@ -11,15 +13,27 @@ const KEY = 'monkey-staff', TAG = 'monkey-tag', bytes = s => new TextEncoder().e
 export const stretch = async pass => hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(SALT), iterations: ROUNDS }, await crypto.subtle.importKey('raw', bytes(pass), 'PBKDF2', false, ['deriveBits']), 256)); // slow on purpose, so trying every passcode takes far too long
 export const print = async key => hex(await crypto.subtle.digest('SHA-256', bytes(key)));
 
+// ---- the owner's signing key. Keys and signatures are written as base64url text
+export const pack = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), unpack = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+export const SIGN = { name: 'ECDSA', namedCurve: 'P-256' }, HASH = { name: 'ECDSA', hash: 'SHA-256' };
+const lock = async (key, use) => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', bytes('lock' + key)), 'AES-GCM', false, [use]);
+export async function makeSeal(key) { // a new key pair for a new owner passcode
+  const pair = await crypto.subtle.generateKey(SIGN, true, ['sign', 'verify']), iv = crypto.getRandomValues(new Uint8Array(12)), shut = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await lock(key, 'encrypt'), await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+  return { sign: pack(await crypto.subtle.exportKey('raw', pair.publicKey)), box: pack(iv) + '.' + pack(shut) };
+}
+export async function openSeal(key) {
+  const [iv, shut] = SEAL.box.split('.').map(unpack); return { sign: await crypto.subtle.importKey('pkcs8', await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await lock(key, 'decrypt'), shut), SIGN, false, ['sign']) };
+}
+
 export function createStaff({ onChange }) {
-  const RANKS = Object.keys(TITLES), S = { rank: '', tag: '', in: false, busy: false, error: '' };
+  let keys = null; const RANKS = Object.keys(TITLES), S = { rank: '', tag: '', in: false, busy: false, error: '' };
   // A second passcode can raise your title, never lower it.
-  const check = async key => { const p = await print(key), rank = RANKS.find(k => PRINTS[k] === p); if (!rank) return ''; if (S.rank && RANKS.indexOf(rank) >= RANKS.indexOf(S.rank)) return 'same'; S.rank = S.tag = rank; S.in = VENT_OPENS.includes(rank); onChange(); return 'new'; };
+  const check = async key => { const p = await print(key), rank = RANKS.find(k => PRINTS[k] === p); if (!rank) return ''; if (S.rank && RANKS.indexOf(rank) >= RANKS.indexOf(S.rank)) return 'same'; if (rank === 'owner') keys = await openSeal(key).catch(() => null); S.rank = S.tag = rank; S.in = VENT_OPENS.includes(rank); onChange(); return 'new'; };
   // The tag you wear above your name: your own title, any below it, or '' for none.
   const may = tag => tag === '' || !!S.rank && RANKS.indexOf(tag) >= RANKS.indexOf(S.rank);
   try { const key = localStorage.getItem(KEY), tag = localStorage.getItem(TAG); if (key) check(key).then(ok => { if (ok && tag !== null && S.in && may(tag)) { S.tag = tag; onChange(); } }).catch(() => {}); } catch { /* private window */ }
   return {
-    S, may,
+    S, may, get keys() { return keys; }, // the owner's signing key, once the owner has signed in
     wear(tag) { if (!S.in || !may(tag)) return false; S.tag = tag; try { localStorage.setItem(TAG, tag); } catch { /* until the page closes */ } onChange(); return true; },
     async signIn(raw) {
       const pass = cleanPass(raw); if (S.busy || !pass) return false; if (!globalThis.crypto?.subtle) { S.error = 'NEEDS HTTPS'; return false; }
