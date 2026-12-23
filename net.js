@@ -10,7 +10,7 @@ const PUBLIC_ON_WEB = false; // set to true to offer the public jungle on the ga
 const HEX = /^#[0-9a-f]{6}$/, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LAG = 160;
 const okPose = p => Array.isArray(p) && (p.length === POSE || p.length === VR_POSE) && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 60 && Math.abs(p[1]) < 60 && p.slice(POSE).every(n => n >= 0 && n <= 1);
 
-export function createNet({ scene, me, getPose, onChange, shells }) {
+export function createNet({ scene, me, getPose, onChange, shells, baby }) {
   const state = { status: 'connecting', code: '', error: '', players: [], lost: false, open: !!window.claude?.use || PUBLIC_ON_WEB }, others = new Map();
   let lobby = null, room = null, shared = false, sent = 0, offAt = 0, joinedAt = 0, turn = 0;
   const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: me.fur, s: me.skin }), quiet = p => p?.catch?.(() => {});
@@ -24,14 +24,14 @@ export function createNet({ scene, me, getPose, onChange, shells }) {
     try { next = await lobby.join('jungle-' + code.toLowerCase()); }
     catch (e) { if (e?.code === 'not_permitted') { next = lobby; own = true; } else if (e?.code === 'full') state.error = 'That room is full. Try another code.'; else state.error = ['not_granted', 'revoked'].includes(e?.code) ? 'You need an invite to this game to play online.' : 'Could not join. Try again in a moment.'; } // no named rooms here: share the lobby and sort by code
     if (me2 !== turn) return false; state.status = 'ready'; if (!next) { onChange('bad'); return false; }
-    room = next; shared = own; state.code = code; joinedAt = performance.now(); offAt = 0; sent = 0;
-    const here = room; room.onPeers(() => {}, () => { if (room === here) { room = null; clear(); state.code = ''; state.error = 'The connection closed. Join again.'; refresh(); onChange('leave'); } });
+    room = next; shared = own; state.code = code; joinedAt = performance.now(); offAt = 0; sent = 0; baby.join();
+    const here = room; room.onPeers(() => {}, () => { if (room === here) { room = null; clear(); baby.leave(); state.code = ''; state.error = 'The connection closed. Join again.'; refresh(); onChange('leave'); } });
     push(); refresh(); onChange('join'); return true;
   }
   const make = () => { const r = crypto.getRandomValues(new Uint32Array(4)); return join([...r].map(n => LETTERS[n % LETTERS.length]).join('')); };
   function clear() { for (const o of others.values()) drop(o); others.clear(); }
-  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null })); else quiet(room.leave()); } room = null; clear(); state.code = ''; state.lost = false; refresh(); onChange(''); }
-  function push() { if (!room) return; const p = getPose().map(n => Math.round(n * 1000) / 1000); quiet(room.presence({ ...mine(), p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
+  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, c: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
+  function push() { if (!room) return; const p = getPose().map(n => Math.round(n * 1000) / 1000); quiet(room.presence({ ...mine(), ...baby.share(), p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
 
   // ---- other players
   function tag(o) {
@@ -59,14 +59,14 @@ export function createNet({ scene, me, getPose, onChange, shells }) {
   function update(dt, cam) {
     if (!room) return; const now = performance.now(); if (now - sent > 80) { sent = now; push(); }
     if (lobby.connected()) offAt = 0; else offAt ||= now; state.lost = !!offAt && now - offAt > 2000;
-    const seen = new Set(); let changed = false;
+    const seen = new Set(), told = []; let changed = false, mineId = '';
     for (const p of room.peers()) {
-      if (p.sameTab || p.kind === 'agent') continue; const pr = p.presence || {}; if (shared ? pr.r !== state.code : !pr.n) continue; seen.add(p.peer);
+      if (p.isMe) mineId = p.peer; if (p.sameTab || p.kind === 'agent') continue; const pr = p.presence || {}; if (shared ? pr.r !== state.code : !pr.n) continue; seen.add(p.peer); told.push([p.peer, pr]);
       let o = others.get(p.peer); if (!o) { others.set(p.peer, o = { snaps: [], skew: null, name: '', fur: '', skin: '' }); changed = true; if (now - joinedAt > 2500) onChange('join'); }
       if (o.last !== pr) { o.last = pr; hear(o, pr, now); }
     }
     for (const [id, o] of others) if (!seen.has(id)) { drop(o); others.delete(id); changed = true; onChange('leave'); } else show(o, now, dt, cam);
-    if (changed) refresh();
+    baby.hear(told, mineId); if (changed) refresh();
   }
   return { state, join, make, leave, update, refresh, others, get room() { return room; } };
 }

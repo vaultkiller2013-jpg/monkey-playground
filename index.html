@@ -29,18 +29,18 @@ button:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}#look{padding:
 @media(max-width:760px){h1{font-size:24px;left:14px;top:72px}#keys{left:14px;top:100px;font-size:14px;max-width:240px}#bar{right:12px;top:12px}#room{left:14px;top:20px;transform:none;padding:6px 12px;font-size:14px}}
 @media(max-width:760px) and (pointer:coarse){#use{bottom:170px}}
 </style>
-<!-- For each release, change every 5 below. New addresses make browsers and headsets fetch the new files. -->
-<script>window.VERSION=5</script>
-<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/","./computer.js":"./computer.js?v=5","./facility.js":"./facility.js?v=5","./facility-plan.js":"./facility-plan.js?v=5","./facility-light.js":"./facility-light.js?v=5","./keyboard.js":"./keyboard.js?v=5","./net.js":"./net.js?v=5","./os.js":"./os.js?v=5","./p2p.js":"./p2p.js?v=5","./rig.js":"./rig.js?v=5","./vr.js":"./vr.js?v=5","./world.js":"./world.js?v=5"}}</script>
+<!-- For each release, change every 6 below. New addresses make browsers and headsets fetch the new files. -->
+<script>window.VERSION=6</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/","./baby.js":"./baby.js?v=6","./computer.js":"./computer.js?v=6","./facility.js":"./facility.js?v=6","./facility-plan.js":"./facility-plan.js?v=6","./facility-light.js":"./facility-light.js?v=6","./keyboard.js":"./keyboard.js?v=6","./net.js":"./net.js?v=6","./os.js":"./os.js?v=6","./p2p.js":"./p2p.js?v=6","./rig.js":"./rig.js?v=6","./vr.js":"./vr.js?v=6","./world.js":"./world.js?v=6"}}</script>
 </head><body>
 <canvas id="c" tabindex="0" aria-label="3D monkey game"></canvas>
 <h1>Monkey playground</h1>
 <p id="keys">WASD or arrows to run, Shift to sprint, Space to jump. Drag to look, scroll to zoom. Run into a tree to climb it. Press E at the computer.</p>
 <div id="bar"><button id="look" aria-pressed="false">Look at monkey</button></div>
 <div id="touch"><div id="stick"><div id="nub"></div></div><button id="jump">Jump</button></div>
-<p id="room" hidden></p><button id="use" hidden>Use computer</button><p id="ver">Version 5</p><button id="vr" hidden>Enter VR</button><button id="exit">Leave computer</button><div id="say" aria-live="polite"></div>
+<p id="room" hidden></p><button id="use" hidden>Use computer</button><p id="ver">Version 6</p><button id="vr" hidden>Enter VR</button><button id="exit">Leave computer</button><div id="say" aria-live="polite"></div>
 <div id="msg" role="status">Waking up the monkey…</div>
 <script src="monkey-model.js"></script>
-<script type="module" src="game.js?v=5"></script>
+<script type="module" src="game.js?v=6"></script>
 <script>addEventListener('error',()=>{const m=document.getElementById('msg');if(m)m.textContent='The game could not start. Reload the page, or try a browser with WebGL turned on.'},true)</script>
 </body></html>

@@ -8,6 +8,10 @@ A 3D browser game where you play a furry, legless monkey who runs on long arms. 
 - **VR headset:** Open the page in the headset's browser and choose **Enter VR**. Your hands are the only way to move. Push off the ground, trees and rocks to run, jump and climb, and turn with the right thumbstick. Your fingers bend with your own: trigger for the pointer, grip for the others, or bare hands if the headset tracks them. Press keys and screen buttons with the yellow pointer fingertip. Hold the grip button on the keyboard to move it, or pinch its yellow bar with bare hands.
 - **Phone:** Use the on-screen stick and jump button.
 
+## The baby monkey
+
+A little baby monkey wanders the facility, waves when you come close and gets out of your way. Pick **Name the baby** on the computer to name him. Your browser remembers the name. In a room, everyone sees the same baby, and anyone can rename him. His code is in `baby.js`.
+
 ## Playing online
 
 Up to 12 players can share a code. Browsers connect directly to the player who opened the room, so that player's browser and the others can see each other's internet (IP) address. The public [PeerJS](https://peerjs.com) service introduces them. Share codes only with people you trust. Nothing is stored.

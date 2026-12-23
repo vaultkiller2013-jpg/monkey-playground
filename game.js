@@ -6,6 +6,7 @@ import { buildFacility, inFacility } from './facility.js';
 import { buildComputer } from './computer.js';
 import { createOS, cleanName, DEFAULT } from './os.js';
 import { createNet, readPose } from './net.js';
+import { createBaby } from './baby.js';
 import { buildKeyboard } from './keyboard.js';
 import { createVR } from './vr.js';
 
@@ -64,11 +65,12 @@ $('look').onclick = () => { setLook(!look); $('look').blur(); };
 const store = { get() { try { return JSON.parse(localStorage.getItem('monkey-me')) || {}; } catch { return {}; } }, set(o) { try { localStorage.setItem('monkey-me', JSON.stringify(o)); } catch { /* private window */ } } };
 const OLD = { green: ['#2fa82a', '#8f9696'], grey: ['#8c9694', '#46494c'], silver: ['#d9dee3', '#8f9696'], ember: ['#e8741c', '#8f9696'] }, hex6 = (h, d) => /^#[0-9a-f]{6}$/.test(h) ? h : d;
 const kept = { ...store.get(), ...(OLD[saved.skin] && { fur: OLD[saved.skin][0], skin: OLD[saved.skin][1] }), ...saved.me };
-const me = { name: cleanName(kept.name) || 'MONKEY ' + (100 + Math.floor(Math.random() * 900)), fur: hex6(kept.fur, DEFAULT.fur), skin: hex6(kept.skin, DEFAULT.skin), sound: kept.sound !== false };
+const me = { name: cleanName(kept.name) || 'MONKEY ' + (100 + Math.floor(Math.random() * 900)), fur: hex6(kept.fur, DEFAULT.fur), skin: hex6(kept.skin, DEFAULT.skin), sound: kept.sound !== false, baby: cleanName(kept.baby) };
 const paint = () => { monkey.setColor(me.fur, me.skin); if (twin) twin.setColor(me.fur, me.skin); net.refresh(); }, save = () => { store.set(me); net.refresh(); };
 let twin = null, using = false, useMix = 0, osT = 0, prevT = 0, colorT = 0;
-const net = createNet({ scene, me, getPose: () => readPose(monkey), shells: coarse ? 2 : 4, onChange: k => { if (k) os.sfx(k); hud(); } });
-const os = createOS({ me, net, calm, onExit: () => setUse(false), onSave: save, say: s => $('say').textContent = s, onColor: () => { paint(); clearTimeout(colorT); colorT = setTimeout(save, 250); } });
+const baby = createBaby({ scene, world, me, onSave: () => store.set(me), shells: coarse ? 2 : 4, calm }); baby.onNamed = () => baby.come(P.pos);
+const net = createNet({ scene, me, baby, getPose: () => readPose(monkey), shells: coarse ? 2 : 4, onChange: k => { if (k) os.sfx(k); hud(); } });
+const os = createOS({ me, net, baby, calm, onExit: () => setUse(false), onSave: save, say: s => $('say').textContent = s, onColor: () => { paint(); clearTimeout(colorT); colorT = setTimeout(save, 250); } });
 const pc = buildComputer(scene, os.canvas);
 const kb = buildKeyboard(pc.root, k => os.key({ key: k, shiftKey: false }));
 const hud = () => { const n = net.state; $('room').hidden = !n.code; $('room').textContent = n.lost ? `Room ${n.code}, reconnecting…` : `Room ${n.code}, ${n.players.length} playing`; };
@@ -225,14 +227,16 @@ for (const h of hands) h.pos.copy(P.pos).add(v(h.sx * .3, .03, .1));
 
 // ---- VR
 const vr = createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb,
-  onStart() { os.S.vr = true; setUse(false); useMix = 0; document.body.classList.add('vr'); P.pos.copy(pc.centre).addScaledVector(pc.normal, .56); P.pos.y = ground(P.pos.x, P.pos.z); P.yaw = Math.atan2(-pc.normal.x, -pc.normal.z); monkey.shells.forEach((s, i) => s.visible = i % 3 === 2); world.grass.count = Math.min(world.grass.count, 9000); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; },
+  onStart() { os.S.vr = true; setUse(false); useMix = 0; document.body.classList.add('vr'); P.pos.copy(pc.centre).addScaledVector(pc.normal, .56); P.pos.y = ground(P.pos.x, P.pos.z); P.yaw = Math.atan2(-pc.normal.x, -pc.normal.z); monkey.shells.forEach((s, i) => s.visible = i % 3 === 2); baby.dress(1); world.grass.count = Math.min(world.grass.count, 9000); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; },
   onEnd() { os.S.vr = false; document.body.classList.remove('vr'); cam.fov = 50; size(); monkey.shells.forEach(s => s.visible = true); for (const h of hands) { h.pos.copy(P.pos); h.mode = 'air'; } P.h = .115; C.yaw = P.yaw + Math.PI; } });
 $('vr').onclick = () => vr.start().catch(() => { $('say').textContent = 'VR did not start.'; $('vr').textContent = 'VR did not start. Try again'; });
 navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => $('vr').hidden = !ok).catch(() => {}); // embedded pages are usually not allowed to use a headset
 function vrStep(dt) { vr.update(dt); follow(vr.S.head, P.pos); computer(dt); net.update(dt, { position: vr.S.head }); if (!calm) world.time.value += dt; }
 let vrSlow = 0; const vrTune = dt => { vrSlow = clamp(vrSlow + (dt > .0165 ? 1 : -1), 0, 200); if (vrSlow === 200) { vrSlow = 0; if (world.grass.count > 3000) world.grass.count = 3000; else monkey.shells.forEach(s => s.visible = false); } };
 
-function step(dt) { play(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); for (const o of net.others.values()) if (o.monkey) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); }
+const crowd = []; // everyone the baby notices
+function minder(dt) { crowd.length = 0; crowd.push({ x: P.pos.x, z: P.pos.z, eye: vr.S.on ? vr.S.head.y : P.pos.y + .9 }); for (const o of net.others.values()) if (o.monkey) { const p = o.monkey.root.position; crowd.push({ x: p.x, z: p.z, eye: p.y + .8 }); } baby.update(dt, crowd, vr.S.on ? vr.S.head : cam.position, using); }
+function step(dt) { play(dt); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); for (const o of net.others.values()) if (o.monkey) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); }
 const shadowed = [];
 function play(dt) { if (vr.S.on) { vrStep(dt); return; } for (let n = Math.max(1, Math.ceil(dt / .017)), i = 0; i < n; i++) { move(dt / n); animate(dt / n); } camera(dt); computer(dt); net.update(dt, cam); if (!calm) world.time.value += dt; }
 // Slow computer: drop sharpness first, then fur layers and grass.
@@ -241,5 +245,5 @@ function tune(dt) { if (++frames < 60 || document.hidden) return; slow += (dt > 
 // The game opens on the computer, switched off. After a live update, players carry on where they were.
 paint(); save(); if (Array.isArray(saved.pos)) { os.skip(); if (saved.code) net.join(saved.code); } else { setUse(true); useMix = 1; }
 let last = performance.now();
-if (window.__test) window.__game = { P, C, keys, step, render: () => renderer.render(scene, cam), setLook, setUse, vr, kb, renderer, scene, os, net, pc, me, cam, monkey, hands, world, jump: () => jumpBuf = .14, info: renderer.info };
+if (window.__test) window.__game = { P, C, keys, step, render: () => renderer.render(scene, cam), setLook, setUse, vr, kb, renderer, scene, os, net, pc, me, baby, cam, monkey, hands, world, jump: () => jumpBuf = .14, info: renderer.info };
 if (window.__test !== 1) renderer.setAnimationLoop(t => { const dt = clamp((t - last) / 1000, 0, .1); last = t; if (vr.S.on) vrTune(dt); else tune(dt); step(dt); renderer.render(scene, cam); });

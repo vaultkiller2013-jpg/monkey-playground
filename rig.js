@@ -71,6 +71,16 @@ class Monkey {
     const u = this.uniforms, f = lin(fur), s = lin(skin), z = lin(SKIN0), floor = c => Math.max(.012, c * .75);
     u.uKeep.value = fur === FUR0 ? 1 : 0; u.uFur.value.set(floor(f.r), floor(f.g), floor(f.b)); u.uSkin.value.set(...['r', 'g', 'b'].map(k => Math.max(.04, s[k] / z[k])));
   }
+  // Make this one smaller or bigger. The arms reach in world units, so they need to know.
+  setSize(k) { for (const a of this.arms) { a.l1 *= k; a.l2 *= k; a.size = k; } }
+  // Fewer triangles for a monkey that is always small on screen: points that sit close together share one of them.
+  lighten(cell) {
+    const g = this.mesh.geometry, p = g.attributes.position, f = g.attributes._fur, uv = g.attributes.uv, si = g.attributes.skinIndex, to = new Uint32Array(p.count), seen = new Map(), mid = new Map(), at = [], old = g.index, idx = [];
+    for (let i = 0; i < p.count; i++) { const face = f.getX(i) < -.5 || p.getY(i) > .5 && p.getZ(i) > .08 ? .5 : 1, c = cell * face, k = [Math.round(p.getX(i) / c), Math.round(p.getY(i) / c), Math.round(p.getZ(i) / c), face].join(), n = [k, f.getX(i) < -.5 ? 0 : f.getX(i) > 0 ? 2 : 1, si.getX(i), Math.round(uv.getX(i) * 14), Math.round(uv.getY(i) * 14)].join(); if (!seen.has(n)) seen.set(n, i); to[i] = seen.get(n); const m = mid.get(k) || mid.set(k, [0, 0, 0, 0]).get(k); m[0] += p.getX(i); m[1] += p.getY(i); m[2] += p.getZ(i); m[3]++; at.push(m); }
+    for (let i = 0; i < old.count; i += 3) { const a = to[old.getX(i)], b = to[old.getX(i + 1)], c = to[old.getX(i + 2)]; if (a !== b && b !== c && a !== c) idx.push(a, b, c); }
+    const small = new T.BufferGeometry(); for (const k in g.attributes) small.setAttribute(k, g.attributes[k]); const moved = p.clone(); at.forEach((m, i) => moved.setXYZ(i, m[0] / m[3], m[1] / m[3], m[2] / m[3])); small.setAttribute('position', moved); small.setIndex(idx); // neighbours meet at the same point, so no gaps open along texture seams
+    small.boundingSphere = g.boundingSphere; for (const m of [this.mesh, ...this.shells]) m.geometry = small;
+  }
   dispose() { for (const m of [this.mesh, ...this.shells]) m.material.dispose(); this.mesh.skeleton.dispose(); } // geometry and texture are shared
   makeArm(s) {
     const b = this.bones, p = this.restPos, sx = s === 'L' ? 1 : -1;
@@ -101,7 +111,7 @@ class Monkey {
     for (const a of this.arms) {
       a.upper.getWorldPosition(S); to.copy(a.target).sub(S);
       const grow = a.stretch ? T.MathUtils.clamp(to.length() / ((a.l1 + a.l2) * .997), 1, 1.6) : 1, l1 = a.l1 * grow, l2 = a.l2 * grow; a.fore.position.copy(a.foreAt).multiplyScalar(grow); a.hand.position.copy(a.handAt).multiplyScalar(grow); // VR arms may stretch to where the real hand is
-      const max = (l1 + l2) * .997, L = T.MathUtils.clamp(to.length(), .12, max); to.normalize();
+      const max = (l1 + l2) * .997, L = T.MathUtils.clamp(to.length(), .12 * (a.size ?? 1), max); to.normalize();
       pole.set(a.sx * .75, a.elbow ?? .15, -.75).applyQuaternion(rq); pole.addScaledVector(to, -pole.dot(to)).normalize();
       const c = (l1 ** 2 + L ** 2 - l2 ** 2) / (2 * l1 * L), h = Math.sqrt(Math.max(0, 1 - c * c));
       E.copy(S).addScaledVector(to, l1 * c).addScaledVector(pole, l1 * h); W.copy(S).addScaledVector(to, L);
