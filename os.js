@@ -94,7 +94,7 @@ export function createOS({ me, net, canvas = document.createElement('canvas'), o
   // ---- windows
   const X = 124, WW = 502;
   function welcome() {
-    win('Welcome', X, 18, WW, 400); monkeyFace(X + 28, 78, 11); text('Hi, ' + (me.name || 'MONKEY') + '!', X + 152, 98, 27, { bold: true, max: 330 }); text(net.state.code ? `You are in room ${net.state.code}.` : 'Enter the same code as your', X + 152, 136, 17); text(net.state.code ? 'Your friends can type it in to join you.' : 'friends to play together.', X + 152, 159, 17);
+    win('Welcome', X, 18, WW, 400); text('Version ' + (window.VERSION ?? '?'), X + WW - 56, 40, 14, { align: 'right', color: '#fff' }); monkeyFace(X + 28, 78, 11); text('Hi, ' + (me.name || 'MONKEY') + '!', X + 152, 98, 27, { bold: true, max: 330 }); text(net.state.code ? `You are in room ${net.state.code}.` : 'Enter the same code as your', X + 152, 136, 17); text(net.state.code ? 'Your friends can type it in to join you.' : 'friends to play together.', X + 152, 159, 17);
     btn('w1', X + 26, 194, 450, 62, net.state.code ? 'Room and players' : 'Play online', () => open('online'), { px: 23 });
     btn('w2', X + 26, 266, 220, 62, 'Color my monkey', () => open('color'), { px: 19 }); btn('w3', X + 256, 266, 220, 62, 'Change my name', () => open('name'), { px: 19 });
     btn('go', X + 26, 338, 450, 62, net.state.code ? 'Go play' : 'Play alone', onExit, { px: 23, face: S.hover === 'go' ? '#ffe066' : '#ffd21f' });

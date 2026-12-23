@@ -2,17 +2,16 @@
 // along and a quick push throws you. Your fingers bend with your own, and the pointer fingertip presses things on the
 // computer. The right thumbstick only turns you.
 import * as T from 'three';
-import { SPOT } from './computer.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp } = T.MathUtils, UP = v(0, 1, 0), ONE = v(1, 1, 1);
-const SCALE = 1, EYE = .8, PALM = .035; // human reach to monkey reach, eye height at the computer, hand thickness
+const SCALE = 1, PALM = .035; // human reach to monkey reach, hand thickness
 // The torso touches nothing. Only a small bubble around the head stops you, so you sink until your hands hold you up.
-const BUBBLE = .12, LOW = [.25, .5], DESK = [.6, .95]; // head size, and how near the ground the eyes may come: anywhere, and at the computer
+const BUBBLE = .12, LOW = [.18, .4], SINK = .32; // head size, how near the ground the eyes rest, and how far the computer is lowered to match
 const GRAVITY = 9.8 * SCALE, LAUNCH = { min: .4, boost: 1.25, max: 6.5, window: .1 }; // how fast a push must be to throw you, how hard, and over how many seconds it is measured
 
 export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, onStart, onEnd }) {
   const rig = new T.Group(); scene.add(rig); rig.add(cam);
-  const S = { on: false, head: v(0, EYE, 0), eye: EYE, lean: .1, fresh: true, turned: false, trail: [] };
+  const S = { on: false, head: v(0, LOW[1], 0), eye: LOW[1], lean: .1, fresh: true, turned: false, trail: [] };
   const last = v(), local = v(), quat = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = v(), b = v(), m4 = new T.Matrix4(), m5 = new T.Matrix4(), scl = v();
   const hands = [0, 1].map(i => {
     const aim = renderer.xr.getController(i), joints = renderer.xr.getHand(i); rig.add(aim, joints);
@@ -28,22 +27,21 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   function grab(h) { for (const o of hands) if (o !== h) o.hold = null; h.hold = m4.compose(h.pos, h.q, ONE).invert().clone().multiply(kb.root.matrixWorld); buzz(h, .7, 35); }
   function drop(h) { if (!h.hold) return; h.hold = null; buzz(h, .3, 20); kb.root.getWorldPosition(a); if (a.distanceTo(pc.centre) > 2.2 || a.y < ground(a.x, a.z) + .08) kb.home(); } // never lose the keyboard
 
-  const atDesk = () => { a.set(P.pos.x - SPOT.x, 0, P.pos.z - SPOT.z).applyAxisAngle(UP, -SPOT.ry); const yes = Math.abs(a.x) < .8 && a.z > 0 && a.z < 1.15; return yes; };
-  // Where a hand touches something solid. The computer is left out so that typing never shoves you around.
-  const atPC = p => { a.set(p.x - SPOT.x, 0, p.z - SPOT.z).applyAxisAngle(UP, -SPOT.ry); return Math.abs(a.x) < 1 && Math.abs(a.z) < .75 && p.y > .22 && p.y < 1.5; };
+  // Where a hand touches something solid. The computer is left out, so that typing never shoves you around, but the ground always counts.
   // A hand already holding a trunk keeps its hold a little further out, unless you are springing off it.
   function surface(p, out, held) {
     let hit = false; out.copy(p); const g = ground(p.x, p.z) + PALM; if (out.y < g) { out.y = g; hit = true; }
     for (const c of world.colliders) { if (c.pc) continue; const dx = out.x - c.x, dz = out.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + PALM, slack = held && c.top + PALM - out.y > R - d && (P.vel.x * dx + P.vel.z * dz) / d < .8 ? .05 : 0; if (d >= R + slack || out.y >= c.top + PALM) continue; hit = true; if (c.top + PALM - out.y < R - d) out.y = c.top + PALM; else if (d < R) { out.x = c.x + dx / d * R; out.z = c.z + dz / d * R; } }
     return hit;
   }
+  function lower(by) { pc.root.position.y -= by; pc.root.updateMatrixWorld(true); pc.centre.y -= by; for (const c of world.colliders) if (c.pc) c.top -= by; }
   function start() {
     renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(.9);
     return navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }).then(async s => {
-      s.addEventListener('end', end); onStart(); await renderer.xr.setSession(s); renderer.xr.setFoveation(1); S.on = S.fresh = true; S.eye = EYE; S.trail.length = 0; rig.scale.setScalar(SCALE);
+      s.addEventListener('end', end); onStart(); lower(SINK); await renderer.xr.setSession(s); renderer.xr.setFoveation(1); S.on = S.fresh = true; S.eye = LOW[1]; S.trail.length = 0; rig.scale.setScalar(SCALE);
     }).catch(err => { renderer.xr.enabled = false; throw err; });
   }
-  function end() { S.on = false; renderer.xr.enabled = false; for (const m of monkey.arms) { m.elbow = undefined; m.curls = null; m.stretch = false; } for (const h of hands) { drop(h); h.grip = null; h.dot.visible = false; } rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1); cam.scale.setScalar(1); monkey.bones.head.scale.setScalar(1); onEnd(); }
+  function end() { S.on = false; lower(-SINK); renderer.xr.enabled = false; for (const m of monkey.arms) { m.elbow = undefined; m.curls = null; m.stretch = false; } for (const h of hands) { drop(h); h.grip = null; h.dot.visible = false; } rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1); cam.scale.setScalar(1); monkey.bones.head.scale.setScalar(1); onEnd(); }
   const seat = () => { S.head.copy(P.pos); S.head.y += S.eye; rig.position.copy(S.head).sub(a.copy(local).multiplyScalar(SCALE).applyQuaternion(rig.quaternion)); rig.updateMatrixWorld(true); };
   function spin(by) { rig.rotation.y += by; seat(); }
   function collide() {
@@ -74,8 +72,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     const t = pose.transform; local.set(t.position.x, t.position.y, t.position.z); quat.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w); e.setFromQuaternion(quat);
     if (S.fresh) { S.fresh = false; last.copy(local); rig.rotation.set(0, P.yaw + Math.PI - e.y, 0); P.vel.set(0, 0, 0); P.mode = 'ground'; }
     // moving your real head moves the monkey; small ups and downs only stretch or crouch
-    a.copy(local).sub(last).multiplyScalar(SCALE).applyQuaternion(rig.quaternion); last.copy(local); P.pos.x += a.x; P.pos.z += a.z; const want = S.eye + a.y; const desk = atDesk(), [lo, hi] = desk ? DESK : LOW; S.eye = clamp(want, desk ? Math.min(lo, S.eye) : lo, hi); P.pos.y += want - S.eye;
-    if (desk && S.eye < .74 && !hands.some(h => h.grip)) S.eye = Math.min(.74, S.eye + dt); // the computer lifts you to typing height
+    a.copy(local).sub(last).multiplyScalar(SCALE).applyQuaternion(rig.quaternion); last.copy(local); P.pos.x += a.x; P.pos.z += a.z; const want = S.eye + a.y; S.eye = clamp(want, ...LOW); P.pos.y += want - S.eye;
     collide(); seat();
     let turn = 0; for (const h of hands) { const g = h.src?.gamepad; if (g && !h.src.hand && h.side === 'right') turn = g.axes[2] ?? g.axes[0] ?? 0; }
     if (Math.abs(turn) > .7) { if (!S.turned) spin(-Math.sign(turn) * Math.PI / 6); S.turned = true; } else if (Math.abs(turn) < .4) S.turned = false;
@@ -84,7 +81,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     // then the hands: one that touches something stays put, and the body moves instead
     const push = v(); let n = 0;
     for (const h of hands) {
-      if (!h.live || h.hold || atPC(h.pos)) { h.grip = null; continue; }
+      if (!h.live || h.hold) { h.grip = null; continue; }
       if (surface(h.pos, b, h.grip)) { if (!h.grip) { h.grip = b.clone(); buzz(h, .35, 15); os.sfx('tap'); } else if (h.grip.distanceTo(b) > .9) h.grip.copy(b); push.add(h.grip).sub(h.pos); n++; } else h.grip = null;
     }
     if (n) {
