@@ -1,0 +1,71 @@
+// The mod menu: what it can switch on, the soundboard, and the screen it is drawn on. The screen hangs in the vent. Once
+// you have used it there, a small copy comes along: G or the Mods button on a computer or phone, Y on the left controller in VR.
+// Only people who opened the vent can switch anything on. Flying and the rest happen in game.js and vr.js, which ask has().
+import * as T from 'three';
+import { MENU, inVent } from './facility-plan.js';
+import { screen, label, slab, F1, F2 } from './panel.js';
+
+export const MODS = [
+  ['fly', 'Fly', ['Hold Jump to go up, Shift to come down', 'Hold A to fly where you look, or pinch with bare hands']],
+  ['platforms', 'Platforms', ['Jump in the air to put a platform under you', 'Squeeze grip to put a platform under that hand']],
+  ['arms', 'Long arms', ['Taller, faster and higher jumps', 'Your hands reach almost twice as far']],
+  ['speed', 'Speed boost', ['You run much faster', 'Your pushes throw you much further']],
+  ['moon', 'Moon gravity', ['You fall slowly', 'You fall slowly']],
+  ['rainbow', 'Rainbow fur', ['Everyone sees your colors change', 'Everyone sees your colors change']],
+];
+export const SOUNDS = [['horn', 'Air horn'], ['boing', 'Boing'], ['toot', 'Fart'], ['trombone', 'Sad trombone'], ['laser', 'Laser'], ['rimshot', 'Ba dum tss'], ['siren', 'Siren'], ['hoot', 'Monkey']];
+const W = 980, H = 700, SMALL = .4, PLATE = .04, REST = 350; // screen pixels, the size of the copy you carry, how thick a platform is, and the least time between two sounds
+const BUTTONS = [...MODS.map((m, i) => ({ mod: m[0], label: m[1], x: 24 + i % 3 * 316, y: 78 + (i / 3 | 0) * 130, w: 300, h: 116 })), ...SOUNDS.map((s, i) => ({ sound: i, label: s[1], x: 24 + i % 4 * 237, y: 392 + (i / 4 | 0) * 146, w: 221, h: 132 }))];
+
+export function createMods({ scene, staff, me, monkey, sound, world, calm, coarse, onPaint, muted }) {
+  const on = Object.fromEntries(MODS.map(m => [m[0], false])), S = { taken: false, carry: false, hint: '', vr: false, long: 0, fur: null, rev: 0, last: 0, at: -1e9, lit: -1, litT: 0 }; let t = 0, dirty = true;
+  const has = k => on[k] && staff.S.in;
+
+  // ---- the screen
+  const P = screen(W, H, MENU.w, MENU.h, BUTTONS), wall = P.mesh(), small = new T.Group(); wall.position.set(MENU.x, MENU.y, MENU.z); wall.rotation.y = Math.PI; scene.add(wall, small);
+  small.add(P.mesh(), Object.assign(new T.Mesh(new T.BoxGeometry(MENU.w + .05, MENU.h + .05, .04), new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 })), { castShadow: true })); small.children[1].position.z = -.022; small.scale.setScalar(SMALL); small.visible = false;
+  function draw() {
+    dirty = false; const { g } = P; g.fillStyle = '#14301c'; g.fillRect(0, 0, W, H); label(g, S.hint || 'Press a mod to switch it on', W / 2, 40, `800 32px ${F2}`, '#f7ecd4', W - 60); label(g, 'SOUNDBOARD', W / 2, 362, `400 34px ${F1}`, '#dda23c');
+    BUTTONS.forEach((b, i) => { const lit = b.mod ? on[b.mod] : S.lit === i, c = lit ? '#3a2417' : '#fff8e6'; slab(g, b, lit ? '#ffd21f' : b.mod ? '#5d8a3c' : '#c4613a', 18); label(g, b.label, b.x + b.w / 2, b.y + b.h / 2 - (b.mod ? 14 : 0), `400 ${b.mod ? 42 : 34}px ${F1}`, c, b.w - 24); if (b.mod) label(g, lit ? 'ON' : 'OFF', b.x + b.w / 2, b.y + 86, `800 26px ${F2}`, c); }); P.tex.needsUpdate = true;
+  }
+  document.fonts?.load?.('400 40px "Lilita One"').then(() => { dirty = true; }).catch(() => {});
+
+  // ---- pressing things
+  function press(i) {
+    const b = BUTTONS[i]; if (!b || !staff.S.in) return false; S.taken = true; S.lit = i; S.litT = .25; dirty = true; api.onChange?.();
+    if (b.mod) { on[b.mod] = !on[b.mod]; const m = MODS.find(m => m[0] === b.mod); S.hint = on[b.mod] ? S.vr ? m[2][1] : coarse && b.mod === 'fly' ? 'Hold Jump to go up, let go to float down' : m[2][0] : m[1] + ' is off'; sound.play('tick', { vol: .5 }); if (b.mod === 'platforms') plates.forEach((_, i) => clear(i)); if (b.mod === 'rainbow' && !on.rainbow) { S.fur = null; onPaint(); } api.onChange?.(); return true; }
+    const now = performance.now(); if (now - S.at < REST) return true; S.at = now; S.rev = S.rev % 1e6 + 1; S.last = b.sound; sound.play(SOUNDS[b.sound][0], { vol: .8 }); return true;
+  }
+  // the screen on the wall and the one you carry. skip: the hand that carries it
+  function touch(id, tip, skip) { let hit = false; for (const [k, m, size] of [['w', wall, 1], ['s', small, SMALL]]) { if (m === small && (!small.visible || skip)) { P.forget(id + k); continue; } hit = press(P.touch(id + k, m, size, tip)) || hit; } return hit; }
+  const near = p => Math.hypot(p.x - MENU.x, p.z - MENU.z);
+
+  // ---- platforms: two of your own, which are solid, and the other players', which are only to look at
+  const steel = new T.MeshStandardMaterial({ color: 0xffd21f, emissive: 0x7a5200, roughness: .5 }), block = new T.BoxGeometry(1, 1, 1), plate = () => { const m = new T.Mesh(block, steel); m.visible = false; m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+  const plates = [0, 1].map(() => ({ mesh: plate(), box: { x0: 0, y0: -99, z0: 0, x1: 0, y1: -99, z1: 0, sound: 'metal', plate: true }, half: 0, left: 0 })); world.boxes.push(...plates.map(p => p.box));
+  const show = (m, x, y, z, half) => { m.position.set(x, y - PLATE / 2, z); m.scale.set(half * 2, PLATE, half * 2); m.visible = true; };
+  function place(i, x, y, z, half, secs = Infinity) { const p = plates[i]; Object.assign(p.box, { x0: x - half, x1: x + half, y0: y - PLATE, y1: y, z0: z - half, z1: z + half }); p.half = half; p.left = secs; show(p.mesh, x, y, z, half); sound.play('metal', { at: [x, y, z], vol: .3 }); }
+  function clear(i) { const p = plates[i]; if (!p.half) return; p.half = 0; p.box.y0 = p.box.y1 = -99; p.mesh.visible = false; }
+
+  // ---- shared with a room
+  const heard = new Map(), num = (n, m) => Number.isFinite(n) && Math.abs(n) < m, round = n => Math.round(n * 100) / 100;
+  function share() { const p = plates.filter(p => p.half).map(p => [p.mesh.position.x, p.box.y1, p.mesh.position.z, p.half].map(round)); return { sb: S.rev ? [S.last, S.rev] : null, pl: p.length ? p : null, la: S.long > .5 ? 1 : null }; }
+  function hear(peers, others) {
+    const now = performance.now(), seen = new Set(); for (const [id, pr] of peers) {
+      seen.add(id); let h = heard.get(id); const fresh = !h; if (fresh) heard.set(id, h = { rev: 0, at: -1e9, plates: [plate(), plate()] }); const b = pr.sb, o = others.get(id)?.monkey;
+      if (Array.isArray(b) && SOUNDS[b[0]] && Number.isInteger(b[1]) && b[1] !== h.rev) { h.rev = b[1]; if (!fresh && o && now - h.at > REST * .8 && !muted(id)) { h.at = now; const p = o.root.position; sound.play(SOUNDS[b[0]][0], { at: [p.x, p.y + .6, p.z], vol: .8, ref: 3 }); } }
+      h.plates.forEach((m, i) => { const q = Array.isArray(pr.pl) ? pr.pl[i] : null; if (Array.isArray(q) && num(q[0], 60) && num(q[1], 60) && num(q[2], 60) && num(q[3], .6)) show(m, q[0], q[1], q[2], Math.max(.05, Math.abs(q[3]))); else m.visible = false; });
+    }
+    for (const [id, h] of heard) if (!seen.has(id)) { h.plates.forEach(m => scene.remove(m)); heard.delete(id); }
+  }
+
+  const tint = new T.Color(); let hue = 0, step = 0;
+  function update(dt, p) {
+    t += dt; if (S.lit >= 0 && (S.litT -= dt) < 0) { S.lit = -1; dirty = true; } S.long += ((has('arms') && !inVent(p.x, p.z, .6) ? 1 : 0) - S.long) * (1 - Math.exp(-dt * 6)); if (S.long < .002) S.long = 0;
+    plates.forEach((q, i) => { if (q.half && (q.left -= dt) < 0) clear(i); });
+    if (has('rainbow')) { step += dt; hue = (hue + dt * (calm ? .04 : .14)) % 1; if (step > .2) { step = 0; S.fur = '#' + tint.setHSL(hue, .85, .52).getHexString(); monkey.setColor(S.fur, me.skin); } }
+    if (dirty && (near(p) < 9 || small.visible)) draw();
+  }
+  const api = { S, on, has, press, touch, near, place, clear, share, hear, update, small, wall, BUTTONS, box: i => plates[i].box, click: uv => press(P.hit(uv)), leave() { hear([], new Map()); }, get speed() { return (has('speed') ? 1.7 : 1) * (1 + .2 * S.long); }, get gravity() { return has('moon') ? .3 : 1; }, };
+  return api;
+}

@@ -5,11 +5,15 @@ export const F = { x0: -9, x1: 9, z0: 23, z1: 36, h: 3.4, wall: .3 };         //
 export const DOOR = { x0: -2.6, x1: .6, h: 2.7 }, SKY = { x0: -1.1, x1: 2.7, z0: 28.1, z1: 30.9 }; // the way out, and the skylight
 export const PORCH = { x0: -3.6, x1: 1.6, z0: 20.6 };
 export const MIRROR = { x0: 1.22, x1: 2.68, y0: .08, y1: 2.04, z: 23.03 };                    // the glass, on the wall beside the door
+export const VENT = { x0: -7.15, x1: -5.95, h: 1.3, z: 38.1, door: 36.14, in: 36.2, room: { x0: -8.7, x1: -4.4, z1: 41.3, h: 2.5 } }; // the staff vent in the back wall: the duct's width and height, where the duct ends, its shutter, and the room behind it
+export const MENU = { x: -6.55, y: .56, z: 41.005, w: .98, h: .7 };                              // the mod menu's screen, on the far wall of that room
+export const KEYPAD = { x: -7.76, y: .56, z: 35.93, w: .8, h: .5 };                             // the passcode keypad's front, beside the vent
+export const inVent = (x, z, m = 0) => z > F.z1 + F.wall - m && (z < VENT.z ? x > VENT.x0 - m && x < VENT.x1 + m : x > VENT.room.x0 - m && x < VENT.room.x1 + m && z < VENT.room.z1 + m); // everything past the lobby's wall
 export const CLOCK = { x: .8, y: 2.46, z: 35.96 }, REELS = [-3.8, -3.25].flatMap(x => [1.25, .883].map(y => ({ x, y, z: 35.4 }))); // moving parts, added by facility.js
 export const LIGHT = { width: 1024, range: 4 };                                // light texture width, and the brightness that pure white stands for
-export const inFacility = (x, z, m = 0) => x > F.x0 - F.wall - m && x < F.x1 + F.wall + m && z > F.z0 - F.wall - m && z < F.z1 + F.wall + m || x > PORCH.x0 - m && x < PORCH.x1 + m && z > PORCH.z0 - m && z <= F.z0;
+export const inFacility = (x, z, m = 0) => x > F.x0 - F.wall - m && x < F.x1 + F.wall + m && z > F.z0 - F.wall - m && z < F.z1 + F.wall + m || x > PORCH.x0 - m && x < PORCH.x1 + m && z > PORCH.z0 - m && z <= F.z0 || inVent(x, z, m);
 // pictures drawn into one texture: x, y, width, height in pixels
-export const ART = { size: 2048, safe: [0, 0, 1024, 512], name: [1024, 0, 1024, 256], jungle: [1024, 256, 512, 128], terminal: [1536, 256, 512, 128], sector: [1024, 384, 512, 640], notice: [0, 512, 1024, 512], vend: [1536, 384, 384, 768], locker: [1536, 1152, 256, 512], reels: [1792, 1152, 256, 512], swing: [0, 1024, 384, 512], team: [384, 1024, 384, 512], floor: [768, 1024, 512, 512], clock: [1280, 1024, 256, 256], gauge: [1280, 1280, 256, 256], crate: [0, 1536, 256, 256], arrow: [256, 1536, 512, 128], mirror: [768, 1536, 512, 128] };
+export const ART = { size: 2048, safe: [0, 0, 1024, 512], name: [1024, 0, 1024, 256], jungle: [1024, 256, 512, 128], terminal: [1536, 256, 512, 128], sector: [1024, 384, 512, 640], notice: [0, 512, 1024, 512], vend: [1536, 384, 384, 768], locker: [1536, 1152, 256, 512], reels: [1792, 1152, 256, 512], swing: [0, 1024, 384, 512], team: [384, 1024, 384, 512], floor: [768, 1024, 512, 512], clock: [1280, 1024, 256, 256], gauge: [1280, 1280, 256, 256], crate: [0, 1536, 256, 256], arrow: [256, 1536, 512, 128], mirror: [768, 1536, 512, 128], vent: [256, 1664, 512, 128], mods: [256, 1792, 512, 128], club: [768, 1664, 384, 384] };
 export const C = { white: 0xfaf8f3, cream: 0xf0dfc0, terra: 0xc4613a, mustard: 0xd99f38, brown: 0x5a3a24, oak: 0xc08a54, dark: 0x3a2c22, brass: 0xb78d48, steel: 0xb9ae9c, leaf: 0x4f8a35, roof: 0x8a5a42 };
 
 const FINE = 1.7; // how sharp the baked light is
@@ -20,7 +24,7 @@ export function plan() {
   const patch = (m, c, seg, len, d, f, uv) => patches.push({ m, c, seg, tex: len.map(l => Math.max(2, Math.min(256, Math.ceil(l * d * FINE) + 1))), f, uv });
   const rect = (m, c, o, U, V, d, uv, seg = [1, 1]) => patch(m, c, seg, [Math.hypot(...U), Math.hypot(...V)], d, (u, v) => [0, 1, 2].map(i => o[i] + U[i] * u + V[i] * v), uv);
   const plants = []; // grown last, once everything they must not poke through is in place
-  const solid = (x0, y0, z0, x1, y1, z1, shade = false, m = 'wood') => boxes.push({ x0, y0, z0, x1, y1, z1, shade, sound: { paint: 'metal', plaster: 'wall', ceil: 'wall' }[m] || m }); // shade: also blocks real sunlight, sound: what a hand on it sounds like
+  const solid = (x0, y0, z0, x1, y1, z1, shade = false, m = 'wood') => boxes.push({ x0, y0, z0, x1, y1, z1, shade, sound: { steel: 'metal', paint: 'metal', plaster: 'wall', ceil: 'wall' }[m] || m }); // shade: also blocks real sunlight, sound: what a hand on it sounds like
   // A box. `skip` leaves out hidden faces, `face` gives one face another look, `ghost` can be walked through.
   function box(x0, y0, z0, x1, y1, z1, o = {}) {
     const { m = 'paint', c = C.white, d = 5, skip = '', face = {}, ghost } = o, w = x1 - x0, h = y1 - y0, q = z1 - z0, side = (k, ...a) => { if (skip.includes(k)) return; const s = face[k] || {}; rect(s.m || m, s.c ?? c, a[0], a[1], a[2], s.d || d, a[3]); };
@@ -61,7 +65,7 @@ export function plan() {
     const put = (a, b, y0, y1) => { if (b - a < .01 || y1 - y0 < .01) return; const o = { m: 'plaster', c: C.white, d: 5, skip: axis === 'x' ? 'tbew' : 'tbns', face: {}, shade: true }; const out = { e: 'w', w: 'e', n: 's', s: 'n' }[inner]; o.face[out] = { d: inner === 'n' ? 5 : 2.5, m: 'plaster', c: 0xf3e7d2 }; if (y0 > 0) o.skip = o.skip.replace('b', ''); if (y1 < H) o.skip = o.skip.replace('t', ''); const e = .001; axis === 'x' ? box(a - e, y0, p0, b + e, y1, p1, o) : box(p0, y0, a - e, p1, y1, b + e, o); }; // pieces overlap a hair so no light shows between them
     let at = a0; for (const [a, b, s, t] of holes) { put(at, a, -.6, H); put(a, b, -.6, s); put(a, b, t, H); at = b; for (const [q, k] of [[a, 1], [b, -1]]) axis === 'x' ? rect('plaster', C.white, [q, s, k > 0 ? p1 : p0], [0, 0, -k * (p1 - p0)], [0, t - s, 0], 5, (u, v) => [u * .3, v]) : rect('plaster', C.white, [k > 0 ? p0 : p1, s, q], [k * (p1 - p0), 0, 0], [0, t - s, 0], 5, (u, v) => [u * .3, v]); } put(at, a1, -.6, H);
   }
-  wall('x', X0, X1, Z0, z0, [[DOOR.x0, DOOR.x1, -.6, DOOR.h], winS], 'n'); wall('x', X0, X1, z1, Z1, [], 's'); wall('z', z0, z1, X0, x0, [], 'e'); wall('z', z0, z1, x1, X1, winE, 'w');
+  wall('x', X0, X1, Z0, z0, [[DOOR.x0, DOOR.x1, -.6, DOOR.h], winS], 'n'); wall('x', X0, X1, z1, Z1, [[VENT.x0, VENT.x1, -.6, VENT.h]], 's'); wall('z', z0, z1, X0, x0, [], 'e'); wall('z', z0, z1, x1, X1, winE, 'w');
   for (const [a, b] of [[Z0, z0], [z1, Z1]]) { rect('plaster', 0xf3e7d2, [X1, -.6, b], [0, 0, a - b], [0, H + .6, 0], 2.5, (u, v) => [b - W * u, v * 4 - .6]); rect('plaster', 0xf3e7d2, [X0, -.6, a], [0, 0, b - a], [0, H + .6, 0], 2.5, (u, v) => [a + W * u, v * 4 - .6]); } // outside corners
   // ---- floor, ceiling and roof
   rect('floor', 0xffffff, [x0, 0, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], 7, (u, v) => [x0 + (x1 - x0) * u, z1 + (z0 - z1) * v]);
@@ -82,7 +86,7 @@ export function plan() {
   for (const [a, b, s, t] of winE) win(x1 + W / 2, a, b, s, t, 'z'); win(z0 - W / 2, winS[0], winS[1], winS[2], winS[3], 'x');
   // ---- glazed tile along the bottom of the walls, a terracotta stripe and a skirting board
   const dado = (to, p, a, b) => { for (const [y0, y1, t, m, c, skip] of [[.14, .84, .02, 'tile', C.cream, 'tb'], [.84, .9, .032, 'paint', C.terra, ''], [0, .14, .032, 'paint', C.brown, 'b']]) { const o = { m, c, ghost: 1, skip, d: 5 }; if (to === 'e') box(p, y0, a, p + t, y1, b, { ...o, skip: skip + 'w' }); if (to === 'w') box(p - t, y0, a, p, y1, b, { ...o, skip: skip + 'e' }); if (to === 'n') box(a, y0, p, b, y1, p + t, { ...o, skip: skip + 's' }); if (to === 's') box(a, y0, p - t, b, y1, p, { ...o, skip: skip + 'n' }); } };
-  dado('n', z0, x0, DOOR.x0 - .16); dado('n', z0, DOOR.x1 + .16, MIRROR.x0 - .08); dado('n', z0, MIRROR.x1 + .08, x1); dado('s', z1, x0, x1); dado('e', x0, z0, 28.04); dado('e', x0, 30.96, z1); dado('w', x1, z0, z1);
+  dado('n', z0, x0, DOOR.x0 - .16); dado('n', z0, DOOR.x1 + .16, MIRROR.x0 - .08); dado('n', z0, MIRROR.x1 + .08, x1); dado('s', z1, x0, VENT.x0 - .08); dado('s', z1, VENT.x1 + .08, x1); dado('e', x0, z0, 28.04); dado('e', x0, 30.96, z1); dado('w', x1, z0, z1);
   // ---- columns and beams
   for (const x of [-4, 5.6]) for (const z of [26.6, 32.4]) { soft(x, 0, z, .56, .9, .56, { r: .28, b: .03, c: C.mustard, ghost: 1, k: 8 }); soft(x, .9, z, .5, H - .9, .5, { r: .25, b: 0, m: 'plaster', c: C.white, ghost: 1, k: 8 }); soft(x, H - .34, z, .62, .12, .62, { r: .31, b: .02, c: C.brass, ghost: 1, k: 8 }); posts.push({ x, z, r: .27, top: ROOF, climbTo: 2 }); }
   for (const z of [26.6, 32.4]) box(x0, H - .22, z - .1, x1, H, z + .1, { m: 'wood', c: C.oak, skip: 'tew' });
@@ -147,6 +151,25 @@ export function plan() {
   // ---- pipes along the ceiling
   for (const [y, z, r, c] of [[3.02, 35.86, .055, C.terra], [2.86, 35.88, .04, C.brass]]) { pipe([x0, y, z], [x1, y, z], r, c); for (let x = -8; x < 9; x += 2) pipe([x, y, z], [x + .07, y, z], r + .018, C.brown); }
   for (const [y, x, r, c] of [[3.02, -8.86, .055, C.terra], [2.86, -8.88, .04, C.brass]]) { pipe([x, y, z0], [x, y, z1], r, c); for (let z = 24; z < 36; z += 2) pipe([x, y, z], [x, y, z + .07], r + .018, C.brown); }
+
+  // ---- the staff vent: a steel duct behind a shutter (vent.js moves it), and a small den with the mod menu
+  {
+    const { x0: a, x1: b, h, z, room: { x0: p, x1: q, z1: e, h: t } } = VENT, w = .2, m = (a + b) / 2, out = { d: 1.5, c: 0xf3e7d2, m: 'plaster' }, duct = { m: 'steel', c: 0xd6cdbd, d: 5, shade: true };
+    rect('steel', 0xc9bfae, [a, 0, z], [b - a, 0, 0], [0, 0, z1 - z], 6, (u, v) => [u * (b - a), v * (z - z1)]);
+    box(a - w, -.2, Z1, a, h, z, { ...duct, skip: 'nsbt', face: { w: out } }); box(b, -.2, Z1, b + w, h, z, { ...duct, skip: 'nsbt', face: { e: out } }); box(a - w, h, Z1, b + w, h + w, z, { ...duct, skip: 'ns', face: { t: { d: 1.5, m: 'paint', c: C.roof }, e: out, w: out } });
+    for (const y of [36.6, 37.1, 37.6, 38.02]) for (const [i, j, k, l] of [[a, a + .025, 0, h], [b - .025, b, 0, h], [a, b, h - .025, h], [a, b, 0, .008]]) box(i, k, y, j, l, y + .05, { c: C.steel, ghost: 1, skip: 'b' }); // seams
+    soft(m, h - .03, 37.35, .24, .03, .24, { r: .12, b: .01, c: C.brass, ghost: 1 }); patches.push(disc(m, h - .034, 37.35, .1)); lamps.push({ x: m, y: h - .05, z: 37.35, r: .1, power: .07 });
+    const inner = { m: 'plaster', c: C.white, d: 5, shade: true }; // the den
+    for (const [i, j, k] of [[p - w, a, 0], [b, q + w, 0], [a, b, h]]) box(i, k ? k : -.2, z - w, j, t, z, { ...inner, skip: k ? 'tew' : 'tbew', face: { s: out } }); box(p - w, -.2, e, q + w, t, e + w, { ...inner, skip: 'tb', face: { n: out, e: out, w: out } }); box(p - w, -.2, z - w, p, t, e, { ...inner, skip: 'tbn', face: { w: out, s: out } }); box(q, -.2, z - w, q + w, t, e, { ...inner, skip: 'tbn', face: { e: out, s: out } });
+    box(p - w - .1, t, z - w - .1, q + w + .1, t + w, e + w + .1, { m: 'ceil', c: C.white, d: 5, shade: true, face: { t: { m: 'paint', c: C.roof, d: 1.5 } } }); rect('floor', 0xffffff, [p, 0, e], [q - p, 0, 0], [0, 0, z - e], 7, (u, v) => [p + (q - p) * u, e + (z - e) * v]);
+    for (const [i, j, k, l, g, y] of [[p, q, e - .032, e, .14, 0], [p, p + .032, z, e, .14, 0], [q - .032, q, z, e, .14, 0], [p, a, z, z + .032, .14, 0], [b, q, z, z + .032, .14, 0]]) box(i, y, k, j, g, l, { c: C.terra, ghost: 1, skip: 'b' });
+    soft(m, t - .07, 39.7, .74, .07, .74, { r: .37, b: .02, c: C.brass, ghost: 1, k: 6 }); patches.push(disc(m, t - .15, 39.7, .3)); pipeRing(m, t - .15, 39.7); lamps.push({ x: m, y: t - .17, z: 39.7, r: .3, power: .55 });
+    box(MENU.x - .62, 0, MENU.z + .015, MENU.x + .62, 1.04, e, { c: 0xe5d6b8, skip: 'nb', ghost: 1 }); box(MENU.x - .62, 0, MENU.z, MENU.x + .62, .09, MENU.z + .015, { c: C.brown, ghost: 1 }); box(MENU.x - .62, .97, MENU.z, MENU.x + .62, 1.04, MENU.z + .015, { c: C.terra, ghost: 1 }); boxes.push({ x0: MENU.x - .62, y0: 0, z0: MENU.z, x1: MENU.x + .62, y1: 1.04, z1: e, sound: 'metal', touch: true }); // touch: fingers may pass, so pressing never shoves you
+    hang('mods', 's', m, 1.42, e, 1.5, .375); hang('club', 'e', p, 1.5, 39.6, 1, 1); rug(m, 39.6, 2, 2, .4, .012, C.terra); rug(m, 39.6, 1.8, 1.8, .32, .017, 0xf0dcb6); sofa(q - .47, 39.5, 1.8, C.mustard, 'w'); crate(p + .06, 0, 40.5, .7); crate(p + .06, 0, 38.2, .5); pot(q - .42, 40.88, .8);
+    // its keypad, frame and sign in the lobby
+    { const k = KEYPAD, f = .025; box(k.x - k.w / 2 - f, k.y - k.h / 2 - f, k.z, k.x + k.w / 2 + f, k.y + k.h / 2 + f, z1, { c: C.brass, skip: 'n', ghost: 1 }); boxes.push({ x0: k.x - k.w / 2 - f, y0: k.y - k.h / 2 - f, z0: k.z, x1: k.x + k.w / 2 + f, y1: k.y + k.h / 2 + f, z1, sound: 'metal', touch: true }); }
+    for (const [i, j, k, l] of [[a - .08, a, 0, h + .08], [b, b + .08, 0, h + .08], [a, b, h, h + .08]]) box(i, k, z1 - .05, j, l, z1, { c: C.brass, skip: 'nb', ghost: 1 }); hang('vent', 's', m, h + .34, z1, 1.2, .3); boxes.push({ x0: a, y0: 0, z0: VENT.door - .05, x1: b, y1: h, z1: VENT.door + .05, sound: 'metal', vent: true }); // the shutter
+  }
 
   plants.forEach(grow);
 

@@ -16,6 +16,14 @@ The river can be swum in. In VR, push the water back with your palms, and scoop 
 
 On a computer, jump again beside a wall to kick off it.
 
+## The vent, titles and the mod menu
+
+A vent in the back wall of the lobby opens for owners and admins. Type a passcode on the keypad beside it once, and that browser is remembered. The passcode also gives you a title above your name: OWNER, ADMIN or BETA TESTER. Beta testers get the title only. While you are near the keypad, other players are not told where you are, so nobody can watch you type.
+
+The mod menu is in the room behind the vent: fly, platforms, long arms, speed boost, moon gravity, rainbow fur and a soundboard that everyone in your room hears. Once you have used it there it comes with you: press G or the **Mods** button, or Y on the left controller in VR. On a computer, 1 to 8 play the sounds.
+
+`staff.js` holds only fingerprints of the passcodes. Set one with `node source/set-passcode.mjs admin` (or `owner`, `tester`). The lock works in the game itself. Someone who rewrites the game in their own browser can get past it, or give themselves a title, so keep nothing secret in there. `vent.js` is the vent and keypad, and `mods.js` is the menu.
+
 ## The baby monkey
 
 A little baby monkey wanders the facility, waves when you come close and gets out of your way. Pick **Name the baby** on the computer to name him. Your browser remembers the name. In a room, everyone sees the same baby, and anyone can rename him. His code is in `baby.js`.

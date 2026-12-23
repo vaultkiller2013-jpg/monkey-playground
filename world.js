@@ -19,7 +19,7 @@ const TRAILS = [[[-1.5, 16.6], [-6.4, 15.4]], [[-8.9, 9.4], [-9.8, 9.2], [-12.7,
 const toTrail = (x, z) => { let m = 1e9; for (const t of TRAILS) for (let i = 1; i < t.length; i++) { const [a, b] = t[i - 1], dx = t[i][0] - a, dz = t[i][1] - b, u = T.MathUtils.clamp(((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz), 0, 1); m = Math.min(m, Math.hypot(x - a - dx * u, z - b - dz * u)); } return m; };
 // How far this spot is from the middle of a path, in metres.
 export const offPath = (x, z) => Math.min(Math.abs(Math.hypot(x, z) - 9 - n2(x * .3, z * .3) * 1.5), z > 9 && z < 24 ? Math.abs(x + 1 + Math.sin(z * .5) * .35) - .4 : 1e9, toTrail(x + n2(x, z) * .2, z) + .1);
-const flat = (x, z) => { const dx = Math.max(0, Math.abs(x) - 9.3), dz = Math.max(0, 20.6 - z, z - 36.3); return T.MathUtils.smoothstep(Math.hypot(dx, dz), 1.2, 7); }; // 0 at the facility, 1 out in the jungle
+const flat = (x, z) => { const dx = Math.max(0, Math.abs(x) - 9.3), dz = Math.max(0, 20.6 - z, z - 41.6); return T.MathUtils.smoothstep(Math.hypot(dx, dz), 1.2, 7); }; // 0 at the facility, 1 out in the jungle
 export const ground = (x, z) => flat(x, z) * wild(x, z);
 const wild = (x, z) => {
   const r = Math.hypot(x, z - MID), d = Math.abs(z - riverZ(x)), hills = n2(x * .22, z * .22) * .55 * smoothstep(Math.hypot(x, z), 3, 14) + smoothstep(r, 34, 58) * 4.2 + smoothstep(r, 32, 66) * n2(x * .1, z * .1) * 1.6;
