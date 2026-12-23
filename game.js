@@ -1,0 +1,231 @@
+// Movement, climbing, camera and controls.
+import * as T from 'three';
+import { loadMonkey, spawnMonkey } from './rig.js';
+import { buildWorld, ground, EDGE } from './world.js';
+import { buildComputer } from './computer.js';
+import { createOS, cleanName, DEFAULT } from './os.js';
+import { createNet, readPose } from './net.js';
+import { buildKeyboard } from './keyboard.js';
+import { createVR } from './vr.js';
+
+const $ = i => document.getElementById(i), v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils;
+const canvas = $('c'), coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let ratio = Math.min(devicePixelRatio, coarse ? 1.5 : 2);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new T.Scene(); scene.fog = new T.Fog(0xbfe3e2, 26, 95);
+const cam = new T.PerspectiveCamera(50, 1, .05, 400);
+scene.add(new T.HemisphereLight(0xdff3ff, 0x6d7a48, 1.5));
+const fill = new T.DirectionalLight(0xffffff, .9); scene.add(fill, fill.target); // soft light from the camera so the monkey is never a silhouette
+const sun = new T.DirectionalLight(0xfff0d0, 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
+Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 50 }); scene.add(sun, sun.target);
+const world = buildWorld(scene), monkey = await loadMonkey(window.MONKEY_GLB, coarse ? 5 : 9);
+scene.add(monkey.root); $('msg').remove();
+
+// ---- state
+const saved = window.claude?.hot?.data ?? {};
+const P = { pos: v(0, 0, 2), vel: v(), yaw: Math.PI, mode: 'ground', tree: null, coolT: 0, h: .115, lean: 0, roll: 0, twist: 0, squash: 0, t: 0 };
+const C = { yaw: 0, pitch: .22, dist: 2.7, at: v(0, .8, 2), idle: 0 };
+let look = false, lookMix = 0;
+const hands = monkey.arms.map(a => ({ a, sx: a.sx, pos: v(), from: v(), to: v(), dir: v(0, 0, 1), nor: v(0, -1, 0), dirTo: v(0, 0, 1), norTo: v(0, -1, 0), u: 1, dur: .2 }));
+if (Array.isArray(saved.pos)) { P.pos.fromArray(saved.pos); P.yaw = saved.yaw || 0; C.yaw = saved.cam ?? 0; }
+window.claude?.hot?.snapshot?.(() => ({ pos: P.pos.toArray(), yaw: P.yaw, cam: C.yaw, me, code: net.state.code }));
+
+// ---- input
+const keys = new Set(), stick = v(); let jumpBuf = 0, jumpHeld = false;
+const map = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 's', ShiftRight: 's' };
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (using) { if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (e.code === 'Escape') setUse(false); else if (!['Shift', 'CapsLock'].includes(e.key)) { kb.flash(e.key); os.key(e); } if (e.key.length === 1 || /^(Tab|Enter|Backspace|Arrow)/.test(e.key)) e.preventDefault(); return; }
+  if (e.code === 'KeyE' && !e.repeat && nearPC()) { setUse(true); return; }
+  if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
+  if (map[e.code]) { keys.add(map[e.code]); e.preventDefault(); if (look && map[e.code] !== 's') setLook(false); }
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { jumpBuf = .14; if (look) setLook(false); } }
+});
+addEventListener('keyup', e => keys.delete(map[e.code])); addEventListener('blur', () => { keys.clear(); stick.set(0, 0, 0); });
+const drags = new Map(); let pinch = 0;
+canvas.addEventListener('pointerdown', e => { canvas.focus(); if (using) return; canvas.setPointerCapture(e.pointerId); drags.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
+canvas.addEventListener('pointermove', e => {
+  const d = drags.get(e.pointerId); if (!d) return; const dx = e.clientX - d[0], dy = e.clientY - d[1]; if (using) return; d[0] = e.clientX; d[1] = e.clientY;
+  if (drags.size > 1) { const [a, b] = [...drags.values()], l = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / l); pinch = l; return; }
+  C.yaw -= dx * .006; C.pitch = clamp(C.pitch + dy * .005, -.35, 1.3); C.idle = 0;
+});
+for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { drags.delete(e.pointerId); pinch = 0; });
+const zoom = k => C.dist = clamp(C.dist * k, 1.1, 7); canvas.addEventListener('wheel', e => { e.preventDefault(); if (!using) zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
+const st = $('stick'), nub = $('nub'), mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 50, y = (e.clientY - r.top - r.height / 2) / 50; const l = Math.max(1, Math.hypot(x, y)); x /= l; y /= l; stick.set(x, 0, -y); nub.style.transform = `translate(${x * 34}px,${y * 34}px)`; };
+st.addEventListener('pointerdown', e => { st.setPointerCapture(e.pointerId); if (look) setLook(false); mv(e); }); st.addEventListener('pointermove', e => st.hasPointerCapture(e.pointerId) && mv(e));
+for (const n of ['pointerup', 'pointercancel']) st.addEventListener(n, () => { stick.set(0, 0, 0); nub.style.transform = ''; });
+$('jump').addEventListener('pointerdown', e => { e.preventDefault(); jumpBuf = .14; if (look) setLook(false); });
+const setLook = on => { look = on; $('look').textContent = on ? 'Back to game' : 'Look at monkey'; $('look').setAttribute('aria-pressed', on); if (on) { C.yaw = P.yaw + .35; C.pitch = .06; C.dist = 2.1; } else { C.yaw = P.yaw + Math.PI; C.pitch = .22; C.dist = 2.7; } };
+$('look').onclick = () => { setLook(!look); $('look').blur(); };
+
+// ---- the computer: colors, names and join codes live on its screen
+const store = { get() { try { return JSON.parse(localStorage.getItem('monkey-me')) || {}; } catch { return {}; } }, set(o) { try { localStorage.setItem('monkey-me', JSON.stringify(o)); } catch { /* private window */ } } };
+const OLD = { green: ['#2fa82a', '#8f9696'], grey: ['#8c9694', '#46494c'], silver: ['#d9dee3', '#8f9696'], ember: ['#e8741c', '#8f9696'] }, hex6 = (h, d) => /^#[0-9a-f]{6}$/.test(h) ? h : d;
+const kept = { ...store.get(), ...(OLD[saved.skin] && { fur: OLD[saved.skin][0], skin: OLD[saved.skin][1] }), ...saved.me };
+const me = { name: cleanName(kept.name) || 'MONKEY ' + (100 + Math.floor(Math.random() * 900)), fur: hex6(kept.fur, DEFAULT.fur), skin: hex6(kept.skin, DEFAULT.skin), sound: kept.sound !== false };
+const paint = () => { monkey.setColor(me.fur, me.skin); if (twin) twin.setColor(me.fur, me.skin); net.refresh(); }, save = () => { store.set(me); net.refresh(); };
+let twin = null, using = false, useMix = 0, osT = 0, prevT = 0, colorT = 0;
+const net = createNet({ scene, me, getPose: () => readPose(monkey), shells: coarse ? 2 : 4, onChange: k => { if (k) os.sfx(k); hud(); } });
+const os = createOS({ me, net, calm, onExit: () => setUse(false), onSave: save, say: s => $('say').textContent = s, onColor: () => { paint(); clearTimeout(colorT); colorT = setTimeout(save, 250); } });
+const pc = buildComputer(scene, os.canvas);
+const kb = buildKeyboard(pc.root, k => os.key({ key: k, shiftKey: false }));
+const hud = () => { const n = net.state; $('room').hidden = !n.code; $('room').textContent = n.lost ? `Room ${n.code}, reconnecting…` : `Room ${n.code}, ${n.players.length} playing`; };
+function setUse(on) {
+  using = on; keys.clear(); stick.set(0, 0, 0); nub.style.transform = ''; drags.clear(); document.body.classList.toggle('pc', on); if (on && look) setLook(false); canvas.style.cursor = ''; canvas.focus({ preventScroll: true });
+  if (on) { if (os.S.phase === 'desk') os.open(net.state.code ? 'online' : 'welcome'); const d = tmp.copy(pc.centre).sub(P.pos); P.yaw = Math.atan2(d.x, d.z); C.yaw = P.yaw + Math.PI; C.pitch = .22; }
+}
+const nearPC = () => P.mode === 'ground' && Math.hypot(P.pos.x - pc.front.x, P.pos.z - pc.front.z) < 1.25;
+$('use').onclick = () => setUse(true); $('exit').onclick = () => setUse(false);
+const ray = new T.Raycaster(), mouse = new T.Vector2();
+const spot = e => { mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(mouse, cam); const h = ray.intersectObject(pc.screen)[0]; return h ? [h.uv.x * 640, (1 - h.uv.y) * 480] : null; };
+let lastSpot = [-9, -9];
+canvas.addEventListener('pointerdown', e => { if (!using) return; const p = spot(e); if (!p) { const h = ray.intersectObjects(kb.solids, false)[0]; if (h?.object === kb.caps) { kb.press(h.instanceId); return; } if (h) { slide = kb.root.getWorldPosition(new T.Vector3()).sub(h.point); slideAt.set(new T.Vector3(0, 1, 0), -h.point.y); return; } } if (p || os.S.phase !== 'desk') os.down(...(p ?? [-9, -9])); });
+let slide = null; const slideAt = new T.Plane();
+canvas.addEventListener('pointermove', e => { if (!using) return; const p = spot(e);
+  if (slide) { const q = ray.ray.intersectPlane(slideAt, new T.Vector3()); if (q) { pc.root.worldToLocal(q.add(slide)); kb.root.position.set(clamp(q.x, -.7, .5), kb.root.position.y, clamp(q.z, .36, .75)); } return; }
+  if (p) lastSpot = p; canvas.style.cursor = os.move(...(p ?? (os.S.drag ? lastSpot : [-9, -9]))) ? 'pointer' : 'default'; });
+canvas.addEventListener('pointerup', e => { if (slide) { slide = null; return; } if (using) os.up(...(spot(e) ?? [-9, -9])); }); canvas.addEventListener('pointercancel', () => { slide = null; os.up(-9, -9); });
+const stage = new T.Scene(), stageCam = new T.PerspectiveCamera(28, 192 / 272, .1, 20), shot = document.createElement('canvas'); shot.width = 288; shot.height = 408; stage.background = new T.Color(0x7fc4e8);
+stage.add(new T.HemisphereLight(0xeaf6ff, 0x7d8a60, 2)); { const l = new T.DirectionalLight(0xfff4e0, 2.6); l.position.set(1.5, 2.5, 3); stage.add(l); }
+function preview(dt) { // a second monkey turning on the Colors window, drawn off to the side and copied to the screen
+  if (!twin) { twin = spawnMonkey(coarse ? 3 : 7); twin.setColor(me.fur, me.skin); stage.add(twin.root); }
+  const r = twin.root; r.rotation.y = calm ? .3 : Math.sin(P.t * .7) * .75; r.updateMatrixWorld(true); for (const a of twin.arms) { r.localToWorld(a.target.copy(a.rest)); a.dir.copy(a.along).applyQuaternion(r.quaternion); a.nor.copy(a.palm).applyQuaternion(r.quaternion); a.curl = .12; } twin.solve(dt); twin.face(dt);
+  stageCam.position.set(0, .62, 3.7); stageCam.lookAt(0, .5, 0); const q = renderer.getPixelRatio(), w = Math.min(shot.width, canvas.width), h = Math.min(shot.height, canvas.height);
+  renderer.setViewport(0, 0, w / q, h / q); renderer.setScissor(0, 0, w / q, h / q); renderer.setScissorTest(true); renderer.render(stage, stageCam); shot.getContext('2d').drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, shot.width, shot.height); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); os.S.preview = shot;
+}
+function computer(dt) {
+  osT += dt; prevT += dt; const away = P.pos.distanceTo(pc.root.position), every = using || vr.S.on && away < 3 ? .03 : away < 6 ? .25 : 2;
+  kb.update(dt); if (vr.S.on) os.S.preview = null;
+  if (using && os.S.phase === 'desk' && os.S.win === 'color' && prevT > .05) { preview(prevT); prevT = 0; }
+  if (osT >= every) { os.draw(osT); pc.tex.needsUpdate = true; osT = 0; }
+  $('use').hidden = using || vr.S.on || !nearPC(); useMix += ((using ? 1 : 0) - useMix) * (calm ? 1 : 1 - Math.exp(-dt * 5)); if (useMix < .002) useMix = 0;
+  monkey.root.visible = useMix < .35 || vr.S.on; if (net.state.code) hud(); if (!useMix) return;
+  const f = Math.tan(cam.fov * Math.PI / 360), d = Math.max(.29 / f, .36 / f / cam.aspect), k = useMix * useMix * (3 - 2 * useMix); // the whole screen stays in view on any window shape
+  camTo.position.copy(pc.centre).addScaledVector(pc.normal, d); camTo.lookAt(pc.centre); cam.position.lerp(camTo.position, k); cam.quaternion.slerp(camTo.quaternion, k);
+}
+const camTo = new T.PerspectiveCamera();
+
+// ---- physics
+const floorAt = (x, z, y) => { let h = ground(x, z); for (const c of world.colliders) if (c.top < y + .16 && c.top > h && Math.hypot(x - c.x, z - c.z) < c.r + .04) h = c.top; return h; };
+const wish = v(), turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+function move(dt) {
+  const ix = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0) + stick.x, iz = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0) + stick.z;
+  const mag = Math.min(1, Math.hypot(ix, iz)), fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw);
+  wish.set(fx * iz - fz * ix, 0, fz * iz + fx * ix); if (mag > .05) wish.normalize().multiplyScalar(mag); else wish.set(0, 0, 0);
+  jumpBuf -= dt; P.coolT -= dt; const jump = jumpBuf > 0;
+  if (P.mode === 'climb') {
+    const c = P.tree, up = iz * 1.9, side = ix; let a = Math.atan2(P.pos.x - c.x, P.pos.z - c.z) + side * 1.5 / (c.r + .3) * dt;
+    P.pos.y += up * dt; const R = c.r + .27; P.pos.x = c.x + Math.sin(a) * R; P.pos.z = c.z + Math.cos(a) * R; P.yaw = turn(P.yaw, a + Math.PI, Math.min(1, dt * 12)); P.vel.set(Math.cos(a) * side * 1.5, up, -Math.sin(a) * side * 1.5);
+    if (P.pos.y > c.climbTo) P.pos.y = c.climbTo;
+    const g = ground(P.pos.x, P.pos.z);
+    if (P.pos.y > c.top - .35) { P.mode = 'air'; P.vel.set(-Math.sin(a) * 1.7, 3.4, -Math.cos(a) * 1.7); P.coolT = .7; }
+    else if (jump) { jumpBuf = 0; P.mode = 'air'; const o = iz < -.3 || !iz ? 4 : 3; P.vel.set(Math.sin(a) * o, 5, Math.cos(a) * o); P.yaw = a; P.coolT = .45; }
+    else if (P.pos.y < g && up <= 0) { P.pos.y = g; P.mode = 'ground'; P.coolT = .4; }
+    else if (P.pos.y < g) P.pos.y = g;
+    return;
+  }
+  const g0 = P.mode === 'ground', top = keys.has('s') ? 5.4 : 3.1, k = 1 - Math.exp(-dt * (g0 ? 9 : 2.2));
+  if (g0 || mag > .05) { P.vel.x = lerp(P.vel.x, wish.x * top, k); P.vel.z = lerp(P.vel.z, wish.z * top, k); }
+  if (mag > .05) P.yaw = turn(P.yaw, Math.atan2(wish.x, wish.z), 1 - Math.exp(-dt * 9));
+  if (g0 && jump) { jumpBuf = 0; P.vel.y = 5.4; P.mode = 'air'; } else if (P.mode === 'air') P.vel.y -= 13 * dt;
+  P.pos.addScaledVector(P.vel, dt);
+  const r = Math.hypot(P.pos.x, P.pos.z); if (r > EDGE) { P.pos.x *= EDGE / r; P.pos.z *= EDGE / r; }
+  for (const c of world.colliders) {
+    const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + .24; if (d > R || P.pos.y > c.top - .13) continue;
+    const into = -(wish.x * dx + wish.z * dz) / d;
+    if (c.climbTo && into > .45 && P.coolT < 0 && P.pos.y < c.climbTo) { P.mode = 'climb'; P.tree = c; P.pos.y += .05; }
+    P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const vn = (P.vel.x * dx + P.vel.z * dz) / d; if (vn < 0) { P.vel.x -= vn * dx / d; P.vel.z -= vn * dz / d; }
+  }
+  const f = floorAt(P.pos.x, P.pos.z, P.pos.y);
+  if (P.mode === 'air') { if (P.pos.y <= f && P.vel.y <= 0) { P.squash = Math.min(.17, -P.vel.y * .024); P.pos.y = f; P.vel.y = 0; P.mode = 'ground'; } }
+  else if (P.mode === 'ground') { if (P.pos.y - f > .28) P.mode = 'air'; else P.pos.y = f; }
+}
+
+// ---- body and hands
+const H = v(), Q = v(), fwd = v(), side = v(), tmp = v(), ground3 = v(0, -1, 0); let lastStep = 0;
+function animate(dt) {
+  P.t += dt; const sp = Math.hypot(P.vel.x, P.vel.z), B = monkey.bones, climb = P.mode === 'climb', air = P.mode === 'air', k = r => 1 - Math.exp(-dt * r);
+  fwd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); side.set(fwd.z, 0, -fwd.x); // side = the monkey's own left
+  lookMix += ((look && P.mode === 'ground' ? 1 : 0) - lookMix) * k(7);
+  for (const [i, h] of hands.entries()) {
+    const other = hands[1 - i];
+    if (climb) {
+      const c = P.tree, a = Math.atan2(P.pos.x - c.x, P.pos.z - c.z) + h.sx * -Math.min(.75, .2 / c.r), reach = v(c.x + Math.sin(a) * (c.r + .045), P.pos.y + .86 + clamp(P.vel.y, -1, 1) * .16, c.z + Math.cos(a) * (c.r + .045));
+      if (h.mode !== 'climb' || (h.u >= 1 && other.u > .55 && h.pos.distanceTo(reach) > .26 + i * .02)) { h.mode = 'climb'; h.from.copy(h.pos); h.to.copy(reach); h.u = 0; h.dur = .17; h.arc = v(Math.sin(a), 0, Math.cos(a)).multiplyScalar(.09); h.dirTo.set(0, 1, 0); h.norTo.set(-Math.sin(a), 0, -Math.cos(a)); }
+      h.a.curl = .45;
+    } else if (air) {
+      const rise = clamp(P.vel.y * .2, -1, 1); h.mode = 'air'; h.u = 1; const s = Math.sin(P.t * 9 + i * 2) * .02;
+      H.copy(P.pos).addScaledVector(side, h.sx * lerp(.52, .40, rise * .5 + .5)).addScaledVector(fwd, lerp(.32, -.05, rise * .5 + .5)); H.y += P.h + lerp(.42, .0, rise * .5 + .5) + s;
+      h.pos.addScaledVector(P.vel, dt); h.pos.lerp(H, k(11)); h.dirTo.copy(side).multiplyScalar(h.sx * .7).addScaledVector(fwd, .6); h.dirTo.y = -.3; h.norTo.copy(ground3).addScaledVector(fwd, .2); h.a.curl = .35;
+    } else {
+      const stride = clamp(.16 + sp * .1, .16, .5), dur = clamp(.24 - sp * .022, .12, .24);
+      H.copy(P.pos).addScaledVector(side, h.sx * lerp(.30, .24, clamp(sp / 5, 0, 1))).addScaledVector(fwd, .10 + sp * .012);
+      tmp.copy(h.pos).sub(H); tmp.y = 0; const off = tmp.length(), behind = sp > .2 ? -(tmp.x * P.vel.x + tmp.z * P.vel.z) / sp : off;
+      const need = h.mode !== 'ground' || h.u >= 1 && (behind > stride * .5 || off > stride + .12) && (other.u > .62 || off > stride + .3) && P.t - lastStep > dur * .5;
+      if (need) { h.mode = 'ground'; lastStep = P.t; h.from.copy(h.pos); h.u = 0; h.dur = dur; h.arc = v(0, .05 + Math.min(.13, sp * .03), 0); }
+      if (h.u < 1) { h.to.copy(H).addScaledVector(P.vel, h.dur * (1 - h.u)); if (sp > .2) h.to.addScaledVector(P.vel, stride * .5 / sp); h.to.y = floorAt(h.to.x, h.to.z, P.pos.y + .1) + .032; if (h.to.y < P.pos.y - .3) h.to.y = P.pos.y - .3; h.dirTo.copy(fwd).addScaledVector(side, h.sx * .28); h.norTo.copy(ground3); }
+      h.a.curl = h.u < 1 ? .5 * Math.sin(h.u * Math.PI) : 0;
+    }
+    if (h.u < 1) { h.u = Math.min(1, h.u + dt / h.dur); const e = h.u * h.u * (3 - 2 * h.u); h.pos.lerpVectors(h.from, h.to, e).addScaledVector(h.arc, Math.sin(e * Math.PI)); }
+    h.dir.lerp(h.dirTo, k(16)).normalize(); h.nor.lerp(h.norTo, k(16)).normalize();
+  }
+  const [l, r] = hands, lift = h => h.u < 1 ? Math.sin(h.u * Math.PI) : 0, breath = calm ? 0 : Math.sin(P.t * 1.9) * .006;
+  P.squash *= Math.exp(-dt * 8);
+  let hT = climb ? .16 : air ? .15 : .115 + (lift(l) + lift(r)) * Math.min(.04, sp * .012) - P.squash + breath;
+  if (!climb && !air) for (const h of hands) if (h.u >= 1) { // stay low enough for planted hands to touch the ground
+    const f = .44 * Math.sin(P.lean), d = Math.hypot(h.pos.x - P.pos.x - side.x * h.sx * .165 - fwd.x * f, h.pos.z - P.pos.z - side.z * h.sx * .165 - fwd.z * f);
+    hT = Math.min(hT, h.pos.y - P.pos.y + Math.sqrt(Math.max(.1, .305 - d * d)) - .44 * Math.cos(P.lean));
+  }
+  hT = Math.max(hT, .01);
+  P.h = lerp(P.h, hT, k(climb || air ? 9 : 22));
+  P.lean = lerp(P.lean, climb ? .02 : air ? clamp(.28 - P.vel.y * .05, -.1, .5) : Math.min(.42, sp * .085) + P.squash * 1.6, k(9));
+  P.roll = lerp(P.roll, air ? 0 : (lift(l) - lift(r)) * -.1 * Math.min(1, .3 + sp * .3), k(12)); P.twist = lerp(P.twist, air ? 0 : (lift(r) - lift(l)) * .16 * Math.min(1, sp * .4), k(12));
+  const m = lookMix, root = monkey.root; root.position.copy(P.pos); root.position.y += lerp(P.h, .2 + breath, m); root.rotation.set(0, P.yaw, 0);
+  const lean = P.lean * (1 - m); B.hips.rotation.set(lean * .75, P.twist * .5, P.roll); B.chest.rotation.set(lean * .35, P.twist, P.roll * .5);
+  const hy = look ? 0 : clamp(Math.atan2(Math.sin(C.yaw + Math.PI - P.yaw), Math.cos(C.yaw + Math.PI - P.yaw)), -.7, .7); P.hy = lerp(P.hy || 0, sp > .3 || climb ? hy * .6 : Math.sin(P.t * .5) * .12, k(5));
+  B.head.rotation.set(-lean * 1.02 - (climb ? .28 : 0) + (calm ? 0 : Math.sin(P.t * 1.1) * .015), P.hy - P.twist * 1.3, -P.roll * 1.2 + Math.sin(P.t * .7) * .025);
+  monkey.lid += ((air ? -.42 : sp > 4 ? -.3 : -.08) - monkey.lid) * k(10);
+  root.updateMatrixWorld(true);
+  for (const h of hands) { // blend into the open-armed reference pose when being looked at
+    const a = h.a; a.target.copy(h.pos).addScaledVector(h.nor, 0); a.dir.copy(h.dir); a.nor.copy(h.nor);
+    if (m > .002) { Q.copy(a.rest); if (!calm) Q.y += Math.sin(P.t * 1.9 + h.sx) * .012; root.localToWorld(Q); a.target.lerp(Q, m); a.dir.lerp(tmp.copy(a.along).applyQuaternion(root.quaternion), m).normalize(); a.nor.lerp(tmp.copy(a.palm).applyQuaternion(root.quaternion), m).normalize(); a.curl = lerp(a.curl, .12, m); }
+  }
+  monkey.solve(dt); monkey.face(dt);
+}
+function camera(dt) {
+  C.idle += dt; const sp = Math.hypot(P.vel.x, P.vel.z), k = r => 1 - Math.exp(-dt * r);
+  if (!look && P.mode === 'climb') C.yaw = turn(C.yaw, P.yaw + Math.PI, k(C.idle > .8 ? 3 : 0)); else if (!look && C.idle > 1 && sp > .8 && !keys.has('b') && stick.z >= -.3) C.yaw = turn(C.yaw, P.yaw + Math.PI, k(1.1));
+  if (P.mode === 'climb' && P.pos.y > P.tree.climbTo - 1 && C.idle > .3) C.pitch = lerp(C.pitch, Math.min(C.pitch, -.12), k(3)); // duck under the leaves
+  tmp.copy(P.pos); tmp.y += look ? .62 : .8; C.at.x = lerp(C.at.x, tmp.x, k(14)); C.at.z = lerp(C.at.z, tmp.z, k(14)); C.at.y = lerp(C.at.y, tmp.y, k(8));
+  const cp = Math.cos(C.pitch), dir = v(Math.sin(C.yaw) * cp, Math.sin(C.pitch), Math.cos(C.yaw) * cp); let d = C.dist * (cam.aspect < .8 ? 1.35 : 1);
+  for (let s = .5; s < d; s += .12) { const x = C.at.x + dir.x * s, y = C.at.y + dir.y * s, z = C.at.z + dir.z * s; if (world.colliders.some(c => y < c.top && Math.hypot(x - c.x, z - c.z) < c.r + .12) || world.canopies.some(c => ((x - c.x) / c.r) ** 2 + ((z - c.z) / c.r) ** 2 + ((y - c.y) / c.ry) ** 2 < 1)) { d = Math.max(.7, s - .12); break; } }
+  C.d = lerp(C.d ?? d, d, k(d < (C.d ?? d) ? 20 : 4)); cam.position.copy(C.at).addScaledVector(dir, C.d); cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + .15); cam.lookAt(C.at);
+  follow(cam.position, C.at);
+}
+function follow(eye, at) {
+  fill.position.copy(eye); fill.target.position.copy(at); sun.target.position.copy(P.pos); sun.position.copy(P.pos).add(tmp.set(12, 17, 8)); world.sky.position.copy(eye);
+}
+const size = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+if (!Array.isArray(saved.pos)) { P.pos.copy(pc.front); P.yaw = Math.atan2(-pc.normal.x, -pc.normal.z); C.yaw = P.yaw + Math.PI; }
+P.pos.y = floorAt(P.pos.x, P.pos.z, P.pos.y + 2); C.at.copy(P.pos).add(v(0, .8, 0));
+for (const h of hands) h.pos.copy(P.pos).add(v(h.sx * .3, .03, .1));
+
+// ---- VR
+const vr = createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb,
+  onStart() { setUse(false); useMix = 0; document.body.classList.add('vr'); P.pos.copy(pc.centre).addScaledVector(pc.normal, .56); P.pos.y = ground(P.pos.x, P.pos.z); P.yaw = Math.atan2(-pc.normal.x, -pc.normal.z); monkey.shells.forEach((s, i) => s.visible = i % 3 === 2); world.grass.count = Math.min(world.grass.count, 9000); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; },
+  onEnd() { document.body.classList.remove('vr'); cam.fov = 50; size(); monkey.shells.forEach(s => s.visible = true); for (const h of hands) { h.pos.copy(P.pos); h.mode = 'air'; } P.h = .115; C.yaw = P.yaw + Math.PI; } });
+$('vr').onclick = () => vr.start().catch(() => { $('say').textContent = 'VR did not start.'; $('vr').textContent = 'VR did not start. Try again'; });
+navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => $('vr').hidden = !ok).catch(() => {}); // embedded pages are usually not allowed to use a headset
+function vrStep(dt) { vr.update(dt); follow(vr.S.head, P.pos); computer(dt); net.update(dt, { position: vr.S.head }); if (!calm) world.time.value += dt; }
+let vrSlow = 0; const vrTune = dt => { vrSlow = clamp(vrSlow + (dt > .0165 ? 1 : -1), 0, 200); if (vrSlow === 200) { vrSlow = 0; if (world.grass.count > 3000) world.grass.count = 3000; else monkey.shells.forEach(s => s.visible = false); } };
+
+function step(dt) { if (vr.S.on) { vrStep(dt); return; } for (let n = Math.max(1, Math.ceil(dt / .017)), i = 0; i < n; i++) { move(dt / n); animate(dt / n); } camera(dt); computer(dt); net.update(dt, cam); if (!calm) world.time.value += dt; }
+// Slow computer: drop sharpness first, then fur layers and grass.
+let slow = 0, frames = 0, level = 0;
+function tune(dt) { if (++frames < 60 || document.hidden) return; slow += (dt > .024 ? 1 : -1); slow = clamp(slow, -60, 60); if (slow > 45 && level < 4) { slow = 0; level++; frames = 20; if (level === 1) { ratio = Math.min(ratio, 1); size(); } else if (level === 2) monkey.shells.forEach((s, i) => s.visible = i % 2 === 0); else if (level === 3) { world.grass.count = 8000; ratio = Math.min(ratio, .75); size(); } else monkey.shells.forEach(s => s.visible = false); } }
+// The game opens on the computer, switched off. After a live update, players carry on where they were.
+paint(); save(); if (Array.isArray(saved.pos)) { os.skip(); if (saved.code) net.join(saved.code); } else { setUse(true); useMix = 1; }
+let last = performance.now();
+if (window.__test) window.__game = { P, C, keys, step, render: () => renderer.render(scene, cam), setLook, setUse, vr, kb, renderer, scene, os, net, pc, me, cam, monkey, hands, world, jump: () => jumpBuf = .14, info: renderer.info };
+if (window.__test !== 1) renderer.setAnimationLoop(t => { const dt = clamp((t - last) / 1000, 0, .1); last = t; if (vr.S.on) vrTune(dt); else tune(dt); step(dt); renderer.render(scene, cam); });

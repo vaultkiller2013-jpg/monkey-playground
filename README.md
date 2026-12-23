@@ -1,0 +1,21 @@
+# Monkey playground
+
+A 3D browser game where you play a furry, legless monkey who runs on long arms through a jungle clearing. It opens on an old beige computer running MonkeyOS 64, where you pick a name, color your monkey and enter a join code to play with friends.
+
+## Play
+
+- **Computer:** WASD to run, Shift to sprint, Space to jump, drag to look. Run into a tree to climb it. Press E at the computer.
+- **VR headset:** Open the page in the headset's browser and choose **Enter VR**. Push off the ground, trees and rocks with your hands. Poke the keyboard or screen, or point and pull the trigger. Hold the grip button to move the keyboard.
+- **Phone:** Use the on-screen stick and jump button.
+
+## Playing online
+
+Up to 12 players can share a code. Browsers connect directly to the player who opened the room, so that player's browser and the others can see each other's internet (IP) address. The public [PeerJS](https://peerjs.com) service introduces them. Share codes only with people you trust. Nothing is stored.
+
+## Run it yourself
+
+There is no build step. Serve this folder with any web server, for example `npx http-server`. VR needs HTTPS or localhost.
+
+## Credits
+
+Uses [three.js](https://threejs.org) and [PeerJS](https://peerjs.com), both under the MIT license. Their licenses are in `lib/`.
