@@ -1,7 +1,7 @@
 // Everything you hear outside the computer's own beeps: the background noise of each area, and the sounds of moving.
 // Every sound is worked out here in code, nothing is sampled. sound.update() watches the game and plays what fits.
 import { F, DOOR, inFacility } from './facility-plan.js';
-import { ground, offPath, riverZ, WATER as RIVER } from './world.js';
+import { ground, offPath, riverZ, byRiver, WATER as RIVER } from './world.js';
 import { loudness } from './os.js';
 
 const SR = 32000, TAU = Math.PI * 2, { sin, cos, exp, random, min, max, hypot, floor } = Math;
@@ -82,7 +82,7 @@ export function surface(p, world) {
     if (p.y < .09) return Math.abs(p.x - .8) < 2.45 && Math.abs(p.z - 29.45) < 1.85 ? 'rug' : 'tile';
     let best = 'wood', d = .15; for (const b of world.boxes) { const q = hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)); if (q < d) { d = q; best = b.pc ? 'metal' : b.sound || 'wood'; } } return best;
   }
-  return offPath(p.x, p.z) < 1 || p.y < RIVER + .12 ? 'dirt' : 'grass';
+  return offPath(p.x, p.z) < 1 || byRiver(p.x, p.z) && p.y < RIVER + .12 ? 'dirt' : 'grass';
 }
 // How much of each area is heard here, blending through the open door. `clear` is 1 outdoors and falls the deeper you are inside.
 export function areaMix(p) {

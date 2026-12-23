@@ -1,11 +1,11 @@
 // The river: how it looks, floating logs, splashes and ripples, and the physics of swimming.
 import * as T from 'three';
-import { WATER, riverZ, ground } from './world.js';
+import { WATER, riverZ, byRiver, ground } from './world.js';
 import { lift } from './shapes.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp } = T.MathUtils, FLOW = .35;
 const DEEP = new T.Color(0x1c6f78);
-export const deep = (x, z) => WATER - ground(x, z); // metres of water here, below 0 on land
+export const deep = (x, z) => byRiver(x, z) ? WATER - ground(x, z) : -1; // metres of water here, below 0 on land
 export const inWater = p => p.y < WATER && deep(p.x, p.z) > .02;
 
 export function buildWater(scene, world) {
@@ -78,7 +78,7 @@ export function buildWater(scene, world) {
 // and a hand moved through it pushes you the other way. A flat palm pushes harder than the edge of a hand.
 const FLOAT = .07, last = [v(), v()], held = [false, false], move = v();
 export function swimVR({ head, turned }, P, hands, dt, gravity) {
-  const over = WATER - ground(head.x, head.z) > .3 ? WATER - head.y : -9, wet = clamp((over + .22) / (.22 - FLOAT), 0, 1);
+  const over = deep(head.x, head.z) > .3 ? WATER - head.y : -9, wet = clamp((over + .22) / (.22 - FLOAT), 0, 1);
   if (wet) {
     P.vel.y += clamp(over + FLOAT, 0, .5) * 7 * dt; const k = Math.exp(-dt * 1.5 * wet); P.vel.x = lerp(FLOW * wet, P.vel.x, k); P.vel.z *= k; P.vel.y *= Math.exp(-dt * (2 + (P.vel.y < 0 ? 1.6 : 0)) * wet); P.vel.y += gravity * wet * dt; // cancels the gravity of the next frame
   }
