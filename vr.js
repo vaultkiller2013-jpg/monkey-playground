@@ -9,9 +9,10 @@ const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp } = T.MathUti
 const SCALE = 1, PALM = .035; // human reach to monkey reach, hand thickness
 // The torso touches nothing. Only a small bubble around the head stops you, so you sink until your hands hold you up.
 const BUBBLE = .12, LOW = [.18, .4], SINK = .32; // head size, how near the ground the eyes rest, and how far the computer is lowered to match
+const DRAG = 9; // how quickly the ground stops you when you are resting on it
 const GRAVITY = 9.8 * SCALE, LAUNCH = { min: .4, boost: 1.25, max: 6.5, window: .1 }; // how fast a push must be to throw you, how hard, and over how many seconds it is measured
 
-// When a touching hand slides instead of gripping. Speeds are in meters a second.
+// When a touching hand slides instead of gripping. On the ground only a hand swinging forward slides, a planted one stops you. Speeds are in meters a second.
 const SLIDE = { fast: .9, spare: .35, press: .3, deep: .15, rub: 4 }; // slowest travel that slides, how far a push may lag behind it, a deliberate push into a wall, how deep a hand may be when it first grips, and how quickly sliding hands slow you
 
 export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio, onMic, onStart, onEnd }) {
@@ -90,7 +91,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     let turn = 0; for (const h of hands) { const g = h.src?.gamepad; if (g && !h.src.hand && h.side === 'right') turn = g.axes[2] ?? g.axes[0] ?? 0; }
     if (Math.abs(turn) > .7) { if (!S.turned) spin(-Math.sign(turn) * Math.PI / 6); S.turned = true; } else if (Math.abs(turn) < .4) S.turned = false;
     // fall and glide first
-    const from = P.pos.clone(); P.vel.y -= GRAVITY * dt; P.pos.addScaledVector(P.vel, dt); let down = collide(); if (down) { const k = Math.exp(-dt * 5); P.vel.x *= k; P.vel.z *= k; } seat(); readHands();
+    const from = P.pos.clone(); P.vel.y -= GRAVITY * dt; P.pos.addScaledVector(P.vel, dt); let down = collide(); if (down) { const k = Math.exp(-dt * DRAG); P.vel.x *= k; P.vel.z *= k; } seat(); readHands();
     swimVR(S, P, hands, dt, GRAVITY);
     // then the hands: one that touches something stays put, and the body moves instead
     const push = v(), going = (S.held ? S.pace : v().copy(P.vel)).setY(0), flat = v(); let n = 0, holds = 0;
@@ -107,7 +108,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
       const deep = h.touch.distanceTo(h.pos), into = -h.vel.dot(h.face), means = into > SLIDE.press || h.vel.y < -SLIDE.press && -h.vel.y > 1.5 * Math.hypot(h.vel.x, h.vel.z); // means: pushing off it, or pulling yourself up
       flat.copy(going).addScaledVector(h.face, -going.dot(h.face)); const pace = flat.length(), drive = -h.vel.dot(flat) / (pace || 1), lags = pace > SLIDE.fast && drive < pace - SLIDE.spare, against = pace > SLIDE.fast && drive < -SLIDE.press; // you are already moving faster than this hand pushes
       const above = h.floor && h.pos.y < ground(h.pos.x, h.pos.z) + PALM, reach = h.grip || above || deep < SLIDE.deep; // a hand that ends up far behind a wall or under a table must not drag you there
-      const slide = !reach || (h.floor ? lags : !means && (planted || (h.grip ? against : lags)));
+      const slide = !reach || (h.floor ? against : !means && (planted || (h.grip ? against : lags)));
       if (slide) { h.grip = null; if (h.floor && reach) { push.y += h.touch.y - h.pos.y; n++; } continue; } // it still holds you up, but never holds you back
       if (!h.grip) { h.grip = h.touch.clone(); buzz(h, .35, 15); } else if (h.grip.distanceTo(h.touch) > .9) h.grip.copy(h.touch);
       push.add(b.copy(h.grip).sub(h.pos)); n++; holds++;
