@@ -20,7 +20,7 @@ const cam = new T.PerspectiveCamera(50, 1, .05, 400);
 const soft = new T.HemisphereLight(0xdff3ff, 0x6d7a48, 1.5), OUT = [new T.Color(0xdff3ff), new T.Color(0x6d7a48)], IN = [new T.Color(0xfff0da), new T.Color(0xc9a57c)]; scene.add(soft); let indoors = 1;
 const fill = new T.DirectionalLight(0xffffff, .9); scene.add(fill, fill.target); // soft light from the camera so the monkey is never a silhouette
 const sun = new T.DirectionalLight(0xfff0d0, 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
-Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 50 }); scene.add(sun, sun.target);
+Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 60 }); scene.add(sun, sun.target);
 const facility = await buildFacility(scene), world = buildWorld(scene, facility), monkey = await loadMonkey(window.MONKEY_GLB, coarse ? 5 : 9);
 scene.add(monkey.root); $('msg').remove();
 
@@ -86,7 +86,7 @@ let lastSpot = [-9, -9];
 canvas.addEventListener('pointerdown', e => { if (!using) return; const p = spot(e); if (!p) { const h = ray.intersectObjects(kb.solids, false)[0]; if (h?.object === kb.caps) { kb.press(h.instanceId); return; } if (h) { slide = kb.root.getWorldPosition(new T.Vector3()).sub(h.point); slideAt.set(new T.Vector3(0, 1, 0), -h.point.y); return; } } if (p || os.S.phase !== 'desk') os.down(...(p ?? [-9, -9])); });
 let slide = null; const slideAt = new T.Plane();
 canvas.addEventListener('pointermove', e => { if (!using) return; const p = spot(e);
-  if (slide) { const q = ray.ray.intersectPlane(slideAt, new T.Vector3()); if (q) { pc.root.worldToLocal(q.add(slide)); kb.root.position.set(clamp(q.x, -.7, .5), kb.root.position.y, clamp(q.z, .36, .75)); } return; }
+  if (slide) { const q = ray.ray.intersectPlane(slideAt, new T.Vector3()); if (q) { pc.root.worldToLocal(q.add(slide)); kb.root.position.set(clamp(q.x, -.22, -.02), kb.root.position.y, clamp(q.z, .41, .48)); } return; }
   if (p) lastSpot = p; canvas.style.cursor = os.move(...(p ?? (os.S.drag ? lastSpot : [-9, -9]))) ? 'pointer' : 'default'; });
 canvas.addEventListener('pointerup', e => { if (slide) { slide = null; return; } if (using) os.up(...(spot(e) ?? [-9, -9])); }); canvas.addEventListener('pointercancel', () => { slide = null; os.up(-9, -9); });
 const stage = new T.Scene(), stageCam = new T.PerspectiveCamera(28, 192 / 272, .1, 20), shot = document.createElement('canvas'); shot.width = 288; shot.height = 408; stage.background = new T.Color(0x7fc4e8);
@@ -103,7 +103,7 @@ function computer(dt) {
   if (using && os.S.phase === 'desk' && os.S.win === 'color' && prevT > .05) { preview(prevT); prevT = 0; }
   if (osT >= every) { os.draw(osT); pc.tex.needsUpdate = true; osT = 0; }
   $('use').hidden = using || vr.S.on || !nearPC(); useMix += ((using ? 1 : 0) - useMix) * (calm ? 1 : 1 - Math.exp(-dt * 5)); if (useMix < .002) useMix = 0;
-  monkey.root.visible = useMix < .35 || vr.S.on; if (net.state.code) hud(); if (!useMix) return;
+  monkey.root.visible = useMix < .35 && (look || useMix || !(C.d < .6)) || vr.S.on; if (net.state.code) hud(); if (!useMix) return;
   const f = Math.tan(cam.fov * Math.PI / 360), d = Math.max(.29 / f, .36 / f / cam.aspect), k = useMix * useMix * (3 - 2 * useMix); // the whole screen stays in view on any window shape
   camTo.position.copy(pc.centre).addScaledVector(pc.normal, d); camTo.lookAt(pc.centre); cam.position.lerp(camTo.position, k); cam.quaternion.slerp(camTo.quaternion, k);
 }
@@ -201,24 +201,33 @@ function animate(dt) {
   monkey.lid += ((air ? -.42 : sp > 4 ? -.3 : -.08) - monkey.lid) * k(10);
   root.updateMatrixWorld(true);
   for (const h of hands) { // blend into the open-armed reference pose when being looked at
-    const a = h.a; a.target.copy(h.pos).addScaledVector(h.nor, 0); a.dir.copy(h.dir); a.nor.copy(h.nor);
+    const a = h.a; a.target.copy(h.pos); if (!climb) keepOut(a.target); a.dir.copy(h.dir); a.nor.copy(h.nor);
     if (m > .002) { Q.copy(a.rest); if (!calm) Q.y += Math.sin(P.t * 1.9 + h.sx) * .012; root.localToWorld(Q); a.target.lerp(Q, m); a.dir.lerp(tmp.copy(a.along).applyQuaternion(root.quaternion), m).normalize(); a.nor.lerp(tmp.copy(a.palm).applyQuaternion(root.quaternion), m).normalize(); a.curl = lerp(a.curl, .12, m); }
   }
   monkey.solve(dt); monkey.face(dt);
+}
+// Hands stop at walls, furniture and trunks instead of going through them.
+function keepOut(p) {
+  const m = .1; for (const b of world.boxes) {
+    if (p.y > b.y1 - .02 || p.y < b.y0 - .02 || p.x < b.x0 - m || p.x > b.x1 + m || p.z < b.z0 - m || p.z > b.z1 + m) continue;
+    const s = [[b.x0 - P.pos.x, 'x', b.x0 - m], [P.pos.x - b.x1, 'x', b.x1 + m], [b.z0 - P.pos.z, 'z', b.z0 - m], [P.pos.z - b.z1, 'z', b.z1 + m]].sort((i, j) => j[0] - i[0])[0]; if (s[0] > 0) p[s[1]] = s[2]; // back to the side the body is on
+  }
+  for (const c of world.colliders) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + .07; if (d < R && p.y < c.top - .02) { p.x = c.x + dx / d * R; p.z = c.z + dz / d * R; } }
 }
 function camera(dt) {
   C.idle += dt; const sp = Math.hypot(P.vel.x, P.vel.z), k = r => 1 - Math.exp(-dt * r);
   if (!look && P.mode === 'climb') C.yaw = turn(C.yaw, P.yaw + Math.PI, k(C.idle > .8 ? 3 : 0)); else if (!look && C.idle > 1 && sp > .8 && !keys.has('b') && stick.z >= -.3) C.yaw = turn(C.yaw, P.yaw + Math.PI, k(1.1));
   if (P.mode === 'climb' && P.pos.y > P.tree.climbTo - 1 && C.idle > .3) C.pitch = lerp(C.pitch, Math.min(C.pitch, -.12), k(3)); // duck under the leaves
   tmp.copy(P.pos); tmp.y += look ? .62 : .8; C.at.x = lerp(C.at.x, tmp.x, k(14)); C.at.z = lerp(C.at.z, tmp.z, k(14)); C.at.y = lerp(C.at.y, tmp.y, k(8));
-  const cp = Math.cos(C.pitch), dir = v(Math.sin(C.yaw) * cp, Math.sin(C.pitch), Math.cos(C.yaw) * cp); let d = C.dist * (cam.aspect < .8 ? 1.35 : 1); { const h = between(world.boxes, C.at, tmp.copy(C.at).addScaledVector(dir, d), .14); if (h) d = Math.max(.35, h.t * d); }
-  for (let s = .5; s < d; s += .12) { const x = C.at.x + dir.x * s, y = C.at.y + dir.y * s, z = C.at.z + dir.z * s; if (world.colliders.some(c => y < c.top && Math.hypot(x - c.x, z - c.z) < c.r + .12) || world.canopies.some(c => ((x - c.x) / c.r) ** 2 + ((z - c.z) / c.r) ** 2 + ((y - c.y) / c.ry) ** 2 < 1)) { d = Math.max(.7, s - .12); break; } }
-  C.d = lerp(C.d ?? d, d, k(d < (C.d ?? d) ? 40 : 4)); cam.position.copy(C.at).addScaledVector(dir, C.d); cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + .15); cam.lookAt(C.at);
+  const cp = Math.cos(C.pitch), dir = v(Math.sin(C.yaw) * cp, Math.sin(C.pitch), Math.cos(C.yaw) * cp); let d = C.dist * (cam.aspect < .8 ? 1.35 : 1); { const h = between(world.boxes, tmp, C.at.clone().addScaledVector(dir, d), .13); if (h) d = Math.max(.12, h.t * d); } // measured from the body, which is never inside a wall
+  for (let s = .12; s < d; s += .12) { const x = C.at.x + dir.x * s, y = C.at.y + dir.y * s, z = C.at.z + dir.z * s; if (world.colliders.some(c => y < c.top && Math.hypot(x - c.x, z - c.z) < c.r + .12) || world.canopies.some(c => ((x - c.x) / c.r) ** 2 + ((z - c.z) / c.r) ** 2 + ((y - c.y) / c.ry) ** 2 < 1)) { d = Math.max(.12, s - .12); break; } }
+  C.d = lerp(C.d ?? d, d, d < (C.d ?? d) ? 1 : k(4)); cam.position.copy(C.at).addScaledVector(dir, C.d); cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + .15); { const h = between(world.boxes, tmp, cam.position, .11); if (h) cam.position.lerpVectors(tmp, cam.position.clone(), h.t); } cam.lookAt(C.at);
   follow(cam.position, C.at);
 }
+const SUN = v(16.5, 23.4, 11), SZ = SUN.clone().normalize(), SX = v(0, 1, 0).cross(SZ).normalize(), SY = SZ.clone().cross(SX);
 function follow(eye, at) {
   const want = inFacility(P.pos.x, P.pos.z) ? 1 : 0; indoors += (want - indoors) * .06; soft.color.lerpColors(OUT[0], IN[0], indoors); soft.groundColor.lerpColors(OUT[1], IN[1], indoors); soft.intensity = 1.5 + indoors * .9; // warm light indoors
-  fill.position.copy(eye); fill.target.position.copy(at); sun.target.position.copy(P.pos); sun.position.copy(P.pos).add(tmp.set(12, 17, 8)); world.sky.position.copy(eye);
+  fill.position.copy(eye); fill.target.position.copy(at); { const s = 36 / sun.shadow.mapSize.x, a = Math.round(P.pos.dot(SX) / s) * s, b = Math.round(P.pos.dot(SY) / s) * s; sun.target.position.copy(SX).multiplyScalar(a).addScaledVector(SY, b).addScaledVector(SZ, P.pos.dot(SZ)); sun.position.copy(sun.target.position).add(SUN); } // moves in whole shadow pixels, so shadow edges stay still world.sky.position.copy(eye);
 }
 const size = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
 if (!Array.isArray(saved.pos)) { P.pos.copy(pc.front); P.yaw = Math.atan2(-pc.normal.x, -pc.normal.z); C.yaw = P.yaw + Math.PI; }

@@ -17,7 +17,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   const hands = [0, 1].map(i => {
     const aim = renderer.xr.getController(i), joints = renderer.xr.getHand(i); rig.add(aim, joints);
     const dot = new T.Mesh(new T.SphereGeometry(.0105, 14, 10), new T.MeshBasicMaterial({ color: 0xffd21f, fog: false, toneMapped: false })); dot.visible = false; dot.frustumCulled = false; scene.add(dot); // marks the fingertip that presses
-    const h = { i, aim, joints, dot, side: '', src: null, pos: v(), wrist: v(), dir: v(0, 0, -1), nor: v(), q: new T.Quaternion(), tip: v(), realTip: null, curls: [0, 0, 0, 0], grip: null, hold: null, poke: false, live: false };
+    const h = { i, aim, joints, dot, side: '', src: null, pos: v(), wrist: v(), dir: v(0, 0, -1), nor: v(), face: v(), q: new T.Quaternion(), tip: v(), realTip: null, curls: [0, 0, 0, 0], grip: null, hold: null, poke: false, live: false };
     aim.addEventListener('connected', ev => { h.src = ev.data; h.side = ev.data.handedness; }); aim.addEventListener('disconnected', () => { drop(h); h.src = null; h.grip = null; });
     const hold = () => { if (h.live && (kb.near(h.pos, .1) || kb.near(h.tip, .05))) grab(h); };
     aim.addEventListener('squeezestart', hold); aim.addEventListener('squeezeend', () => drop(h)); // controllers: the grip button
@@ -30,14 +30,15 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
 
   // Where a hand touches something solid. The computer is left out, so that typing never shoves you around, but the ground always counts.
   // A hand already holding a trunk keeps its hold a little further out, unless you are springing off it.
+  const face = v(), solid = world.boxes.filter(b => !b.pc); // face: which way the touched surface looks
   function surface(p, out, held) {
-    let hit = false; out.copy(p); const g = ground(p.x, p.z) + PALM; if (out.y < g) { out.y = g; hit = true; }
-    for (const c of world.colliders) { if (c.pc) continue; const dx = out.x - c.x, dz = out.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + PALM, slack = held && c.top + PALM - out.y > R - d && (P.vel.x * dx + P.vel.z * dz) / d < .8 ? .05 : 0; if (d >= R + slack || out.y >= c.top + PALM) continue; hit = true; if (c.top + PALM - out.y < R - d) out.y = c.top + PALM; else if (d < R) { out.x = c.x + dx / d * R; out.z = c.z + dz / d * R; } }
+    let hit = false; out.copy(p); const g = ground(p.x, p.z) + PALM; if (out.y < g) { out.y = g; hit = true; face.set(0, 1, 0); }
+    for (const c of world.colliders) { const dx = out.x - c.x, dz = out.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + PALM, slack = held && c.top + PALM - out.y > R - d && (P.vel.x * dx + P.vel.z * dz) / d < .8 ? .05 : 0; if (d >= R + slack || out.y >= c.top + PALM) continue; hit = true; if (c.top + PALM - out.y < R - d) { out.y = c.top + PALM; face.set(0, 1, 0); } else if (face.set(dx / d, 0, dz / d), d < R) { out.x = c.x + dx / d * R; out.z = c.z + dz / d * R; } }
     // walls, ceiling and furniture: a hand stops at the first face between it and the head, so it can never reach through
-    const reach = held ? PALM + .03 : PALM, w = between(world.boxes, S.head, out, reach); if (w) { hit = true; const face = w.face - w.side * (reach - PALM); if ((out[w.axis] - face) * w.side < 0) out[w.axis] = face; }
+    const reach = held ? PALM + .03 : PALM, w = between(solid, S.head, out, reach); if (w) { hit = true; const at = w.face - w.side * (reach - PALM); if ((out[w.axis] - at) * w.side < 0) out[w.axis] = at; face.set(0, 0, 0)[w.axis] = w.side; }
     return hit;
   }
-  function lower(by) { pc.root.position.y -= by; pc.root.updateMatrixWorld(true); pc.centre.y -= by; for (const c of world.colliders) if (c.pc) c.top -= by; }
+  function lower(by) { pc.setLow(by > 0); pc.root.position.y -= by; pc.root.updateMatrixWorld(true); pc.centre.y -= by; for (const b of world.boxes) if (b.pc) { b.y0 -= by; b.y1 -= by; } }
   function start() {
     renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(.9);
     return navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }).then(async s => {
@@ -53,7 +54,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
       for (let i = 0; i < n; i++) { step.add(d); pushOut(world.boxes, step, BUBBLE, P.vel); } S.safe.copy(step); P.pos.set(step.x, step.y - eye, step.z);
     }
     const chin = P.pos.y + S.eye - BUBBLE;
-    for (const c of world.colliders) { const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + (c.pc ? .1 : BUBBLE); if (d < R && chin < c.top - .02) { P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const n = (P.vel.x * dx + P.vel.z * dz) / d; if (n < 0) { P.vel.x -= n * dx / d; P.vel.z -= n * dz / d; } } }
+    for (const c of world.colliders) { const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + BUBBLE; if (d < R && chin < c.top - .02) { P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const n = (P.vel.x * dx + P.vel.z * dz) / d; if (n < 0) { P.vel.x -= n * dx / d; P.vel.z -= n * dz / d; } } }
     const f = floorAt(P.pos.x, P.pos.z, chin - .13), gap = f - P.pos.y; if (gap < 0) return false;
     P.pos.y = gap > .12 ? P.pos.y + .04 : f; if (P.vel.y < 0) P.vel.y = 0; return true; // rise gently onto a stump instead of popping up
   }
@@ -88,7 +89,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     const push = v(); let n = 0;
     for (const h of hands) {
       if (!h.live || h.hold) { h.grip = null; continue; }
-      if (surface(h.pos, b, h.grip)) { if (!h.grip) { h.grip = b.clone(); buzz(h, .35, 15); os.sfx('tap'); } else if (h.grip.distanceTo(b) > .9) h.grip.copy(b); push.add(h.grip).sub(h.pos); n++; } else h.grip = null;
+      if (surface(h.pos, b, h.grip)) { h.face.copy(face); if (!h.grip) { h.grip = b.clone(); buzz(h, .35, 15); os.sfx('tap'); } else if (h.grip.distanceTo(b) > .9) h.grip.copy(b); push.add(h.grip).sub(h.pos); n++; } else h.grip = null;
     }
     if (n) {
       push.divideScalar(n).clampLength(0, .5); a.copy(P.pos); P.pos.add(push); P.vel.set(0, 0, 0); down = collide(); const got = P.pos.clone().sub(a); if (got.distanceTo(push) > .02) for (const h of hands) if (h.grip) h.grip.add(got).sub(push);
@@ -121,7 +122,8 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     r.rotation.set(0, P.yaw, 0); r.position.copy(S.head); B.hips.rotation.set(S.lean, 0, 0); B.chest.rotation.set(0, 0, 0); B.head.rotation.set(-e.x - S.lean, clamp(rest, -1.2, 1.2), -e.z); B.head.scale.setScalar(.001); monkey.lid = -.08; r.updateMatrixWorld(true);
     B.head.getWorldPosition(a).sub(S.head); r.position.sub(a).addScaledVector(fwd, -.13); r.position.y -= .722 - monkey.restPos.head.y; r.updateMatrixWorld(true); // hang the body from the eyes
     const mine = i => hands.find(h => h.live && h.side === (i ? 'right' : 'left'));
-    monkey.arms.forEach((m, i) => { const h = mine(i); m.curls ??= [0, 0, 0, 0]; m.stretch = true; m.elbow = -1.1; if (h) { m.target.copy(h.wrist); if (h.grip) m.target.add(h.grip).sub(h.pos); m.dir.copy(h.dir); m.nor.copy(h.nor); m.curls = h.curls; } else { m.target.copy(m.rest); r.localToWorld(m.target); m.dir.copy(m.along).applyQuaternion(r.quaternion); m.nor.copy(m.palm).applyQuaternion(r.quaternion); m.curls = [.2, .2, .2, .2]; } });
+    // a touching hand lies flat, so its fingers never go through
+    monkey.arms.forEach((m, i) => { const h = mine(i); m.curls ??= [0, 0, 0, 0]; m.stretch = true; m.elbow = -1.1; if (h) { m.target.copy(h.wrist); m.dir.copy(h.dir); m.nor.copy(h.nor); if (h.grip) { m.target.add(h.grip).sub(h.pos); const into = m.dir.dot(h.face); if (into < 0) { m.dir.addScaledVector(h.face, -into * .97); if (m.dir.length() < .25) m.dir.copy(Math.abs(h.face.y) > .9 ? fwd : UP); m.dir.normalize(); m.nor.copy(h.face).negate(); m.target.copy(h.grip).addScaledVector(m.dir, -.13); } } m.curls = h.curls; } else { m.target.copy(m.rest); r.localToWorld(m.target); m.dir.copy(m.along).applyQuaternion(r.quaternion); m.nor.copy(m.palm).applyQuaternion(r.quaternion); m.curls = [.2, .2, .2, .2]; } });
     monkey.solve(dt); let again = false; monkey.arms.forEach((m, i) => { const h = mine(i); if (h?.realTip && !h.grip) { m.target.add(h.realTip).sub(monkey.pointer(i, a)); again = true; } }); if (again) monkey.solve(0); // line the pointer up with your real fingertip
     monkey.arms.forEach((m, i) => { const h = mine(i); if (h) monkey.pointer(i, h.tip); }); monkey.face(dt);
   }

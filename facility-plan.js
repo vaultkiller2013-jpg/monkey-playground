@@ -17,6 +17,7 @@ export function plan() {
   const casts = [[-2.12, 0, 35.05, -1.72, .4, 35.75], [-.88, 0, 35.05, -.48, .4, 35.75], [-2.16, .4, 35, -.44, .46, 35.8], [-1.6, .46, 35.25, -.8, 1.2, 35.75], [-2, .46, 35.2, -1.77, 1.08, 35.7]]; // the desk and computer, which only shade the room
   const patch = (m, c, seg, len, d, f, uv) => patches.push({ m, c, seg, tex: len.map(l => Math.max(2, Math.min(256, Math.ceil(l * d * FINE) + 1))), f, uv });
   const rect = (m, c, o, U, V, d, uv, seg = [1, 1]) => patch(m, c, seg, [Math.hypot(...U), Math.hypot(...V)], d, (u, v) => [0, 1, 2].map(i => o[i] + U[i] * u + V[i] * v), uv);
+  const plants = []; // grown last, once everything they must not poke through is in place
   const solid = (x0, y0, z0, x1, y1, z1, shade = false) => boxes.push({ x0, y0, z0, x1, y1, z1, shade }); // shade: also blocks real sunlight
   // A box. `skip` leaves out hidden faces, `face` gives one face another look, `ghost` can be walked through.
   function box(x0, y0, z0, x1, y1, z1, o = {}) {
@@ -74,7 +75,7 @@ export function plan() {
   const T = .06, win = (p, a, b, s, t, along) => { // p is the middle of the wall
     const bar = (a0, a1, y0, y1, k = T) => along === 'z' ? box(p - k / 2, y0, a0, p + k / 2, y1, a1, { m: 'wood', c: C.oak, ghost: 1, d: 4 }) : box(a0, y0, p - k / 2, a1, y1, p + k / 2, { m: 'wood', c: C.oak, ghost: 1, d: 4 });
     bar(a, b, s, s + T, .12); bar(a, b, t - T, t, .12); bar(a, a + T, s + T, t - T, .12); bar(b - T, b, s + T, t - T, .12); const n = Math.round((b - a) / .85); for (let i = 1; i < n; i++) { const c = a + (b - a) * i / n; bar(c - .02, c + .02, s + T, t - T, .05); } bar(a + T, b - T, t - .55, t - .51, .05);
-    if (along === 'z') { glass.push([[p, s, a], [0, 0, b - a], [0, t - s, 0]]); solid(p - .1, s, a, p + .15, t, b); box(x1 - .14, s - .1, a - .1, x1 + .02, s, b + .1, { m: 'wood', c: C.oak, skip: 'e' }); } else { glass.push([[a, s, p], [b - a, 0, 0], [0, t - s, 0]]); solid(a, s, p - .15, b, t, p + .1); box(a - .1, s - .1, z0 - .02, b + .1, s, z0 + .14, { m: 'wood', c: C.oak, skip: 's' }); }
+    if (along === 'z') { glass.push([[p, s, a], [0, 0, b - a], [0, t - s, 0]]); solid(p - .1, s, a, p + .15, t, b); box(x1 - .14, s - .1, a - .1, x1 + .1, s + .012, b + .1, { m: 'wood', c: C.oak, skip: 'e' }); } else { glass.push([[a, s, p], [b - a, 0, 0], [0, t - s, 0]]); solid(a, s, p - .15, b, t, p + .1); box(a - .1, s - .1, z0 - .1, b + .1, s + .012, z0 + .14, { m: 'wood', c: C.oak, skip: 's' }); }
   };
   for (const [a, b, s, t] of winE) win(x1 + W / 2, a, b, s, t, 'z'); win(z0 - W / 2, winS[0], winS[1], winS[2], winS[3], 'x');
   // ---- glazed tile along the bottom of the walls, a terracotta stripe and a skirting board
@@ -90,19 +91,24 @@ export function plan() {
   function disc(x, y, z, r) { return { m: 'glow', c: 0xffe3b0, seg: [20, 1], tex: [2, 2], f: (u, v) => [x + Math.cos(u * 6.28318) * r * (1 - v), y, z + Math.sin(u * 6.28318) * r * (1 - v)], uv: () => [0, 0] }; }
   function pipeRing(x, y, z) { patches.push({ m: 'glow', c: 0xffd594, seg: [20, 1], tex: [2, 2], f: (u, v) => [x + Math.cos(u * 6.28318) * .3, y + v * .08, z - Math.sin(u * 6.28318) * .3], uv: () => [0, 0] }); }
   // ---- the way out to the jungle
-  const dx = DOOR.x0, dX = DOOR.x1; for (const x of [dx - .16, dX]) box(x, 0, Z0 - .05, x + .16, DOOR.h, z0 + .05, { c: C.terra, skip: 'b' }); box(dx - .16, DOOR.h, Z0 - .05, dX + .16, DOOR.h + .16, z0 + .05, { c: C.terra });
+  const dx = DOOR.x0, dX = DOOR.x1; for (const x of [dx - .16, dX - .015]) box(x, 0, Z0 - .05, x + .175, DOOR.h - .015, z0 + .05, { c: C.terra, skip: 'bt' }); box(dx - .16, DOOR.h - .015, Z0 - .05, dX + .16, DOOR.h + .16, z0 + .05, { c: C.terra });
   pic('jungle', 'n', (dx + dX) / 2, 3.02, z0 + .012, 1.24, .31); pic('name', 's', (dx + dX) / 2, 3.13, Z0 - .53 - .02, 2.3, .52); box((dx + dX) / 2 - 1.2, 2.84, Z0 - .54, (dx + dX) / 2 + 1.2, 3.42, Z0 - .5, { c: C.brown, ghost: 1 }); // porch sign
-  for (const x of [PORCH.x0 + .2, PORCH.x1 - .2]) soft(x, 0, PORCH.z0 + .3, .34, .5, .34, { r: .17, b: .04, c: C.terra }), plant(x, .46, PORCH.z0 + .3, .5, 9);
+  for (const x of [PORCH.x0 + .2, PORCH.x1 - .2]) soft(x, 0, PORCH.z0 + .3, .34, .5, .34, { r: .17, b: .04, c: C.terra }), plant(x, .46, PORCH.z0 + .3, .5, 9, .17);
   pic('floor', 't', (dx + dX) / 2, .004, 25, 1.9, 1.9);
   // painted guide line from the computer to the door
   const line = (a, b, c, d, y = .003) => rect('paint', C.terra, [a, y, d], [b - a, 0, 0], [0, 0, c - d], 7, (u, v) => [u, v]); line(-2.12, -2, 26.1, 33.9); line(-2.12, -1, 33.9, 34.02); line(-2.12, -.94, 25.98, 26.1);
   // ---- plants
-  function plant(x, y, z, s, n = 11) {
-    for (let i = 0; i < n; i++) { const a = i * 2.39996 + x, tilt = .35 + .75 * (i / n), L = s * (1.15 - .35 * (i / n)), w = s * .15, dx = Math.cos(a), dz = Math.sin(a);
-      patches.push({ m: 'leaf', c: i % 3 ? C.leaf : 0x6c9f3f, seg: [2, 5], tex: [2, 4], f: (u, v) => { const k = Math.sin(Math.PI * Math.pow(v, .7)) * w * (u - .5) * 2, r = L * Math.sin(tilt) * (v + .25 * v * v), h = L * (Math.cos(tilt) * v * 1.5 - .75 * tilt * v * v) + Math.abs(u - .5) * w * .7; return [x + dx * r - dz * k, y + h, z + dz * r + dx * k]; }, uv: (u, v) => [u, v] }); }
+  function plant(x, y, z, s, n = 11, rim = 0) { plants.push([x, y, z, s, n, rim]); }
+  function grow([x, y, z, s, n, rim]) {
+    const free = f => { for (let i = 0; i <= 2; i++) for (let j = 1; j <= 12; j++) { const q = f(i / 2, j / 12); if (Math.hypot(q[0] - x, q[2] - z) < rim + .012 && q[1] < y + .035) return false; for (const b of boxes) if (q[0] > b.x0 - .02 && q[0] < b.x1 + .02 && q[1] > b.y0 - .02 && q[1] < b.y1 + .02 && q[2] > b.z0 - .02 && q[2] < b.z1 + .02 && !(Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) < .02)) return false; } return true; };
+    for (let i = 0; i < n; i++) {
+      const tilt = .35 + .75 * (i / n), leaf = (a, k) => { const L = k * s * (1.15 - .35 * (i / n)), w = s * .15, dx = Math.cos(a), dz = Math.sin(a); return (u, v) => { const e = Math.sin(Math.PI * Math.pow(v, .7)) * w * (u - .5) * 2, r = L * Math.sin(tilt) * (v + .25 * v * v), h = L * (Math.cos(tilt) * v * 1.5 - .75 * tilt * v * v) + Math.abs(u - .5) * w * .7; return [x + dx * r - dz * e, y + h, z + dz * r + dx * e]; }; };
+      let f = null; for (const k of [1, .85, .7, .55, .42]) { for (const t of [0, .2, -.2, .4, -.4, .6, -.6]) { const g = leaf(i * 2.39996 + x + t, k); if (free(g)) { f = g; break; } } if (f) break; } if (!f) continue; // turn or shorten a leaf until it has room
+      patches.push({ m: 'leaf', c: i % 3 ? C.leaf : 0x6c9f3f, seg: [2, 5], tex: [2, 4], f, uv: (u, v) => [u, v] });
+    }
   }
-  const pot = (x, z, s = 1, c = C.terra) => { soft(x, 0, z, .46 * s, .42 * s, .46 * s, { r: .23 * s, b: .03, c }); soft(x, .385 * s, z, .52 * s, .07 * s, .52 * s, { r: .26 * s, b: .02, c, ghost: 1 }); plant(x, .42 * s, z, .85 * s, 14); };
-  pot(-4.75, 35.35, 1.1); pot(8.45, 23.55, 1.2, C.mustard); pot(-8.4, 31.5, 1); pot(4, 27.5, .8, C.cream); pot(-3.55, 23.6, 1, C.mustard);
+  const pot = (x, z, s = 1, c = C.terra) => { soft(x, 0, z, .46 * s, .42 * s, .46 * s, { r: .23 * s, b: .03, c }); soft(x, .385 * s, z, .52 * s, .07 * s, .52 * s, { r: .26 * s, b: .02, c, ghost: 1 }); plant(x, .42 * s, z, .85 * s, 14, .26 * s); };
+  pot(-4.85, 35.3, 1.1); pot(8.45, 24.2, 1.1, C.mustard); pot(-8.35, 31.75, .9); pot(4, 27.5, .8, C.cream); pot(-3.55, 23.6, 1, C.mustard);
   // ---- lounge under the skylight
   const rug = (x, z, w, q, r, y, c) => patch('rug', c, [1, 40], [w, q], 7, (u, v) => { const t = (.5 - v) * q, k = Math.max(0, Math.abs(t) - (q / 2 - r)), half = w / 2 - r + Math.sqrt(Math.max(0, r * r - k * k)); return [x + (u - .5) * 2 * half, y, z + t]; }, (u, v) => { const t = (.5 - v) * q, k = Math.max(0, Math.abs(t) - (q / 2 - r)); return [(u - .5) * 2 * (w / 2 - r + Math.sqrt(Math.max(0, r * r - k * k))), t]; });
   rug(.8, 29.45, 4.9, 3.7, .5, .012, C.terra); rug(.8, 29.45, 4.5, 3.3, .36, .017, 0xecd2a4); rug(.8, 29.45, 4.2, 3, .28, .021, C.mustard); rug(.8, 29.45, 4.08, 2.88, .24, .025, 0xf0dcb6);
@@ -122,7 +128,7 @@ export function plan() {
   pic('clock', 's', .8, 2.46, z1 - .03, .5, .5); box(.6, 2.26, z1 - .025, 1, 2.66, z1, { c: C.brown, skip: 'n', ghost: 1 });
   soft(5.6, 0, 35.68, .36, 1, .36, { c: C.white, r: .05, b: .03 }); soft(5.6, 1, 35.68, .28, .4, .28, { r: .14, b: .07, c: 0xbfdde0 }); soft(5.6, .74, 35.48, .16, .03, .1, { r: .02, b: .005, c: C.terra, ghost: 1 }); hang('team', 's', 7.1, 1.75, z1, .9, 1.2);
   // bookcase
-  { const a = 6.5, b = 8.4; box(a, 0, 35.62, b, .06, z1, { m: 'wood', c: C.oak, ghost: 1 }); box(a, .84, 35.62, b, .9, z1, { m: 'wood', c: C.oak, ghost: 1 }); box(a, .42, 35.62, b, .46, z1, { m: 'wood', c: C.oak, ghost: 1 }); for (const x of [a, 7.42, b - .06]) box(x, .06, 35.62, x + .06, .84, z1, { m: 'wood', c: C.oak, ghost: 1 }); solid(a, 0, 35.62, b, .9, z1); const cs = [C.terra, C.mustard, C.cream, C.brown, 0x7d8a5a, 0xa8482c]; let n = 0; for (const y of [.06, .46]) for (const [p, q] of [[a + .09, 7.36], [7.52, b - .12]]) for (let x = p; x < q;) { const w = .04 + (n * 7 % 5) * .009, h = .24 + (n * 5 % 4) * .025; if (n % 9 !== 7) box(x, y, 35.7, x + w - .004, y + h, 35.92, { c: cs[n * 4 % 6], d: 2, ghost: 1, skip: 'nb' }); x += w; n++; } }
+  { const a = 6.5, b = 8.4; box(a, 0, 35.62, b, .06, z1, { m: 'wood', c: C.oak, ghost: 1 }); box(a, .846, 35.62, b, .912, z1, { m: 'wood', c: C.oak, ghost: 1 }); box(a, .42, 35.62, b, .46, z1, { m: 'wood', c: C.oak, ghost: 1 }); for (const x of [a, 7.42, b - .06]) box(x, .06, 35.62, x + .06, .846, z1, { m: 'wood', c: C.oak, ghost: 1 }); solid(a, 0, 35.62, b, .912, z1); const cs = [C.terra, C.mustard, C.cream, C.brown, 0x7d8a5a, 0xa8482c]; let n = 0; for (const y of [.06, .46]) for (const [p, q] of [[a + .09, 7.36], [7.52, b - .12]]) for (let x = p; x < q;) { const w = .04 + (n * 7 % 5) * .009, h = .24 + (n * 5 % 4) * .025; if (n % 9 !== 7) box(x, y, 35.7, x + w - .004, y + h, 35.92, { c: cs[n * 4 % 6], d: 2, ghost: 1, skip: 'nb' }); x += w; n++; } }
   // ---- west wall: snack machine, the closed door to the next sector, lockers
   box(x0, 0, 24.9, -8.2, 1.95, 25.95, { c: C.terra, skip: 'wb' }); pic('vend', 'e', -8.188, .99, 25.425, .92, 1.84);
   box(x0, 0, 28.04, x0 + .1, 2.72, 28.2, { c: C.terra, skip: 'wb' }); box(x0, 0, 30.8, x0 + .1, 2.72, 30.96, { c: C.terra, skip: 'wb' }); box(x0, 2.56, 28.2, x0 + .1, 2.72, 30.8, { c: C.terra, skip: 'w' }); box(x0, 0, 28.2, x0 + .04, 2.56, 30.8, { c: C.steel, skip: 'wb', ghost: 1 }); pic('sector', 'e', x0 + .052, 1.28, 29.5, 2.05, 2.52);
@@ -133,10 +139,12 @@ export function plan() {
   const crate = (x, y, z, s) => { box(x, y, z, x + s, y + s, z + s, { m: 'wood', c: 0xb07a45, skip: y ? '' : 'b', d: 6 }); const e = .01, m = [x + s / 2, y + s / 2, z + s / 2], k = s; pic('crate', 'e', x + s + e, m[1], m[2], k, k); pic('crate', 'w', x - e, m[1], m[2], k, k); pic('crate', 'n', m[0], m[1], z + s + e, k, k); pic('crate', 's', m[0], m[1], z - e, k, k); pic('crate', 't', m[0], y + s + e, m[2], k, k); };
   crate(6.55, 0, 23.35, .8); crate(5.55, 0, 23.4, .5); crate(6.75, .81, 23.45, .55); crate(7.5, 0, 23.3, .5);
   // ---- radiators under the east windows
-  for (const z of [29.5, 33.2]) { for (let i = 0; i < 12; i++) soft(8.86, .14, z - .66 + i * .12, .13, .6, .085, { r: .04, b: .035, c: C.cream, ghost: 1, k: 2, d: 5 }); solid(8.78, .1, z - .75, 9, .76, z + .75); pipe([8.86, 0, z + .74], [8.86, .3, z + .74], .018, C.brass); }
+  for (const z of [29.5, 33.2]) { for (let i = 0; i < 12; i++) soft(8.86, .14, z - .66 + i * .12, .13, .6, .085, { r: .04, b: .035, c: C.cream, ghost: 1, k: 2, d: 5 }); for (const e of [-.6, .6]) box(8.82, 0, z + e - .02, 8.9, .16, z + e + .02, { c: C.brass, skip: 'b', ghost: 1 }); solid(8.78, .1, z - .75, 9, .76, z + .75); pipe([8.86, 0, z + .74], [8.86, .3, z + .74], .018, C.brass); }
   // ---- pipes along the ceiling
   for (const [y, z, r, c] of [[3.02, 35.86, .055, C.terra], [2.86, 35.88, .04, C.brass]]) { pipe([x0, y, z], [x1, y, z], r, c); for (let x = -8; x < 9; x += 2) pipe([x, y, z], [x + .07, y, z], r + .018, C.brown); }
   for (const [y, x, r, c] of [[3.02, -8.86, .055, C.terra], [2.86, -8.88, .04, C.brass]]) { pipe([x, y, z0], [x, y, z1], r, c); for (let z = 24; z < 36; z += 2) pipe([x, y, z], [x, y, z + .07], r + .018, C.brown); }
+
+  plants.forEach(grow);
 
   // ---- give every surface its place in the light texture
   const S = LIGHT.width, order = patches.filter(p => p.m !== 'glow').sort((a, b) => b.tex[1] - a.tex[1]); let x = 0, y = 0, row = 0;

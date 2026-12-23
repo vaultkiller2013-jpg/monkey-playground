@@ -4,7 +4,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 
 let seed = 7; const R = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
 const n2 = (x, z) => Math.sin(x * .9 + Math.sin(z * 1.3) * 1.2) * Math.sin(z * .8 + Math.sin(x * 1.1));
-import { computerColliders } from './computer.js';
+import { computerBoxes } from './computer.js';
 import { inFacility } from './facility-plan.js';
 export const EDGE = 30;
 const flat = (x, z) => { const dx = Math.max(0, Math.abs(x) - 9.3), dz = Math.max(0, 20.6 - z, z - 36.3); return T.MathUtils.smoothstep(Math.hypot(dx, dz), 1.2, 7); }; // 0 at the facility, 1 out in the jungle
@@ -96,10 +96,10 @@ export function buildWorld(scene, facility) {
     const p = paint(g, (k, a, b, c, ny) => { const t = .5 + .5 * n2(a * 5, c * 5 + b * 4); const s = .5 + .5 * Math.sin(b * 16 + a * 3 + Math.sin(c * 5)); k.setRGB(.14 + .07 * t + .04 * s, .15 + .07 * t + .04 * s, .15 + .07 * t + .035 * s); if (ny > .6) k.lerp(new T.Color(.09, .22, .04), .35 + .5 * t); });
     solid.push(at(p, x, y, z, R(0, 6))); colliders.push({ x, z, r: r * .96, top: y + h, climbTo: h > 1.5 ? 1e3 : 0 });
   };
-  colliders.push(...computerColliders, ...facility.posts);
+  colliders.push(...facility.posts); const boxes = [...facility.boxes, ...computerBoxes];
   tree(-4.6, -5.6, .42, 4.6); tree(5.4, -7.4, .5, 5.6); tree(8.6, 3.2, .45, 5); tree(-8.4, 4.6, .5, 5.2); tree(1.5, 11, .46, 5.4); tree(-13, -8, .55, 6); tree(14, -11, .5, 5.8); tree(-3, -15, .5, 6.2);
   stump(2.6, -3.6, .55, .6); stump(3.9, -5, .6, 1.25); stump(1.2, -7.6, .7, 3.1); stump(-1.6, -9.4, .75, 4.4); stump(-6.4, -.6, .6, .8); stump(6, 8, .7, 2.4);
-  rock(-2.7, 4.2, .85, .7); rock(-4.4, 5.8, 1.1, 1.35); rock(11.5, -2.8, 1.5, 1.2); rock(12.4, -5, 1.3, 2.4); rock(-10.6, -2, 1.2, 1); rock(4.6, 13, 1.4, 1.5);
+  rock(-2.7, 4.2, .85, .7); rock(-4.4, 5.8, 1.1, 1.35); rock(11.5, -2.8, 1.5, 1.2); rock(13.2, -6, 1.3, 2.4); rock(-10.6, -2, 1.2, 1); rock(4.6, 13, 1.4, 1.5);
   for (let i = 0; i < 110; i++) { const a = i * 2.39996, r = 33.5 + i * .33 + R(-1, 1), x = Math.cos(a) * r, z = Math.sin(a) * r, y = ground(x, z) - .3, h = R(5, 9); if (Math.abs(x) < 14.5 && z > 17 && z < 42) continue; solid.push(at(paint(trunk(R(.35, .6), h), bark), x, y, z)); const hue = R(.7, 1.4); leaves.push(leafy(R(2.8, 4), x, y + h, z, hue), leafy(R(2, 3), x + R(-2, 2), y + h - R(.8, 2), z + R(-2, 2), hue)); }
   const mesh = (list, mat) => { const m = new T.Mesh(mergeGeometries(list), mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
   mesh(solid, new T.MeshStandardMaterial({ vertexColors: true, roughness: .95 })); mesh(leaves, new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }));
@@ -116,18 +116,18 @@ export function buildWorld(scene, facility) {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);'); }; // light both sides of a blade alike
     return m; };
   const tuft = (blades, w, h, lean) => { const P = [], N = [], C = []; for (let i = 0; i < blades; i++) { const a = i / blades * 6.283 + R(-.4, .4), c = Math.cos(a), s = Math.sin(a), hh = h * R(.7, 1.1), ox = c * .05, oz = s * .05, q = (t, e) => { const ww = w * (1 - t) * e, o = lean * t * t; P.push(ox + c * o - s * ww, hh * t, oz + s * o + c * ww); N.push(0, 1, 0); const b = .5 + .7 * t; C.push(b, b, b); }; q(0, -1); q(0, 1); q(.55, 1); q(0, -1); q(.55, 1); q(.55, -1); q(.55, -1); q(.55, 1); q(1, 0); } const g = new T.BufferGeometry(); [['position', P], ['normal', N], ['color', C]].forEach(([n, a]) => g.setAttribute(n, new T.Float32BufferAttribute(a, 3))); return g; };
-  const scatter = (geo, count, hue, s0, s1, dMax) => {
+  const scatter = (geo, count, hue, s0, s1, dMax, room = .14) => { // room: how far to stay from trunks, rocks and walls
     const m = new T.InstancedMesh(geo, sway(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 })), count), M = new T.Matrix4(), q = new T.Quaternion(), c = new T.Color(); let i = 0;
-    while (i < count) { const a = R(0, 6.283), r = Math.sqrt(R()) * dMax, x = Math.cos(a) * r, z = Math.sin(a) * r, path = Math.abs(r - 9 - n2(x * .3, z * .3) * 1.5); if (path < 1.1 || inFacility(x, z, .25) || z > 9 && Math.abs(x + 1 + Math.sin(z * .5) * .35) < 1.3 || colliders.some(o => Math.hypot(o.x - x, o.z - z) < o.r + .12)) continue; const s = R(s0, s1); M.compose(new T.Vector3(x, ground(x, z) - .02, z), q.setFromAxisAngle(new T.Vector3(0, 1, 0), R(0, 6)), new T.Vector3(s, s * R(.8, 1.2), s)); m.setMatrixAt(i, M); hue(c); m.setColorAt(i++, c); }
+    while (i < count) { const a = R(0, 6.283), r = Math.sqrt(R()) * dMax, x = Math.cos(a) * r, z = Math.sin(a) * r, path = Math.abs(r - 9 - n2(x * .3, z * .3) * 1.5); if (path < 1.1 || inFacility(x, z, room + .1) || z > 9 && Math.abs(x + 1 + Math.sin(z * .5) * .35) < 1.3 || colliders.some(o => Math.hypot(o.x - x, o.z - z) < o.r + room)) continue; const s = R(s0, s1); M.compose(new T.Vector3(x, ground(x, z) - .02, z), q.setFromAxisAngle(new T.Vector3(0, 1, 0), R(0, 6)), new T.Vector3(s, s * R(.8, 1.2), s)); m.setMatrixAt(i, M); hue(c); m.setColorAt(i++, c); }
     m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m;
   };
   const grass = scatter(tuft(7, .011, .2, .1), 26000, c => c.setRGB(R(.09, .2), R(.27, .42), R(.02, .06)), .55, 1.25, 31);
-  scatter(tuft(9, .05, .5, .5), 170, c => c.setRGB(R(.05, .1), R(.22, .34), R(.04, .08)), .7, 1.4, 31);
-  scatter(tuft(7, .035, .13, .13), 260, c => c.setHex([0xffd21f, 0xff6a4d, 0xffffff, 0xd66bff][Math.floor(R(0, 4))]), .6, 1.1, 27);
+  scatter(tuft(9, .05, .5, .5), 170, c => c.setRGB(R(.05, .1), R(.22, .34), R(.04, .08)), .7, 1.4, 31, .7);
+  scatter(tuft(7, .035, .13, .13), 260, c => c.setHex([0xffd21f, 0xff6a4d, 0xffffff, 0xd66bff][Math.floor(R(0, 4))]), .6, 1.1, 27, .25);
   // sky
   const sky = new T.Mesh(new T.SphereGeometry(180, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;void main(){vec3 n=normalize(d);float h=max(n.y,0.);vec3 c=mix(vec3(.80,.93,.93),vec3(.23,.58,.86),pow(h,.55));float s=max(dot(n,normalize(vec3(.55,.75,.35))),0.);c+=vec3(1.,.85,.5)*(pow(s,350.)*1.5+pow(s,9.)*.2);
     vec2 p=n.xz/(n.y+.25)*2.2;float f=sin(p.x*1.7+sin(p.y*2.1))*sin(p.y*1.9+sin(p.x*1.3))+.4*sin(p.x*5.+p.y*3.)*sin(p.y*6.-p.x);c=mix(c,vec3(1.),smoothstep(.35,1.,f)*.75*smoothstep(.05,.3,n.y));gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
     }` })); scene.add(sky);
-  return { colliders, canopies, boxes: facility.boxes, facility, grass, time, sky };
+  return { colliders, canopies, boxes, facility, grass, time, sky };
 }

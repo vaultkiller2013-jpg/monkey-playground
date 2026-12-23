@@ -11,6 +11,10 @@ export function buildKeyboard(parent, onKey) {
   const add = (g, c, x, y, z, o = {}) => { const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: c, roughness: .55, ...o })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; root.add(m); return m; };
   const slab = (w, h, d, r) => { const s = new T.Shape(), a = w / 2 - r, b = h / 2 - r; s.moveTo(-a, -b); s.lineTo(a, -b); s.lineTo(a, b); s.lineTo(-a, b); s.closePath(); return new T.ExtrudeGeometry(s, { depth: d - 2 * r, bevelThickness: r, bevelSize: r, bevelSegments: 3, curveSegments: 1 }).translate(0, 0, -d / 2 + r); };
   const base = add(slab(W, .03, D, .009), 0xcfc5a8, 0, 0, 0); add(slab(W - .02, .006, D - .02, .002), 0x4b483f, 0, .015, 0);
+  { // a wedge underneath, so it sits flat on the desk and nothing hangs in the air
+    const c = Math.cos(HOME.tilt), n = Math.sin(HOME.tilt), at = (z, y) => [-(y - HOME.y) * n + (z - HOME.z) * c, (y - HOME.y) * c + (z - HOME.z) * n], DESK = .4595, B = -.014, s = new T.Shape(), back = at(.302, DESK), front = at(.55, DESK);
+    s.moveTo(-back[0], back[1]); s.lineTo(-front[0], front[1]); s.lineTo(-front[0], B); s.lineTo(-back[0], B); s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: W - .06, bevelEnabled: false }).translate(0, 0, -(W - .06) / 2).rotateY(Math.PI / 2); add(g, 0xaaa083, 0, 0, 0);
+  }
   const handle = add(new T.CapsuleGeometry(.014, W * .62, 6, 14).rotateZ(Math.PI / 2), 0xffd21f, 0, .004, D / 2 + .035); for (const x of [-1, 1]) add(slab(.02, .014, .05, .004), 0x8a836c, x * W * .3, .002, D / 2 + .012);
   for (let i = -3; i < 4; i++) add(new T.TorusGeometry(.0145, .0022, 6, 16).rotateY(Math.PI / 2), 0xb8920a, i * .022, .004, D / 2 + .035);
   const keys = []; ROWS.forEach((row, r) => { let c = 0; for (const k of row) { const [code, label, n] = Array.isArray(k) ? k : [k, k, 1]; keys.push({ code, label, n, x: (c + n / 2 - COLS / 2) * P, z: (r + .5 - ROWS.length / 2) * P, w: n * P - .005, d: P - .005, sink: 0, lit: 0 }); c += n; } });
