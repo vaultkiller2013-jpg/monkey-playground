@@ -18,7 +18,8 @@ export const MODS = [
 ];
 // Abilities are switched on like mods, one at a time, on a page of their own. What they do is in a file each.
 export const ABILITIES = [['punch', 'Slingshot punch', ['F or a click throws a fist that stretches up to 7 metres', 'Point a hand and pull its trigger, or pinch']],
-  ['nova', 'Purple Nova', ['F or a click pulls red and blue together into a big blast', 'Hold up both hands and pull a trigger, or pinch']]], PAGES = ['Mods', 'Sounds', 'Abilities'];
+  ['nova', 'Purple Nova', ['F or a click pulls red and blue together into a big blast', 'Hold up both hands and pull a trigger, or pinch']],
+  ['slash', 'Phantom Slash', ['F or a click sends three fast blades flying', 'Point a hand and pull its trigger, or pinch. Turn your hand to turn the blades']]], PAGES = ['Mods', 'Sounds', 'Abilities'];
 export const SOUNDS = [['horn', 'Air horn'], ['boing', 'Boing'], ['toot', 'Fart'], ['trombone', 'Sad trombone'], ['laser', 'Laser'], ['rimshot', 'Ba dum tss'], ['siren', 'Siren'], ['hoot', 'Monkey']];
 export const BEASTS = ['stoker', 'skull']; // the monsters you can be, one at a time
 const SWITCHES = [...MODS, ...ABILITIES], W = 980, H = 700, SMALL = .4, PLATE = .04, REST = 350; // screen pixels, the size of the copy you carry, how thick a platform is, and the least time between two sounds
