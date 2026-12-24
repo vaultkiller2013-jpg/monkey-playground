@@ -5,6 +5,7 @@ import { buildWorld, ground, bound, between, WATER } from './world.js';
 import { buildFacility, inFacility } from './facility.js';
 import { VENT, inVent } from './facility-plan.js';
 import { buildSector, createSector, inSector } from './sector.js';
+import { buildHunter } from './hunter.js';
 import { createStaff, TITLES } from './staff.js';
 import { createMods, MODS, TAG_BUTTONS } from './mods.js';
 import { buildVent } from './vent.js';
@@ -38,7 +39,7 @@ const soft = new T.HemisphereLight(0xdff3ff, 0x6d7a48, 1.5), OUT = [new T.Color(
 const fill = new T.DirectionalLight(0xffffff, .9); scene.add(fill, fill.target); // soft light from the camera so the monkey is never a silhouette
 const sun = new T.DirectionalLight(0xfff0d0, 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
 Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 60 }); scene.add(sun, sun.target);
-const facility = await buildFacility(scene), sectorB = await buildSector(scene), world = buildWorld(scene, facility, sectorB), water = buildWater(scene, world), ours = new Set([sectorB.group, facility.blob, ...sectorB.lamps, sectorB.note]), bright = scene.children.filter(o => !o.isLight && !ours.has(o) && !sectorB.leaves.some(l => l.m === o) && o !== sectorB.outside), monkey = await loadMonkey(window.MONKEY_GLB, coarse ? 5 : 9);
+const facility = await buildFacility(scene), sectorB = await buildSector(scene), stoker = await buildHunter(scene, sectorB), world = buildWorld(scene, facility, sectorB), water = buildWater(scene, world), ours = new Set([sectorB.group, stoker.veil, facility.blob, ...sectorB.lamps, sectorB.note]), bright = scene.children.filter(o => !o.isLight && !ours.has(o) && !sectorB.leaves.some(l => l.m === o) && o !== sectorB.outside), monkey = await loadMonkey(window.MONKEY_GLB, coarse ? 5 : 9);
 scene.add(monkey.root); $('msg').remove();
 
 // ---- state
@@ -104,7 +105,7 @@ const staff = createStaff({ onChange() { mods.redraw(); mods.onChange?.(); shop.
 const wallet = createWallet({ onChange() { clothe(); shop.refresh(); } });
 const shop = createShop({ scene, world, wallet, staff, me, sound, calm, shells: coarse ? 2 : 4 }), page = createShopPage({ shop, wallet, canvas, say: s => $('say').textContent = s });
 const mods = createMods({ scene, staff, me, monkey, sound, world, calm, coarse, onPaint: () => paint(), muted: id => voice.muted.has(id) }), vent = buildVent({ facility, world, staff, sound, onOpen: () => { $('code').hidden = true; $('say').textContent = 'The vent is open'; } });
-const sector = createSector({ B: sectorB, scene, sound, wallet, calm, los: (a, b) => !between(world.boxes, a, b, 0), outdoors: () => [...bright, pc.root, radio.root, mirror.glass], onGoal: text => { $('goal').hidden = !text; $('goal').textContent = text; } });
+const sector = createSector({ B: sectorB, H: stoker, onCaught: thrownOut, scene, sound, wallet, calm, los: (a, b) => !between(world.boxes, a, b, 0), outdoors: () => [...bright, pc.root, radio.root, mirror.glass], onGoal: text => { $('goal').hidden = !text; $('goal').textContent = text; } });
 // the owner's kicks and bans
 const bans = createBans({ staff }), hammers = createHammers({ scene, sound, bans, onHit: (kind, id) => { const p = banmenu.people().find(p => p.peer === id); if (p) banmenu[kind === 'ban' && p.device && !p.banned ? 'ban' : 'kick'](p); }, onChange: () => { banmenu.draw(); hud(); } });
 const net = createNet({ scene, me, baby, radio, sector, mods, bans, hammer: () => hammers.code(), hidden: () => vent.S.hidden, title: () => staff.S.tag, wear: () => wallet.wear, getPose: () => readPose(monkey), shells: coarse ? 2 : 4, onChange: (k, o) => { if (k === 'kicked' || k === 'banned') { $('say').textContent = `${o?.name ?? 'A player'} was ${k}`; if (o?.monkey) { const p = o.monkey.root.position; sound.play('clank', { at: [p.x, p.y + .5, p.z], vol: .5 }); } } else if (k === 'out') { page.toast(net.state.error); os.sfx('bad'); } else if (k) os.sfx(k); hud(); } });
@@ -339,10 +340,17 @@ let vrSlow = 0; const vrTune = dt => { vrSlow = clamp(vrSlow + (dt > .0165 ? 1 :
 
 const crowd = []; // everyone the baby notices
 function minder(dt) { crowd.length = 0; crowd.push({ x: P.pos.x, z: P.pos.z, eye: vr.S.on ? vr.S.head.y : P.pos.y + .9 }); for (const o of net.others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; crowd.push({ x: p.x, z: p.z, eye: p.y + .8 }); } baby.update(dt, crowd, vr.S.on ? vr.S.head : cam.position, using); }
+function thrownOut() { // the Stoker had you: you are back in the lobby, facing away from its door
+  P.pos.set(-4.6, 0, 29.5); P.vel.set(0, 0, 0); P.fly = false; P.mode = 'ground'; P.tree = null; P.yaw = Math.PI / 2; C.yaw = -Math.PI / 2; vr.S.safe.set(P.pos.x, P.pos.y + vr.S.eye, P.pos.z); vr.S.trail.length = 0; vr.S.fresh = true; for (const h of vr.hands) h.grip = null; sound.play('land', { vol: .4 });
+}
+const heldAt = v(); let wasHeld = false; function held(dt) { // while it has you, you cannot get away. Outside VR the camera turns to it
+  const on = sector.S.held; if (on && !wasHeld) heldAt.copy(P.pos); wasHeld = on; if (!on) return; P.pos.copy(heldAt); P.vel.set(0, 0, 0); for (const h of vr.hands) h.grip = null; if (vr.S.on) return;
+  const q = sector.hunter.pos; C.yaw = turn(C.yaw, Math.atan2(P.pos.x - q.x, P.pos.z - q.z), 1 - Math.exp(-dt * 8)); C.pitch += (-.12 - C.pitch) * (1 - Math.exp(-dt * 6)); C.idle = 0;
+}
 const lampAt = v(), lampWay = v(), lampQ = new T.Quaternion();
 function factory(dt) { // Sector B. Your headlamp shines where you look
   if (vr.S.on) { cam.getWorldQuaternion(lampQ); lampAt.copy(vr.S.head); lampWay.set(0, 0, -1).applyQuaternion(lampQ); lampAt.y += .06; } else { cam.getWorldDirection(lampWay); lampWay.y += .16; lampWay.normalize(); lampAt.copy(P.pos).addScaledVector(lampWay, .1); lampAt.y += .95; }
-  sector.update(dt, { P, eye: lampAt, way: lampWay, hands: vr.hands, vr: vr.S.on, others: net.others, me: monkey });
+  sector.update(dt, { P, eye: lampAt, way: lampWay, hands: vr.hands, vr: vr.S.on, others: net.others, me: monkey }); held(dt);
 }
 let banT = 0; function guard(dt) { // the vent: opens for staff, and puts anyone else back in the lobby
   $('tags').hidden = !(staff.S.in && inVent(P.pos.x, P.pos.z)); mods.update(dt, P.pos); banmenu.update(dt, P.pos); hammers.update(dt, { monkey, others: net.others, P, vr: vr.S.on ? vr.hammer : null }); $('hammer').hidden = !hammers.S.kind || using || vr.S.on; if ((banT -= dt) < 0) { banT = .3; drawBans(); } shop.update(dt, vr.S.on ? vr.S.head : P.pos); if (!vent.update(dt, P.pos, net.others.values())) return; P.pos.set((VENT.x0 + VENT.x1) / 2, 0, 35.2); P.vel.set(0, 0, 0); P.fly = false; P.mode = 'ground'; vr.S.safe.set(P.pos.x, P.pos.y + vr.S.eye, P.pos.z); vr.S.trail.length = 0; for (const h of vr.hands) h.grip = null;

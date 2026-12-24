@@ -22,6 +22,10 @@ The striped door in the lobby's west wall opens when you come close. Behind it i
 
 Everyone in a room shares the key and the doors. If the one who carries it leaves, it goes back. When everybody has left Sector B, the huge door shuts and the key moves somewhere else. Getting into the vault gives 250 coins once a day. The lobby stays safe: nothing from Sector B comes out.
 
+**The Stoker** walks around in there: a burnt-out ape with a boiler door in its chest and the fire still lit behind it. It sees best what stands in front of it, and sooner when you shine your lamp at it, and it hears you sprint. When it has seen you it stops and roars, and then it chases you on all fours, a little slower than you can sprint and slower still after someone in VR. Hide in the crawlway, get back to the entry, or climb something high, and it gives up after a while. If it catches you the screen goes dark and you are back in the lobby, without the key. It never goes into the entry, the crawlway, the vault or the lobby. Everyone in a room sees the same one.
+
+`monster.js` draws and moves it, and `hunter.js` decides what it does; the speeds and distances are at the top. It has no recorded animations: feet and knuckles are planted on the floor and the joints follow. `monster-model.js` is made by `source/make-monster.py`, which sculpts it out of simple shapes and takes about two minutes (`python3 source/make-monster.py monster-model.js`).
+
 It is spooky, not gory. Lamps fail slowly instead of flashing, and with reduced motion switched on they stay steady.
 
 `sector-plan.js` describes the map, `sector.js` draws it and runs the key and the doors, and `sector-light.js` is its light. After changing the plan run `node source/bake-facility.mjs sector` (see "Changing the facility"). While the lobby door is shut only one side of it is drawn, so the factory does not slow the jungle down, or the other way round.

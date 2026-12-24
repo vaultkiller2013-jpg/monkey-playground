@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mesh, SECTOR_DOOR as D } from './facility-plan.js';
 import { plan, ART, LIGHT, S as AREA, ROOMS, WAYS, GATE, LOCK, KEYS, EYES, STEAM, FLICKER, BEACON, VAULT, inSector } from './sector-plan.js';
 import light from './sector-light.js';
+import { createHunter, safe } from './hunter.js';
 export { inSector };
 
 export const PRIZE = 250; // coins for getting into the vault, once a day
@@ -45,7 +46,7 @@ function pictures(g) {
     for (const n in ROOMS) { const r = ROOMS[n], cx = X((r.x0 + r.x1) / 2), cy = Y((r.z0 + r.z1) / 2); if (n === 'crawl') { g.save(); g.translate(cx, cy); g.rotate(-Math.PI / 2); text(r.name, 0, 1, 17, ink, { f: F2 }); g.restore(); } else text(r.name, cx, cy, n === 'office' || n === 'wash' ? 13 : 19, ink, { f: F2, max: (r.x1 - r.x0) * k - 6 }); }
     for (const q of KEYS) text('?', X(q.x), Y(q.z), 34, red); dot(X(-10.6), Y(29.4), 7, '#2f6fd0'); text('YOU ARE HERE', X(-9.6), Y(26.2), 13, '#2f6fd0', { f: F2, a: 'right' }); age(w, h);
   });
-  on('keyhere', (w, h) => { box(0, 0, w, h, '#e6dcc0'); text('STAFF NOTE', w / 2, 34, 32, red); ['I hid the key again.', 'IT kept taking it.', '', 'High up, or far back.', 'Listen for the jingle.', '', 'Do not stay long.'].forEach((s, i) => text(s, 18, 74 + i * 25, 20, ink, { f: F2, a: 'left', max: 224 })); age(w, h); });
+  on('keyhere', (w, h) => { box(0, 0, w, h, '#e6dcc0'); text('STAFF NOTE', w / 2, 34, 32, red); ['I hid the key again.', 'IT kept taking it.', '', 'High up, or far back.', 'Listen for the jingle.', '', 'IT is too big for the crawlway.'].forEach((s, i) => text(s, 18, 74 + i * 25, 20, ink, { f: F2, a: 'left', max: 224 })); age(w, h); });
   on('keep', (w, h) => { box(0, 0, w, h, must); box(8, 8, w - 16, h - 16, '#23211e', 6); text('KEEP MOVING', w / 2, h / 2 + 2, 40, must, { max: 220 }); age(w, h); });
   on('quiet', (w, h) => { box(0, 0, w, h, cream); box(8, 8, w - 16, h - 16, red, 6); text('BE QUIET', w / 2, 52, 46, cream, { max: 220 }); text('It is a light sleeper', w / 2, 94, 19, cream, { f: F2 }); age(w, h); });
   on('hazard', (w, h) => { box(0, 0, w, h, must); for (let i = -2; i < 14; i++) { g.fillStyle = '#1b1916'; g.beginPath(); g.moveTo(i * 42, h); g.lineTo(i * 42 + 21, h); g.lineTo(i * 42 + 21 + h, 0); g.lineTo(i * 42 + h, 0); g.fill(); } age(w, h); });
@@ -68,11 +69,11 @@ export async function buildSector(scene) {
   const tex = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }, group = new T.Group(), outside = new T.Group(), col = new T.Color(); group.name = 'sector'; scene.add(group, outside); group.visible = false;
 
   // ---- light: the baked lamps, some of which fail now and then, two headlamps, and one light that can be put anywhere
-  const U = { uL: { value: [v(), v()] }, uD: { value: [v(0, 0, 1), v(0, 0, 1)] }, uK: { value: [0, 0] }, uP: { value: v() }, uC: { value: new T.Color(0) }, uF: { value: FLICKER.map(f => new T.Vector4(...f)) }, uG: { value: [1, 1, 1] }, uAll: { value: 1 } };
+  const U = { uL: { value: [v(), v()] }, uD: { value: [v(0, 0, 1), v(0, 0, 1)] }, uK: { value: [0, 0] }, uP: { value: v() }, uC: { value: new T.Color(0) }, uF: { value: FLICKER.map(f => new T.Vector4(...f)) }, uG: { value: [1, 1, 1] }, uAll: { value: 1 }, uQ: { value: v(0, -9, 0) }, uQc: { value: new T.Color(0) } };
   const lit = (mat, own = 0) => { mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW;uniform vec3 uL[2],uD[2],uP,uC;uniform float uK[2],uG[3],uAll;uniform vec4 uF[3];
+      varying vec3 vW;uniform vec3 uL[2],uD[2],uP,uC,uQ,uQc;uniform float uK[2],uG[3],uAll;uniform vec4 uF[3];
       vec3 beam(vec3 at,vec3 way,float k,vec3 n){vec3 q=vW-at;float r=length(q);q/=r;float c=dot(q,way);return vec3(1.,.92,.76)*k*(.72*smoothstep(.7,.96,c)+.28*smoothstep(-.1,.85,c))*(.2+.8*max(dot(n,-q),0.))/(1.+.05*r*r);}`)
       .replace('#include <opaque_fragment>', `
       vec3 dx=dFdx(vW),dy=dFdy(vW),n=normalize(cross(dx,dy));{ // light and dark in the texture count as high and low
@@ -80,6 +81,7 @@ export async function buildSector(scene) {
       float g=uAll;for(int i=0;i<3;i++)g*=mix(1.,uG[i],smoothstep(uF[i].w,uF[i].w*.35,distance(vW,uF[i].xyz)));
       outgoingLight*=g;if(uK[0]>0.)outgoingLight+=diffuseColor.rgb*beam(uL[0],uD[0],uK[0],n);if(uK[1]>0.)outgoingLight+=diffuseColor.rgb*beam(uL[1],uD[1],uK[1],n);
       {vec3 q=uP-vW;float r2=dot(q,q);outgoingLight+=diffuseColor.rgb*uC*(.3+.7*max(dot(n,q)/sqrt(r2),0.))/(1.+r2*.35);}
+      {vec3 q=uQ-vW;float r2=dot(q,q);outgoingLight+=diffuseColor.rgb*uQc*(.25+.75*max(dot(n,q)/sqrt(r2),0.))/(1.+r2*1.1);} // the fire in the Stoker's chest
       outgoingLight+=diffuseColor.rgb*(.018+${own.toFixed(3)});
       #include <opaque_fragment>`).replace('vViewPos0()', 'vW-cameraPosition');
   }; mat.customProgramCacheKey = () => 'sector' + own; return mat; };
@@ -108,19 +110,30 @@ export async function buildSector(scene) {
   const eyes = new T.Group(); for (const x of [-.075, .075]) { const m = new T.Mesh(new T.CircleGeometry(.034, 20).scale(1.15, .8, 1), new T.MeshBasicMaterial({ color: 0xffd9a0, fog: false })), p = new T.Mesh(new T.CircleGeometry(.012, 12), new T.MeshBasicMaterial({ color: 0x120400, fog: false })); m.position.x = x; p.position.set(x, 0, .002); eyes.add(m, p); } eyes.visible = false; group.add(eyes);
   const lamps = Array.from({ length: 11 }, () => { const s = halo(0xfff0cf, .85); s.scale.setScalar(.22); s.visible = false; scene.add(s); return s; });
   const board = document.createElement('canvas'); board.width = 768; board.height = 128; const boardT = tex(board), note = new T.Sprite(new T.SpriteMaterial({ map: boardT, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); note.scale.set(.9, .15, 1); note.renderOrder = 9; note.visible = false; scene.add(note); // what to do, floating in front of you in VR
-  return { ...P, boxes: [...P.boxes, ...leaves.map(l => l.box), gate.box], group, outside, U, leaves, gate, spin, key, aura, plate, bulb, prize, motes, dust, home, dg, puffs, eyes, lamps, note, board, boardT };
+  return { ...P, lamps3: P.lamps, boxes: [...P.boxes, ...leaves.map(l => l.box), gate.box], group, outside, U, leaves, gate, spin, key, aura, plate, bulb, prize, motes, dust, home, dg, puffs, eyes, lamps, note, board, boardT };
 }
 
 // The game in it. outdoors: everything that cannot be seen from inside while the door is shut.
-export function createSector({ B, scene, sound, wallet, calm, los, onGoal, outdoors }) {
+export function createSector({ B, H, scene, sound, wallet, calm, los, onGoal, outdoors, onCaught }) {
   const n = KEYS.length, S = { in: false, dark: 0, k: 0, lift: 0, stage: 0, spot: Math.floor(Math.random() * n), rev: 0, mine: false, holder: '', empty: 0, lost: 0, vault: false, shut: false, note: 0, goal: '' }, { U } = B, tmp = v(), at = v();
   const MOST = 1e6, NEAR = 2.9, FAR = 3.8; let t = 0, black = 0, blackT = 40 + Math.random() * 40, eyeT = 14, eyeOn = 0, stare = 0, jingle = 1, wasNear = false; const dips = [0, 0, 0], waits = [2, 5, 8];
   const put = (stage, spot = S.spot) => { S.rev = S.rev % MOST + 1; S.stage = stage; S.spot = spot; S.lost = 0; if (stage !== 1) S.mine = false; };
   const next = () => (S.spot + 1 + S.rev % (n - 1)) % n; // somewhere else, and the same for everyone in the room
   const goals = () => S.stage === 2 ? 'The huge door is open!' : S.stage === 1 ? S.mine ? 'You have the key! Unlock the huge door' : 'A friend has the key. Go to the huge door' : 'Find the key hidden in Sector B';
-  function tell(text) { S.goal = text; S.note = 6; const g = B.board.getContext('2d'); g.clearRect(0, 0, 768, 128); g.fillStyle = '#0b0d0ed8'; g.beginPath(); g.roundRect(4, 14, 760, 100, 26); g.fill(); g.font = `400 40px ${F1}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd21f'; g.fillText(text, 384, 66, 724); B.boardT.needsUpdate = true; onGoal(S.in ? text : ''); }
+  function tell(text, always) { S.goal = text; S.note = 6; const g = B.board.getContext('2d'); g.clearRect(0, 0, 768, 128); g.fillStyle = '#0b0d0ed8'; g.beginPath(); g.roundRect(4, 14, 760, 100, 26); g.fill(); g.font = `400 40px ${F1}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd21f'; g.fillText(text, 384, 66, 724); B.boardT.needsUpdate = true; onGoal(S.in || always ? text : ''); if (always) S.after = 6; }
   function prize() { // once a day
     const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-vault') === d; if (!had) localStorage.setItem('monkey-vault', d); } catch { had = S.paid; } if (had || S.paid === d) { tell('You opened the vault!'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You opened the vault! +${PRIZE} coins`);
+  }
+  // ---- the Stoker (hunter.js)
+  const hunter = createHunter({ H, U, sound, calm, los, tell }), who = [], self = { id: '', pos: v(), vr: false, lamp: false, safe: false }, mates2 = new Map(); let hands2 = [];
+  const pulse = (k, ms) => { for (const h of hands2) try { h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {}); } catch { /* no rumble */ } }; hunter.S.thump = (k, ms = 40) => pulse(k, ms);
+  const lampOn = (from, way) => tmp.copy(hunter.pos).setY(hunter.pos.y + 1.4).sub(from).normalize().dot(way) > .9; // it sees light
+  function stalk(dt, { P, eye, way, hands, vr, others }) {
+    hands2 = vr ? hands : []; who.length = 0; if (S.in) { self.id = hunter.S.me; self.pos.copy(P.pos); self.vr = vr; self.safe = safe(P.pos.x, P.pos.z); self.lamp = lampOn(eye, way); who.push(self); }
+    for (const [id, o] of others) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; if (!inSector(p.x, p.z) || p.y > AREA.top) continue; let q = mates2.get(id); if (!q) mates2.set(id, q = { id, pos: v() }); q.pos.copy(p); q.vr = !!o.monkey.arms[0].curls; q.safe = safe(p.x, p.z); q.lamp = false; who.push(q); }
+    hunter.update(dt, { inside: S.in, visible: S.in || S.k > 0, who, ear: eye, vr }); S.held = hunter.S.caught > 0 && !hunter.S.out; sound.S.fear = S.in ? hunter.S.fear : 0;
+    if (hunter.S.gone) { hunter.S.gone = false; if (S.in && S.goal !== goals()) tell(goals()); }
+    if (hunter.S.out && !S.thrown) { S.thrown = true; if (S.mine) { put(0); S.took = true; } onCaught(); } if (!hunter.S.caught && S.thrown) { S.thrown = false; onGoal(''); tell(S.took ? 'It threw you out and took the key back' : 'It threw you out. Try again!', true); S.took = false; }
   }
   // Puts the doors where they belong. Boxes move along, so they are solid wherever they are.
   function doors() {
@@ -128,8 +141,9 @@ export function createSector({ B, scene, sound, wallet, calm, los, onGoal, outdo
     B.gate.parts.forEach((m, i) => { const h = GATE.h / 4; m.position.set((GATE.x0 + GATE.x1) / 2, Math.max(i * h, S.lift) + h / 2 + (S.lift > 4.9 ? .02 : 0), 52.2 + i * .11); }); B.gate.box.y0 = S.lift; B.gate.box.y1 = GATE.h + .1;
   }
   doors();
-  function share() { return { sk: [S.rev, S.spot, S.stage, S.mine ? 1 : 0] }; }
+  function share() { return { sk: [S.rev, S.spot, S.stage, S.mine ? 1 : 0], ...hunter.share() }; }
   function hear(peers, me) {
+    hunter.hear(peers, me);
     S.holder = ''; for (const [id, p] of peers) {
       const q = p.sk; if (!Array.isArray(q) || q.length !== 4 || !q.every(Number.isInteger) || q[0] < 0 || q[0] > MOST || q[1] < 0 || q[1] >= n || q[2] < 0 || q[2] > 2) continue; const [rev, spot, stage, has] = q;
       if (rev > S.rev || rev === S.rev && (stage > S.stage || stage === S.stage && spot > S.spot)) { S.rev = rev; S.spot = spot; if (stage !== S.stage) S.lost = 0; S.stage = stage; S.mine = false; } // the newest news wins
@@ -144,12 +158,14 @@ export function createSector({ B, scene, sound, wallet, calm, los, onGoal, outdo
   }
   // Something looks at you from a dark corner, and is gone when you come close or stare back.
   function watch(dt, eye, way) {
+    if (hunter.S.fear > .3) { B.eyes.visible = false; eyeOn = 0; eyeT = Math.max(eyeT, 8); return; }
     if (!eyeOn) { eyeT -= dt; if (eyeT > 0 || S.vault) return; const seen = EYES.filter(p => { tmp.set(...p).sub(eye); const d = tmp.length(); return d > 5 && d < 17 && tmp.dot(way) / d > .35 && los(eye, at.set(...p)); }); if (!seen.length) { eyeT = 1; return; } B.eyes.position.set(...seen[Math.floor(Math.random() * seen.length)]); eyeOn = 3 + Math.random() * 3; stare = 0; }
     eyeOn -= dt; tmp.copy(B.eyes.position).sub(eye); const d = tmp.length(); if (tmp.dot(way) / d > .965) stare += dt; B.eyes.lookAt(eye); const blink = (eyeOn * .9) % 1.7 < .1; B.eyes.scale.set(1.3, blink ? .08 : 1.3, 1.3); B.eyes.visible = true;
     if (d < 4.5 || stare > 1.1 || eyeOn < 0) { B.eyes.visible = false; eyeOn = 0; eyeT = 16 + Math.random() * 26; sound.play(d < 4.5 || stare > 1.1 ? 'scurry' : 'whisper', { at: B.eyes.position.toArray(), vol: .5, to: 'sector', ref: 2.5 }); }
   }
   // eye, way: your lamp. hands: in VR, where your hands are. carry(holder): where the key hangs on whoever has it.
   function update(dt, { P, eye, way, hands, vr, others, me }) {
+    if (S.after > 0 && (S.after -= dt) <= 0 && !S.in) onGoal('');
     t += dt; const was = S.in; S.in = inSector(P.pos.x, P.pos.z) && P.pos.y < AREA.top; S.vault = S.in && P.pos.z > 52.6 && P.pos.x < ROOMS.vault.x1 + .3; let near = false, anyone = S.in; const door = (x, z, r) => Math.hypot(x - D.x, Math.max(0, Math.abs(z - 29.5) - .9)) < r, r = wasNear ? FAR : NEAR;
     if (door(P.pos.x, P.pos.z, r) && P.pos.y < 3) near = true; const mates = []; for (const o of others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; if (p.y < 3 && door(p.x, p.z, r)) near = true; if (inSector(p.x, p.z)) { anyone = true; mates.push(o.monkey); } }
     if (near !== wasNear) { sound.play('slide', { at: [D.x, 1.2, 29.5], vol: .6, to: 'sfx', ref: 2 }); wasNear = near; } S.k = clamp(S.k + (near ? dt : -dt) / .8, 0, 1);
@@ -168,11 +184,11 @@ export function createSector({ B, scene, sound, wallet, calm, los, onGoal, outdo
     // ---- what is drawn. With the door shut nobody can see from one side to the other, so only one side is
     const shut = S.in && S.k === 0; B.group.visible = S.in || S.k > 0; B.outside.visible = !S.in; for (const l of B.leaves) l.m.visible = true; if (shut !== S.shut) { S.shut = shut; if (shut) { S.hid = outdoors().filter(o => o.visible); for (const o of S.hid) o.visible = false; } else for (const o of S.hid) o.visible = true; }
     const dark = S.in ? clamp((-9.6 - P.pos.x) / 2.6, 0, 1) * (S.vault ? .45 : 1) : 0; S.dark += (dark - S.dark) * (1 - Math.exp(-dt * 6)); if (S.dark < .002) S.dark = 0;
-    U.uK.value[0] = S.in ? 2.9 * Math.min(1, S.dark * 1.6 + .1) * (black > 2.6 && !calm ? .55 : 1) : 0; U.uL.value[0].copy(eye); U.uD.value[0].copy(way);
+    U.uK.value[0] = S.in ? 2.9 * Math.min(1, S.dark * 1.6 + .1) * (black > 2.6 && !calm ? .55 : 1) * (calm ? 1 : 1 - .32 * hunter.S.fear * smoothstep(Math.sin(t * 3.1) + Math.sin(t * 7.7) * .6 + Math.sin(t * 1.3), .5, 1.6)) : 0; U.uL.value[0].copy(eye); U.uD.value[0].copy(way);
     mates.sort((a, b) => a.root.position.distanceToSquared(P.pos) - b.root.position.distanceToSquared(P.pos)); B.lamps.forEach((s, i) => { const m = mates[i]; s.visible = !!m && B.group.visible; if (m) { m.bones.head.getWorldPosition(s.position); const y = m.root.rotation.y + m.bones.head.rotation.y; tmp.set(Math.sin(y), -.08, Math.cos(y)).normalize(); s.position.addScaledVector(tmp, .2); s.position.y += .22; if (!i) { U.uL.value[1].copy(s.position); U.uD.value[1].copy(tmp); } } }); U.uK.value[1] = mates.length ? 2.3 : 0;
-    B.note.visible = vr && S.note > 0 && (S.in || S.k > 0); S.note -= dt; if (B.note.visible) { tmp.copy(eye).addScaledVector(way, 1.25); tmp.y += .3; B.note.position.lerp(tmp, B.note.userData.on ? 1 - Math.exp(-dt * 5) : 1); B.note.material.opacity = Math.min(1, S.note * 1.5); } B.note.userData.on = B.note.visible; if (!B.group.visible) return;
+    B.note.visible = vr && S.note > 0 && (S.in || S.k > 0 || S.after > 0); S.note -= dt; if (B.note.visible) { tmp.copy(eye).addScaledVector(way, 1.25); tmp.y += .3; B.note.position.lerp(tmp, B.note.userData.on ? 1 - Math.exp(-dt * 5) : 1); B.note.material.opacity = Math.min(1, S.note * 1.5); } B.note.userData.on = B.note.visible; if (!B.group.visible) { stalk(dt, { P, eye, way, hands, vr, others }); return; }
 
-    flicker(dt); if (S.in) watch(dt, eye, way); else { B.eyes.visible = false; eyeOn = 0; }
+    flicker(dt); stalk(dt, { P, eye, way, hands, vr, others }); if (S.in) watch(dt, eye, way); else { B.eyes.visible = false; eyeOn = 0; }
     const holder = S.mine ? me : S.stage === 1 ? others.get(S.holder)?.monkey : null; B.spin.visible = S.stage === 0 || !!holder; B.aura.scale.setScalar(.55 + .12 * Math.sin(t * 2.6)); B.aura.material.opacity = holder ? .22 : .42;
     if (S.stage === 0) { B.spin.position.set(K.x, K.y + .24 + (calm ? 0 : Math.sin(t * 1.8) * .04), K.z); B.key.rotation.set(0, t * 1.4, -.5); B.key.scale.setScalar(1.25); jingle -= dt; if (jingle < 0 && S.in) { jingle = 2.6 + Math.random() * 1.6; sound.play('jingle', { at: [K.x, K.y + .2, K.z], vol: .5, to: 'sector', ref: 1.6 }); } } // it jingles, so you can listen for it
     else if (holder) { const a = holder.arms[0]; B.spin.position.copy(a.target).addScaledVector(a.dir, -.12); B.spin.position.y += .06; B.key.rotation.set(0, Math.atan2(a.dir.x, a.dir.z) + 1.57, -1.2); B.key.scale.setScalar(.62); B.aura.scale.multiplyScalar(.5); } // on the wrist
@@ -181,5 +197,5 @@ export function createSector({ B, scene, sound, wallet, calm, los, onGoal, outdo
     if (S.in) { const w = (a, b, s) => b + ((a - b) % s + s) % s - s / 2; B.home.forEach(([x, y, z, a], i) => { B.dust[i * 3] = w(x + Math.sin(t * .2 + a) * .3, eye.x, 8); B.dust[i * 3 + 1] = w(y - t * .035, eye.y, 4); B.dust[i * 3 + 2] = w(z + Math.cos(t * .17 + a) * .3, eye.z, 8); }); B.dg.attributes.position.needsUpdate = true; } B.motes.visible = S.in;
     for (const q of B.puffs) { const u = (t * .32 + q.i / 5) % 1, show = Math.hypot(q.x - eye.x, q.z - eye.z) < 15; q.s.visible = show; if (show) { q.s.position.set(q.x + Math.sin(q.i * 2 + t * .3) * .25 * u, q.y + .1 + u * 2.4, q.z + Math.cos(q.i * 3) * .25 * u); q.s.scale.setScalar((.35 + u * 1.3) * Math.min(1, (1 - u) * 3)); } }
   }
-  return { S, update, share, hear, join() { S.rev = 0; S.stage = 0; S.mine = false; S.holder = ''; }, leave() { S.holder = ''; }, fog: DARK, put, next, tell, get goal() { return goals(); }, test: { eyes(sec) { eyeT = 0; eyeOn = sec ?? 0; }, black() { blackT = -1; } } };
+  return { S, update, share, hear, join() { S.rev = 0; S.stage = 0; S.mine = false; S.holder = ''; }, leave() { S.holder = ''; hunter.leave(); }, hunter, fog: DARK, put, next, tell, get goal() { return goals(); }, test: { eyes(sec) { eyeT = 0; eyeOn = sec ?? 0; }, black() { blackT = -1; } } };
 }
