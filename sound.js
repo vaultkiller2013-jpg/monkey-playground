@@ -4,6 +4,7 @@ import { F, DOOR, inFacility } from './facility-plan.js';
 import { inSector, ROOMS, STEAM } from './sector-plan.js';
 import { ground, offPath, riverZ, byRiver, WATER as RIVER } from './world.js';
 import { loudness } from './os.js';
+import { inDream } from './dream-plan.js';
 
 const SR = 32000, TAU = Math.PI * 2, { sin, cos, exp, random, min, max, hypot, floor } = Math;
 const clamp = (x, a, b) => min(b, max(a, x)), smooth = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, R = (a, b) => a + (b - a) * random(), pick = a => a[floor(random() * a.length)];
@@ -41,6 +42,7 @@ export function surface(p, world) {
 }
 // How much of each area is heard here, blending through the open door. `clear` is 1 outdoors and falls the deeper you are inside.
 export function areaMix(p) {
+  if (inDream(p.x, p.z)) return { lobby: 0, jungle: 0, clear: 1, sector: 0, dream: 1 }; // dream.js makes its own sound
   if (inSector(p.x, p.z)) return { lobby: .3 * (1 - smooth(-9.3 - p.x, 0, 5)), jungle: 0, clear: 0, sector: .4 + .6 * smooth(-9.3 - p.x, 0, 3) };
   const inside = inFacility(p.x, p.z) && p.z > F.z0, d = hypot(max(0, DOOR.x0 - p.x, p.x - DOOR.x1), p.z - F.z0);
   return inside ? { lobby: .55 + .45 * smooth(d, 0, 3), jungle: .1 + .62 * (1 - smooth(d, 0, 8)), clear: 1 - smooth(d, -1, 7), sector: 0 } : { lobby: .55 * (1 - smooth(d, 0, 6)), jungle: .72 + .28 * smooth(d, 0, 4), clear: 1, sector: 0 };

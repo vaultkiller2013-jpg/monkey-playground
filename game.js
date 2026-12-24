@@ -27,6 +27,7 @@ import { createSound } from './sound.js';
 import { createVoice } from './voice.js';
 import { buildRadio } from './radio.js';
 import { buildMirror } from './mirror.js';
+import { buildDream, createDream } from './dream.js';
 import { buildWater, swimKeys, deep } from './water.js';
 
 const $ = i => document.getElementById(i), v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils;
@@ -41,6 +42,7 @@ const fill = new T.DirectionalLight(0xffffff, .9); scene.add(fill, fill.target);
 const sun = new T.DirectionalLight(0xfff0d0, 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
 Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 60 }); scene.add(sun, sun.target);
 const facility = await buildFacility(scene), sectorB = await buildSector(scene), stoker = await buildHunter(scene, sectorB), world = buildWorld(scene, facility, sectorB), water = buildWater(scene, world), ours = new Set([sectorB.group, stoker.veil, facility.blob, ...sectorB.lamps, sectorB.note]), bright = scene.children.filter(o => !o.isLight && !ours.has(o) && !sectorB.leaves.some(l => l.m === o) && o !== sectorB.outside), monkey = await loadMonkey(window.MONKEY_GLB, coarse ? 5 : 9);
+const dreamland = await buildDream(scene, { calm, coarse }); // behind the white portal in the lobby
 scene.add(monkey.root); $('msg').remove();
 
 // ---- state
@@ -337,6 +339,7 @@ function camera(dt) {
 const SUN = v(16.5, 23.4, 11), SZ = SUN.clone().normalize(), SX = v(0, 1, 0).cross(SZ).normalize(), SY = SZ.clone().cross(SX);
 function follow(eye, at) {
   const dark = sector.S.dark, want = inFacility(P.pos.x, P.pos.z) || sector.S.in ? 1 : 0; indoors += (want - indoors) * .06; soft.color.lerpColors(OUT[0], IN[0], indoors); soft.groundColor.lerpColors(OUT[1], IN[1], indoors); soft.intensity = (1.5 + indoors * .9) * (1 - .93 * dark); sun.intensity = 3.1 * (1 - dark); fill.intensity = .9 - .3 * dark; scene.fog.color.lerpColors(DAY, sector.fog, dark); scene.fog.near = 26 - 22 * dark; scene.fog.far = 95 - 61 * dark; renderer.shadowMap.autoUpdate = !sector.S.shut; // warm light indoors, almost none in Sector B
+  dream.light({ soft, sun, fill, scene, under: water.S.under }); if (dream.S.in) renderer.shadowMap.autoUpdate = false;
   fill.position.copy(eye); fill.target.position.copy(at); { const s = 36 / sun.shadow.mapSize.x, a = Math.round(P.pos.dot(SX) / s) * s, b = Math.round(P.pos.dot(SY) / s) * s; sun.target.position.copy(SX).multiplyScalar(a).addScaledVector(SY, b).addScaledVector(SZ, P.pos.dot(SZ)); sun.position.copy(sun.target.position).add(SUN); } world.sky.position.copy(eye); // the sun moves in whole shadow pixels, so shadow edges stay still
 }
 const size = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
@@ -362,6 +365,10 @@ const heldAt = v(); let wasHeld = false; function held(dt) { // while it has you
   const on = sector.S.held; if (on && !wasHeld) heldAt.copy(P.pos); wasHeld = on; if (!on) return; P.pos.copy(heldAt); P.vel.set(0, 0, 0); for (const h of vr.hands) h.grip = null; if (vr.S.on) return;
   const q = sector.hunter.S.grabAt; C.yaw = turn(C.yaw, Math.atan2(P.pos.x - q.x, P.pos.z - q.z), 1 - Math.exp(-dt * 8)); C.pitch += (-.12 - C.pitch) * (1 - Math.exp(-dt * 6)); C.idle = 0;
 }
+// The white portal in the lobby, and the Dream behind it
+const outOfDream = () => [...bright.filter(o => !water.spray.includes(o)), pc.root, radio.root, mirror.glass, baby.monkey.root, sectorB.outside, ...sectorB.leaves.map(l => l.m), vent.pad, mods.wall, mods.board, banmenu.wall];
+const dream = createDream({ B: dreamland, sound, hide: outOfDream, onEnter() { page.toast('Dream World is a work in progress. More dreams are coming soon!'); if (vr.S.on) dream.thin(); },
+  go(to, yaw) { P.pos.copy(to); P.vel.set(0, 0, 0); P.fly = false; P.mode = 'ground'; P.tree = null; P.yaw = yaw; C.yaw = yaw + Math.PI; C.pitch = .16; C.at.copy(to).add(v(0, .8, 0)); if (look) setLook(false); for (const h of hands) { h.pos.copy(to).add(v(h.sx * .3, .03, .1)); h.mode = 'air'; h.u = 1; } vr.S.safe.set(to.x, to.y + vr.S.eye, to.z); vr.S.trail.length = 0; vr.S.fresh = true; for (const h of vr.hands) h.grip = null; } });
 const lampAt = v(), lampWay = v(), lampQ = new T.Quaternion();
 function factory(dt) { // Sector B. Your headlamp shines where you look
   if (vr.S.on) { cam.getWorldQuaternion(lampQ); lampAt.copy(vr.S.head); lampWay.set(0, 0, -1).applyQuaternion(lampQ); lampAt.y += .06; } else { cam.getWorldDirection(lampWay); lampWay.y += .16; lampWay.normalize(); lampAt.copy(P.pos).addScaledVector(lampWay, .1); lampAt.y += .95; }
@@ -370,7 +377,7 @@ function factory(dt) { // Sector B. Your headlamp shines where you look
 let banT = 0; function guard(dt) { // the vent: opens for staff, and puts anyone else back in the lobby
   $('tags').hidden = !(staff.S.in && inVent(P.pos.x, P.pos.z)); mods.update(dt, P.pos); banmenu.update(dt, P.pos); hammers.update(dt, { monkey, others: net.others, P, vr: vr.S.on ? vr.hammer : null }); $('hammer').hidden = !hammers.S.kind || using || vr.S.on; if ((banT -= dt) < 0) { banT = .3; drawBans(); } shop.update(dt, vr.S.on ? vr.S.head : P.pos); if (!vent.update(dt, P.pos, net.others.values())) return; P.pos.set((VENT.x0 + VENT.x1) / 2, 0, 35.2); P.vel.set(0, 0, 0); P.fly = false; P.mode = 'ground'; vr.S.safe.set(P.pos.x, P.pos.y + vr.S.eye, P.pos.z); vr.S.trail.length = 0; for (const h of vr.hands) h.grip = null;
 }
-function step(dt) { voice.update(dt); punches(dt); play(dt); guard(dt); factory(dt); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); for (const o of net.others.values()) if (o.monkey && !o.hidden) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); if (!sector.S.shut) water.update(dt, P, vr.S.on ? vr.hands : hands, vr.S.on ? vr.S.head : cam.position, vr.S.on ? vr.S.head : null); radio.update(dt); sound.update(dt, { P, hands, vr, cam, baby, others: net.others.values(), floorAt }); }
+function step(dt) { voice.update(dt); punches(dt); play(dt); guard(dt); factory(dt); dream.update(dt, { P, vr: vr.S.on, eye: vr.S.on ? vr.S.head : cam.position }); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); for (const o of net.others.values()) if (o.monkey && !o.hidden) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); if (!sector.S.shut) water.update(dt, P, vr.S.on ? vr.hands : hands, vr.S.on ? vr.S.head : cam.position, vr.S.on ? vr.S.head : null); radio.update(dt); sound.update(dt, { P, hands, vr, cam, baby, others: net.others.values(), floorAt }); }
 const shadowed = []; function payday() { const n = wallet.daily(); if (n) { page.toast(`+${n} daily coins! You have ${wallet.coins.toLocaleString('en-US')}. Come back tomorrow for more.`); sound.play('coin', { vol: .6 }); } }
 function play(dt) { if (vr.S.on) { vrStep(dt); return; } for (let n = Math.max(1, Math.ceil(dt / .017)), i = 0; i < n; i++) { move(dt / n); animate(dt / n); } camera(dt); computer(dt); net.update(dt, cam); if (!calm) world.time.value += dt; }
 // Slow computer: drop sharpness first, then fur layers and grass.
@@ -380,8 +387,8 @@ function tune(dt) { if (++frames < 60 || document.hidden) return; slow += (dt > 
 shop.ready(renderer); clothe(); payday(); setInterval(payday, 60000); // coins for a new day, also when the game stays open past midnight
 paint(); save(); if (Array.isArray(saved.pos)) { os.skip(); if (saved.code) net.join(saved.code); } else { setUse(true); useMix = 1; }
 // The mirror by the door, drawn only while someone is standing at it.
-const inMirror = [], mirror = buildMirror({ bare: () => !sector.skins.S.on || vr.S.on, renderer, scene, monkey, fill, calm, keep() { inMirror.length = 0; inMirror.push(...[...sector.skins.bodies.values()].flatMap(b => [b.M.root, b.group]), facility.group, facility.blob, world.sky, scene.getObjectByName('ground'), monkey.root, baby.monkey.root, pc.root, radio.root); for (const o of net.others.values()) if (o.monkey) inMirror.push(o.monkey.root); return inMirror; } });
-function draw(dt) { if (!sector.S.shut) mirror.update(dt, cam, vr.S.on ? vr.S.head : P.pos, !useMix, vr.S.on); renderer.render(scene, cam); }
+const inMirror = [], mirror = buildMirror({ bare: () => !sector.skins.S.on || vr.S.on, renderer, scene, monkey, fill, calm, keep() { inMirror.length = 0; inMirror.push(...[...sector.skins.bodies.values()].flatMap(b => [b.M.root, b.group]), facility.group, facility.blob, dreamland.door.g, world.sky, scene.getObjectByName('ground'), monkey.root, baby.monkey.root, pc.root, radio.root); for (const o of net.others.values()) if (o.monkey) inMirror.push(o.monkey.root); return inMirror; } });
+function draw(dt) { if (!sector.S.shut && !dream.S.in) mirror.update(dt, cam, vr.S.on ? vr.S.head : P.pos, !useMix, vr.S.on); dream.only(() => renderer.render(scene, cam)); }
 let last = performance.now();
-if (window.__test) window.__game = { P, C, keys, step, render: (dt = .016) => draw(dt), mirror, setLook, setUse, vr, kb, sound, voice, radio, renderer, scene, os, net, pc, me, baby, cam, monkey, hands, world, water, floorAt, staff, mods, vent, sector, bans, hammers, banmenu, setBans, punch, throwPunch, shop, wallet, page, payday, hold: on => jumpHeld = on, jump: () => jumpBuf = .14, info: renderer.info };
+if (window.__test) window.__game = { P, C, keys, step, render: (dt = .016) => draw(dt), mirror, setLook, setUse, vr, kb, sound, voice, radio, renderer, scene, os, net, pc, me, baby, cam, monkey, hands, world, water, floorAt, staff, mods, vent, sector, bans, hammers, banmenu, setBans, punch, throwPunch, shop, wallet, page, payday, dream, hold: on => jumpHeld = on, jump: () => jumpBuf = .14, info: renderer.info };
 if (window.__test !== 1) renderer.setAnimationLoop(t => { const dt = clamp((t - last) / 1000, 0, .1); last = t; if (vr.S.on) vrTune(dt); else tune(dt); step(dt); draw(dt); });

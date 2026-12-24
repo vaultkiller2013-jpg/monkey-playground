@@ -3,6 +3,7 @@ import * as T from 'three';
 import { plan, mesh, ART, LIGHT, CLOCK, REELS, SKY, F, inFacility } from './facility-plan.js';
 import light from './facility-light.js';
 import { inSector } from './sector-plan.js';
+import { inDream } from './dream-plan.js';
 export { inFacility };
 
 const sheet = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -84,6 +85,6 @@ export async function buildFacility(scene) {
   return {
     boxes: P.boxes, posts: P.posts, group, blob,
     update(t) { clock(); reels.forEach((m, i) => { m.rotation.z = -t * (i % 2 ? .9 : 1.15); }); home.forEach(([x, y, z, a], i) => { dust[i * 3] = x + Math.sin(t * .13 + a) * .35; dust[i * 3 + 1] = .1 + (y + t * .03) % 3.2; dust[i * 3 + 2] = z + Math.cos(t * .11 + a * 2) * .35; }); dg.attributes.position.needsUpdate = true; },
-    shadows(monkeys, floorAt) { n = 0; const put = (p, size, reach) => { if (n >= 40 || !inFacility(p.x, p.z) && !inSector(p.x, p.z)) return; const f = floorAt(p.x, p.z, p.y), k = 1 - (p.y - f) / reach; if (k <= .02) return; const s = size * (.45 + .55 * k); blob.setMatrixAt(n++, X.makeScale(s, 1, s).setPosition(p.x, f + .034, p.z)); }; for (const m of monkeys) { const k = m.root.scale.x; put(m.root.position, .95 * k, 1.6); for (const a of m.arms) put(q.copy(a.target), .3 * k, .5); } blob.count = n; blob.instanceMatrix.needsUpdate = true; },
+    shadows(monkeys, floorAt) { n = 0; const put = (p, size, reach) => { if (n >= 40 || !inFacility(p.x, p.z) && !inSector(p.x, p.z) && !inDream(p.x, p.z)) return; const f = floorAt(p.x, p.z, p.y), k = 1 - (p.y - f) / reach; if (k <= .02) return; const s = size * (.45 + .55 * k); blob.setMatrixAt(n++, X.makeScale(s, 1, s).setPosition(p.x, f + .034, p.z)); }; for (const m of monkeys) { const k = m.root.scale.x; put(m.root.position, .95 * k, 1.6); for (const a of m.arms) put(q.copy(a.target), .3 * k, .5); } blob.count = n; blob.instanceMatrix.needsUpdate = true; },
   };
 }

@@ -7,6 +7,7 @@ const n2 = (x, z) => Math.sin(x * .9 + Math.sin(z * 1.3) * 1.2) * Math.sin(z * .
 import { computerBoxes } from './computer.js';
 import { inFacility } from './facility-plan.js';
 import { inSector, S as SECTOR } from './sector-plan.js';
+import { inDream, dreamGround, keepIn, dreamSolids } from './dream-plan.js';
 import { radioBox } from './radio.js';
 import { SHOP, inShop, level } from './shop-plan.js';
 import { plank, rod, createShapes } from './shapes.js';
@@ -22,7 +23,8 @@ const toTrail = (x, z) => { let m = 1e9; for (const t of TRAILS) for (let i = 1;
 // How far this spot is from the middle of a path, in metres.
 export const offPath = (x, z) => Math.min(Math.abs(Math.hypot(x, z) - 9 - n2(x * .3, z * .3) * 1.5), z > 9 && z < 24 ? Math.abs(x + 1 + Math.sin(z * .5) * .35) - .4 : 1e9, toTrail(x + n2(x, z) * .2, z) + .1);
 const flat = (x, z) => { const dx = Math.max(0, Math.abs(x) - 9.3), dz = Math.max(0, 20.6 - z, z - 41.6); const bx = Math.max(0, SECTOR.x0 - x, x - SECTOR.x1), bz = Math.max(0, SECTOR.z0 - z, z - SECTOR.z1); return T.MathUtils.smoothstep(Math.min(Math.hypot(dx, dz), Math.hypot(bx, bz)), 1.2, 7); }; // 0 at the facility and Sector B, 1 out in the jungle
-export const ground = (x, z) => level(x, z, flat(x, z) * wild(x, z));
+const land = (x, z) => level(x, z, flat(x, z) * wild(x, z));
+export const ground = (x, z) => inDream(x, z) ? dreamGround(x, z) : land(x, z); // the Dream lies under the hills in the east, where nobody can walk
 const wild = (x, z) => {
   const r = Math.hypot(x, z - MID), d = Math.abs(z - riverZ(x)), hills = n2(x * .22, z * .22) * .55 * smoothstep(Math.hypot(x, z), 3, 14) + smoothstep(r, 34, 58) * 4.2 + smoothstep(r, 32, 66) * n2(x * .1, z * .1) * 1.6;
   if (d > 9) return hills; const bank = lerp(.05, hills, smoothstep(d, 4.5, 9)); return lerp(-2, bank, smoothstep(d, .5, 5)); // the river bed
@@ -38,7 +40,7 @@ const rough = (g, amt, f) => { g = weld(g); // push points about without opening
 };
 
 // Players stay in the clearing or inside the facility.
-export const bound = p => { const z = p.z - MID, r = Math.hypot(p.x, z); if (r > EDGE && !(p.z > 22 && inFacility(p.x, p.z, .5)) && !(p.y < SECTOR.top && inSector(p.x, p.z, .5))) { p.x *= EDGE / r; p.z = MID + z * EDGE / r; } };
+export const bound = p => { if (inDream(p.x, p.z)) { keepIn(p); return; } const z = p.z - MID, r = Math.hypot(p.x, z); if (r > EDGE && !(p.z > 22 && inFacility(p.x, p.z, .5)) && !(p.y < SECTOR.top && inSector(p.x, p.z, .5))) { p.x *= EDGE / r; p.z = MID + z * EDGE / r; } };
 // Boxes: walls, ceiling and furniture. Pushes a ball at p out of them and returns the way it was pushed, or null.
 const near = new T.Vector3(), away = new T.Vector3();
 export function pushOut(boxes, p, r, vel) {
@@ -65,7 +67,7 @@ export function buildWorld(scene, facility, sector) {
   // ground
   const N = 148, line = (i, mid) => { const t = i / N * 2 - 1, a = Math.abs(t); return mid + Math.sign(t) * (a < .82 ? a * 56 : 45.9 + ((a - .82) / .18) ** 2 * 74 + (a - .82) * 30); }; // fine where you walk, coarse far away
   const gg = new T.PlaneGeometry(1, 1, N, N).rotateX(-Math.PI / 2), gp = gg.attributes.position; for (let i = 0; i < gp.count; i++) { gp.setX(i, line(i % (N + 1), 0)); gp.setZ(i, line(Math.floor(i / (N + 1)), MID)); }
-  for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i); gp.setY(i, ground(x, z) - (inFacility(x, z) || inShop(x, z) ? .12 : inSector(x, z, 1) ? .6 : 0)); }
+  for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i); gp.setY(i, land(x, z) - (inFacility(x, z) || inShop(x, z) ? .12 : inSector(x, z, 1) ? .6 : 0)); }
   gg.computeVertexNormals(); const gc = new Float32Array(gp.count * 3), k = new T.Color();
   for (let i = 0; i < gp.count; i++) {
     const x = gp.getX(i), z = gp.getZ(i), t = .5 + .5 * n2(x * .5 + 3, z * .5), way = 1 - smoothstep(offPath(x, z), .5, 1.5), sand = 1 - smoothstep(gp.getY(i), WATER + .02, WATER + .3);
@@ -120,6 +122,7 @@ export function buildWorld(scene, facility, sector) {
     solid.push(at(p, x, y, z, R(0, 6))); colliders.push({ x, z, r: r * .96, top: y + h, climbTo: h > 1.5 ? 1e3 : 0 });
   };
   colliders.push(...facility.posts, ...sector.posts); const boxes = [...facility.boxes, ...computerBoxes, radioBox, ...sector.boxes]; for (const [a, b, w] of sector.planks) shapes.push(plank(new T.Vector3(...a), new T.Vector3(...b), w));
+  { const o = dreamSolids(), p = a => new T.Vector3(...a); boxes.push(...o.boxes); for (const [a, b, w] of o.planks) shapes.push(plank(p(a), p(b), w)); for (const [a, b, r] of o.rods) shapes.push(rod(p(a), p(b), r)); }
   tree(-4.6, -5.6, .42, 4.6); tree(5.4, -7.4, .5, 5.6); tree(8.6, 3.2, .45, 5); tree(-8.4, 4.6, .5, 5.2); tree(1.5, 11, .46, 5.4); tree(14.5, -10.6, .5, 5.8); tree(-5.4, -12.4, .5, 6.2);
   stump(2.6, -3.6, .55, .6); stump(3.9, -5, .6, 1.25); stump(1.2, -7.6, .7, 3.1); stump(-1.6, -9.4, .75, 4.4); stump(-6.4, -.6, .6, .8); stump(6, 8, .7, 2.4);
   rock(-2.7, 4.2, .85, .7); rock(-4.4, 5.8, 1.1, 1.35); rock(11.5, -2.8, 1.5, 1.2); rock(13.2, -6, 1.3, 2.4); rock(-10.6, -2, 1.2, 1); rock(4.6, 13, 1.4, 1.5);
@@ -128,7 +131,7 @@ export function buildWorld(scene, facility, sector) {
   rock(-15.5, -33, 1.3, 1.1); rock(-1.5, -28.3, .9, .8); rock(21, -31, 1.4, 1.7); rock(-24.5, 6, 1.4, 2); stump(-6, -24.2, .6, 1); stump(12.6, -30.4, .65, 1.6);
   shapes.push(plank(new T.Vector3((SHOP.x0 + SHOP.x1) / 2, SHOP.y + SHOP.h + .145, SHOP.z1 + .1), new T.Vector3((SHOP.x0 + SHOP.x1) / 2, SHOP.y + SHOP.h - .275, SHOP.z1 + 1.045), SHOP.x1 - SHOP.x0 + .5, .05)); // the coin shop's awning
   const course = buildCourse({ scene, tree, rock, solid, shapes, boxes, colliders, paint, R });
-  for (let i = 0; i < 120; i++) { const a = i * 2.39996, r = 39.5 + i * .3 + R(-1, 1), x = Math.cos(a) * r, z = MID + Math.sin(a) * r, y = ground(x, z) - .3, h = R(5, 9); if (Math.abs(x) < 14.5 && z > 17 && z < 42 || inSector(x, z, 4.5) || Math.abs(z - riverZ(x)) < 6.5) continue; solid.push(at(paint(new T.CylinderGeometry(.42, R(.45, .6), h, 9, 2).translate(0, h / 2, 0), bark), x, y, z)); const hue = R(.7, 1.4); leaves.push(leafy(R(2.8, 4), x, y + h, z, hue), leafy(R(2, 3), x + R(-2, 2), y + h - R(.8, 2), z + R(-2, 2), hue)); }
+  for (let i = 0; i < 120; i++) { const a = i * 2.39996, r = 39.5 + i * .3 + R(-1, 1), x = Math.cos(a) * r, z = MID + Math.sin(a) * r, y = land(x, z) - .3, h = R(5, 9); if (Math.abs(x) < 14.5 && z > 17 && z < 42 || inSector(x, z, 4.5) || Math.abs(z - riverZ(x)) < 6.5) continue; solid.push(at(paint(new T.CylinderGeometry(.42, R(.45, .6), h, 9, 2).translate(0, h / 2, 0), bark), x, y, z)); const hue = R(.7, 1.4); leaves.push(leafy(R(2.8, 4), x, y + h, z, hue), leafy(R(2, 3), x + R(-2, 2), y + h - R(.8, 2), z + R(-2, 2), hue)); }
   // Split into pieces of the map, so a headset only draws the ones in view. Far trees cast no shadows.
   const piece = (x, z) => { const far = Math.hypot(x, z - MID) > 38; return far ? 'f' + Math.floor((Math.atan2(z - MID, x) / 6.2832 + .5) * 7.999) : 'n' + (x < -9 ? 0 : x < 6 ? 1 : 2) + (z < -18 ? 0 : z < 1 ? 1 : 2); };
   const sort = (list, where) => { const m = new Map(); for (const o of list) { const k = piece(...where(o)); (m.get(k) ?? m.set(k, []).get(k)).push(o); } return m; }, middle = g => { g.computeBoundingBox(); const b = g.boundingBox; return [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2]; };

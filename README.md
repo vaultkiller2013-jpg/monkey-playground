@@ -34,6 +34,12 @@ It is spooky, not gory. Lamps fail slowly instead of flashing, and with reduced 
 
 `sector-plan.js` describes the map, `sector.js` draws it and runs the key and the doors, and `sector-light.js` is its light. After changing the plan run `node source/bake-facility.mjs sector` (see "Changing the facility"). While the lobby door is shut only one side of it is drawn, so the factory does not slow the jungle down, or the other way round.
 
+## The Dream (work in progress)
+
+The white portal by the lobby's east windows leads to the Dream: pastel hills under a pink sky, with a pool to swim in, doors that lead nowhere, a staircase that carries on in the air up to a bed on a cloud, goldfish that swim through the sky, and a moon that sleeps but sometimes peeks. The east side has not been dreamed yet: it is only white squares and wires. The same kind of portal behind you leads back. Nothing in there can hurt you.
+
+It lies out of reach under the hills east of the jungle, and only the Dream is drawn while you are in it, so neither slows the other down. `dream-plan.js` says where everything stands and what is solid, and `dream.js` draws it, moves it, runs the portals and plays its music. Its light is worked out when the game starts, so nothing has to be baked. To add something, put its solid part in `dreamSolids()` and its looks in `buildDream()`.
+
 ## The vent, titles and the mod menu
 
 A vent in the back wall of the lobby opens for owners and admins. Type a passcode on the keypad beside it once, and that browser is remembered. The passcode also gives you a title above your name: OWNER, ADMIN or BETA TEST. Beta testers get the title only. While you are near the keypad, other players are not told where you are, so nobody can watch you type.
