@@ -26,7 +26,7 @@ export function createPunch({ scene, sound, mods, world, ground, floorAt, muted 
   }
   function land(f, kind) { f.back = true; f.stop = .07; if (kind) sound.play(kind, { at: f.pos.toArray(), vol: .6 }); }
   function fly(dt, home, { others, sector, P }) {
-    const f = S.fist; if (f.wind > 0) { f.wind -= dt; f.pos.copy(home).addScaledVector(f.way, -.12); return; } if (!f.far) f.pos.copy(home);
+    const f = S.fist; if (f.wind > 0) { f.wind -= dt; f.pos.copy(home).addScaledVector(f.way, -.12); return; } if (!f.far) f.pos.copy(home); if (f.pos.distanceTo(home) > REACH * 2) { S.fist = null; S.rest = REST; return; } // you went through a door meanwhile
     if (f.stop > 0) { f.stop -= dt; return; }
     if (f.back) { const d = f.pos.distanceTo(home), step = BACK * dt; if (d <= step + .05) { S.fist = null; S.rest = REST; return; } f.pos.lerp(home, step / d); return; }
     for (let left = OUT * dt; left > 1e-4 && !f.back; left -= .08) {

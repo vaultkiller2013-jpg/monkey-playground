@@ -147,3 +147,7 @@ There is no build step. Serve this folder with any web server, for example `npx 
 ## Credits
 
 Uses [three.js](https://threejs.org) and [PeerJS](https://peerjs.com), both under the MIT license. Their licenses are in `lib/`.
+
+## Keeping it fast
+
+A monkey is the heaviest thing on the screen, so its model has fewer triangles as soon as you are not close to it, your own monkey too (`lighten()` in `rig.js`). Monsters look for their way a few milliseconds at a time (`begin()` in `hunter.js`), because a long way through a big map takes longer than one picture may take. The materials and pictures of every place are made ready soon after the game opens (`prepare()` in `game.js`), so nothing stands still the first time you go somewhere. A headset or computer that cannot keep up draws shadows every other picture, then less grass and less fur.

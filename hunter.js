@@ -12,6 +12,7 @@ import { inTown } from './town-plan.js';
 const { clamp, lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), ease = (dt, r) => 1 - Math.exp(-dt * r), turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const ROAM = 0, LISTEN = 1, CHECK = 2, ROAR = 3, CHASE = 4, SEARCH = 5, STRETCH = 6, GRAB = 7, LEAVE = 8, REEL = 9, CREEP = 10;
 const SPEED = { [ROAM]: 1.7, [LISTEN]: 0, [CHECK]: 3, [ROAR]: 0, [CHASE]: 6, [SEARCH]: 2.3, [STRETCH]: 0, [GRAB]: 0, [LEAVE]: 3, [REEL]: 0, [CREEP]: 0 }; // metres a second. You walk 3.1 and sprint 5.4
+const THINK = 2; // milliseconds a picture that it may spend on finding its way
 const CREEPS = [.8, 2.4], VOICE = [6, 30]; // how fast it walks towards a voice, from a murmur to a shout, and from how far away it hears them
 const IN_VR = .74, REACH = 1.15, HIGH = 2, SENSES = { sight: 15, ears: 10, tired: 24, seen: 40, wide: 1 }; // slower after someone in VR, how far and how high it can grab, how far it sees and hears running, how many seconds it can chase, how far away you still see it, and how much further than usual it can be heard and feared. A map can have its own
 const LAIR = [-45.9, 34.2], ROUNDS = [[-44, 32.8], [-39.5, 35], [-45.2, 40.3], [-47.3, 44.2], [-40, 48.8], [-44, 49.8], [-35, 37], [-34.6, 42.4], [-23, 36.6], [-22.4, 42.4], [-17, 37.3], [-19, 33.3], [-23, 30], [-33.4, 29.4], [-33.8, 48.7], [-24.6, 51.3], [-15.4, 51.3], [-22.7, 56.4], [-31.6, 56.6], [-16.6, 59.4], [-28, 59.6], [-25.3, 42.6], [-20, 46.2], [-25.3, 36]].map(([x, z], i) => ({ x, z, y: i > 20 ? 3.2 : 0 }));
@@ -45,16 +46,24 @@ export function buildPaths(B, map = SECTOR) {
   const at = i => ({ x: X(i), y: i < N ? 0 : DECK, z: Z(i) });
   // Can it go straight there? tight: how far it may squeeze between things on the way, in metres. Its shoulders are wide, so it keeps to the middle when it can
   const fine = map.haste ? c * .4 : .15, ahead = map.haste ? 28 : 60; function clear(a, b, tight = 0) { let squeeze = 0; if (Math.abs(a.y - b.y) > .5) return false; const up = a.y > 1.6, n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / fine); for (let i = 0; i <= n; i++) { const j = cell(lerp(a.x, b.x, i / (n || 1)), lerp(a.z, b.z, i / (n || 1)), up); if (j < 0 || !seen[j]) return false; if (!roomy[j] && (squeeze += fine) > tight) return false; } return true; }
-  const cost = new Float32Array(N * 2), came = new Int32Array(N * 2), mark = new Uint32Array(N * 2); let round = 0, heap = [];
-  const push = (f, i) => { let k = heap.push([f, i]) - 1; while (k) { const p = k - 1 >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } }, pop = () => { const t = heap[0], e = heap.pop(); if (heap.length) { heap[0] = e; let k = 0; for (;;) { let m = 2 * k + 1; if (m >= heap.length) break; if (heap[m + 1]?.[0] < heap[m][0]) m++; if (heap[k][0] <= heap[m][0]) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return t; };
-  // The way from a to b as a few points. end: how close to b it gets
-  function find(a, b) {
-    const s = near(a.x, a.z, a.y > 1.6, seen), g = near(b.x, b.z, b.y > 2.6 && near(b.x, b.z, 1, seen, 3) >= 0, seen, 12); if (s < 0 || g < 0) return null; round++; heap.length = 0; cost[s] = 0; came[s] = -1; mark[s] = round; const G = at(g), h = i => (Math.hypot(X(i) - G.x, Z(i) - G.z) + (i < N) !== (g < N) * 4) / c * (map.haste ?? 1); push(0, s); let ok = false;
-    while (heap.length) { const [f, i] = pop(); if (i === g) { ok = true; break; } if (f > cost[i] + h(i) + .01) continue; links(i, (j, w) => { const q = cost[i] + w; if (mark[j] === round && cost[j] <= q) return; mark[j] = round; cost[j] = q; came[j] = i; push(q + h(j), j); }); }
-    if (!ok) return null; const raw = [], ids = []; for (let i = g; i >= 0; i = came[i]) { raw.push(at(i)); ids.push(i); } raw.reverse(); ids.reverse(); raw[0] = { x: a.x, y: a.y, z: a.z }; const out = [raw[0]]; for (let i = 0; i < raw.length - 1;) { let j = Math.min(raw.length - 1, i + ahead); let tight = 0; for (let k = i; k <= j; k++) if (!roomy[ids[k]]) tight += c; while (j > i + 1 && !clear(raw[i], raw[j], tight + .1)) { if (!roomy[ids[j]]) tight -= c; j--; } out.push(raw[j]); i = j; } return { points: out.slice(1), end: Math.hypot(G.x - b.x, G.z - b.z), length: cost[g] * c, up: G.y };
+  const cost = new Float32Array(N * 2), came = new Int32Array(N * 2), mark = new Uint32Array(N * 2); let round = 0, size = 0, keys = new Float32Array(4096), ids = new Int32Array(4096);
+  // the open list: a heap in two plain arrays, so that a long search leaves nothing behind to clean up
+  const push = (f, i) => { if (size === ids.length) { const a = new Float32Array(size * 2), b = new Int32Array(size * 2); a.set(keys); b.set(ids); keys = a; ids = b; } let k = size++; while (k) { const p = k - 1 >> 1; if (keys[p] <= f) break; keys[k] = keys[p]; ids[k] = ids[p]; k = p; } keys[k] = f; ids[k] = i; };
+  const pop = () => { const f = keys[--size], i = ids[size]; let k = 0; for (;;) { let m = 2 * k + 1; if (m >= size) break; if (m + 1 < size && keys[m + 1] < keys[m]) m++; if (f <= keys[m]) break; keys[k] = keys[m]; ids[k] = ids[m]; k = m; } keys[k] = f; ids[k] = i; };
+  // The way from a to b as a few points. end: how close to b it gets. A long way through a big forest takes longer than one picture may take,
+  // so begin() returns a function that searches for some milliseconds at a time: undefined when it needs another go, and null when there is no way
+  function begin(a, b) {
+    a = { x: a.x, y: a.y, z: a.z }; b = { x: b.x, y: b.y ?? 0, z: b.z }; const s = near(a.x, a.z, a.y > 1.6, seen), g = near(b.x, b.z, b.y > 2.6 && near(b.x, b.z, 1, seen, 3) >= 0, seen, 12); if (s < 0 || g < 0) return () => null;
+    const mine = ++round, G = at(g), h = i => (Math.hypot(X(i) - G.x, Z(i) - G.z) + (i < N) !== (g < N) * 4) / c * (map.haste ?? 1); size = 0; cost[s] = 0; came[s] = -1; mark[s] = mine; push(0, s); let from = s, base = 0;
+    const visit = (j, w) => { const q = base + w; if (mark[j] === mine && cost[j] <= q) return; mark[j] = mine; cost[j] = q; came[j] = from; push(q + h(j), j); };
+    return ms => {
+      if (mine !== round) return null; const end = performance.now() + ms; let ok = false, n = 0; while (size) { if (!(++n & 127) && performance.now() > end) return undefined; const f = keys[0]; from = ids[0]; pop(); if (from === g) { ok = true; break; } base = cost[from]; if (f > base + h(from) + .01) continue; links(from, visit); }
+      if (!ok) return null; const raw = [], cells = []; for (let i = g; i >= 0; i = came[i]) { raw.push(at(i)); cells.push(i); } raw.reverse(); cells.reverse(); raw[0] = a; const out = [raw[0]]; for (let i = 0; i < raw.length - 1;) { let j = Math.min(raw.length - 1, i + ahead); let tight = 0; for (let k = i; k <= j; k++) if (!roomy[cells[k]]) tight += c; while (j > i + 1 && !clear(raw[i], raw[j], tight + .1)) { if (!roomy[cells[j]]) tight -= c; j--; } out.push(raw[j]); i = j; } return { points: out.slice(1), end: Math.hypot(G.x - b.x, G.z - b.z), length: cost[g] * c, up: G.y };
+    };
   }
+  const find = (a, b) => begin(a, b)(Infinity);
   const wide = seen.map((n, i) => n && roomy[i] ? 1 : 0), point = (x, z, up = 0) => { const j = near(x, z, up, wide, 10), i = j < 0 ? near(x, z, up, seen, 14) : j; return i < 0 ? null : at(i); };
-  return { find, clear, point, seen, roomy, W, H, N, cell, at };
+  return { find, begin, clear, point, seen, roomy, W, H, N, cell, at };
 }
 
 // kind: which monster (monster.js). B: the place it lives in, with its lamps
@@ -119,15 +128,15 @@ export function dressSiren(H, b, dt, ear, los) {
 export function createHunter({ H, U, sound, calm, los, tell }) {
   const { map } = H, { area: AREA, lair: LAIR, rounds: ROUNDS, safe, tight, keys: [MO, MG, MB] } = map, { sight: SIGHT, ears: EARS, tired: TIRED, seen: SEEN, wide: WIDE, vr: SLOW = IN_VR } = { ...SENSES, ...map.tune }, giant = H.main.M.size > 1, eats = giant && !map.leaves, mild = () => map.mild?.() ?? 0, close = eats ? 1.8 : giant ? 1.25 : .85, below = () => giant ? map.height(pos.x, pos.z) : 0; let lure = null;
   const { M, paths } = H, w = M.want, S = { on: false, away: false, players: [], voices: false, hitT: 0, grabAt: v(), state: ROAM, t: 0, host: true, me: '', target: '', held: 0, chased: false, near: 99, fear: 0, caught: 0, out: false, rest: 0 }, pos = v(), look = v(), last = v(), eye = v(), tmp = v(), tmp2 = v(), minds = new Map(), news = new Map(); w.calm = calm;
-  let yaw = 0, path = null, plan = 0, wait = 0, seq = 0, empty = 0, lostFor = 0, spots = [], quietT = 0, breathT = 2, scrapeT = 12, chaseT = 0, sprint = 0, aim = null, told = 0, immune = 0;
-  const go = (state, t = 0) => { S.state = state; S.t = 0; wait = t; path = null; plan = 0; };
+  let yaw = 0, path = null, job = null, plan = 0, wait = 0, seq = 0, empty = 0, lostFor = 0, spots = [], quietT = 0, breathT = 2, scrapeT = 12, chaseT = 0, sprint = 0, aim = null, told = 0, immune = 0;
+  const go = (state, t = 0) => { S.state = state; S.t = 0; wait = t; path = job = null; plan = 0; };
   function reset() { pos.set(LAIR[0], 0, LAIR[1]); yaw = -Math.PI / 2; M.place(pos.x, 0, pos.z, yaw); go(ROAM, 22); S.target = ''; S.rest = 0; quietT = 0; minds.clear(); S.caught = 0; } reset();
   const say = (name, vol, o = {}) => { if (S.hear) sound.play(map.voice?.[name] ?? name, { at: M.spot('head', tmp2).toArray(), vol, to: 'sector', ref: 3 * WIDE, ...o }); };
   M.onStep = (p, speed, arm) => { if (!S.hear || !M.root.visible) return; const d = p.distanceTo(S.ear) / WIDE; sound.play('monster_step', { at: [p.x, p.y, p.z], vol: (arm ? .3 : .5) + Math.min(.4, speed * .09), rate: (arm ? 1.12 : 1) * (eats ? .72 : giant ? .82 : 1), to: 'sector', ref: 3 * WIDE }); if (d < 7) S.thump?.((1 - d / 7) * .5); };
 
   // ---- walking. It turns before it runs, and slows down in corners
   function walk(dt, to, speed) {
-    plan -= dt; if (to && giant) to = { x: to.x, y: 0, z: to.z }; /* the ground here goes up and down */ if (!to) { sprint += (0 - sprint) * ease(dt, 7); return true; } if (paths.clear(pos, to, S.state === CHASE && Math.hypot(to.x - pos.x, to.z - pos.z) < 2.5 ? 1.5 : 0)) path = { points: [{ x: to.x, y: pos.y > 1.6 ? map.deck : 0, z: to.z }], end: 0 }; else if (!path || plan < 0) { path = paths.find(pos, to); plan = S.state === CHASE ? .45 : 2.5; }
+    plan -= dt; if (to && giant) to = { x: to.x, y: 0, z: to.z }; /* the ground here goes up and down */ if (!to) { sprint += (0 - sprint) * ease(dt, 7); return true; } if (paths.clear(pos, to, S.state === CHASE && Math.hypot(to.x - pos.x, to.z - pos.z) < 2.5 ? 1.5 : 0)) { path = { points: [{ x: to.x, y: pos.y > 1.6 ? map.deck : 0, z: to.z }], end: 0 }; job = null; } else { if (!job && (!path || plan < 0)) job = paths.begin(pos, to); if (job) { const found = job(THINK); if (found !== undefined) { path = found; job = null; plan = S.state === CHASE ? .45 : 2.5; } else if (!path) { sprint += (0 - sprint) * ease(dt, 7); return false; } } } // until it knows a new way it goes on along the old one
     if (!path?.points.length) return true; const p = path.points[0], dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), off = turn(want - yaw); yaw += clamp(off, -dt * (3 + speed * 1.2), dt * (3 + speed * 1.2)); const k = speed * clamp(1.35 - Math.abs(off) * .85, .12, 1); sprint += (k - sprint) * ease(dt, k > sprint ? 3 : 7);
     const m = Math.min(d, sprint * dt), y0 = pos.y; if (d > .001) { pos.x += dx / d * m; pos.z += dz / d * m; pos.y = d > .05 && Math.abs(p.y - y0) > .01 ? y0 + (p.y - y0) * m / d : p.y; } if (d - m < .08) { path.points.shift(); if (!path.points.length) return true; } return false;
   }
@@ -152,7 +161,7 @@ export function createHunter({ H, U, sound, calm, los, tell }) {
     if (lure) { if (!tame && ![CHASE, ROAR, GRAB, STRETCH, REEL].includes(S.state)) { last.set(lure.x, 0, lure.z); S.rest = Math.min(S.rest, 1); quietT = 0; go(CHECK); wait = 0; say('monster_roar', .5, { ref: 7 }); } lure = null; }
     switch (S.state) {
       case ROAM: if (wait > 0) { wait -= dt; break; } if (!aim) { // the longer it has been quiet, the nearer to someone its rounds take it
-        const list = ROUNDS.filter(p => Math.hypot(p.x - pos.x, p.z - pos.z) > 4).map(p => { const d = -far(p, false), want = quietT < 18 ? 22 : quietT < 40 ? 11 : 4; return { p, s: Math.abs(d - want) + Math.random() * 7 }; }).sort((a, b) => a.s - b.s); aim = paths.point(list[0].p.x, list[0].p.z, list[0].p.y > 1 ? 1 : 0); path = null; }
+        const list = ROUNDS.filter(p => Math.hypot(p.x - pos.x, p.z - pos.z) > 4).map(p => { const d = -far(p, false), want = quietT < 18 ? 22 : quietT < 40 ? 11 : 4; return { p, s: Math.abs(d - want) + Math.random() * 7 }; }).sort((a, b) => a.s - b.s); aim = paths.point(list[0].p.x, list[0].p.z, list[0].p.y > 1 ? 1 : 0); path = job = null; }
         to = aim; break;
       case LISTEN: look.copy(last); look.y += .6; face(dt, last, 2.4); if (S.t > 1.5) go(CHECK); break;
       case CHECK: to = last; if (S.t > 14) go(SEARCH); break;
@@ -171,7 +180,7 @@ export function createHunter({ H, U, sound, calm, los, tell }) {
       case SEARCH: if (!spots?.length) { if (S.t > .1 && spots) { S.rest = 4; spots = null; go(ROAM, .5); aim = null; quietT = 20; break; } spots = [{ x: last.x, y: last.y > 2.6 ? 3.2 : 0, z: last.z }, ...[...ROUNDS].sort((a, b) => Math.hypot(a.x - last.x, a.z - last.z) - Math.hypot(b.x - last.x, b.z - last.z)).slice(0, 4).sort(() => Math.random() - .5).slice(0, 2)].map(p => paths.point(p.x, p.z, p.y > 1 ? 1 : 0)).filter(Boolean); if (!spots.length) { go(ROAM); break; } }
         if (wait > 0) { wait -= dt; if (wait <= 0) spots.shift(); } else to = spots[0]; break;
       case GRAB: if (hunt && apart(hunt) < 9) face(dt, hunt.pos, 9); if (S.t > (eats ? 3.5 : 1.7)) { S.rest = 20; quietT = 0; go(LEAVE); } break;
-      case LEAVE: if (!aim) { const l = ROUNDS.map(p => ({ p, s: Math.min(map.leaves ? 40 : 24, far(p, true)) + Math.random() * 5 - (map.leaves ? Math.max(0, Math.hypot(p.x - pos.x, p.z - pos.z) - 55) : 0) })).sort((a, b) => b.s - a.s); aim = paths.point(l[0].p.x, l[0].p.z, l[0].p.y > 1 ? 1 : 0); path = null; } to = aim; if (S.t > 30) aim = null, go(ROAM); break;
+      case LEAVE: if (!aim) { const l = ROUNDS.map(p => ({ p, s: Math.min(map.leaves ? 40 : 24, far(p, true)) + Math.random() * 5 - (map.leaves ? Math.max(0, Math.hypot(p.x - pos.x, p.z - pos.z) - 55) : 0) })).sort((a, b) => b.s - a.s); aim = paths.point(l[0].p.x, l[0].p.z, l[0].p.y > 1 ? 1 : 0); path = job = null; } to = aim; if (S.t > 30) aim = null, go(ROAM); break;
     }
     if (S.state !== ROAM && S.state !== LEAVE) aim = null; const there = walk(dt, to, speed);
     if (there && to) { if (S.state === ROAM) { aim = null; wait = 1.5 + Math.random() * 2.5; } else if (S.state === LEAVE) { aim = null; go(ROAM, 2); } else if (S.state === CHECK) { spots = null; go(SEARCH); } else if (S.state === SEARCH) { if (S.sniffed !== spots[0]) { S.sniffed = spots[0]; say('monster_sniff', .6); } wait = 2.6; } }
@@ -194,7 +203,7 @@ export function createHunter({ H, U, sound, calm, los, tell }) {
     // whoever in here comes first in the list moves it. Someone whose game has gone quiet, such as a tab in the background, is passed over
     let first = false, lead = null; for (const [id, n] of news) { const fresh = n.m && now - n.at < 1500; if (n.here && now - n.alive < 1500 && id < S.me) { n.since ||= now; if (fresh || now - n.since < 2000) first = true; } else n.since = 0; if (fresh && (!lead || id < lead[0])) lead = [id, n]; }
     
-    const was = S.host; S.host = present && !first; S.on = !!who.length || !!lead; if (S.host && !was) { const p = paths.point(pos.x, pos.z, pos.y > 1.6 ? 1 : 0); if (p) pos.set(p.x, p.y, p.z); path = aim = null; minds.clear(); if (S.state === GRAB) go(LEAVE); }
+    const was = S.host; S.host = present && !first; S.on = !!who.length || !!lead; if (S.host && !was) { const p = paths.point(pos.x, pos.z, pos.y > 1.6 ? 1 : 0); if (p) pos.set(p.x, p.y, p.z); path = job = aim = null; minds.clear(); if (S.state === GRAB) go(LEAVE); }
     if (me && !me.safe && !S.caught && !immune) for (const q of players) if (grabs(q, q.size ?? 1, me)) { S.caught = .001; S.long = q.size > 2; S.by = q.id; S.soft = vr || calm; S.grabAt.copy(q.pos); sound.play(map.voice?.monster_catch ?? 'monster_catch', { at: q.pos.toArray(), vol: .8, to: 'sector', ref: 5 }); S.thump?.(1, 300); break; }
     if (S.away) { if (!S.gonePlayer) { S.gonePlayer = true; reset(); } hide(); S.near = me && players.length ? Math.min(...players.map(q => q.pos.distanceTo(me.pos))) : 99; S.fear += ((me && !me.safe ? 1 - smoothstep(S.near, 3, 14) : 0) - S.fear) * ease(dt, 2.2); veil(); return; } S.gonePlayer = false; // a player is the Stoker, so there is no other
     if (!S.on) { empty += dt; if (empty > 6 && empty < 1e6) { if (!S.caught) reset(); empty = 1e6; } S.fear = 0; hide(); veil(dt); return; } if (empty) empty = 0;

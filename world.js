@@ -42,7 +42,8 @@ const rough = (g, amt, f) => { g = weld(g); // push points about without opening
 };
 
 // Players stay in the clearing or inside the facility.
-export const bound = p => { if (inDream(p.x, p.z)) { keepIn(p); return; } if (inHollow(p.x, p.z, 4)) { inForest(p); return; } if (inPines(p.x, p.z, 4)) { inBigForest(p); return; } const z = p.z - MID, r = Math.hypot(p.x, z); if (r > EDGE && !(p.z > 22 && inFacility(p.x, p.z, .5)) && !(p.y < SECTOR.top && inSector(p.x, p.z, .5))) { p.x *= EDGE / r; p.z = MID + z * EDGE / r; } };
+export const bound = p => { if (inDream(p.x, p.z)) { keepIn(p); return; } if (inHollow(p.x, p.z, .5)) { inForest(p); return; } /* no wider: the jungle's west side comes within 27 metres of its middle */ if (inPines(p.x, p.z, 4)) { inBigForest(p); return; } const z = p.z - MID, r = Math.hypot(p.x, z), inside = m => r <= EDGE || p.z > 22 && inFacility(p.x, p.z, m) || p.y < SECTOR.top && inSector(p.x, p.z, m); if (inside(0)) { roof.x = p.x; roof.z = p.z; } else if (!inside(.5)) { if (r > EDGE + 1 && p.y > 2.4 && Math.hypot(p.x - roof.x, p.z - roof.z) < 1.5) { p.x = roof.x; p.z = roof.z; } /* flying off a roof: you stop at its edge */ else { p.x *= EDGE / r; p.z = MID + z * EDGE / r; } } };
+const roof = { x: 0, z: 0 };
 // Boxes: walls, ceiling and furniture. Pushes a ball at p out of them and returns the way it was pushed, or null.
 const near = new T.Vector3(), away = new T.Vector3();
 export function pushOut(boxes, p, r, vel) {

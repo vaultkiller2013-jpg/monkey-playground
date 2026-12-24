@@ -187,7 +187,7 @@ export function createSector({ B, H, skull, scene, sound, wallet, calm, los, onG
   function update(dt, { P, eye, way, hands, vr, others, me, ear, scale = 1 }) {
     if (S.after > 0 && (S.after -= dt) <= 0 && !S.in) onGoal('');
     t += dt; const was = S.in; S.in = inSector(P.pos.x, P.pos.z) && P.pos.y < AREA.top; S.vault = S.in && P.pos.z > 52.6 && P.pos.x < ROOMS.vault.x1 + .3; let near = false, anyone = S.in; const door = (x, z, r) => Math.hypot(x - D.x, Math.max(0, Math.abs(z - 29.5) - .9)) < r, r = wasNear ? FAR : NEAR;
-    if (door(P.pos.x, P.pos.z, r) && P.pos.y < 3) near = true; const mates = []; for (const o of others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; if (p.y < 3 && door(p.x, p.z, r)) near = true; if (inSector(p.x, p.z)) { anyone = true; if (!(o.last?.mk > 0 || o.last?.mw > 0 || o.last?.my > 0)) mates.push(o.monkey); } }
+    if (door(P.pos.x, P.pos.z, r) && P.pos.y < 3) near = true; const mates = []; for (const o of others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; if (p.y < 3 && door(p.x, p.z, r)) near = true; if (inSector(p.x, p.z)) { anyone = true; if (!o.stoker) mates.push(o.monkey); } }
     if (near !== wasNear) { sound.play('slide', { at: [D.x, 1.2, 29.5], vol: .6, to: 'sfx', ref: 2 }); wasNear = near; } S.k = clamp(S.k + (near ? dt : -dt) / .8, 0, 1);
 
     // ---- the key, the lock and the huge door
