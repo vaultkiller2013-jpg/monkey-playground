@@ -66,6 +66,18 @@ The gate of Level 2 leads to a truck stop beside a road through a big forest of 
 
 `source/make-siren.py` sculpts him and makes `siren-model.js`, and `source/make-siren-sounds.py` makes his sounds and the truck's. `window.__game.pines` has the test hooks.
 
+## Level 4: the carnival
+
+Once you have finished Level 3, a third dark door opens in Sector B's entry wall, between the hollow door and the pines door, and takes you to an abandoned carnival on a lot at night (`carnival-plan.js` is the map, `carnival.js` draws it and runs the game in it). Owners and admins can always use it. A carousel, a tall wheel, a funhouse, a ring of game booths and a string of dead bulbs stand dark on a round midway inside a chain-link fence, with a locked exit gate on the far side and a staff trailer off in the corner.
+
+**The goal.** The power is out. Four breaker switches are hidden around the lot: one on the midway's main pole, and one each by the carousel, the wheel and the funhouse. Throw all four and the lights come up in waves as each zone powers on, the exit gate lifts, and you run out through it: 600 coins once a day, and you are back in the lobby. Everyone in a room shares the switches and the gate. When everyone has left, the breakers trip again.
+
+**The Barker** lives there: a tall, thin ringmaster in a maroon tailcoat and top hat, with a painted white grin and two bulbs for eyes, who walks the midway on steel stilt-legs. He hunts by sight and by sound, and in the dark he is lit only by whichever lamp is nearest and powered, so a zone you have just switched on can show him to you a moment too late. The **ticket booth** and the **funhouse** are safe spots he cannot enter, and the **staff trailer** in the corner is a shortcut across the lot. When he catches you, you are back at the gate and the switches you threw stay thrown. In a headset, or with reduced motion, it goes dark for a moment instead.
+
+**Be the Barker** is a mod for owners and admins (`skin.js`), on the mod menu's Monsters page. In a headset you really are him: his stilt body, arms and gloved hands follow yours, and his two footlight eyes and grin glow in the dark. The carnival's own Barker is gone while you are him.
+
+`source/make-carnival.py` sculpts him and makes `carnival-model.js` on the shared monster skeleton, `hunter.js` thinks for him and `dressBarker` lights his eyes and grin. `window.__game.carnival` has the test hooks. The whole level is loaded lazily and fails safe: if anything in it cannot build, the carnival is simply absent and the rest of the game is untouched.
+
 ## Dreamcore (work in progress)
 
 A white portal in the dark forest of Level 2 leads to dreamcore. It is hidden in one of the forest's four corners (`CORNERS` in `hollow-plan.js`), and nearly dark until you come close. Whoever enters the empty forest first picks a corner at random, and everyone in the room finds it there; the bells you rang stay rung while someone is in dreamcore. Dreamcore is a few empty places that feel like a memory you never quite had.
