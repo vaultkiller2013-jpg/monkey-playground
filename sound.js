@@ -126,7 +126,7 @@ export function createSound({ me, world, water }) {
   let mood = null;
   function little(dt, baby, floorAt) { // he only makes a sound where he is close enough to be seen
     const B = baby.B; if (!baby.monkey.root.visible) { mood = B.actId; return; } other(dt, baby.monkey, floorAt, .4);
-    if (B.actId !== mood) { if (mood !== null && B.act) play([, 'hello', 'giggle', 'sigh'][B.act], { at: [B.pos.x, .35, B.pos.z], vol: B.act === 3 ? .12 : .22 }); mood = B.actId; }
+    if (B.actId !== mood) { if (mood !== null && B.act) play([, 'hello', 'giggle', 'sigh', 'giggle'][B.act], { at: [B.pos.x, .35, B.pos.z], vol: B.act === 3 ? .12 : .22 }); mood = B.actId; }
   }
 
   // Sector B sets S.fear: 0 is calm, .5 is the monster close by, 1 is a chase. Your heart beats louder and faster with it.

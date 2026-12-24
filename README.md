@@ -68,6 +68,8 @@ To add a cosmetic, add a line to `ITEMS` in `cosmetics.js`. `wallet.js` keeps th
 
 A little baby monkey wanders the facility, waves when you come close and gets out of your way. Pick **Name the baby** on the computer to name him. Your browser remembers the name. In a room, everyone sees the same baby, and anyone can rename him. His code is in `baby.js`.
 
+**Zyvrx's Lizard** roams the facility too. When the two get close, the lizard holds still and the baby walks up and pets him, then they leave each other alone for a little while. Everyone in a room sees the same lizard. His looks are at the top of `lizard.js`.
+
 ## Sound
 
 The lobby hums, ticks and gurgles, and the jungle has wind, birds, bugs and frogs that you can hear through the open door. Hands sound different on tile, rug, wood, metal, grass, dirt, bark and rock. Sector B always has a hollow, windy drone, with groaning metal, creaks, whispers and a heartbeat that quickens when the monster is near. These are real recordings, all in the public domain, and `sounds/CREDITS.md` lists who made them. `sound.js` plays them. If you change a file in `sounds/`, raise `PACK` in `sound.js`.

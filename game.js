@@ -23,6 +23,7 @@ import { buildComputer } from './computer.js';
 import { createOS, cleanName, DEFAULT, LOUD, cleanLoud } from './os.js';
 import { createNet, readPose } from './net.js';
 import { createBaby } from './baby.js';
+import { createLizard } from './lizard.js';
 import { buildKeyboard } from './keyboard.js';
 import { createVR } from './vr.js';
 import { createSound } from './sound.js';
@@ -103,6 +104,7 @@ for (const k in LOUD) me[k] = cleanLoud(kept[k], LOUD[k]); // volumes from the S
 const paint = () => { monkey.setColor(me.fur, me.skin); if (twin) twin.setColor(me.fur, me.skin); net.refresh(); }, clothe = () => { const ids = wallet.wear; dress(monkey, ids); if (twin) dress(twin, ids); }, save = () => { store.set(me); net.refresh(); $('snd').textContent = me.sound ? '🔊' : '🔇'; $('snd').setAttribute('aria-pressed', me.sound); };
 let twin = null, using = false, useMix = 0, osT = 0, prevT = 0, colorT = 0;
 const baby = createBaby({ scene, world, me, onSave: () => store.set(me), shells: coarse ? 2 : 4, calm }); baby.onNamed = () => baby.come(P.pos);
+const lizard = baby.friend = createLizard({ scene, baby, calm });
 const sound = createSound({ me, world, water }), radio = buildRadio({ scene, me, sound, calm, click: () => os.sfx('click') });
 // the staff vent and its mod menu
 const staff = createStaff({ onChange() { mods.redraw(); mods.onChange?.(); shop.refresh(); } });
@@ -364,7 +366,7 @@ function vrStep(dt) { vr.update(dt); follow(vr.S.head, P.pos); computer(dt); net
 let vrSlow = 0; const vrTune = dt => { vrSlow = clamp(vrSlow + (dt > .0165 ? 1 : -1), 0, 200); if (vrSlow === 200) { vrSlow = 0; if (world.grass.count > 3000) world.grass.count = 3000; else monkey.shells.forEach(s => s.visible = false); } };
 
 const crowd = []; // everyone the baby notices
-function minder(dt) { crowd.length = 0; crowd.push({ x: P.pos.x, z: P.pos.z, eye: vr.S.on ? vr.S.head.y : P.pos.y + .9 }); for (const o of net.others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; crowd.push({ x: p.x, z: p.z, eye: p.y + .8 }); } baby.update(dt, crowd, vr.S.on ? vr.S.head : cam.position, using); }
+function minder(dt) { crowd.length = 0; crowd.push({ x: P.pos.x, z: P.pos.z, eye: vr.S.on ? vr.S.head.y : P.pos.y + .9 }); for (const o of net.others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; crowd.push({ x: p.x, z: p.z, eye: p.y + .8 }); } const eye = vr.S.on ? vr.S.head : cam.position; baby.update(dt, crowd, eye, using); lizard.update(dt, crowd, eye); }
 function thrownOut() { // the Stoker had you: you are back in the lobby, facing away from its door
   P.pos.set(-4.6, 0, 29.5); P.vel.set(0, 0, 0); P.fly = false; P.mode = 'ground'; P.tree = null; P.yaw = Math.PI / 2; C.yaw = -Math.PI / 2; vr.S.safe.set(P.pos.x, P.pos.y + vr.S.eye, P.pos.z); vr.S.trail.length = 0; vr.S.fresh = true; for (const h of vr.hands) h.grip = null; sound.play('land', { vol: .4 });
 }
@@ -380,7 +382,7 @@ function factory(dt) { // Sector B. Your headlamp shines where you look
 let banT = 0; function guard(dt) { // the vent: opens for staff, and puts anyone else back in the lobby
   $('tags').hidden = !(staff.S.in && inVent(P.pos.x, P.pos.z)); mods.update(dt, P.pos); banmenu.update(dt, P.pos); hammers.update(dt, { monkey, others: net.others, P, vr: vr.S.on ? vr.hammer : null }); $('hammer').hidden = !hammers.S.kind || using || vr.S.on; if ((banT -= dt) < 0) { banT = .3; drawBans(); } shop.update(dt, vr.S.on ? vr.S.head : P.pos); if (!vent.update(dt, P.pos, net.others.values())) return; P.pos.set((VENT.x0 + VENT.x1) / 2, 0, 35.2); P.vel.set(0, 0, 0); P.fly = false; P.mode = 'ground'; vr.S.safe.set(P.pos.x, P.pos.y + vr.S.eye, P.pos.z); vr.S.trail.length = 0; for (const h of vr.hands) h.grip = null;
 }
-function step(dt) { voice.update(dt); punches(dt); play(dt); novas(dt); guard(dt); factory(dt); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); for (const o of net.others.values()) if (o.monkey && !o.hidden) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); if (!sector.S.shut) water.update(dt, P, vr.S.on ? vr.hands : hands, vr.S.on ? vr.S.head : cam.position, vr.S.on ? vr.S.head : null); radio.update(dt); sound.update(dt, { P, hands, vr, cam, baby, others: net.others.values(), floorAt }); }
+function step(dt) { voice.update(dt); punches(dt); play(dt); novas(dt); guard(dt); factory(dt); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); if (lizard.root.visible) shadowed.push(lizard.blob); for (const o of net.others.values()) if (o.monkey && !o.hidden) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); if (!sector.S.shut) water.update(dt, P, vr.S.on ? vr.hands : hands, vr.S.on ? vr.S.head : cam.position, vr.S.on ? vr.S.head : null); radio.update(dt); sound.update(dt, { P, hands, vr, cam, baby, others: net.others.values(), floorAt }); }
 const shadowed = []; function payday() { const n = wallet.daily(); if (n) { page.toast(`+${n} daily coins! You have ${wallet.coins.toLocaleString('en-US')}. Come back tomorrow for more.`); sound.play('coin', { vol: .6 }); } }
 function play(dt) { if (vr.S.on) { vrStep(dt); return; } for (let n = Math.max(1, Math.ceil(dt / .017)), i = 0; i < n; i++) { move(dt / n); animate(dt / n); } camera(dt); computer(dt); net.update(dt, cam); if (!calm) world.time.value += dt; }
 // Slow computer: drop sharpness first, then fur layers and grass.
@@ -390,8 +392,8 @@ function tune(dt) { if (++frames < 60 || document.hidden) return; slow += (dt > 
 shop.ready(renderer); clothe(); payday(); setInterval(payday, 60000); // coins for a new day, also when the game stays open past midnight
 paint(); save(); if (Array.isArray(saved.pos)) { os.skip(); if (saved.code) net.join(saved.code); } else { setUse(true); useMix = 1; }
 // The mirror by the door, drawn only while someone is standing at it.
-const inMirror = [], mirror = buildMirror({ bare: () => !sector.skins.S.on || vr.S.on, renderer, scene, monkey, fill, calm, keep() { inMirror.length = 0; inMirror.push(...[...sector.skins.bodies.values()].flatMap(b => [b.M.root, b.group]), facility.group, facility.blob, world.sky, scene.getObjectByName('ground'), monkey.root, baby.monkey.root, pc.root, radio.root); for (const o of net.others.values()) if (o.monkey) inMirror.push(o.monkey.root); return inMirror; } });
+const inMirror = [], mirror = buildMirror({ bare: () => !sector.skins.S.on || vr.S.on, renderer, scene, monkey, fill, calm, keep() { inMirror.length = 0; inMirror.push(...[...sector.skins.bodies.values()].flatMap(b => [b.M.root, b.group]), facility.group, facility.blob, world.sky, scene.getObjectByName('ground'), monkey.root, baby.monkey.root, lizard.root, pc.root, radio.root); for (const o of net.others.values()) if (o.monkey) inMirror.push(o.monkey.root); return inMirror; } });
 function draw(dt) { if (!sector.S.shut) mirror.update(dt, cam, vr.S.on ? vr.S.head : P.pos, !useMix, vr.S.on); renderer.render(scene, cam); }
 let last = performance.now();
-if (window.__test) window.__game = { P, C, keys, step, render: (dt = .016) => draw(dt), mirror, setLook, setUse, vr, kb, sound, voice, radio, renderer, scene, os, net, pc, me, baby, cam, monkey, hands, world, water, floorAt, staff, mods, vent, sector, bans, hammers, banmenu, setBans, punch, throwPunch, nova, ability, shop, wallet, page, payday, hold: on => jumpHeld = on, jump: () => jumpBuf = .14, info: renderer.info };
+if (window.__test) window.__game = { P, C, keys, step, render: (dt = .016) => draw(dt), mirror, setLook, setUse, vr, kb, sound, voice, radio, renderer, scene, os, net, pc, me, baby, lizard, cam, monkey, hands, world, water, floorAt, staff, mods, vent, sector, bans, hammers, banmenu, setBans, punch, throwPunch, nova, ability, shop, wallet, page, payday, hold: on => jumpHeld = on, jump: () => jumpBuf = .14, info: renderer.info };
 if (window.__test !== 1) renderer.setAnimationLoop(t => { const dt = clamp((t - last) / 1000, 0, .1); last = t; if (vr.S.on) vrTune(dt); else tune(dt); step(dt); draw(dt); });
