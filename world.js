@@ -17,7 +17,7 @@ import { buildCourse } from './forest.js';
 import { XMAS } from './xmas-plan.js';
 import { detail, wear, wornMaterial, BARK, LEAF, STONE } from './surfaces.js';
 export const EDGE = 36, MID = -8; // how far you can go, measured from the point x 0, z MID
-export const WATER = -.35, SHORE = 3.7; // the river's surface, and how far its edge is from its middle
+export let WATER = -.35; export const SHORE = 3.7; export const setWater = y => { WATER = y; }; // the river's surface, and how far its edge is from its middle
 export const riverZ = x => -18 + 1.8 * Math.sin(x * .13 + .4);
 export const byRiver = (x, z) => Math.abs(z - riverZ(x)) < 5; // hollows further away can be lower than the river, but they are dry
 const { smoothstep, lerp } = T.MathUtils;

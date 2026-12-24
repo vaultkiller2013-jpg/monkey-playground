@@ -4,10 +4,11 @@
 import * as T from 'three';
 import { CORNERS } from './hollow-plan.js';
 import { inTown, height as townHeight, keepIn as inValley, surface as townSurface, solids as townSolids, HOME, DEEP, LANDING } from './town-plan.js';
+import { inPool, height as poolHeight, keepIn as inPoolKeep, solids as poolSolids, START as POOL_START, DOOR as POOL_DOOR, FULL as POOL_FULL } from './pool-plan.js';
 export const D = { x: 62, z: 14, r: 23, edge: 26 };              // their middle, how far you can walk, and how far they reach
-export const inDream = (x, z, m = 0) => Math.hypot(x - D.x, z - D.z) < D.edge + m || inTown(x, z, m); // the first place is so big that it lies far away from the others: town-plan.js
+export const inDream = (x, z, m = 0) => Math.hypot(x - D.x, z - D.z) < D.edge + m || inTown(x, z, m) || inPool(x, z, m); // town and the pool are so big they lie far away from the others
 export const FLOOR = { hill: 0, hall: 20, street: 40 }, LID = { hill: 12, hall: 22.9, street: 52 }; // LID: nobody flies higher than this
-export const placeAt = (y, x = 0) => x > 200 ? 'town' : y > 32 ? 'street' : y > 16 ? 'hall' : 'hill';
+export const placeAt = (y, x = 0, z = 0) => x > 200 ? (z > 200 ? 'pool' : 'town') : y > 32 ? 'street' : y > 16 ? 'hall' : 'hill';
 export const HERE = { place: 'hall' };                            // where this player is. The ground follows it
 
 const ease = (x, a, b) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -41,6 +42,8 @@ export const GATES = {
   mystery: { x: HALL.door, z: 30, dx: 0, dz: -1, place: 'hill', to: 'exit', out: 2, half: .5 },
   lawn: { x: 72, z: 6.5, dx: 0, dz: 1, place: 'hill', to: 'house', out: 2, half: .5 },
   house: { x: hx, z: hz, dx: 1, dz: 0, place: 'street', to: 'lawn', out: 2.2, half: .5 },
+  dive: { x: HALL.x1 - .32, z: 32, dx: -1, dz: 0, place: 'hall', to: 'wet', out: 2.4, half: .9 }, // the two blue doors at the end of the hallway
+  wet: { x: POOL_DOOR.x, z: POOL_DOOR.z, dx: POOL_DOOR.dx, dz: POOL_DOOR.dz, place: 'pool', to: 'dive', out: 2, half: .9 }, // the way back, at the south wall of the entry room
 };
 // The portal in the forest and what is solid about it, in whichever corner it is now. The ground is level there
 export const ARCH = Array.from({ length: 5 }, () => ({ x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0, sound: 'wall' }));
@@ -49,15 +52,17 @@ export function moveDoor(i) {
   [-1, 1].forEach((s, k) => put(ARCH[k], s * PORTAL.half, -.1, PORTAL.side, .12)); [-.34, 0, .34].forEach((s, k) => put(ARCH[k + 2], s, PORTAL.h - .12, PORTAL.h + .1, .17));
 }
 moveDoor(0);
-export const floorOf = (place, x, z) => place === 'town' ? townHeight(x, z) : place === 'hill' ? hills(x, z) : FLOOR[place] ?? 0;
-export const dreamGround = (x, z) => inTown(x, z) ? townHeight(x, z) : floorOf(HERE.place, x, z);
+export const floorOf = (place, x, z) => place === 'town' ? townHeight(x, z) : place === 'pool' ? poolHeight(x, z) : place === 'hill' ? hills(x, z) : FLOOR[place] ?? 0;
+export const dreamGround = (x, z) => inTown(x, z) ? townHeight(x, z) : inPool(x, z) ? poolHeight(x, z) : floorOf(HERE.place, x, z);
 export function keepIn(p) {
   if (inTown(p.x, p.z)) { inValley(p); return; }
+  if (inPool(p.x, p.z)) { inPoolKeep(p); return; }
   const k = HERE.place; p.y = Math.min(p.y, k === 'hall' ? LID.hall : LID[k]); if (k === 'hall') { p.x = Math.min(HALL.x1 - .2, Math.max(HALL.x0 + .2, p.x)); p.z = Math.min(HALL.z1 - .2, Math.max(29.4, p.z)); return; }
   const x = p.x - D.x, z = p.z - D.z, r = Math.hypot(x, z); if (r > D.r) { p.x = D.x + x * D.r / r; p.z = D.z + z * D.r / r; }
 }
 export function dreamSurface(p) { // what the floor sounds like
   if (inTown(p.x, p.z)) return townSurface(p);
+  if (inPool(p.x, p.z)) return 'tile';
   if (p.y - dreamGround(p.x, p.z) > .1) return ''; if (HERE.place !== 'street') return HERE.place === 'hall' ? 'tile' : 'grass';
   return Math.abs(Math.hypot(p.x - ROAD.x, p.z - ROAD.z) - ROAD.r) < 6.1 ? 'rock' : 'grass';
 }
@@ -102,5 +107,5 @@ export function dreamSolids() {
       planks.push([p(-H.w / 2, H.h, mid), p(H.w / 2, H.h, mid), H.main - H.back, wall], [p(0, H.h, -1), p(H.w / 2, H.h, -1), 2, wall]); for (const [z, e] of [[H.main, .35], [H.back, -.35]]) planks.push([p(0, H.h - .35 * H.pitch + .1, z + e), p(0, up + .1, mid), H.w + .7, roof]);
       for (const s of [0, 1]) planks.push([p(s ? H.w / 2 + .35 : -.35, H.h - .35 * H.pitch + .1, -1.4), p(H.w / 4, wing + .1, -1.4), 3.5, roof]); { const [a, b] = fromHouse(h, -4.1, 4.4); box(a, y, b, .16, y + 1.15, .16, 'metal'); } }
     for (const { x, z } of BARS) box(x, y, z, 3, y + 1.15, .3); }
-  const town = townSolids(); boxes.push(...town.boxes); planks.push(...town.planks); return { boxes, planks, rods, posts: town.posts };
+  const town = townSolids(); boxes.push(...town.boxes); planks.push(...town.planks); const pool = poolSolids(); boxes.push(...pool.boxes); planks.push(...pool.planks); return { boxes, planks, rods, posts: [...town.posts, ...pool.posts] };
 }

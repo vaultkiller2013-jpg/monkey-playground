@@ -6,15 +6,17 @@ import * as T from 'three';
 import { inSector, WAYS } from './sector-plan.js';
 import { inHollow } from './hollow-plan.js';
 import { inTown, houseAt } from './town-plan.js';
+import { inPool } from './pool-plan.js';
 import { inPines, inForest, GIANT } from './pines-plan.js';
 
 const v = () => new T.Vector3(), near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const FITS = 1.45; // Mayday's size indoors: his model is 2.22 metres tall and the lobby is 3.4
-export const SHIFTED = 1.8; // how big the shifter is outdoors in dreamcore's valley, like the one who lives there
+export const SHIFTED = 1.8;
+export const POOLGUARD = 1.5; // how big the lifeguard is when a player is him // how big the shifter is outdoors in dreamcore's valley, like the one who lives there
 export const PACE = 1.2; // how much faster you run as a monster
-const FUR = { stoker: ['#1b1715', '#5a5148'], skull: ['#4b4954', '#77737e'], flesh: ['#6e2a2c', '#d8d0bf'], siren: ['#3a2f28', '#6d7a66'] }; // the monkey underneath
-export const NAMES = { stoker: 'the Stoker', skull: 'the skull monster', flesh: 'the flesh monkey', siren: 'Mayday' };
-export const REAL = ['skull', 'siren', 'flesh']; // the ones whose body you have in VR
+const FUR = { stoker: ['#1b1715', '#5a5148'], skull: ['#4b4954', '#77737e'], flesh: ['#6e2a2c', '#d8d0bf'], siren: ['#3a2f28', '#6d7a66'], guard: ['#2a6b6e', '#d6e8e2'] }; // the monkey underneath
+export const NAMES = { stoker: 'the Stoker', skull: 'the skull monster', flesh: 'the flesh monkey', siren: 'Mayday', guard: 'the lifeguard' };
+export const REAL = ['skull', 'siren', 'flesh', 'guard']; // the ones whose body you have in VR
 
 // kinds: { stoker, skull, siren }, each as buildHunter makes them
 export function createSkins({ kinds, scene, sound, los, calm, floor }) {
@@ -32,7 +34,7 @@ export function createSkins({ kinds, scene, sound, los, calm, floor }) {
     M.wear({ eyes, turn: q, yaw, floor: floor(eyes.x, eyes.z, eyes.y - (b.kind === 'siren' ? .95 * M.size : .15)), arms: monkey.arms, size: me ? S.size : 1 }); b.inside = me;
   }
   // How big Mayday is here. In a duct that is too low even on all fours he squeezes himself through
-  function sizeOf(id, p, y, kind) { if (S.rides(id)) return 1; if (kind === 'flesh') { if (inTown(p.x, p.z) && !houseAt(p.x, p.z, .5)) return SHIFTED; } else if (inForest(p.x, p.z)) return GIANT; const h = S.roof(p.x, p.z, y) - y; return h / 1.36 < FITS ? Math.max(.7, Math.floor(h / 1.36 * 20) / 20) : FITS; }
+  function sizeOf(id, p, y, kind) { if (S.rides(id)) return 1; if (kind === 'guard') { const h = S.roof(p.x, p.z, y) - y; return h / 1.36 < POOLGUARD ? Math.max(.9, Math.floor(h / 1.36 * 20) / 20) : POOLGUARD; } if (kind === 'flesh') { if (inTown(p.x, p.z) && !houseAt(p.x, p.z, .5)) return SHIFTED; } else if (inForest(p.x, p.z)) return GIANT; const h = S.roof(p.x, p.z, y) - y; return h / 1.36 < FITS ? Math.max(.7, Math.floor(h / 1.36 * 20) / 20) : FITS; }
   // How far he has to bend to fit under the ceiling here and a step ahead: [low, four, sniff]
   function bend(k, p, y, yaw) { let h = 1e9; for (const d of [0, .28 * k, .5 * k]) h = Math.min(h, S.roof(p.x + Math.sin(yaw) * d, p.z + Math.cos(yaw) * d, y) - y); h = h / k - .04; return h > 2.2 ? [0, 0, 0] : h > 1.52 ? [T.MathUtils.clamp((2.2 - h) * 3.3, .4, 2.2), 0, 0] : [1, 1, h < 1.62 ? T.MathUtils.clamp((1.66 - h) * 1.7, 0, .7) : 0]; }
   // The claw of its pointer finger, measured from the wrist, so that it presses exactly where you see it
@@ -41,7 +43,7 @@ export function createSkins({ kinds, scene, sound, los, calm, floor }) {
 
   // kind: which monster. monkey: whose body it is. look: where they look. prey: monkeys it can reach for. show: whether it is drawn
   function pose(id, dt, { kind, monkey, yaw, look, mouth, rev, show, ear, prey }) {
-    const fresh = bodies.get(id)?.kind !== kind, b = get(id, kind), { M } = b, worn = REAL.includes(kind) && !!monkey.arms[0].curls, w = M.want, p = monkey.root.position, siren = kind === 'siren', tall = siren || kind === 'flesh' && !worn, ground = floor(p.x, p.z, siren && worn ? p.y + .6 - .95 * M.size : p.y + .2), full = tall ? sizeOf(id, p, ground, kind) : 1; if (fresh && kind === 'flesh') { b.puff = 1; b.grow = 0; } b.grow = Math.min(1, (b.grow ?? 1) + dt / .7); b.puff = Math.max(0, (b.puff || 0) - dt / 1.4); const big = b.grow < 1 ? full * (.55 + .45 * b.grow * (2 - b.grow)) : full; /* the shifter grows out of the monkey */ if (id === 'me') S.big = big; if (M.size !== big) { if (Math.abs(M.size - big) > 1 && kind !== 'flesh') b.roar = 0; M.size = big; } if (fresh) { b.rev = kind === 'flesh' && rev > 1 ? 0 : rev; M.place(p.x, floor(p.x, p.z, p.y + .1), p.z, yaw); } if (rev !== b.rev) { b.rev = rev; b.roar = 1.3; sound.play(siren ? 'wail' : 'monster_roar', { at: [p.x, p.y + 1.6 * big, p.z], vol: .75, to: place(p), ref: 4 * big }); }
+    const fresh = bodies.get(id)?.kind !== kind, b = get(id, kind), { M } = b, worn = REAL.includes(kind) && !!monkey.arms[0].curls, w = M.want, p = monkey.root.position, siren = kind === 'siren', tall = siren || (kind === 'flesh' || kind === 'guard') && !worn, ground = floor(p.x, p.z, siren && worn ? p.y + .6 - .95 * M.size : p.y + .2), full = tall ? sizeOf(id, p, ground, kind) : 1; if (fresh && kind === 'flesh') { b.puff = 1; b.grow = 0; } b.grow = Math.min(1, (b.grow ?? 1) + dt / .7); b.puff = Math.max(0, (b.puff || 0) - dt / 1.4); const big = b.grow < 1 ? full * (.55 + .45 * b.grow * (2 - b.grow)) : full; /* the shifter grows out of the monkey */ if (id === 'me') S.big = big; if (M.size !== big) { if (Math.abs(M.size - big) > 1 && kind !== 'flesh') b.roar = 0; M.size = big; } if (fresh) { b.rev = kind === 'flesh' && rev > 1 ? 0 : rev; M.place(p.x, floor(p.x, p.z, p.y + .1), p.z, yaw); } if (rev !== b.rev) { b.rev = rev; b.roar = 1.3; sound.play(siren ? 'wail' : 'monster_roar', { at: [p.x, p.y + 1.6 * big, p.z], vol: .75, to: place(p), ref: 4 * big }); }
     b.roar = Math.max(0, b.roar - dt); b.hold = Math.max(0, b.hold - dt); const got = prey.find(q => q.held && near(q.pos, p) < (big > 2 ? 6 : 2.6 * big)); if (got) { b.hold = .3; w.grab.copy(got.pos); w.grab.y += .5; }
     const under = ground; if (worn) wear(b, monkey, id === 'me'); else { M.wear(null); b.inside = false; M.pos.set(p.x, under + Math.max(0, p.y - under - .5), p.z); M.yaw = yaw; } // a monkey's middle is half a metre up, or lower in VR
     const fast = M.speed > 3.7, crawl = kind === 'skull'; if (!worn) w.four = crawl ? b.roar > .3 || b.hold > 0 ? .3 : 1 : fast ? 1 : 0; w.low = kind === 'stoker' && low(p) ? 1 : 0; if (tall && !worn) { const [low, four, nose] = bend(big, p, under, yaw); w.four = kind === 'flesh' ? Math.max(four, fast ? 1 : b.roar > .3 ? 0 : .12) : four; w.low = low; const down = b.hold > 0 && big > 2 ? 1 - Math.min(1, Math.max(0, (w.grab.y - under - .8) / 2.5)) : 0; w.sniff = Math.max(nose, down); w.low = Math.max(w.low, down); } w.jaw = Math.max(.08, mouth, b.roar > .2 ? 1 : 0, fast ? .4 : 0, b.hold > 0 ? .9 : 0); w.reach = b.hold > 0 ? 1 : 0; w.heat = b.roar > 0 || b.hold > 0 ? 1.35 : fast ? 1.15 : .75; w.look = b.hold > 0 ? w.grab : look;
