@@ -13,4 +13,9 @@ export function screen(W, H, w, h, buttons) {
 }
 export const F1 = '"Lilita One", Nunito, "Arial Black", sans-serif', F2 = 'Nunito, Verdana, sans-serif';
 export const label = (g, s, x, y, font, c, max) => { g.font = font; g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y, max); };
-export const slab = (g, b, c, r) => { g.fillStyle = '#0008'; g.beginPath(); g.roundRect(b.x, b.y + 5, b.w, b.h, r); g.fill(); g.fillStyle = c; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, r); g.fill(); };
+// A raised button: a shadow under it, a lighter top edge and a darker bottom, the same on every screen in the game.
+export const slab = (g, b, c, r) => {
+  const shape = (y, h) => { g.beginPath(); g.roundRect(b.x, y, b.w, h, r); }; g.fillStyle = '#0008'; shape(b.y + 5, b.h); g.fill(); g.fillStyle = c; shape(b.y, b.h); g.fill();
+  const k = g.createLinearGradient(0, b.y, 0, b.y + b.h); k.addColorStop(0, '#ffffff38'); k.addColorStop(.45, '#ffffff00'); k.addColorStop(1, '#00000024'); g.fillStyle = k; g.fill();
+  g.save(); g.clip(); g.strokeStyle = '#ffffff40'; g.lineWidth = 3; g.beginPath(); g.roundRect(b.x + .5, b.y + 1, b.w - 1, b.h + 6, r); g.stroke(); g.restore();
+};
