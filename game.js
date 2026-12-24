@@ -14,9 +14,10 @@ import { createHammers, KINDS, NAMES } from './hammers.js';
 import { createBanMenu } from './banmenu.js';
 import { createPunch } from './punch.js';
 import { createNova } from './nova.js';
-import { ITEMS, dress } from './cosmetics.js';
+import { dress } from './cosmetics.js';
 import { createWallet, GIFT } from './wallet.js';
 import { createShop } from './shop.js';
+import { inShop } from './shop-plan.js';
 import { createShopPage } from './shop-page.js';
 import { buildComputer } from './computer.js';
 import { createOS, cleanName, DEFAULT, LOUD, cleanLoud } from './os.js';
@@ -99,7 +100,7 @@ const OLD = { green: ['#2fa82a', '#8f9696'], grey: ['#8c9694', '#46494c'], silve
 const kept = { ...store.get(), ...(OLD[saved.skin] && { fur: OLD[saved.skin][0], skin: OLD[saved.skin][1] }), ...saved.me };
 const me = { name: cleanName(kept.name) || 'MONKEY ' + (100 + Math.floor(Math.random() * 900)), fur: hex6(kept.fur, DEFAULT.fur), skin: hex6(kept.skin, DEFAULT.skin), sound: kept.sound !== false, mic: kept.mic !== false, baby: cleanName(kept.baby) };
 for (const k in LOUD) me[k] = cleanLoud(kept[k], LOUD[k]); // volumes from the Settings window
-const paint = () => { monkey.setColor(me.fur, me.skin); if (twin) twin.setColor(me.fur, me.skin); net.refresh(); }, clothe = () => { const ids = wallet.wear.filter(id => ITEMS[id].make); dress(monkey, ids); if (twin) dress(twin, ids); }, save = () => { store.set(me); net.refresh(); $('snd').textContent = me.sound ? '🔊' : '🔇'; $('snd').setAttribute('aria-pressed', me.sound); };
+const paint = () => { monkey.setColor(me.fur, me.skin); if (twin) twin.setColor(me.fur, me.skin); net.refresh(); }, clothe = () => { const ids = wallet.wear; dress(monkey, ids); if (twin) dress(twin, ids); }, save = () => { store.set(me); net.refresh(); $('snd').textContent = me.sound ? '🔊' : '🔇'; $('snd').setAttribute('aria-pressed', me.sound); };
 let twin = null, using = false, useMix = 0, osT = 0, prevT = 0, colorT = 0;
 const baby = createBaby({ scene, world, me, onSave: () => store.set(me), shells: coarse ? 2 : 4, calm }); baby.onNamed = () => baby.come(P.pos);
 const sound = createSound({ me, world, water }), radio = buildRadio({ scene, me, sound, calm, click: () => os.sfx('click') });
@@ -107,7 +108,7 @@ const sound = createSound({ me, world, water }), radio = buildRadio({ scene, me,
 const staff = createStaff({ onChange() { mods.redraw(); mods.onChange?.(); shop.refresh(); } });
 // coins, and the shop across the bridge
 const wallet = createWallet({ onChange() { clothe(); shop.refresh(); } });
-const shop = createShop({ scene, world, wallet, staff, me, sound, calm, shells: coarse ? 2 : 4 }), page = createShopPage({ shop, wallet, canvas, say: s => $('say').textContent = s });
+const shop = createShop({ scene, world, wallet, staff, me, sound, calm, shells: coarse ? 2 : 4, maps: facility.maps }), page = createShopPage({ shop, wallet, canvas, say: s => $('say').textContent = s });
 const mods = createMods({ scene, staff, me, monkey, sound, world, calm, coarse, onPaint: () => paint(), muted: id => voice.muted.has(id) }), vent = buildVent({ facility, world, staff, sound, onOpen: () => { $('code').hidden = true; $('say').textContent = 'The vent is open'; } });
 const sector = createSector({ B: sectorB, H: stoker, onCaught: thrownOut, stoker: () => mods.has('stoker'), colors: () => [me.fur, me.skin], loud: () => voice.S.mic === 'on' ? voice.S.level : 0, speaking: () => voice.S.mic === 'on', floor: (x, z, y) => floorAt(x, z, y), scene, sound, wallet, calm, los: (a, b) => !between(world.boxes, a, b, 0), outdoors: () => [...bright, pc.root, radio.root, mirror.glass], onGoal: text => { $('goal').hidden = !text; $('goal').textContent = text; } });
 // the owner's kicks and bans
@@ -345,7 +346,7 @@ function camera(dt) {
 }
 const SUN = v(16.5, 23.4, 11), SZ = SUN.clone().normalize(), SX = v(0, 1, 0).cross(SZ).normalize(), SY = SZ.clone().cross(SX);
 function follow(eye, at) {
-  const dark = sector.S.dark, want = inFacility(P.pos.x, P.pos.z) || sector.S.in ? 1 : 0; indoors += (want - indoors) * .06; soft.color.lerpColors(OUT[0], IN[0], indoors); soft.groundColor.lerpColors(OUT[1], IN[1], indoors); soft.intensity = (1.5 + indoors * .9) * (1 - .93 * dark); sun.intensity = 3.1 * (1 - dark); fill.intensity = .9 - .3 * dark; scene.fog.color.lerpColors(DAY, sector.fog, dark); scene.fog.near = 26 - 22 * dark; scene.fog.far = 95 - 61 * dark; renderer.shadowMap.autoUpdate = !sector.S.shut; // warm light indoors, almost none in Sector B
+  const dark = sector.S.dark, want = inFacility(P.pos.x, P.pos.z) || inShop(P.pos.x, P.pos.z) || sector.S.in ? 1 : 0; indoors += (want - indoors) * .06; soft.color.lerpColors(OUT[0], IN[0], indoors); soft.groundColor.lerpColors(OUT[1], IN[1], indoors); soft.intensity = (1.5 + indoors * .9) * (1 - .93 * dark); sun.intensity = 3.1 * (1 - dark); fill.intensity = .9 - .3 * dark; scene.fog.color.lerpColors(DAY, sector.fog, dark); scene.fog.near = 26 - 22 * dark; scene.fog.far = 95 - 61 * dark; renderer.shadowMap.autoUpdate = !sector.S.shut; // warm light indoors, almost none in Sector B
   fill.position.copy(eye); fill.target.position.copy(at); { const s = 36 / sun.shadow.mapSize.x, a = Math.round(P.pos.dot(SX) / s) * s, b = Math.round(P.pos.dot(SY) / s) * s; sun.target.position.copy(SX).multiplyScalar(a).addScaledVector(SY, b).addScaledVector(SZ, P.pos.dot(SZ)); sun.position.copy(sun.target.position).add(SUN); } world.sky.position.copy(eye); // the sun moves in whole shadow pixels, so shadow edges stay still
 }
 const size = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();

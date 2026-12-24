@@ -51,7 +51,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
 
   // ---- other players
   function tag(o) { if (!o.tag) { o.tag = new T.Sprite(new T.SpriteMaterial({ depthWrite: false, toneMapped: false })); o.tag.scale.set(.96, .3, 1); o.tag.center.set(.5, .3); scene.add(o.tag); } drawTag(o.tag, o); }
-  const clothe = o => dress(o.monkey, o.wear.filter(id => ITEMS[id].make));
+  const clothe = o => dress(o.monkey, o.wear);
   function drop(o) { if (o.monkey) { scene.remove(o.monkey.root); o.monkey.dispose(); } if (o.tag) { scene.remove(o.tag); o.tag.material.map?.dispose(); o.tag.material.dispose(); } }
   function hear(o, pr, now) {
     const name = cleanName(pr.n) || 'MONKEY', fur = HEX.test(pr.f) ? pr.f : DEFAULT.fur, skin = HEX.test(pr.s) ? pr.s : DEFAULT.skin, title = pr.hi === 1 ? o.title : Object.hasOwn(TITLES, pr.ti ?? '') ? pr.ti : '';

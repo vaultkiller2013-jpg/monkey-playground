@@ -18,6 +18,14 @@ function mouthParts() {
 }
 
 const lighter = new WeakMap(); // the models with fewer triangles, see lighten()
+
+// Special looks from the shop: 0 none, 1 a galaxy, 2 glass. They are worked out in the same shader as the fur.
+const clock = { value: 0 }, still = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches;
+const GALAXY = `
+  float swirl(vec3 p){p+=.9*sin(p.yzx*1.7+uTime*.12);p+=.5*sin(p.zxy*3.1-uTime*.09);return .5+.5*sin(p.x*1.3+p.y*1.9+p.z*1.1);}
+  vec3 stars(vec3 p,float n){vec3 c=floor(p*n),f=fract(p*n)-.5;float a=hsh(c.xy+c.z*7.3),b=hsh(c.yz+c.x*3.7);vec3 o=(vec3(a,b,hsh(c.zx+c.y*5.1))-.5)*.6;float d=length(f-o);return mix(vec3(.7,.85,1.),vec3(1.,.85,.7),b)*step(.72,a)*smoothstep(.17,.02,d)*(.65+.35*sin(uTime*(1.+b*2.)+a*40.));}
+  vec3 galaxy(vec3 p){float a=swirl(p*7.),b=swirl(p*11.+4.),c=swirl(p*5.-9.);vec3 k=mix(vec3(.02,.01,.07),vec3(.16,.03,.42),a);k=mix(k,vec3(.75,.08,.55),b*b*b*.75);k=mix(k,vec3(.04,.35,.85),c*c*c*.7);return k+stars(p,17.)*1.5+stars(p+3.3,31.)*.8;}`;
+
 let pristine; // untouched copy that every other player's monkey is cloned from
 export async function loadMonkey(base64, shells) {
   // Decode the texture through an <img>, which works in sandboxed pages where fetching blobs is blocked.
@@ -40,7 +48,7 @@ class Monkey {
     scene.traverse(o => { if (o.isBone) this.bones[o.name] = o; if (o.isSkinnedMesh) this.mesh = o; });
     this.restPos = {}; scene.updateMatrixWorld(true);
     for (const k in this.bones) this.restPos[k] = this.bones[k].getWorldPosition(v());
-    this.uniforms = { uFur: { value: v(1, 1, 1) }, uSkin: { value: v(1, 1, 1) }, uKeep: { value: 1 }, uMouth: { value: 0 } };
+    this.uniforms = { uFur: { value: v(1, 1, 1) }, uSkin: { value: v(1, 1, 1) }, uKeep: { value: 1 }, uMouth: { value: 0 }, uLook: { value: 0 }, uTime: clock };
     const map = this.mesh.material.map; map.anisotropy = 8;
     this.mesh.material = this.material(map, 0);
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
@@ -66,8 +74,11 @@ class Monkey {
           float drop=gape(position.x)*(1.-smoothstep(lips(position.x)-.005,lips(position.x)+.002,position.y))*smoothstep(.07,.165,position.z)*step(.5,position.y);
           transformed.y-=drop; transformed.z-=drop*.25; vLip=vec3(position.x,transformed.y,position.z);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-          varying float vFur;varying vec3 vLip;${MOUTH}uniform float uH,uKeep;uniform vec3 uFur,uSkin;
-          float hsh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}`)
+          varying float vFur;varying vec3 vLip;${MOUTH}uniform float uH,uKeep,uLook,uTime;uniform vec3 uFur,uSkin;
+          float hsh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}${GALAXY}`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(uLook>1.5)roughnessFactor=.12;')
+        .replace('#include <opaque_fragment>', `if(uLook>1.5&&vFur>-.5){float rim=pow(1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.),1.8);outgoingLight=mix(outgoingLight*.5,vec3(.72,.93,1.),rim*.75)+reflectedLight.directSpecular*1.5;diffuseColor.a=clamp(.2+.75*rim+dot(reflectedLight.directSpecular,vec3(.6)),0.,.92);}
+          #include <opaque_fragment>`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           if(uMouth>.02&&vLip.z>.12&&vLip.y<lips(vLip.x)&&vLip.y>lips(vLip.x)-gape(vLip.x))discard;
           float lum=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
@@ -75,12 +86,14 @@ class Monkey {
           vec3 re=mix(diffuseColor.rgb*uSkin,mix(uFur*lum*4.6,diffuseColor.rgb,uKeep),isFur);
           // eyes sit at exactly -1 and never change colour
           diffuseColor.rgb=mix(diffuseColor.rgb,re,step(-.5,vFur));
+          vec3 space=vec3(0.);if(uLook>.5&&uLook<1.5&&vFur>-.5){space=galaxy(vLip)*(vFur>.0005?1.:.75+lum);diffuseColor.rgb=space*.5;}
           if(uH>0.){ if(vFur<.001)discard; vec2 g=vMapUv*620.,c=floor(g);float n=hsh(c);
             vec2 o=vec2(hsh(c+7.),hsh(c+19.))*.4-.2;
             if(n<uH*.85||length(fract(g)-.5+o)>.62*(1.-uH*.75))discard;
             diffuseColor.rgb*=.72+.5*uH+.2*(n-.5);
           }else diffuseColor.rgb*=mix(1.,.72,isFur*step(.001,vFur));
-          if(!gl_FrontFacing)diffuseColor.rgb=vec3(.07,.007,.01); // the inside of the head, seen through the mouth`);
+          if(!gl_FrontFacing)diffuseColor.rgb=vec3(.07,.007,.01); // the inside of the head, seen through the mouth`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=space*.6;');
     };
     m.customProgramCacheKey = () => 'monkey';
     return m;
@@ -88,6 +101,11 @@ class Monkey {
   setColor(fur, skin) {
     const u = this.uniforms, f = lin(fur), s = lin(skin), z = lin(SKIN0), floor = c => Math.max(.012, c * .75);
     u.uKeep.value = fur === FUR0 ? 1 : 0; u.uFur.value.set(floor(f.r), floor(f.g), floor(f.b)); u.uSkin.value.set(...['r', 'g', 'b'].map(k => Math.max(.04, s[k] / z[k])));
+  }
+  // 0: fur and skin as usual, 1: a galaxy, 2: glass, which has no fur and lets you see what is behind it.
+  setLook(n) {
+    if (this.uniforms.uLook.value === n) return; const glass = n === 2; this.uniforms.uLook.value = n; for (const m of this.shells) m.material.visible = !glass;
+    const m = this.mesh.material; m.transparent = glass; m.side = glass ? T.FrontSide : T.DoubleSide; m.needsUpdate = true; this.mesh.castShadow = !glass;
   }
   // Make this one smaller or bigger. The arms reach in world units, so they need to know.
   setSize(k) { for (const a of this.arms) { a.l1 *= k; a.l2 *= k; a.size = k; } }
@@ -152,7 +170,7 @@ class Monkey {
     }
   }
   face(dt, rand = Math.random) {
-    this.mouthNow += (this.mouth - this.mouthNow) * Math.min(1, dt * 40); const wide = this.uniforms.uMouth.value = this.mouthNow < .02 ? 0 : this.mouthNow; this.inside.visible = wide > 0; this.tongue.position.set(0, .592 - wide * JAW * .8, .128);
+    this.mouthNow += (this.mouth - this.mouthNow) * Math.min(1, dt * 40); const wide = this.uniforms.uMouth.value = this.mouthNow < .02 ? 0 : this.mouthNow; this.inside.visible = wide > 0 && this.uniforms.uLook.value !== 2; if (!still) clock.value = performance.now() / 1000 % 3600; this.tongue.position.set(0, .592 - wide * JAW * .8, .128);
     this.blink -= dt; if (this.blink < -.16) this.blink = 1.6 + rand() * 3.5;
     const shut = this.blink < 0 ? Math.sin(-this.blink / .16 * Math.PI) : 0;
     this.gazeT -= dt; if (this.gazeT < 0) { this.gazeT = .8 + rand() * 2.2; rand() < .4 ? this.gazeTo.set(0, 0) : this.gazeTo.set(rand() * .5 - .25, rand() * .24 - .12); }

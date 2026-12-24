@@ -1,9 +1,10 @@
 // Works out the light inside the facility by following rays from every surface, and saves it as facility-light.js.
 // Run it after changing facility-plan.js:  npm i three three-mesh-bvh pngjs && node source/bake-facility.mjs
 // Sector B has its own light: change sector-plan.js, then run  node source/bake-facility.mjs sector
+// So does the coin shop: change shop-plan.js, then run  node source/bake-facility.mjs shop
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs'; import os from 'node:os'; import { createRequire } from 'node:module';
-const req = createRequire(process.cwd() + '/'), { mesh } = await import(new URL('../facility-plan.js', import.meta.url)), WHAT = process.argv[2] === 'sector' ? 'sector' : 'facility', { plan } = await import(new URL(`../${WHAT}-plan.js`, import.meta.url));
+const req = createRequire(process.cwd() + '/'), { mesh } = await import(new URL('../facility-plan.js', import.meta.url)), WHAT = ['sector', 'shop'].includes(process.argv[2]) ? process.argv[2] : 'facility', { plan } = await import(new URL(`../${WHAT}-plan.js`, import.meta.url));
 const load = n => req(n), T = await load('three'), P = plan(), [W, H] = P.size, N = W * H, RAYS = +(process.env.RAYS || 160);
 const SUN = [1, .87, .63].map(v => v * 1), SUND = new T.Vector3(12, 17, 8).normalize(), SKYC = [.40, .47, .52], GROUND = [.14, .16, .08], LAMP = [1, .92, .81].map(v => v * +(process.env.LAMP || 4.4)), BOUNCE = 5;
 const AVG = { floor: [.70, .58, .44], tile: [.92, .92, .92], art: [.8, .8, .8], wood: [.85, .85, .85], ...(WHAT === 'sector' && { floor: [.6, .6, .6], conc: [.7, .7, .7], rust: [.6, .55, .5], art: [.5, .5, .5], brick: [.6, .6, .6], grate: [.4, .4, .4] }) };
