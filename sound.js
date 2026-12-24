@@ -7,6 +7,7 @@ import { loudness } from './os.js';
 import { XMAS } from './xmas-plan.js';
 import { inHollow, height, offWay, inCabin } from './hollow-plan.js';
 import { inPines, inRanger, inCamp, offRoad, offPath as offTrail, height as pinesHeight, WIDE, GAS, STOP, CAMP } from './pines-plan.js';
+import { inCarnival } from './carnival-plan.js';
 import { inDream, dreamSurface } from './dream-plan.js';
 
 const SR = 32000, TAU = Math.PI * 2, { sin, cos, exp, random, min, max, hypot, floor } = Math;
@@ -41,6 +42,7 @@ export function surface(p, world) {
     if (p.y < pinesHeight(p.x, p.z) + .1) return inRanger(p.x, p.z) ? 'wood' : offRoad(p.x, p.z) < WIDE || Math.abs(p.x - GAS.x) < 8 && Math.abs(p.z - GAS.z) < 7.6 || p.x < STOP.x - 1.6 && Math.abs(p.z - STOP.z + 2) < 7 ? 'rock' : offTrail(p.x, p.z) < 1 || inCamp(p.x, p.z) ? 'dirt' : 'grass';
     for (const b of world.boxes) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'wood'; const q = world.shapes.near(p, .16); if (q) return q.rod ? 'bark' : 'wood'; return world.colliders.some(c => c.top < 50 && hypot(p.x - c.x, p.z - c.z) < c.r + .13) ? 'rock' : 'bark';
   }
+  if (inCarnival(p.x, p.z)) { if (p.y < .1) return 'rock'; for (const b of world.boxes) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'wood'; return 'rock'; }
   if (inSector(p.x, p.z)) { for (const b of world.boxes) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .14) return b.sound || 'metal'; if (world.shapes.near(p, .16)) return 'metal'; if (p.y > .1) return 'metal'; return p.z < 31.4 && p.x < ROOMS.office.x0 && p.x > ROOMS.boiler.x1 ? 'tile' : 'rock'; }
   const s = p.y > ground(p.x, p.z) + .08 && world.shapes.near(p, .16); if (s) return s.rod ? 'bark' : 'wood';
   if (!inFacility(p.x, p.z, .1)) for (const b of world.boxes) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'wood';
@@ -57,6 +59,7 @@ export function areaMix(p) {
   if (inDream(p.x, p.z)) return { lobby: 0, jungle: 0, clear: 1, sector: p.x > 200 ? .8 : 0, dream: 1 }; // dream.js makes its own sound
   if (inHollow(p.x, p.z)) return { lobby: 0, jungle: 0, clear: .75, sector: .7, hollow: 1 }; // Level 2: the wind and the low hum of Sector B, without its pipes
   if (inPines(p.x, p.z)) return { lobby: 0, jungle: 0, clear: .9, sector: .8, pines: 1 }; // Level 3
+  if (inCarnival(p.x, p.z)) return { lobby: 0, jungle: 0, clear: .4, sector: .85, carnival: 1 }; // Level 4: the Barker and a low hum, routed through the sector bus
   if (inSector(p.x, p.z)) return { lobby: .3 * (1 - smooth(-9.3 - p.x, 0, 5)), jungle: 0, clear: 0, sector: .4 + .6 * smooth(-9.3 - p.x, 0, 3) };
   const inside = inFacility(p.x, p.z) && p.z > F.z0, d = hypot(max(0, DOOR.x0 - p.x, p.x - DOOR.x1), p.z - F.z0);
   return inside ? { lobby: .55 + .45 * smooth(d, 0, 3), jungle: .1 + .62 * (1 - smooth(d, 0, 8)), clear: 1 - smooth(d, -1, 7), sector: 0 } : { lobby: .55 * (1 - smooth(d, 0, 6)), jungle: .72 + .28 * smooth(d, 0, 4), clear: 1, sector: 0 };

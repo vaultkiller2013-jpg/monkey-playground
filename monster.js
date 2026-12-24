@@ -14,8 +14,10 @@ const STOKER = { file: () => import('./monster-model.js'), arm: [[.50, .40], [.3
 const SKULL = { file: () => import('./skull-model.js'), arm: [[.46, .34], [.54, .56]], leg: [[.20, .02], [.34, -.20]], hips: [.92, .60], back: [-.12, -.46], pitch: [.10, 1.0], stride: .82, wrist: .072, hang: [.50, .50, .14], palm: [.05, -1.42], flat: true, knee: .62, jaw: .72 };
 const MAYDAY = { file: () => import('./siren-model.js'), arm: [[.34, .24], [.40, .50]], leg: [[.13, .02], [.20, -.14]], hips: [1.07, .74], back: [-.05, -.30], pitch: [.05, .95], stride: .95, wrist: .06, hang: [.34, .60, .08], palm: [.05, -1.42], flat: true, knee: .22, jaw: .80, grasp: .19 }; // grasp: he closes his hands around what he grabs, this far from the wrist
 const FLESH = { file: () => import('./flesh-model.js'), arm: [[.50, .36], [.56, .60]], leg: [[.20, .02], [.34, -.18]], hips: [.97, .64], back: [-.12, -.44], pitch: [.16, .95], stride: .88, wrist: .072, hang: [.52, .56, .16], palm: [.05, -1.42], flat: true, knee: .50, jaw: .78 };
+// The Barker of Level 4's carnival (source/make-carnival.py) stands on the same skeleton as the Stoker, so he is held and moved the same way
+const BARKER = { file: () => import('./carnival-model.js'), arm: [[.50, .40], [.34, .86]], leg: [[.24, .02], [.27, -.10]], hips: [1.0, .86], back: [-.16, -.40], pitch: [.02, .62], stride: 1, wrist: .185, hang: [.58, .62, .20], palm: [.15, .55], flat: false, knee: .22, jaw: .62 };
 const GUARD = { file: () => import('./guard-model.js'), arm: [[.50, .36], [.56, .60]], leg: [[.19, .02], [.32, -.18]], hips: [.98, .66], back: [-.12, -.42], pitch: [.05, .80], stride: 1.05, wrist: .072, hang: [.50, .54, .10], palm: [.05, -1.42], flat: true, knee: .30, jaw: .60 };
-const KINDS = { stoker: STOKER, skull: SKULL, siren: MAYDAY, flesh: FLESH, guard: GUARD };
+const KINDS = { stoker: STOKER, skull: SKULL, siren: MAYDAY, flesh: FLESH, barker: BARKER, guard: GUARD };
 
 // Returns a function that makes one: the one that hunts, and one for every player who is the Stoker. They share the shape and the pictures.
 export async function buildMonster(U, kind = 'stoker') {
