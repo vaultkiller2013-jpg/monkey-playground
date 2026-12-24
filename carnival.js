@@ -83,9 +83,20 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
   const woodM = lit(new T.MeshBasicMaterial({ vertexColors: true })), metalM = lit(new T.MeshBasicMaterial({ vertexColors: true })), tentM = lit(new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }));
   for (const m of [woodM, metalM, tentM]) m.color.setRGB(1, 1, 1);
   const piles = new Map(), pile = (kind, x, z) => { const k = kind + (Math.hypot(x - O.x, z - O.z) < 6 ? 'c' : Math.floor((Math.atan2(z - O.z, x - O.x) / 6.2832 + .5) * 5.999)); return piles.get(k) ?? piles.set(k, new Pile()).get(k); }, build = [];
+  // shared decoration piles: cloth (pennants, awnings, flags) and wooden props (crates, barrels, hay)
+  const deco = new Pile(), props = new Pile(), CREAM = [.86, .82, .72];
+  const lb = (b, m, x0, y0, z0, x1, y1, z1, c) => b.add(block(x0, y0, z0, x1, y1, z1).applyMatrix4(m.clone()), c);
+  const tri = (b, a, p, q, c) => { const g = new T.BufferGeometry().setFromPoints([v(a.x, a.y, a.z), v(p.x, p.y, p.z), v(q.x, q.y, q.z)]); g.computeVertexNormals(); b.add(g, typeof c === 'function' ? c : () => c); };
+  const sagPt = (a, b, t, sag) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) - sag * Math.sin(Math.PI * t), z: lerp(a.z, b.z, t) });
+  // a string of triangular pennants (also doubles as a scalloped stall valance when short)
+  const pennants = (a, b, n, drop, cols, sag = .5) => { for (let i = 0; i < n; i++) { const s0 = sagPt(a, b, i / n, sag), s1 = sagPt(a, b, (i + 1) / n, sag), ap = { x: (s0.x + s1.x) / 2, y: (s0.y + s1.y) / 2 - drop, z: (s0.z + s1.z) / 2 }, c = cols[i % cols.length]; tri(deco, s0, s1, ap, () => c); } };
+  // a crate, a barrel and a hay bale, for set dressing at the edges of the lot
+  const crate = (x, z, s = .6, rot = R(0, 6.28)) => { const m = M4.makeRotationY(rot).setPosition(x, 0, z), w = WOOD(.3, .2, .11); lb(props, m, -s, 0, -s, s, s * 2, s, w); lb(props, m, -s, s * 2 - .06, -s, s, s * 2, s, WOOD(.24, .16, .09)); for (const e of [-1, 1]) { lb(props, m, -s - .02, s * .7, e * s - .02, s + .02, s * .78, e * s + .02, DARK); lb(props, m, e * s - .02, s * .7, -s - .02, e * s + .02, s * .78, s + .02, DARK); } };
+  const barrel = (x, z) => { const b = pile('m', x, z); b.add(new T.CylinderGeometry(.42, .36, 1.3, 14).translate(x, .65, z), WOOD(.26, .17, .1)); for (const yy of [.3, .65, 1.0]) b.add(new T.CylinderGeometry(.44, .44, .07, 14).translate(x, yy, z), METAL(.3, .3, .32)); };
+  const hay = (x, z, rot = R(0, 6.28)) => { const m = M4.makeRotationY(rot).setPosition(x, 0, z); lb(props, m, -.75, 0, -.5, .75, .9, .5, FLATC(.46, .4, .16)); for (let i = -2; i <= 2; i++) lb(props, m, -.75, .12, i * .2 - .02, .76, .78, i * .2 + .02, FLATC(.3, .26, .1)); };
 
   // ---- the paved ground, and a low fence of boards all round
-  { const N = coarse ? 70 : 96, g = new T.PlaneGeometry(2 * O.edge, 2 * O.edge, N, N).rotateX(-Math.PI / 2).translate(O.x, 0, O.z), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x - O.x, z - O.z); p.setY(i, r > O.r ? Math.min(1.6, (r - O.r) * .5) : 0); } g.computeVertexNormals(); const m = new Pile().add(g, (x, y, z) => inLot(x, z) ? PAVE(x, y, z) : [.03, .035, .025]).mesh(woodM); m.name = 'floor'; group.add(m); }
+  { const N = coarse ? 70 : 96, g = new T.PlaneGeometry(2 * O.edge, 2 * O.edge, N, N).rotateX(-Math.PI / 2).translate(O.x, 0, O.z), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x - O.x, z - O.z); p.setY(i, r > O.r ? Math.min(1.6, (r - O.r) * .5) : 0); } g.computeVertexNormals(); const m = new Pile().add(g, (x, y, z) => { if (!inLot(x, z)) return [.045, .05, .035]; const n = .5 + .5 * n3(x * .6, 1, z * .6), pud = smoothstep(n3(x * .4, 7, z * .4), -.5, -.22), pathT = 1 - smoothstep(Math.abs(x - O.x), 2.5, 6.5), k = (.72 + .5 * n) * (1 - .42 * pud); return [lerp(.072, .14, pathT) * k, lerp(.06, .115, pathT) * k, lerp(.046, .085, pathT) * k]; }).mesh(woodM); m.name = 'floor'; group.add(m); }
   { const n = 72, b = new Pile(); for (let i = 0; i < n; i++) { const a = i / n * 6.2832, c = Math.cos(a), s = Math.sin(a), x = O.x + c * (O.r + .4), z = O.z + s * (O.r + .4); if (Math.abs(x - ARCH.x) < ARCH.w && z > O.z || Math.abs(x - EXIT.x) < EXIT.w && z < O.z) continue; b.add(block(x - .12, 0, z - .12, x + .12, 2.4 + .3 * n3(c * 4, 0, s * 4), z + .12), WOOD(.18, .12, .08)); } group.add(b.mesh(woodM)); }
 
   // ---- the entrance arch, with a painted sign
@@ -98,7 +109,17 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
   { const { x, z, r, h } = CAROUSEL, b = pile('c', x, z), m = pile('cm', x, z); m.tube([v(x, 0, z), v(x, h + .4, z)], [.5, .3], 10, METAL(.6, .5, .3)); b.add(new T.CylinderGeometry(r, r, .16, 28).translate(x, .42, z), WOOD(.4, .22, .1)); b.add(new T.CylinderGeometry(r - .05, r - .05, .04, 28).translate(x, .5, z), STRIPE([.8, .1, .12], [.92, .88, .8]));
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; m.tube([v(x + Math.cos(a) * (r - .3), .5, z + Math.sin(a) * (r - .3)), v(x + Math.cos(a) * (r - .3), h - .4, z + Math.sin(a) * (r - .3))], [.05, .05], 6, METAL(.7, .6, .35)); }
     const roof = new Pile(); for (let i = 0; i < 20; i++) { const a0 = i / 20 * 6.2832, a1 = (i + 1) / 20 * 6.2832, col = i % 2 ? [.82, .12, .14] : [.9, .86, .78], g = new T.BufferGeometry().setFromPoints([v(x, h + 1.3, z), v(x + Math.cos(a0) * (r + .3), h - .3, z + Math.sin(a0) * (r + .3)), v(x + Math.cos(a1) * (r + .3), h - .3, z + Math.sin(a1) * (r + .3))]); g.computeVertexNormals(); roof.add(g, () => col); } group.add(roof.mesh(tentM));
-    for (let i = 0; i < CAROUSEL.horses; i++) { const a = i / CAROUSEL.horses * 6.2832, hx = x + Math.cos(a) * (r - 1.3), hz = z + Math.sin(a) * (r - 1.3); m.tube([v(hx, .5, hz), v(hx, h - .5, hz)], [.035, .035], 5, METAL(.8, .7, .4)); b.add(block(hx - .5, 1.0, hz - .14, hx + .5, 1.7, hz + .14), [FLATC(.85, .8, .75), WOOD(.5, .2, .18), WOOD(.2, .3, .5)][i % 3]); } }
+    // a scalloped valance hanging round the eave, and a finial on top
+    for (let i = 0; i < 24; i++) { const a0 = i / 24 * 6.2832, a1 = (i + 1) / 24 * 6.2832, ea = aa => ({ x: x + Math.cos(aa) * (r + .3), y: h - .3, z: z + Math.sin(aa) * (r + .3) }); pennants(ea(a0), ea(a1), 1, .3, [[.82, .12, .14], CREAM], 0); }
+    b.add(new T.CylinderGeometry(0, .3, .7, 12).translate(x, h + 1.3, z), () => [.95, .8, .25]); b.add(new T.SphereGeometry(.16, 12, 10).translate(x, h + 1.75, z), () => [.98, .85, .3]);
+    // the galloping horses, each on its brass pole: body, neck, head, mane, tail, saddle and four legs
+    const MANE = FLATC(.12, .08, .07), BODIES = [[.92, .88, .82], [.86, .72, .6], [.8, .82, .9]], SAD = [[.9, .2, .25], [.2, .45, .9], [.95, .78, .2], [.3, .8, .45]];
+    for (let i = 0; i < CAROUSEL.horses; i++) { const a = i / CAROUSEL.horses * 6.2832, hx = x + Math.cos(a) * (r - 1.4), hz = z + Math.sin(a) * (r - 1.4), bob = 1.0 + (i % 2 ? .35 : 0), bc = BODIES[i % 3], body = () => bc, m2 = M4.makeRotationY(a + Math.PI / 2).setPosition(hx, bob - 1.0, hz);
+      m.tube([v(hx, .5, hz), v(hx, h - .5, hz)], [.035, .035], 5, METAL(.85, .72, .35));
+      lb(b, m2, -.5, 1.05, -.17, .5, 1.52, .17, body); lb(b, m2, .3, 1.38, -.14, .62, 2.02, .14, body); lb(b, m2, .5, 1.9, -.12, .92, 2.22, .12, body); lb(b, m2, .86, 1.86, -.1, 1.02, 2.06, .1, body);
+      lb(b, m2, .3, 1.5, -.05, .64, 2.16, .05, MANE); lb(b, m2, -.6, 1.15, -.06, -.36, 1.62, .06, MANE);
+      for (const sz of [-1, 1]) { lb(b, m2, .34, .5, sz * .12 - .05, .46, 1.12, sz * .12 + .05, body); lb(b, m2, -.46, .5, sz * .12 - .05, -.34, 1.12, sz * .12 + .05, body); b.add(new T.SphereGeometry(.07, 8, 6).applyMatrix4(m2.clone().multiply(M4.makeTranslation(.56, 2.24, sz * .07))), body); }
+      lb(b, m2, -.18, 1.48, -.19, .22, 1.62, .19, () => SAD[i % 4]); } }
 
   // ---- the Ferris wheel: a big ring on two legs, with cars hanging from it
   let wheelM = null, spiralM = null; const spinDiscs = [];
@@ -124,19 +145,39 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
     spiralM = new T.MeshBasicMaterial({ map: spiralT, fog: false }); spiralM.color.setScalar(.25); for (const f of [-1, 1]) { const d = new T.Mesh(new T.CircleGeometry(1.45, 30), spiralM); d.position.set(x, cy, z + f * .82); if (f < 0) d.rotation.y = Math.PI; group.add(d); spinDiscs.push(d); } }
 
   // ---- the funhouse (safe inside): a big striped box with a crooked face over the door
-  { const { x, z, w, d, h, door } = FUNHOUSE, t = .2, b = pile('5', x, z); for (const [x0, z0, x1, z1] of [[x - w - t, z - d - t, x - w, z + d + t], [x + w, z - d - t, x + w + t, z + d + t], [x - w, z - d - t, x + w, z - d]]) b.add(block(x0, 0, z0, x1, h, z1), STRIPE([.5, .12, .5], [.9, .85, .3], .6)); b.add(block(x - w, 0, z + d, x - door, h, z + d + t), STRIPE([.5, .12, .5], [.9, .85, .3], .6)); b.add(block(x + door, 0, z + d, x + w, h, z + d + t), STRIPE([.5, .12, .5], [.9, .85, .3], .6)); b.add(block(x - door, 2.3, z + d, x + door, h, z + d + t), STRIPE([.5, .12, .5], [.9, .85, .3], .6));
-    b.add(block(x - w - t, h, z - d - t, x + w + t, h + .25, z + d + t), METAL(.4, .2, .4));
-    b.add(new T.CylinderGeometry(door + .35, door + .5, .1, 20, 1, false, 0, Math.PI).rotateX(-Math.PI / 2).translate(x, 2.3, z + d + t + .02), () => [.1, .05, .12]);
-    for (const s of [-1, 1]) b.add(new T.SphereGeometry(.4, 14, 10).translate(x + s * .55, 3.3, z + d + t + .1), () => [.9, .9, .85]); b.add(new T.TorusGeometry(.7, .18, 8, 18, Math.PI).rotateZ(Math.PI).translate(x, 2.9, z + d + t + .12), () => [.8, .1, .12]); }
+  { const { x, z, w, d, h, door } = FUNHOUSE, t = .2, b = pile('5', x, z), zf = z + d + t, stp = STRIPE([.34, .1, .44], [.78, .22, .52], .7);
+    for (const [x0, z0, x1, z1] of [[x - w - t, z - d - t, x - w, z + d + t], [x + w, z - d - t, x + w + t, z + d + t], [x - w, z - d - t, x + w, z - d]]) b.add(block(x0, 0, z0, x1, h, z1), stp);
+    b.add(block(x - w, 0, z + d, x - door, h, z + d + t), stp); b.add(block(x + door, 0, z + d, x + w, h, z + d + t), stp); b.add(block(x - door, 2.6, z + d, x + door, h, z + d + t), stp);
+    b.add(block(x - w - t, h, z - d - t, x + w + t, h + .28, z + d + t), METAL(.45, .2, .4));
+    // the clown face: a grinning red mouth round the door, white teeth, big eyes, a round nose and a mop of wild hair
+    const red = () => [.86, .12, .14], wht = () => [.94, .92, .88];
+    b.add(block(x - door - .34, 0, zf - .02, x - door, 2.72, zf + .14), red); b.add(block(x + door, 0, zf - .02, x + door + .34, 2.72, zf + .14), red); b.add(block(x - door - .34, 0, zf - .02, x + door + .34, .26, zf + .14), red);
+    b.add(new T.TorusGeometry(door + .34, .22, 10, 22, Math.PI).translate(x, 2.6, zf + .06), red);
+    for (let i = 0; i < 5; i++) { const tx = x - door + .22 + i * (2 * door - .44) / 4; b.add(block(tx - .11, 2.0, zf + .04, tx + .11, 2.45, zf + .16), wht); }
+    for (const sx of [-1, 1]) { b.add(new T.SphereGeometry(.5, 16, 12).translate(x + sx * 1.35, 3.7, zf + .1), wht); b.add(new T.SphereGeometry(.2, 12, 10).translate(x + sx * 1.35, 3.7, zf + .55), () => [.08, .06, .12]); b.add(new T.TorusGeometry(.5, .1, 8, 16, Math.PI).rotateZ(.25 * sx).translate(x + sx * 1.35, 4.28, zf + .1), red); }
+    b.add(new T.SphereGeometry(.42, 16, 12).translate(x, 3.02, zf + .35), () => [.95, .18, .2]);
+    for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) { const hc = [[.95, .3, .2], [.98, .6, .15], [.3, .55, .95]][i % 3]; b.add(new T.SphereGeometry(.42 - i * .05, 12, 10).translate(x + sx * (w * .5 + i * .34), h + .12 + .26 * (i % 2), zf - .22 - i * .12), () => hc); } }
 
   // ---- the generator shed and the staff trailer
   { const { x, z, w, d, h } = GEN, b = pile('m', x, z); b.add(rough(x - w, 0, z - d, x + w, h, z + d, .05), METAL(.35, .4, .35)); b.add(block(x - w - .1, h, z - d - .1, x + w + .1, h + .12, z + d + .1), METAL(.3, .32, .3)); b.add(new T.CylinderGeometry(.12, .12, 1.2, 8).translate(x + w - .3, h + .6, z), DARK); }
   { const { x, z, turn, w, l, h } = TRAILER, c = Math.cos(turn), s = Math.sin(turn), b = pile('4', x, z), m = M4.makeRotationY(turn).setPosition(x, 0, z).clone(); b.add(block(-w, .3, -l, w, h, l).applyMatrix4(m), CANVAS(.5, .48, .42)); b.add(block(-w - .02, 1.0, -l - .02, w + .02, 1.3, l + .02).applyMatrix4(m.clone()), () => [.2, .3, .35]); for (const s2 of [-1, 1]) b.add(new T.CylinderGeometry(.32, .32, .2, 14).rotateZ(Math.PI / 2).translate(s2 * (w - .04), .32, -.3).applyMatrix4(m.clone()), DARK); b.add(block(-.5, .02, l, .5, 1.9, l + .03).applyMatrix4(m.clone()), DARK); }
 
-  // ---- the booths along the midway
+  // ---- the booths along the midway: open-fronted prize stalls with a counter, a shelf of prizes and a scalloped awning
   const KINDS = { ring: [.8, .3, .2], hoop: [.2, .5, .8], dart: [.7, .2, .5], duck: [.3, .7, .4], striker: [.8, .6, .1], bottle: [.5, .3, .7], cotton: [.9, .6, .7], popcorn: [.9, .8, .3] };
-  for (const bo of BOOTHS) { const R0 = 1.3, H = 2.4, b = pile(Math.atan2(bo.z - O.z, bo.x - O.x) > 0 ? '1' : '2', bo.x, bo.z), col = KINDS[bo.kind] || [.6, .4, .3]; b.add(block(bo.x - R0, 0, bo.z - R0, bo.x + R0, H, bo.z + R0), STRIPE([col[0] * .9, col[1] * .9, col[2] * .9], [.85, .82, .74])); b.add(block(bo.x - R0 + .05, 1.0, bo.z - R0 + .05, bo.x + R0 - .05, H - .1, bo.z - R0 + .12), DARK);
-    const roof = new Pile(); for (const cc of [col, [.85, .82, .74]]) { const g = new T.BufferGeometry().setFromPoints([v(bo.x - R0 - .3, H, bo.z - R0 - .3), v(bo.x + R0 + .3, H, bo.z - R0 - .3), v(bo.x, H + .7, bo.z + R0 + .3)]); g.computeVertexNormals(); roof.add(g, () => cc); } group.add(roof.mesh(tentM)); b.add(block(bo.x - R0 - .3, H, bo.z - R0 - .3, bo.x + R0 + .3, H + .14, bo.z + R0 + .3), STRIPE([col[0], col[1], col[2]], [.9, .88, .8])); }
+  for (const bo of BOOTHS) { const R0 = 1.1, H = 2.4, b = pile(Math.atan2(bo.z - O.z, bo.x - O.x) > 0 ? '1' : '2', bo.x, bo.z), col = KINDS[bo.kind] || [.6, .4, .3], stp = STRIPE([col[0], col[1], col[2]], CREAM, .3), awp = STRIPE([col[0] * 1.05, col[1] * 1.05, col[2] * 1.05], CREAM, .22), m = M4.makeRotationY(bo.turn).setPosition(bo.x, 0, bo.z);
+    // the open front faces the midway (+z local). back wall, two side walls, a bold colored header, a counter and a back shelf of prizes
+    lb(b, m, -R0, 0, -R0, R0, H, -R0 + .16, stp); lb(b, m, -R0, 0, -R0, -R0 + .16, H, R0, stp); lb(b, m, R0 - .16, 0, -R0, R0, H, R0, stp);
+    lb(b, m, -R0 + .16, 1.98, R0 - .22, R0 - .16, H, R0, () => col);
+    lb(b, m, -R0 + .08, .8, R0 - .42, R0 - .08, 1.0, R0 - .05, WOOD(.34, .22, .12)); lb(b, m, -R0 + .1, 0, R0 - .34, R0 - .08, .82, R0 - .12, () => col);
+    lb(b, m, -R0 + .18, 1.42, -R0 + .16, R0 - .18, 1.54, -R0 + .62, WOOD(.3, .2, .1));
+    for (let i = 0; i < 4; i++) { const px = -R0 + .3 + i * (2 * R0 - .6) / 3, pc = [[.95, .2, .25], [.2, .5, .95], [.98, .8, .2], [.3, .85, .4]][i]; b.add(new T.SphereGeometry(.17, 10, 8).applyMatrix4(m.clone().multiply(M4.makeTranslation(px, 1.72, -R0 + .4))), () => pc); }
+    // two front corner posts and a striped awning sloping out over the counter
+    for (const sx of [-1, 1]) lb(b, m, sx * (R0 - .06) - .05, 0, R0 - .12, sx * (R0 - .06) + .05, H, R0 - .02, WOOD(.3, .2, .1));
+    const aw = new Pile(), bk = p => v(p.x, p.y, p.z), corners = [[-R0 - .34, H + .25, -R0 - .3], [R0 + .34, H + .25, -R0 - .3], [R0 + .34, H - .32, R0 + .7], [-R0 - .34, H - .32, R0 + .7]].map(([x, y, z]) => bk({ x, y, z }).applyMatrix4(m.clone()));
+    tri(aw, corners[0], corners[1], corners[2], awp); tri(aw, corners[0], corners[2], corners[3], awp); group.add(aw.mesh(tentM));
+    // the scalloped valance hanging from the awning's front edge, and a pole-top sign nameplate
+    pennants(corners[3], corners[2], 7, .33, [col, CREAM], .04);
+    lb(b, m, -R0 - .3, H + .22, -R0 - .3, R0 + .3, H + .36, -R0 - .12, () => col); }
 
   // ---- the exit gate at the north: a barrier that lifts when the carnival is lit
   const gate = new T.Group(); { const p = new Pile(), { x, z, w, h } = EXIT; for (const s of [-1, 1]) p.add(block(x + s * w - .22 - x, 0, z - .22 - z, x + s * w + .22 - x, h, z + .22 - z), METAL(.4, .5, .4)); p.add(block(-w - .3, h, -.3, w + .3, h + .5, .3), METAL(.45, .55, .45)); gate.add(p.mesh(metalM)); gate.position.set(EXIT.x, 0, EXIT.z); group.add(gate);
@@ -169,13 +210,29 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
   doorway(DOORS.short, sector.group, 'night'); sign('name', DOORS.short.x + DOORS.short.dx * .14, 2.52, DOORS.short.z + DOORS.short.dz * .14, Math.atan2(DOORS.short.dx, DOORS.short.dz), 1.5, .5, sector.group);
   sign('back', TRAILER.x + Math.sin(TRAILER.turn) * (TRAILER.l + .05), TRAILER.h - .3, TRAILER.z + Math.cos(TRAILER.turn) * (TRAILER.l + .05), TRAILER.turn, 1.0, .44);
 
+  // ---- decoration: strings of pennants over the midway, a tall flag pole, and props scattered at the edges
+  const X_ = u => O.x + u, Z_ = w => O.z + w, PENCOLS = [[.9, .22, .24], [.98, .82, .24], [.3, .8, .45], [.3, .55, .95], [.95, .5, .2]];
+  for (let i = 2; i < POLES.length; i += 2) { const a = POLES[i - 2], b2 = POLES[i]; pennants({ x: a.x, y: a.h - .15, z: a.z }, { x: b2.x, y: b2.h - .15, z: b2.z }, 6, .34, PENCOLS, .55); pennants({ x: POLES[i - 1].x, y: a.h - .15, z: POLES[i - 1].z }, { x: (POLES[i + 1] || POLES[i - 1]).x, y: a.h - .15, z: (POLES[i + 1] || POLES[i - 1]).z }, 6, .34, PENCOLS, .55); }
+  // a tall flag pole by the entrance with a tattered pennant, and pennant lines fanning from the arch
+  { const fx = X_(-9), fz = Z_(30), fp = pile('m', fx, fz); fp.tube([v(fx, 0, fz), v(fx, 7, fz)], [.12, .08], 6, METAL(.5, .5, .52)); for (let i = 0; i < 3; i++) { const yy = 6.4 - i * .5; tri(deco, { x: fx, y: yy, z: fz }, { x: fx, y: yy - .45, z: fz }, { x: fx + 1.4 - i * .3, y: yy - .2 - i * .12, z: fz }, () => [.86, .14, .16]); } pennants({ x: ARCH.x - ARCH.w, y: ARCH.h + .4, z: ARCH.z }, { x: fx, y: 6.2, z: fz }, 8, .3, PENCOLS, .9); }
+  // props: crates, barrels and hay bales tucked around the edges; kept clear of the midway and the rides
+  for (const [u, w, kind] of [[-30, 20, 'c'], [30, 18, 'b'], [-32, -6, 'h'], [31, -10, 'c'], [-20, 30, 'h'], [22, 28, 'b'], [-34, -22, 'c'], [30, -24, 'h'], [-14, 32, 'b'], [14, 33, 'c'], [34, 4, 'h'], [-33, 8, 'b']]) { const x = X_(u), z = Z_(w); if (kind === 'c') { crate(x, z); if (R() > .5) crate(x + R(-.9, .9), z + R(-.9, .9), .45); } else if (kind === 'b') barrel(x, z); else hay(x, z); }
+  // a few bare dead trees outside the fence, as silhouettes against the sky
+  for (const a of [.6, 1.5, 2.5, 3.5, 4.4, 5.3]) { const tx = O.x + Math.cos(a) * R(50, 60), tz = O.z + Math.sin(a) * R(50, 60), tp = pile('m', tx, tz), hh = R(5, 8); tp.tube([v(tx, 0, tz), v(tx, hh, tz)], [.4, .14], 7, WOOD(.07, .06, .05)); for (let i = 0; i < 5; i++) { const ba = R(0, 6.28), bl = R(1.5, 3); tp.tube([v(tx, hh * R(.5, .8), tz), v(tx + Math.cos(ba) * bl, hh + R(0, 2), tz + Math.sin(ba) * bl)], [.1, .03], 4, WOOD(.07, .06, .05)); } }
+  group.add(deco.mesh(tentM)); build.push(group.children.at(-1)); group.add(props.mesh(woodM)); build.push(group.children.at(-1));
+
   for (const [k, p] of piles) { const m = p.mesh(k[1] === 'm' || k.startsWith('wm') || k.startsWith('cm') || k.startsWith('wr') ? metalM : woodM); group.add(m); build.push(m); }
 
   // ---- the night sky over the lot: deep purple, a scatter of stars, a thin far glow
   const sky = new T.Mesh(new T.SphereGeometry(160, 20, 14), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-    void main(){vec3 n=normalize(d);float u=max(n.y,0.);vec3 c=mix(vec3(.030,.016,.045),vec3(.015,.010,.030),pow(u,.5));c+=vec3(.12,.05,.02)*pow(1.-u,6.)*.6;vec3 g=floor(n*160.);float t=h(g);c+=vec3(.6,.6,.75)*step(.9972,t)*smoothstep(.05,.4,u)*(.3+.7*fract(t*813.));gl_FragColor=vec4(c,1.);
+    void main(){vec3 n=normalize(d);float u=max(n.y,0.);vec3 c=mix(vec3(.030,.016,.045),vec3(.015,.010,.030),pow(u,.5));c+=vec3(.12,.05,.02)*pow(1.-u,6.)*.6;vec3 g=floor(n*160.);float t=h(g);c+=vec3(.6,.6,.75)*step(.9972,t)*smoothstep(.05,.4,u)*(.3+.7*fract(t*813.));
+    vec3 mo=normalize(vec3(-.55,.5,-.66));float md=dot(n,mo);float mk=smoothstep(.9972,.9988,md);c+=vec3(.86,.86,.78)*mk*(.8-.25*h(floor(n*220.)));c+=vec3(.5,.52,.64)*pow(max(md,0.),70.)*.22;gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
     }` })); group.add(sky);
+  // ---- a low mist drifting over the lot, and faint dust hanging in the air
+  const mistM = new T.SpriteMaterial({ map: glowT, color: 0x363048, transparent: true, opacity: .15, blending: T.AdditiveBlending, depthWrite: false, fog: false }), mist = [];
+  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832, rr = R(9, 34), s = new T.Sprite(mistM); s.position.set(O.x + Math.cos(a) * rr, R(.4, 1.2), O.z + Math.sin(a) * rr); s.scale.set(R(16, 26), R(7, 11), 1); group.add(s); mist.push(s); }
+  { const n = 140, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = R(0, 6.28), rr = R(0, O.r); pos[i * 3] = O.x + Math.cos(a) * rr; pos[i * 3 + 1] = R(.5, 7); pos[i * 3 + 2] = O.z + Math.sin(a) * rr; } const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); group.add(new T.Points(dg, new T.PointsMaterial({ map: glowT, color: 0xbfae84, size: .14, transparent: true, opacity: .5, blending: T.AdditiveBlending, depthWrite: false, fog: false }))); }
   const veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { k: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float k;void main(){gl_FragColor=vec4(.006,.004,.010,k);}', transparent: true, depthTest: false, depthWrite: false })); veil.frustumCulled = false; veil.renderOrder = 98; veil.visible = false; scene.add(veil);
 
   // ---- who lives here: the Barker, on the Stoker's skeleton with his own model, map and look
@@ -185,7 +242,7 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
   H.carny = (b, dt) => { const { M } = b, p = M.pos; b.sunT -= dt; if (b.sunT < 0) { b.sunT = .12; let near = null, d = 10; for (const l of lamps) { if (l.on < .1) continue; const q = Math.hypot(l.x - p.x, l.z - p.z); if (q < d) { d = q; near = l; } } b.suns[0].way.set(.3, .8, -.4).normalize(); b.suns[0].c.setRGB(...NIGHT).multiplyScalar(.22); if (near) { b.suns[1].way.set(near.x - p.x, near.y - p.y - .6, near.z - p.z).normalize(); b.suns[1].c.copy(near.hue).multiplyScalar(near.on * 2.2 / (1 + d * d * .4)); } else { b.suns[1].way.set(-.4, .5, -.6).normalize(); b.suns[1].c.setRGB(...NIGHT).multiplyScalar(.12); } } b.suns.forEach((s, i) => { const e = 1 - Math.exp(-dt * 7); M.look.uSun.value[i].lerp(s.way, e); M.look.uSunC.value[i].lerp(s.c, e); }); };
 
   const own = [group, sky, veil, H.veil, H.main.M.root, H.main.group];
-  return { group, U, mine, H, gate, gateBox, lamps, switches, strung, bulbs, glows, sky, veil, board, own, solids: S0, sector, grown: [], wheelM, spiralM, spinDiscs };
+  return { group, U, mine, H, gate, gateBox, lamps, switches, strung, bulbs, glows, sky, veil, board, own, solids: S0, sector, grown: [], wheelM, spiralM, spinDiscs, mist };
 }
 
 // which ride a lamp belongs to, so a switch lights its own corner. -1 is the midway (lit by the main breaker)
@@ -243,6 +300,7 @@ export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud
     const mid = (S.bits & 1) ? 1 : 0; B.glows.visible = !!mid; if (mid !== S.strung) { S.strung = mid; B.strung.forEach((b, i) => B.bulbs.setColorAt(i, tint.copy(b.hue).multiplyScalar(.2 + 1.3 * mid))); B.bulbs.instanceColor.needsUpdate = true; } if (mid) { const c = B.glows.geometry.attributes.color; B.strung.forEach((b, i) => { const k = .4 * (calm ? 1 : .7 + .3 * Math.sin(t * 6 + i * .6)); c.setXYZ(i, b.hue.r * k, b.hue.g * k, b.hue.b * k); }); c.needsUpdate = true; }
     // the Ferris wheel blazes white-and-red when its own switch is thrown; its hub spiral always turns
     { const won = (S.bits >> 2 & 1) ? 1 : 0, aim = won ? (calm ? 1 : .92 + .08 * Math.sin(t * 7)) : .22, c = B.wheelM.color, k = c.r + (aim - c.r) * (1 - Math.exp(-dt * 4)); c.setScalar(k); B.spiralM.color.setScalar(won ? (calm ? 1 : .85 + .15 * Math.sin(t * 2.4)) : .24); for (const d of B.spinDiscs) d.rotation.z -= dt * 1.1; }
+    if (B.mist) B.mist.forEach((s, i) => { s.position.x += Math.sin(t * .15 + i * 1.7) * dt * .22; s.position.z += Math.cos(t * .12 + i) * dt * .18; });
     // the switches: the lever stands up and the knob glows green once thrown
     B.switches.forEach((g, i) => { const on = S.bits >> i & 1; g.lever.rotation.x += ((on ? .7 : -.7) - g.lever.rotation.x) * (1 - Math.exp(-dt * 6)); g.knob.material.color.setHex(on ? 0x33ff66 : 0xff3322); g.halo.position.set(SWITCHES[i].x, SWITCHES[i].y + .1, SWITCHES[i].z); g.halo.material.color.setHex(on ? 0x33ff66 : 0xff3322); g.halo.material.opacity = on ? .3 : .34 + .16 * Math.sin(t * 3 + i * 2); g.halo.scale.setScalar(on ? .7 : 1.0 + .02 * Math.min(18, g.halo.position.distanceTo(eye))); });
     if (B.gate.bar) B.gate.bar.visible = S.lift < EXIT.h - .3; B.sky.position.copy(ear);
