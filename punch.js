@@ -6,7 +6,7 @@ import * as T from 'three';
 import { between } from './world.js';
 
 const REACH = 7, OUT = 15, BACK = 22, WIND = .1, REST = .25; // metres, metres a second out and back, the pull before it, and seconds between punches
-const DOWN = 1.7, UP = .8, SAFE = 1.5, LIMP = 1.5; // seconds on the floor, seconds to get up, seconds nobody can knock you again, and how far a limp body tips over
+const DOWN = 1.7, UP = .8, SAFE = 1.5, LIMP = 1.5, SPIN = 8; // seconds on the floor, seconds to get up, seconds nobody can knock you again, how far a limp body tips over, and how fast a flung one turns
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils;
 
 export function createPunch({ scene, sound, mods, world, ground, floorAt, muted }) {
@@ -50,14 +50,19 @@ export function createPunch({ scene, sound, mods, world, ground, floorAt, muted 
     }
     for (const id of seen.keys()) if (!others.has(id)) seen.delete(id);
   }
-  function knock(x, z, P) { const d = Math.hypot(x, z) || 1; S.fist = null; S.down = { t: 0, x: x / d, z: z / d, tilt: 0, spin: 0, loll: 0, hands: null, fresh: true }; P.tree = null; P.fly = false; P.kick = 0; sound.play('land', { vol: .6 }); sound.play('boing', { vol: .3 }); }
-  function shove(P, calm) { const s = S.down; if (!s?.fresh) return; s.fresh = false; const k = calm ? .4 : 1; P.vel.set(s.x * 5 * k, 3.6 * k, s.z * 5 * k); P.mode = 'air'; } // outside VR you are also thrown back
+  // fling: 1 sends you flying through the air as well, head over heels, and you bounce once before you lie still
+  function knock(x, z, P, fling = 0) { const d = Math.hypot(x, z) || 1; S.fist = null; S.down = { t: 0, x: x / d, z: z / d, tilt: 0, spin: 0, loll: 0, hands: null, fresh: true, fling, air: 0, hops: 0 }; P.tree = null; P.fly = false; P.kick = 0; sound.play('land', { vol: .6 }); sound.play('boing', { vol: .3 }); }
+  function shove(P, calm) { const s = S.down; if (!s?.fresh) return; s.fresh = false; const k = calm ? .4 : 1, [far, up] = s.fling ? [8.5, 7.2] : [5, 3.6]; P.vel.set(s.x * far * k, up * k, s.z * far * k); P.mode = 'air'; if (s.fling && !calm) { s.air = 1e-6; P.yaw = Math.atan2(s.x, s.z) + (Math.sin(P.yaw) * s.x + Math.cos(P.yaw) * s.z < 0 ? Math.PI : 0); } } // outside VR you are also thrown back
 
+  function tumble(s, P, dt) { // in the air after a fling
+    s.air += dt; s.t = Math.min(s.t, .6); if (s.air < .1 || P.mode === 'air' && s.air < 4) return; sound.play('land', { vol: .5 }); if (P.mode === 'ground' && s.hops++ < 1) { P.vel.set(P.vel.x * .5, 3.4, P.vel.z * .5); P.mode = 'air'; s.air = 1e-6; return; }
+    s.air = 0; s.tilt -= Math.round((s.tilt - LIMP) / (2 * Math.PI)) * 2 * Math.PI; s.spin = 0; // it falls over onto the side that is nearest
+  }
   // The limp body: it tips over like a sprung post and bounces, and each arm hangs from its shoulder and drags.
   const fwd = v(), side = v(), at = v();
   function flop(monkey, P, dt) {
     const s = S.down, B = monkey.bones, r = monkey.root, up = smoothstep(s.t, DOWN, DOWN + UP); dt = Math.min(dt, .034);
-    s.spin += ((LIMP * (1 - up) - s.tilt) * (up ? 90 : 55) - s.spin * (up ? 17 : 6)) * dt; s.tilt = clamp(s.tilt + s.spin * dt, -.2, 1.75); if (s.tilt >= 1.6 && s.spin > 0) s.spin *= -.35; s.loll += (clamp(-s.spin * .12, -.7, .7) - s.loll) * (1 - Math.exp(-dt * 9));
+    if (s.air) { s.tilt += SPIN * dt; s.spin = SPIN; } else { s.spin += ((LIMP * (1 - up) - s.tilt) * (up ? 90 : 55) - s.spin * (up ? 17 : 6)) * dt; s.tilt = clamp(s.tilt + s.spin * dt, s.fling ? -2 : -.2, s.fling ? 5 : 1.75); if (s.tilt >= 1.6 && s.tilt < 1.9 && s.spin > 0) s.spin *= -.35; } s.loll += (clamp(-s.spin * .12, -.7, .7) - s.loll) * (1 - Math.exp(-dt * 9));
     fwd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); side.set(fwd.z, 0, -fwd.x); const f = fwd.x * s.x + fwd.z * s.z, l = side.x * s.x + side.z * s.z, k = clamp(s.tilt / LIMP, 0, 1), hang = 1 - up;
     r.position.copy(P.pos); r.position.y += lerp(.115, .2 - monkey.restPos.hips.y, k); r.rotation.set(0, P.yaw, 0); B.hips.rotation.set(s.tilt * f, 0, -s.tilt * l); B.chest.rotation.set((s.loll * .5 + .12 * k) * f, 0, -(s.loll * .5 + .12 * k) * l); B.head.rotation.set((s.loll + .3 * hang * k) * (f || .3), .35 * k * hang, -s.loll * l); monkey.lid += ((hang > .4 ? .95 : -.1) - monkey.lid) * (1 - Math.exp(-dt * 12)); r.updateMatrixWorld(true);
     s.hands ??= monkey.arms.map(m => ({ p: m.target.clone(), q: m.target.clone() }));
@@ -73,7 +78,7 @@ export function createPunch({ scene, sound, mods, world, ground, floorAt, muted 
   function update(dt, ctx) {
     if (S.rest > 0) S.rest -= dt; if (S.safe > 0) S.safe -= dt; if (S.hit && (S.hit.left -= dt) < 0) S.hit = null; listen(ctx.others, ctx.me, ctx.ok, ctx.P);
     if (S.fist && !mods.has('punch')) S.fist = null; if (S.fist) fly(dt, ctx.home(S.fist.arm), ctx);
-    let dim = 0; if (S.down) { S.down.t += dt; dim = smoothstep(S.down.t, 0, .15) * (1 - smoothstep(S.down.t, DOWN, DOWN + UP)); if (S.down.t > DOWN + UP || !ctx.ok) { S.down = null; S.safe = SAFE; ctx.onUp(); } } veil.visible = ctx.vr && dim > 0; veil.material.uniforms.k.value = dim * .6;
+    let dim = 0; if (S.down) { S.down.t += dt; if (S.down.air) tumble(S.down, ctx.P, dt); dim = smoothstep(S.down.t, 0, .15) * (1 - smoothstep(S.down.t, DOWN, DOWN + UP)); if (S.down.t > DOWN + UP || !ctx.ok) { S.down = null; S.safe = SAFE; ctx.onUp(); } } veil.visible = ctx.vr && dim > 0; veil.material.uniforms.k.value = dim * .6;
   }
   const share = () => S.fist || S.hit ? [S.rev, S.hit?.id ?? 0, ...(S.hit ? [S.hit.x, S.hit.z].map(n => Math.round(n * 100) / 100) : [])] : null;
   return { S, ready, fire, assist, solid, open, reach, knock, shove, flop, update, share, REACH };

@@ -22,6 +22,7 @@ export const ABILITIES = [['punch', 'Slingshot punch', ['F or a click throws a f
   ['nova', 'Purple Nova', ['F or a click pulls red and blue together into a big blast', 'Hold up both hands and pull a trigger, or pinch']],
   ['slash', 'Phantom Slash', ['F or a click sends three fast blades flying', 'Point a hand and pull its trigger, or pinch. Turn your hand to turn the blades']],
   ['pistol', 'Pistol', ['F or a click shoots. It reloads by itself after 12 shots', 'Point your right hand and pull its trigger, or pinch']],
+  ['stick', 'Bonk stick', ['F or a click swings it. BONK! They go flying', 'It is in your right hand. Really swing it at someone']],
   ['domain', 'Endless Night', ['F or a click takes everyone near you into the night sky', 'Pull a trigger, or pinch. Everyone near you is taken along']]], PAGES = ['Mods', 'Sounds', 'Abilities'];
 export const SOUNDS = [['horn', 'Air horn'], ['boing', 'Boing'], ['toot', 'Fart'], ['trombone', 'Sad trombone'], ['laser', 'Laser'], ['rimshot', 'Ba dum tss'], ['siren', 'Siren'], ['hoot', 'Monkey']];
 export const BEASTS = ['stoker', 'skull', 'siren']; // the monsters you can be, one at a time
