@@ -260,6 +260,6 @@ export function createDream({ B, renderer, sound, go, hide, onEnter }) {
   // The light on the monkeys, and the color of the air far away
   function light({ soft, sun, fill, scene }) { if (!S.in) return; const [c, a, b] = AIRS[S.place], hall = S.place === 'hall', dusk = S.place === 'street'; soft.color.setHex(hall ? 0xc9a68c : dusk ? 0xc9c2e6 : 0xd6ecff); soft.groundColor.setHex(hall ? 0x5a4a40 : dusk ? 0x8d7f86 : 0x86a860); soft.intensity = hall ? 1.1 : 2.1; sun.intensity = hall ? .25 : 2; fill.intensity = hall ? .45 : .7; const f = scene.fog; f.color.copy(c); f.near = a; f.far = b; }
   // Draws with everything outside left out, and puts it back
-  function only(draw) { const off = hide(S.in ? S.place : '').filter(o => o?.visible); for (const o of off) o.visible = false; draw(); for (const o of off) o.visible = true; }
+  function only(draw, other = '') { const off = hide(S.in ? S.place : other).filter(o => o?.visible); for (const o of off) o.visible = false; draw(); for (const o of off) o.visible = true; }
   return { S, update, light, only, at(place) { HERE.place = place; }, thin() { for (const [m, n] of B.grown) m.count = Math.floor(n * .4); } };
 }

@@ -12,7 +12,7 @@ const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smooth
 export function createPunch({ scene, sound, mods, world, ground, floorAt, muted }) {
   const S = { fist: null, rest: 0, rev: 0, hit: null, down: null, safe: 0 }, a = v(), b = v(), dir = v();
   const veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { k: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float k;void main(){gl_FragColor=vec4(.03,.02,.06,k);}', transparent: true, depthTest: false, depthWrite: false })); veil.frustumCulled = false; veil.renderOrder = 98; veil.visible = false; scene.add(veil);
-  const ready = () => mods.has('punch') && !mods.has('stoker') && !S.down && !S.fist && S.rest <= 0;
+  const ready = () => mods.has('punch') && !mods.beast() && !S.down && !S.fist && S.rest <= 0;
 
   // ---- the punch. arm: 0 left, 1 right. way: where it goes
   function fire(arm, from, way, wind = WIND) { if (!ready()) return false; S.fist = { arm, way: way.clone().normalize(), pos: from.clone(), far: 0, wind, stop: 0, back: false }; sound.play('jump', { vol: .5 }); return true; }
@@ -32,7 +32,7 @@ export function createPunch({ scene, sound, mods, world, ground, floorAt, muted 
     for (let left = OUT * dt; left > 1e-4 && !f.back; left -= .08) {
       a.copy(f.pos); f.pos.addScaledVector(f.way, Math.min(left, .08)); f.far += Math.min(left, .08);
       for (const [id, o] of others) if (o.monkey && !o.hidden && !o.stoker) { const p = o.monkey.root.position; if (Math.hypot(f.pos.x - p.x, f.pos.z - p.z) < .4 && f.pos.y > p.y - .25 && f.pos.y < p.y + 1.05) { S.rev = S.rev % 1e6 + 1; S.hit = { id, x: f.way.x, z: f.way.z, left: 1.2 }; land(f, 'land'); sound.play('boing', { at: f.pos.toArray(), vol: .35 }); return f; } }
-      const m = sector?.hunter, r = m?.model?.root; if (r?.visible && m.hit && Math.hypot(f.pos.x - m.pos.x, f.pos.z - m.pos.z) < .9 && f.pos.y < m.pos.y + 2.4) { m.hit(P.pos); land(f, 'land'); return f; }
+      const m = sector?.foe, r = m?.model?.root; if (r?.visible && m.hit && Math.hypot(f.pos.x - m.pos.x, f.pos.z - m.pos.z) < .9 && f.pos.y < m.pos.y + 2.4) { m.hit(P.pos); land(f, 'land'); return f; }
       const hit = solid(a, f.pos); if (hit) land(f, hit === 'ground' ? 'land' : 'wall'); else if (f.far > REACH) land(f);
     }
   }
@@ -40,7 +40,7 @@ export function createPunch({ scene, sound, mods, world, ground, floorAt, muted 
   function reach(i, m) { const f = S.fist; if (f?.arm !== i) { m.most = undefined; return false; } m.stretch = true; m.most = 40; m.target.copy(f.pos).addScaledVector(f.way, -.11); m.dir.copy(f.way); if (Math.abs(f.way.y) < .95) m.nor.set(0, -1, 0); m.curl = 1.7; if (m.curls) m.curls = [1, 1, 1, .6]; return true; }
 
   // ---- being hit
-  const open = id => !S.down && S.safe <= 0 && !mods.has('stoker') && !muted(id); // whether this player can knock you over now
+  const open = id => !S.down && S.safe <= 0 && !mods.beast() && !muted(id); // whether this player can knock you over now
   const seen = new Map();
   function listen(others, me, ok, P) {
     for (const [id, o] of others) {

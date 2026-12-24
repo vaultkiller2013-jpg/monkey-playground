@@ -34,6 +34,18 @@ It is spooky, not gory. Lamps fail slowly instead of flashing, and with reduced 
 
 `sector-plan.js` describes the map, `sector.js` draws it and runs the key and the doors, and `sector-light.js` is its light. After changing the plan run `node source/bake-facility.mjs sector` (see "Changing the facility"). While the lobby door is shut only one side of it is drawn, so the factory does not slow the jungle down, or the other way round.
 
+## Level 2: Sector 2, the dark forest
+
+Behind the huge door of Sector B, in the vault, a wooden door leads to **Sector 2**: a dark, scary forest at night (`hollow-plan.js` is the map, `hollow.js` draws it and runs the game in it). Once you have been there, the wooden door in Sector B's entry takes you straight back. Owners and admins can always use that one.
+
+Three bells hang in the forest: on the red watchtower, in the stone circle and in the old mine. Ring all three and the gate in the north opens, which leads back to the lobby and pays 300 coins once a day. Everyone in a room shares the bells and the gate. The next visit starts over once nobody has been in there for a while.
+
+**The skull monster** lives there. It goes on all fours on its long arms, and like the Stoker nothing about it is a recorded animation: `monster.js` plants its hands and feet on the uneven ground and works out the joints. It hears running and voices, and it comes to every bell. It is too big for the low stones, it cannot come into the cabin, and it cannot reach the top of the tower or high up in a tree. If it catches you, you are back at the cabin. It thinks the same way as the Stoker (`hunter.js`), with its own `map`. The model is made by `source/make-skull.py` (`python3 source/make-skull.py skull-model.js 16000`, needs numpy, scipy, scikit-image, fast-simplification, xatlas and pillow).
+
+**Be the skull monster** is a mod for owners and admins (`skin.js`). In a headset you really are it: its arms, claws and fingers follow yours, you stand twice as tall and reach twice as far, and its pointer claw presses buttons. X on the left controller roars, or R on a keyboard. Near a computer or another screen you crouch and your hands get smaller, so that you can press things.
+
+The moon's shadows are drawn once while the game loads and then kept. `window.__game.hollow` has the test hooks.
+
 ## Dreamcore (work in progress)
 
 The white portal by the lobby's east windows leads to dreamcore: calm, empty places that feel like a memory you never quite had. You arrive in a dim hallway where one doorway is full of daylight. Behind it is a huge lawn with a lone playground, a rainbow, a television that looks back at you, and a white door with a red question mark, which is the way back to the hallway. A second white door near the playground leads to a street where every house is the same and every house is number 7. Both ends of the street and the blue doors in the hallway are not finished yet. The portal in the hallway leads back to the lobby. Nothing in there can hurt you.

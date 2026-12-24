@@ -7,7 +7,8 @@ import { mesh, SECTOR_DOOR as D } from './facility-plan.js';
 import { plan, ART, LIGHT, S as AREA, ROOMS, WAYS, GATE, LOCK, KEYS, EYES, STEAM, FLICKER, BEACON, VAULT, inSector } from './sector-plan.js';
 import light from './sector-light.js';
 import { createHunter, safe } from './hunter.js';
-import { createSkins, PACE } from './skin.js';
+import { createSkins, PACE, NAMES } from './skin.js';
+import { inHollow } from './hollow-plan.js';
 export { inSector };
 
 export const PRIZE = 250; // coins for getting into the vault, once a day
@@ -116,28 +117,31 @@ export async function buildSector(scene) {
 }
 
 // The game in it. outdoors: everything that cannot be seen from inside while the door is shut.
-export function createSector({ B, H, scene, sound, wallet, calm, los, onGoal, outdoors, onCaught, stoker, colors, loud, speaking, floor }) {
+// H: the Stoker. skull: the monster of Level 2, for players who are it. beast: which monster you are, or ''
+export function createSector({ B, H, skull, scene, sound, wallet, calm, los, onGoal, outdoors, onCaught, beast, colors, loud, speaking, floor }) {
   const n = KEYS.length, S = { in: false, dark: 0, k: 0, lift: 0, stage: 0, spot: Math.floor(Math.random() * n), rev: 0, mine: false, holder: '', empty: 0, lost: 0, vault: false, shut: false, note: 0, goal: '' }, { U } = B, tmp = v(), at = v();
   const MOST = 1e6, NEAR = 2.9, FAR = 3.8; let t = 0, black = 0, blackT = 40 + Math.random() * 40, eyeT = 14, eyeOn = 0, stare = 0, jingle = 1, wasNear = false; const dips = [0, 0, 0], waits = [2, 5, 8];
   const put = (stage, spot = S.spot) => { S.rev = S.rev % MOST + 1; S.stage = stage; S.spot = spot; S.lost = 0; if (stage !== 1) S.mine = false; };
   const next = () => (S.spot + 1 + S.rev % (n - 1)) % n; // somewhere else, and the same for everyone in the room
-  const goals = () => skins.S.on ? 'You are the Stoker. Catch the monkeys!' : S.stage === 2 ? 'The huge door is open!' : S.stage === 1 ? S.mine ? 'You have the key! Unlock the huge door' : 'A friend has the key. Go to the huge door' : 'Find the key hidden in Sector B';
+  const goals = () => skins.S.on ? `You are ${NAMES[skins.S.on]}. Catch the monkeys!` : S.stage === 2 ? S.vault ? 'The door in the vault leads to Level 2' : 'The huge door is open!' : S.stage === 1 ? S.mine ? 'You have the key! Unlock the huge door' : 'A friend has the key. Go to the huge door' : 'Find the key hidden in Sector B';
   function tell(text, always) { S.goal = text; S.note = 6; const g = B.board.getContext('2d'); g.clearRect(0, 0, 768, 128); g.fillStyle = '#0b0d0ed8'; g.beginPath(); g.roundRect(4, 14, 760, 100, 26); g.fill(); g.font = `400 40px ${F1}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd21f'; g.fillText(text, 384, 66, 724); B.boardT.needsUpdate = true; onGoal(S.in || always ? text : ''); if (always) S.after = 6; }
+  function say() { if (S.after > 0) return; onGoal(S.in ? S.goal : ''); } // Level 2 has a new goal to show
   function prize() { // once a day
-    const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-vault') === d; if (!had) localStorage.setItem('monkey-vault', d); } catch { had = S.paid; } if (had || S.paid === d) { tell('You opened the vault!'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You opened the vault! +${PRIZE} coins`);
+    const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-vault') === d; if (!had) localStorage.setItem('monkey-vault', d); } catch { had = S.paid; } if (had || S.paid === d) { tell('You opened the vault! Level 2 is through the wooden door'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You opened the vault! +${PRIZE} coins. Level 2 is through the wooden door`);
   }
   // ---- the Stoker (hunter.js)
   const hunter = createHunter({ H, U, sound, calm, los, tell }), who = [], self = { id: '', pos: v(), vr: false, lamp: false, safe: false }, mates2 = new Map(); let hands2 = [];
   const pulse = (k, ms) => { for (const h of hands2) try { h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {}); } catch { /* no rumble */ } }; hunter.S.thump = (k, ms = 40) => pulse(k, ms);
   const lampOn = (from, way) => tmp.copy(hunter.pos).setY(hunter.pos.y + 1.4).sub(from).normalize().dot(way) > .9; // it sees light
   // Players who are the Stoker themselves (skin.js)
-  const skins = createSkins({ H, scene, sound, los, calm, floor }), seen = new Set(), ghosts = [], prey = [], far = v(); let peak = 0;
+  const skins = createSkins({ kinds: { stoker: H, skull }, scene, sound, los, calm, floor }), beasts = [], seen = new Set(), ghosts = [], prey = [], far = v(); let peak = 0;
+  const worn = m => !!m.arms[0].curls; // someone in a headset
   function dressed(dt, { P, eye, way, vr, others, me, ear }) {
-    seen.clear(); ghosts.length = prey.length = 0; const K = skins.S, on = stoker(); if (on !== K.on) { K.on = on; me.setColor(...(on ? ['#1b1715', '#5a5148'] : colors())); if (on) tell('You are the Stoker. Touch monkeys in Sector B to catch them', true); } K.roar = Math.max(0, K.roar - dt);
-    for (const [id, o] of others) if (o.monkey && !o.hidden) { const mk = o.last?.mk; o.stoker = Number.isInteger(mk) && mk > 0; if (!o.stoker) prey.push({ pos: o.monkey.root.position, held: o.last?.mg === 1 }); } else o.stoker = false; if (!on) prey.push({ pos: P.pos, held: hunter.S.caught > 0 && hunter.S.caught < 1.4 });
-    const cull = p => inSector(p.x, p.z) ? S.in || S.k > 0 : !S.shut;
-    for (const [id, o] of others) if (o.stoker) { seen.add(id); const m = o.monkey, p = m.root.position, y = m.root.rotation.y + m.bones.head.rotation.y; far.set(Math.sin(y) * 4, 1.2 - Math.tan(m.bones.head.rotation.x) * 4, Math.cos(y) * 4).add(p); skins.pose(id, dt, { monkey: m, yaw: m.root.rotation.y, look: far, mouth: m.mouth, rev: o.last.mk, show: cull(p), ear: eye, prey }); if (inSector(p.x, p.z)) ghosts.push({ id, pos: skins.bodies.get(id).M.pos }); }
-    if (on) { seen.add('me'); const show = me.root.visible && !vr; if (!vr) me.root.visible = false; far.copy(eye).addScaledVector(way, 5); skins.pose('me', dt, { monkey: me, yaw: P.yaw, look: far, mouth: me.mouth, rev: K.rev, show, ear, prey }); }
+    seen.clear(); ghosts.length = prey.length = 0; const K = skins.S, on = beast(); beasts.length = 0; if (on !== K.on) { K.on = on; me.setColor(...(on ? skins.fur(on) : colors())); if (on) tell(`You are ${NAMES[on]}. Touch monkeys in Sector B or Level 2 to catch them`, true); } K.roar = Math.max(0, K.roar - dt);
+    for (const [id, o] of others) if (o.monkey && !o.hidden) { const { mk, mw } = o.last ?? {}, is = n => Number.isInteger(n) && n > 0; o.beast = is(mw) ? 'skull' : is(mk) ? 'stoker' : ''; o.stoker = !!o.beast; if (!o.stoker) prey.push({ pos: o.monkey.root.position, held: o.last?.mg === 1 || o.last?.hg === 1 }); } else o.stoker = false; if (!on) prey.push({ pos: P.pos, held: S.held });
+    const cull = p => inHollow(p.x, p.z) ? inHollow(P.pos.x, P.pos.z) : inSector(p.x, p.z) ? S.in || S.k > 0 : !S.shut && !inHollow(P.pos.x, P.pos.z);
+    for (const [id, o] of others) if (o.stoker) { seen.add(id); const m = o.monkey, p = m.root.position, y = m.root.rotation.y + m.bones.head.rotation.y; far.set(Math.sin(y) * 4, 1.2 - Math.tan(m.bones.head.rotation.x) * 4, Math.cos(y) * 4).add(p); skins.pose(id, dt, { kind: o.beast, monkey: m, yaw: m.root.rotation.y, look: far, mouth: m.mouth, rev: o.beast === 'skull' ? o.last.mw : o.last.mk, show: cull(p), ear: eye, prey }); const g = { id, pos: worn(m) ? p : skins.bodies.get(id).M.pos }; beasts.push(g); if (inSector(p.x, p.z)) ghosts.push(g); }
+    if (on) { seen.add('me'); const real = on === 'skull' && vr, show = me.root.visible && !vr || real; if (!vr || real) me.root.visible = false; far.copy(eye).addScaledVector(way, 5); skins.pose('me', dt, { kind: on, monkey: me, yaw: P.yaw, look: far, mouth: me.mouth, rev: K.rev, show, ear, prey }); }
     skins.keep(seen);
   }
   function stalk(dt, { P, eye, way, hands, vr, others, me, ear }) {
@@ -155,8 +159,8 @@ export function createSector({ B, H, scene, sound, wallet, calm, los, onGoal, ou
     B.gate.parts.forEach((m, i) => { const h = GATE.h / 4; m.position.set((GATE.x0 + GATE.x1) / 2, Math.max(i * h, S.lift) + h / 2 + (S.lift > 4.9 ? .02 : 0), 52.2 + i * .11); }); B.gate.box.y0 = S.lift; B.gate.box.y1 = GATE.h + .1;
   }
   doors();
-  function share() { return { sk: [S.rev, S.spot, S.stage, S.mine ? 1 : 0], ...hunter.share(), mk: skins.S.on ? skins.S.rev : null, vl: voice() }; }
-  function voice() { const n = Math.round(peak * 100); peak = 0; return S.in && n > 4 ? n : null; }
+  function share() { return { sk: [S.rev, S.spot, S.stage, S.mine ? 1 : 0], ...hunter.share(), mk: skins.S.on === 'stoker' ? skins.S.rev : null, mw: skins.S.on === 'skull' ? skins.S.rev : null, vl: voice() }; }
+  function voice() { const n = Math.round(peak * 100); peak = 0; return (S.in || S.wild) && n > 4 ? n : null; }
   function hear(peers, me) {
     hunter.hear(peers, me);
     S.holder = ''; for (const [id, p] of peers) {
@@ -182,7 +186,7 @@ export function createSector({ B, H, scene, sound, wallet, calm, los, onGoal, ou
   function update(dt, { P, eye, way, hands, vr, others, me, ear }) {
     if (S.after > 0 && (S.after -= dt) <= 0 && !S.in) onGoal('');
     t += dt; const was = S.in; S.in = inSector(P.pos.x, P.pos.z) && P.pos.y < AREA.top; S.vault = S.in && P.pos.z > 52.6 && P.pos.x < ROOMS.vault.x1 + .3; let near = false, anyone = S.in; const door = (x, z, r) => Math.hypot(x - D.x, Math.max(0, Math.abs(z - 29.5) - .9)) < r, r = wasNear ? FAR : NEAR;
-    if (door(P.pos.x, P.pos.z, r) && P.pos.y < 3) near = true; const mates = []; for (const o of others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; if (p.y < 3 && door(p.x, p.z, r)) near = true; if (inSector(p.x, p.z)) { anyone = true; if (!(o.last?.mk > 0)) mates.push(o.monkey); } }
+    if (door(P.pos.x, P.pos.z, r) && P.pos.y < 3) near = true; const mates = []; for (const o of others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; if (p.y < 3 && door(p.x, p.z, r)) near = true; if (inSector(p.x, p.z)) { anyone = true; if (!(o.last?.mk > 0 || o.last?.mw > 0)) mates.push(o.monkey); } }
     if (near !== wasNear) { sound.play('slide', { at: [D.x, 1.2, 29.5], vol: .6, to: 'sfx', ref: 2 }); wasNear = near; } S.k = clamp(S.k + (near ? dt : -dt) / .8, 0, 1);
 
     // ---- the key, the lock and the huge door
@@ -212,5 +216,5 @@ export function createSector({ B, H, scene, sound, wallet, calm, los, onGoal, ou
     if (S.in) { const w = (a, b, s) => b + ((a - b) % s + s) % s - s / 2; B.home.forEach(([x, y, z, a], i) => { B.dust[i * 3] = w(x + Math.sin(t * .2 + a) * .3, eye.x, 8); B.dust[i * 3 + 1] = w(y - t * .035, eye.y, 4); B.dust[i * 3 + 2] = w(z + Math.cos(t * .17 + a) * .3, eye.z, 8); }); B.dg.attributes.position.needsUpdate = true; } B.motes.visible = S.in;
     for (const q of B.puffs) { const u = (t * .32 + q.i / 5) % 1, show = Math.hypot(q.x - eye.x, q.z - eye.z) < 15; q.s.visible = show; if (show) { q.s.position.set(q.x + Math.sin(q.i * 2 + t * .3) * .25 * u, q.y + .1 + u * 2.4, q.z + Math.cos(q.i * 3) * .25 * u); q.s.scale.setScalar((.35 + u * 1.3) * Math.min(1, (1 - u) * 3)); } }
   }
-  return { S, update, share, hear, join() { S.rev = 0; S.stage = 0; S.mine = false; S.holder = ''; }, leave() { S.holder = ''; hunter.leave(); }, hunter, skins, get pace() { return skins.S.on ? PACE : 1; }, fog: DARK, put, next, tell, get goal() { return goals(); }, test: { eyes(sec) { eyeT = 0; eyeOn = sec ?? 0; }, black() { blackT = -1; } } };
+  return { S, update, share, hear, beasts, join() { S.rev = 0; S.stage = 0; S.mine = false; S.holder = ''; }, leave() { S.holder = ''; hunter.leave(); }, hunter, skins, get pace() { return skins.S.on ? PACE : 1; }, fog: DARK, put, next, tell, say, get foe() { return S.foe ?? hunter; }, get goal() { return goals(); }, test: { eyes(sec) { eyeT = 0; eyeOn = sec ?? 0; }, black() { blackT = -1; } } };
 }

@@ -46,7 +46,7 @@ vec3 col=mix(c*.55,c,w);col=mix(col,vec3(1.),smoothstep(.72,1.,f)*.55+pow(1.-f,3
   function specks(s, p, size, pull, k, t) { s.bits.visible = k > .01; s.bits.material.opacity = k * .9; s.seeds.forEach(([u, w, r, speed], i) => { const d = size * (.35 + .65 * ((r + pull) % 1)), q = u + t * speed; s.at[i * 3] = p.x + Math.cos(q) * Math.sin(w) * d; s.at[i * 3 + 1] = p.y + Math.cos(w) * d; s.at[i * 3 + 2] = p.z + Math.sin(q) * Math.sin(w) * d; }); s.bits.geometry.attributes.position.needsUpdate = true; }
 
   // ---- your own
-  const ready = () => mods.has('nova') && !mods.has('stoker') && !punch.S.down && !S.cast && S.rest <= 0;
+  const ready = () => mods.has('nova') && !mods.beast() && !punch.S.down && !S.cast && S.rest <= 0;
   function fire(arm = 1) { if (!ready()) return false; S.cast = Object.assign(begin(), { arm }); S.rev = S.rev % 1e6 + 1; sound.play('zap', { vol: .35 }); return true; }
   // On a computer both arms are held out while it grows, and pushed forward when it goes.
   function pose(m, P, fwd, side) {
@@ -63,7 +63,7 @@ vec3 col=mix(c*.55,c,w);col=mix(col,vec3(1.),smoothstep(.72,1.,f)*.55+pow(1.-f,3
       const c = S.cast; if (c.state === 'pull' && (punch.S.down || !ok || !mods.has('nova'))) { hide(c); S.cast = null; S.rest = REST; }
       else {
         if (c.state === 'pull' && c.t >= PULL + MERGE) launch(c, c.pos, aim(c));
-        const m = sector?.hunter; if (!run(c, dt, [held(me.arms[0], L), held(me.arms[1], R)], c => { if (!c.hit && m?.model?.root?.visible && Math.hypot(c.pos.x - m.pos.x, c.pos.z - m.pos.z) < WIDE + .4 && c.pos.y < m.pos.y + 2.8) { c.hit = true; m.hit?.(P.pos); } })) { hide(c); S.cast = null; S.rest = REST; }
+        const m = sector?.foe; if (!run(c, dt, [held(me.arms[0], L), held(me.arms[1], R)], c => { if (!c.hit && m?.model?.root?.visible && Math.hypot(c.pos.x - m.pos.x, c.pos.z - m.pos.z) < WIDE + .4 && c.pos.y < m.pos.y + 2.8) { c.hit = true; m.hit?.(P.pos); } })) { hide(c); S.cast = null; S.rest = REST; }
       }
     }
     for (const [id, o] of others) {

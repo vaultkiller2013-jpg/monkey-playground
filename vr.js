@@ -8,7 +8,7 @@ import { swimVR } from './water.js';
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp } = T.MathUtils, UP = v(0, 1, 0), ONE = v(1, 1, 1);
 const SCALE = 1, PALM = .035; // human reach to monkey reach, hand thickness
 // The torso touches nothing. Only a small bubble around the head stops you, so you sink until your hands hold you up.
-const BUBBLE = .12, LOW = [.18, .4], SINK = .32; // head size, how near the ground the eyes rest, and how far the computer is lowered to match
+const BUBBLE = .12, FLOOR = [.18, .4], TALLER = [.38, .8], SINK = .32; // head size, how near the ground the eyes rest, how near they rest as the skull monster, and how far the computer is lowered to match
 const DRAG = 9; // how quickly the ground stops you when you are resting on it
 const GRAVITY = 9.8 * SCALE, LAUNCH = { min: .4, boost: 1.25, max: 6.5, window: .1 }; // how fast a push must be to throw you, how hard, and over how many seconds it is measured
 
@@ -16,7 +16,8 @@ const GRAVITY = 9.8 * SCALE, LAUNCH = { min: .4, boost: 1.25, max: 6.5, window: 
 const CLING = .045; // how far a holding hand may drift off a surface before it lets go
 const SLIDE = { fast: .9, side: 1.2, spare: .35, press: .3, free: .5, deep: .15, rub: 4 }; // slowest travel that slides on the ground and along sides, how far a push may lag behind it, a deliberate push into a wall, how fast a hand must pull away to let go at once, how deep a hand may be when it first grips, and how quickly sliding hands slow you
 
-export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio, mods, vent, shop, hammers, banmenu, punch, nova, onMic, onStart, onEnd }) {
+export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio, mods, vent, shop, hammers, banmenu, punch, nova, beast, onMic, onStart, onEnd }) {
+  const LOW = [...FLOOR]; // changes slowly when you become the skull monster or stop being it
   const rig = new T.Group(); scene.add(rig); rig.add(cam);
   const S = { on: false, head: v(0, LOW[1], 0), eye: LOW[1], pace: v(), held: false, slid: false, lean: .1, reach: 1, fresh: true, turned: false, trail: [], safe: v() };
   const last = v(), local = v(), quat = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = v(), b = v(), m4 = new T.Matrix4(), m5 = new T.Matrix4(), scl = v();
@@ -101,12 +102,14 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     const t = pose.transform; local.set(t.position.x, t.position.y, t.position.z); quat.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w); e.setFromQuaternion(quat);
     if (S.fresh) { S.fresh = false; last.copy(local); rig.rotation.set(0, P.yaw + Math.PI - e.y, 0); P.vel.set(0, 0, 0); P.mode = 'ground'; }
     // moving your real head moves the monkey; small ups and downs only stretch or crouch
+    S.giant = (S.giant ?? 0) + ((beast.on && !pressing() ? 1 : 0) - (S.giant ?? 0)) * (1 - Math.exp(-dt * 3)); { const k = (S.eye - LOW[0]) / (LOW[1] - LOW[0]); FLOOR.forEach((n, i) => { LOW[i] = T.MathUtils.lerp(n, TALLER[i], S.giant); }); S.eye = LOW[0] + clamp(k, 0, 1) * (LOW[1] - LOW[0]); } beast.size = T.MathUtils.lerp(beast.size, beast.on && pressing() ? .5 : 1, 1 - Math.exp(-dt * 8));
     a.copy(local).sub(last).multiplyScalar(SCALE).applyQuaternion(rig.quaternion); last.copy(local); P.pos.x += a.x; P.pos.z += a.z; const want = S.eye + a.y; S.eye = clamp(want, ...LOW); P.pos.y += want - S.eye;
     collide(); seat();
     { const h = hands.find(h => h.live && h.side === 'left' && !h.src.hand), down = !!h?.src.gamepad?.buttons[3]?.pressed; if (down && !S.micDown) { onMic(); buzz(h, .6, 40); } S.micDown = down; } // clicking the left thumbstick switches your microphone
     { const h = hands.find(h => h.live && h.side === 'left' && !h.src.hand), down = !!h?.src.gamepad?.buttons[5]?.pressed; if (down && !S.menuDown && mods.S.taken) { mods.S.carry = !mods.S.carry; buzz(h, .5, 25); } S.menuDown = down; } // Y on the left controller holds up the mod menu
     { const h = hands.find(h => h.live && h.side === 'right' && !h.src.hand), down = !!h?.src.gamepad?.buttons[3]?.pressed; if (down && !S.stickDown && (hammers.S.kind || S.hammered) && !h.hold) { S.hammered = true; hammers.toggle(); buzz(h, .5, 25); } S.stickDown = down; } // clicking the right thumbstick puts the hammer away and takes it out again // Y on the left controller holds up the mod menu
-    S.reach += ((mods.has('arms') && !pressing() ? 1.9 : 1) - S.reach) * (1 - Math.exp(-dt * 6));
+    { const h = hands.find(h => h.live && h.side === 'left' && !h.src.hand), down = !!h?.src.gamepad?.buttons[4]?.pressed; if (down && !S.roarDown && beast.any) { beast.roar(); buzz(h, .9, 200); } S.roarDown = down; } // X on the left controller roars while you are a monster
+    S.reach += ((pressing() ? 1 : (mods.has('arms') ? 1.9 : 1) * (beast.on ? 2 : 1)) - S.reach) * (1 - Math.exp(-dt * 6));
     let turn = 0; for (const h of hands) { const g = h.src?.gamepad; if (g && !h.src.hand && h.side === 'right') turn = g.axes[2] ?? g.axes[0] ?? 0; }
     if (Math.abs(turn) > .7) { if (!S.turned) spin(-Math.sign(turn) * Math.PI / 6); S.turned = true; } else if (Math.abs(turn) < .4) S.turned = false;
     if (punch.S.down) { // knocked over: you stay where you are and your hands hold nothing, while the others see you go limp (punch.js)
@@ -172,8 +175,8 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     const mine = i => hands.find(h => h.live && h.side === (i ? 'right' : 'left'));
     // a touching hand lies flat, so its fingers never go through
     monkey.arms.forEach((m, i) => { const h = mine(i); m.curls ??= [0, 0, 0, 0]; m.stretch = true; m.elbow = -1.1; if (h) { m.target.copy(h.wrist); m.dir.copy(h.dir); m.nor.copy(h.nor); if (h.touch) { const at = h.grip ?? h.touch; m.target.add(at).sub(h.pos); const into = m.dir.dot(h.face); if (into < 0) { m.dir.addScaledVector(h.face, -into * .97); if (m.dir.length() < .25) m.dir.copy(Math.abs(h.face.y) > .9 ? fwd : UP); m.dir.normalize(); m.nor.copy(h.face).negate(); m.target.copy(at).addScaledVector(m.dir, -.13); } } m.curls = h.curls; } else { m.target.copy(m.rest); r.localToWorld(m.target); m.dir.copy(m.along).applyQuaternion(r.quaternion); m.nor.copy(m.palm).applyQuaternion(r.quaternion); m.curls = [.2, .2, .2, .2]; } punch.reach(i, m); });
-    monkey.solve(dt); let again = false; monkey.arms.forEach((m, i) => { const h = mine(i); if (h?.realTip && !h.touch && punch.S.fist?.arm !== i) { m.target.add(h.realTip).sub(monkey.pointer(i, a)); again = true; } }); if (again) monkey.solve(0); // line the pointer up with your real fingertip
-    monkey.arms.forEach((m, i) => { const h = mine(i); if (h) monkey.pointer(i, h.tip); }); monkey.face(dt);
+    monkey.solve(dt); let again = false; monkey.arms.forEach((m, i) => { const h = mine(i); if (h?.realTip && !h.touch && punch.S.fist?.arm !== i) { m.target.add(h.realTip).sub(beast.tip(i, m, monkey.pointer(i, a))); again = true; } }); if (again) monkey.solve(0); // line the pointer up with your real fingertip
+    monkey.arms.forEach((m, i) => { const h = mine(i); if (h) { monkey.pointer(i, h.tip); beast.tip(i, m, h.tip); } }); monkey.face(dt);
   }
   // for the hammer: whether the right hand means it, and a rumble when it lands
   const right = () => hands.find(h => h.live && h.side === 'right');
