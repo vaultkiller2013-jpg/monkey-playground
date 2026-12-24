@@ -6,33 +6,33 @@ import { F } from './facility-plan.js';
 
 // ---- how he looks. Lengths are in metres, from the nose (0) back to the tip of the tail
 const NAME = "Zyvrx's Lizard";
-const LOOK = {
-  back: 0x5fae3a, dark: 0x2c6b2a, belly: 0xf0e3a6, stripe: 0xe8c93c, eye: 0xf2a51e, tongue: 0xe0607a,
+const LOOK = { // a stocky Gila monster: black with orange blotches, bands on the tail, black feet and a pink tongue
+  skin: 0x17130f, mark: 0xe64f12, eye: 0x080706, mouth: 0x8a3a46, tongue: 0xc9405f,
   //      from the nose, half width, half height, height of the middle
-  shape: [[0, .004, .003, .058], [.012, .021, .013, .059], [.04, .036, .022, .064], [.075, .047, .031, .069], [.105, .045, .031, .069], [.14, .033, .026, .064], [.17, .032, .026, .06], [.21, .043, .033, .058], [.29, .053, .038, .057], [.37, .05, .036, .056], [.43, .038, .03, .054], [.48, .029, .025, .05], [.56, .022, .02, .042], [.66, .014, .013, .029], [.76, .007, .007, .016], [.82, .001, .001, .01]],
+  shape: [[0, .001, .001, .112], [.004, .02, .016, .112], [.016, .034, .026, .113], [.045, .045, .034, .115], [.08, .053, .04, .115], [.11, .051, .04, .112], [.145, .043, .037, .106], [.2, .056, .05, .1], [.3, .064, .055, .098], [.38, .058, .05, .097], [.44, .045, .042, .096], [.5, .036, .035, .091], [.58, .028, .027, .081], [.66, .019, .018, .068], [.72, .01, .01, .058], [.745, .001, .001, .054]],
 };
-const BACK = .19, GAP = .063, JOINTS = 11, HIPS = 4; // the shoulders' distance from the nose, then joints every GAP metres; the hips are the fourth
+const LENGTH = LOOK.shape.at(-1)[0];
+const BACK = .19, GAP = .055, JOINTS = 11, HIPS = 4; // the shoulders' distance from the nose, then joints every GAP metres; the hips are the fourth
 const REST = [.085, .15, ...Array.from({ length: JOINTS }, (_, i) => BACK + i * GAP)], SPINE = REST.length; // bones 0 and 1 are head and neck
-const UPPER = .07, LOWER = .078, ACT = { none: 0, bask: 1, petted: 2 };
+const UPPER = .06, LOWER = .064, ACT = { none: 0, bask: 1, petted: 2 };
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils, Z = v(0, 0, 1), turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const profile = s => { const P = LOOK.shape; let i = 1; while (i < P.length - 1 && P[i][0] < s) i++; const a = P[i - 1], b = P[i], t = clamp((s - a[0]) / (b[0] - a[0]), 0, 1), at = (p, k) => P[clamp(p, 0, P.length - 1)][k]; return [1, 2, 3].map(k => { const p0 = at(i - 2, k), p1 = a[k], p2 = b[k], p3 = at(i + 1, k); return Math.max(.0008, .5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)); }); };
 
 function build() {
-  const parts = [], back = new T.Color(LOOK.back), dark = new T.Color(LOOK.dark), belly = new T.Color(LOOK.belly), stripe = new T.Color(LOOK.stripe), c = new T.Color(), wave = (x, y) => Math.sin(x * 91 + Math.sin(y * 57) * 1.7) * Math.sin(y * 83 + Math.sin(x * 47) * 1.9);
+  const parts = []; // every point carries a mark: how much orange it may have, how much of that is bands, a number that makes each leg's pattern different, and how far down the leg it is
   // body, head and tail in one skin, each ring held by the two nearest bones
   { const R = 96, S = 28, pos = [], uv = [], col = [], si = [], sw = [], idx = [];
-    for (let i = 0; i <= R; i++) { const s = .82 * (i / R) ** 1.12, [w, h, y] = profile(s); let b = 0; while (b < SPINE - 2 && REST[b + 1] < s) b++; const t = clamp((s - REST[b]) / (REST[b + 1] - REST[b]), 0, 1);
-      for (let j = 0; j <= S; j++) { const a = j / S * Math.PI * 2, X = Math.sin(a), Y = -Math.cos(a), top = smoothstep(Y, -.45, .1), under = Y < 0 ? .78 : 1; pos.push(X * w, y + Y * h * under, -s); uv.push(j / S * 5, s * 17); si.push(b, b + 1, 0, 0); sw.push(1 - t, t, 0, 0);
-        const ring = smoothstep(Math.sin(s * 62), .35, .75) * smoothstep(s, .46, .52), spot = smoothstep(wave(s * 1.1, X * w * 1.3), .28, .55) * smoothstep(s, .08, .16), line = Math.exp(-(((Math.abs(X) - .72) / .13) ** 2)) * smoothstep(Y, -.1, .25) * smoothstep(s, .05, .1) * (1 - smoothstep(s, .45, .6));
-        c.copy(back).lerp(dark, Math.max(ring, spot) * .85).lerp(stripe, line * .8).lerp(belly, 1 - top); col.push(c.r, c.g, c.b); } }
+    for (let i = 0; i <= R; i++) { const s = LENGTH * (i / R) ** 1.25, [w, h, y] = profile(s); let b = 0; while (b < SPINE - 2 && REST[b + 1] < s) b++; const t = clamp((s - REST[b]) / (REST[b + 1] - REST[b]), 0, 1);
+      for (let j = 0; j <= S; j++) { const a = j / S * Math.PI * 2, X = Math.sin(a), Y = -Math.cos(a), under = Y < 0 ? .78 : 1; pos.push(X * w, y + Y * h * under, -s); uv.push(j / S * 5, s * 17); si.push(b, b + 1, 0, 0); sw.push(1 - t, t, 0, 0);
+        const face = smoothstep(s, .012, .05) * (s < .1 ? smoothstep(Y, -.25, .15) : 1); col.push(face * lerp(.72, 1, smoothstep(Y, -.8, -.2)), smoothstep(s, .44, .54), 0, 0); } }
     for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const p = i * (S + 1) + j, q = p + S + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(sw, 4)); g.setIndex(idx); g.computeVertexNormals();
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('mark', new T.Float32BufferAttribute(col, 4)); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(sw, 4)); g.setIndex(idx); g.computeVertexNormals();
     const n = g.attributes.normal; for (let i = 0; i <= R; i++) { const a = i * (S + 1), b = a + S, m = v(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize(); n.setXYZ(a, m.x, m.y, m.z); n.setXYZ(b, m.x, m.y, m.z); } parts.push(g); } // close the seam under the belly
-  const rigid = (g, bone, color) => { g = g.index ? g : mergeGeometries([g]); const n = g.attributes.position.count, C = new Float32Array(n * 3), I = new Uint16Array(n * 4), W = new Float32Array(n * 4), k = new T.Color(); for (let i = 0; i < n; i++) { k.copy(color).lerp(dark, .5 * smoothstep(wave(g.attributes.position.getZ(i) * 2 + bone, g.attributes.position.getX(i) * 2), .3, .6)); k.toArray(C, i * 3); I[i * 4] = bone; W[i * 4] = 1; } g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setAttribute('skinIndex', new T.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(W, 4)); parts.push(g); };
-  // legs: thigh, shin and a foot with five round toes, all pointing along +z
+  const rigid = (g, bone, much) => { const n = g.attributes.position.count, C = new Float32Array(n * 4), I = new Uint16Array(n * 4), W = new Float32Array(n * 4); for (let i = 0; i < n; i++) { C.set([much, 0, Math.floor((bone - SPINE) / 3) * 1.7 + 1, (bone - SPINE) % 3 === 1 ? UPPER : 0], i * 4); I[i * 4] = bone; W[i * 4] = 1; } g.setAttribute('mark', new T.BufferAttribute(C, 4)); g.setAttribute('skinIndex', new T.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(W, 4)); parts.push(g); };
+  // legs: thigh, shin and a foot with four thick, blunt toes, all pointing along +z
   const limb = (r0, r1, l) => { const p = []; for (let i = 0; i <= 5; i++) { const a = i / 5 * Math.PI / 2; p.push(new T.Vector2(Math.max(1e-4, Math.sin(a) * r0), -Math.cos(a) * r0)); } for (let i = 0; i <= 5; i++) { const a = i / 5 * Math.PI / 2; p.push(new T.Vector2(Math.max(1e-4, Math.cos(a) * r1), l + Math.sin(a) * r1)); } return new T.LatheGeometry(p, 12).rotateX(Math.PI / 2); };
-  for (let i = 0; i < 4; i++) { const b = SPINE + i * 3, rear = i > 1, k = rear ? 1.15 : 1; rigid(limb(.02 * k, .0135 * k, UPPER), b, back); rigid(limb(.0135 * k, .0085, LOWER), b + 1, back);
-    const sx = i % 2 ? -1 : 1; rigid(new T.SphereGeometry(1, 12, 8).scale(.0145, .007, .016).translate(0, .005, .004), b + 2, back); for (let j = 0; j < 5; j++) { const a = (j - 2) * .52 + sx * .25, L = [.024, .031, .034, .031, .024][j], x = Math.sin(a), z = Math.cos(a); rigid(new T.CapsuleGeometry(.0036, L, 3, 7).rotateX(Math.PI / 2).translate(0, 0, L / 2).rotateY(a).translate(0, .0042, .004), b + 2, back); rigid(new T.SphereGeometry(.0062, 8, 6).scale(1, .65, 1).translate(x * (L + .003), .0042, .004 + z * (L + .003)), b + 2, stripe); } }
+  for (let i = 0; i < 4; i++) { const b = SPINE + i * 3, k = i > 1 ? 1.1 : 1, sx = i % 2 ? -1 : 1; rigid(limb(.031 * k, .024 * k, UPPER), b, 1); rigid(limb(.0222 * k, .019, LOWER), b + 1, 1);
+    rigid(new T.SphereGeometry(1, 14, 10).scale(.023, .015, .025).translate(0, .012, .003), b + 2, 0); for (let j = 0; j < 4; j++) { const a = (j - 1.5) * .6 + sx * .12, L = .016 + (j === 1 || j === 2 ? .004 : 0); rigid(new T.CapsuleGeometry(.0085, L, 4, 9).rotateX(Math.PI / 2 + .12).translate(0, 0, L / 2 + .012).rotateY(a).translate(0, .0085, 0), b + 2, 0); rigid(new T.ConeGeometry(.0045, .013, 7).rotateX(Math.PI / 2 + .35).translate(0, -.002, L + .024).rotateY(a).translate(0, .0065, 0), b + 2, 0); } }
   return mergeGeometries(parts);
 }
 function scales() { // small bumps all over his skin
@@ -40,18 +40,33 @@ function scales() { // small bumps all over his skin
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
 }
 
+// The blotches are worked out for every pixel, so their edges stay sharp up close.
+function hide(bump) {
+  const m = new T.MeshStandardMaterial({ color: LOOK.skin, roughness: .72, bumpMap: bump, bumpScale: 1.1 }), mark = { value: new T.Color(LOOK.mark) };
+  m.onBeforeCompile = s => { s.uniforms.uMark = mark; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mark;varying vec3 vMark,vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMark=mark.xyz;vAt=position+vec3(0.,0.,mark.w);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vMark,vAt;uniform vec3 uMark;float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+      float ns(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 q=vAt*vec3(30.,25.,44.)+vMark.z*7.3+40.;float rag=ns(q*3.1)-.5,blot=ns(q)+rag*.3,band=.5+.5*sin(vAt.z*118.+(ns(q*.8)-.5)*3.)+rag*.35;
+      float o=mix(blot-.585,(band-.62)*.5,vMark.y)-(1.-vMark.x)*.9,e=max(fwidth(o),.012);diffuseColor.rgb=mix(diffuseColor.rgb,uMark*(.88+.24*ns(q*6.)),smoothstep(-e,e,o));`); };
+  return m;
+}
+
 export function createLizard({ scene, baby, calm }) {
   const { free, route, spot, nearest, open } = baby.nav, bump = scales(); bump.repeat.set(3, 3);
   // ---- body
   const root = new T.Group(), bones = Array.from({ length: SPINE + 12 }, () => new T.Bone()), rest = REST.map(s => v(0, profile(s)[2], -s)); bones.forEach(b => root.add(b)); scene.add(root);
-  const skin = new T.SkinnedMesh(build(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .55, bumpMap: bump, bumpScale: .6 })); skin.frustumCulled = false; skin.receiveShadow = true; root.add(skin);
+  const skin = new T.SkinnedMesh(build(), hide(bump)); skin.frustumCulled = false; skin.receiveShadow = true; root.add(skin);
   skin.bind(new T.Skeleton(bones, bones.map((_, i) => i < SPINE ? new T.Matrix4().makeTranslation(0, -rest[i].y, -rest[i].z) : new T.Matrix4())), new T.Matrix4());
   const head = new T.Group(); head.position.copy(rest[0]).negate(); bones[0].add(head); const put = (g, c, o = {}, p = head) => { const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: c, roughness: .35, ...o })); p.add(m); return m; };
-  const eyes = [1, -1].map(sx => { // golden eyes with a slit, and a lid that comes down
-    const e = new T.Group(); e.position.set(sx * .0365, .088, -.066); e.rotation.y = sx * 1.12; head.add(e); put(new T.SphereGeometry(.0145, 20, 16), LOOK.eye, { roughness: .12 }, e); put(new T.SphereGeometry(.0062, 14, 10).scale(.62, 1.35, .3), 0x0b0b0b, { roughness: .1 }, e).position.z = .0134; put(new T.SphereGeometry(.0022, 8, 6), 0xffffff, { roughness: .1, emissive: 0x888888 }, e).position.set(.004, .006, .0142);
-    const lid = put(new T.SphereGeometry(.0162, 20, 10, 0, 6.2832, 0, 1.5708), LOOK.back, { roughness: .6, side: T.DoubleSide }, e); put(new T.SphereGeometry(.0158, 20, 10).scale(1, 1, .6), LOOK.back, { roughness: .6 }, e).position.z = -.007; return { e, lid }; });
-  { const pts = []; for (let i = 0; i <= 16; i++) { const a = (i / 16 - .5) * 2, s = .004 + .084 * Math.abs(a) ** 1.6, [w, h, y] = profile(s); pts.push(v(Math.sign(a) * w * 1.004, y - h * .02 + .006 * Math.abs(a) ** 5, -s + .0005)); } put(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 40, .0013, 5), 0x23371c); for (const sx of [1, -1]) put(new T.SphereGeometry(.0021, 8, 6), 0x1c2a16).position.set(sx * .009, .0675, -.0125); } // a small smile and two nostrils
-  const tongue = put(mergeGeometries([new T.BoxGeometry(.007, .0018, .03).translate(0, 0, .015), new T.BoxGeometry(.0028, .0016, .012).rotateY(.4).translate(.0036, 0, .034), new T.BoxGeometry(.0028, .0016, .012).rotateY(-.4).translate(-.0036, 0, .034)]), LOOK.tongue); tongue.position.set(0, .0575, -.006); tongue.visible = false;
+  const eyes = [1, -1].map(sx => { // shiny black eyes, and a lid that comes down
+    const e = new T.Group(); e.position.set(sx * .0375, .13, -.05); e.rotation.set(-.15, sx * 1.15, 0, 'YXZ'); head.add(e); put(new T.SphereGeometry(.0105, 20, 16), LOOK.eye, { roughness: .08 }, e); put(new T.SphereGeometry(.0019, 8, 6), 0xffffff, { emissive: 0xbbbbbb }, e).position.set(-.0025 * sx, .0045, .009);
+    const lid = put(new T.SphereGeometry(.0118, 20, 10, 0, 6.2832, 0, 1.5708), 0x2a221b, { roughness: .7, side: T.DoubleSide }, e); return { e, lid }; });
+  { const pts = []; for (let i = 0; i <= 24; i++) { const a = (i / 24 - .5) * 2, s = .005 + .083 * Math.abs(a) ** 1.7, [w, h, y] = profile(s); pts.push(v(Math.sign(a) * w * .955, y - h * .25 + .005 * Math.abs(a) ** 5, -s + .0006)); } put(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 48, .0016, 5), LOOK.mouth, { roughness: .7 }); for (const sx of [1, -1]) put(new T.SphereGeometry(.0028, 8, 6), 0x5a4032, { roughness: .8 }).position.set(sx * .015, .121, -.0065); } // his mouth and two nostrils
+  const tongue = new T.Group(); tongue.position.set(0, .106, -.008); head.add(tongue); { // wide and forked, bending down over his lip
+    const S = new T.Shape(); S.moveTo(-.0065, 0); S.lineTo(.0065, 0); S.quadraticCurveTo(.0085, .022, .0065, .034); S.lineTo(.0062, .06); S.lineTo(.0012, .036); S.lineTo(-.0012, .036); S.lineTo(-.0062, .06); S.lineTo(-.0065, .034); S.quadraticCurveTo(-.0085, .022, -.0065, 0);
+    const g = new T.ExtrudeGeometry(S, { depth: .0016, bevelEnabled: true, bevelSize: .0008, bevelThickness: .0008, bevelSegments: 2, curveSegments: 8 }).rotateX(Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setY(i, p.getY(i) - z * z * 9); } g.computeVertexNormals(); put(g, LOOK.tongue, { roughness: .3, side: T.DoubleSide }, tongue); }
 
   const label = document.createElement('canvas'); label.width = 512; label.height = 72; const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(label), depthWrite: false, toneMapped: false })); tag.material.map.colorSpace = T.SRGBColorSpace; tag.scale.set(.8, .1125, 1); scene.add(tag);
   function write() { const g = label.getContext('2d'); g.clearRect(0, 0, 512, 72); g.font = 'bold 40px Nunito, Verdana, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = Math.min(500, g.measureText(NAME).width + 36); g.fillStyle = '#245a24d8'; g.beginPath(); g.roundRect(256 - w / 2, 6, w, 60, 18); g.fill(); g.fillStyle = '#fff'; g.fillText(NAME, 256, 38, 470); tag.material.map.needsUpdate = true; }
@@ -88,7 +103,7 @@ export function createLizard({ scene, baby, calm }) {
     S.t += dt; const k = r => 1 - Math.exp(-dt * r), sp = Math.hypot(S.vel.x, S.vel.z), petted = S.act === ACT.petted, bask = S.act === ACT.bask; S.go = lerp(S.go, clamp(sp / .8, 0, 1), k(10)); S.phase += dt * (2 + sp * 13) * (S.go > .05 ? 1 : 0);
     chain[0].copy(S.pos).setY(0); let ax = -Math.sin(S.yaw), az = -Math.cos(S.yaw); // each joint is pulled along by the one in front, and can only bend so far
     for (let i = 1; i < JOINTS; i++) { const p = chain[i], o = chain[i - 1]; let dx = p.x - o.x, dz = p.z - o.z, l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const bend = Math.atan2(ax * dz - az * dx, ax * dx + az * dz), most = i === 1 ? .35 : .5; if (Math.abs(bend) > most) { const r = Math.sign(bend) * most, cs = Math.cos(r), sn = Math.sin(r); dx = ax * cs - az * sn; dz = az * cs + ax * sn; } p.set(o.x + dx * GAP, 0, o.z + dz * GAP); ax = dx; az = dz; }
-    S.rise = lerp(S.rise, bask ? -.024 : petted ? .008 : S.go * .006 + (calm ? 0 : Math.sin(S.t * 2.3) * .0015), k(6));
+    S.rise = lerp(S.rise, bask ? -.04 : petted ? .008 : S.go * .006 + (calm ? 0 : Math.sin(S.t * 2.3) * .0015), k(6));
     for (let i = 0; i < JOINTS; i++) { const o = chain[Math.max(0, i - 1)], n = chain[Math.min(JOINTS - 1, i + 1)], l = Math.hypot(o.x - n.x, o.z - n.z) || 1, tail = Math.max(0, i - HIPS) / (JOINTS - HIPS), wag = calm ? 0 : Math.sin(S.phase - i * .62) * (.012 + .03 * tail) * S.go + Math.sin(S.t * (petted ? 5 : 1.3) - i * .5) * .05 * tail * tail * (1 - S.go); pts[i + 2].set(chain[i].x + (o.z - n.z) / l * wag, Math.max(profile(REST[i + 2])[0] * .8 + .002, rest[i + 2].y + S.rise * (1 - tail)), chain[i].z - (o.x - n.x) / l * wag); }
     // head: looks at the baby while being petted, or at whoever is near
     let who = null, far = 2.6; for (const p of players) { const d = Math.hypot(p.x - S.pos.x, p.z - S.pos.z); if (d < far) { far = d; who = p; } } const to = who ? Math.atan2(who.x - S.pos.x, who.z - S.pos.z) - S.yaw : 0, near = Math.atan2(Math.sin(to), Math.cos(to));
@@ -97,16 +112,16 @@ export function createLizard({ scene, baby, calm }) {
     bones[0].position.copy(pts[0]); bones[0].rotation.set(-S.nod * .7, n2, petted ? Math.sin(S.t * 1.8) * .1 : 0, 'YXZ'); level(bones[1], pts[1], pts[0]); for (let i = 2; i < SPINE; i++) level(bones[i], pts[i], a.copy(pts[i - 1]).setY(pts[i].y + (i === SPINE - 1 ? 0 : (pts[i - 1].y - pts[i + 1].y) / 2 - (rest[i - 1].y - rest[i + 1].y) / 2)));
     // legs: two opposite feet step while the other two hold on
     for (const [i, f] of feet.entries()) {
-      const bone = bones[f.rear ? 2 + HIPS : 2], yaw = bone.rotation.y, sn = Math.sin(yaw), cs = Math.cos(yaw), out = f.rear ? .118 : .108, on = f.rear ? .018 : .03; side.set(cs * f.sx, 0, -sn * f.sx); const hip = a.copy(bone.position).addScaledVector(side, f.rear ? .03 : .034); hip.y -= .008;
+      const bone = bones[f.rear ? 2 + HIPS : 2], yaw = bone.rotation.y, sn = Math.sin(yaw), cs = Math.cos(yaw), out = f.rear ? .1 : .098, on = f.rear ? .012 : .022; side.set(cs * f.sx, 0, -sn * f.sx); const hip = a.copy(bone.position).addScaledVector(side, f.rear ? .034 : .038); hip.y -= .012;
       const home2 = c.copy(bone.position).addScaledVector(side, out).add(b.set(sn * on, 0, cs * on)).setY(.003); if (!f.set || f.pos.distanceTo(home2) > .4) { f.pos.copy(home2); f.yaw = yaw; f.u = 1; f.set = true; }
       if (f.u >= 1 && f.pos.distanceTo(home2) > .035 + S.go * .012 && feet.every(o => o.pair === f.pair || o.u > .75)) { f.u = 0; f.from.copy(f.pos); } if (f.u < 1) { f.u = Math.min(1, f.u + dt / lerp(.16, .07, S.go)); f.to.copy(home2).addScaledVector(S.vel, .045); f.to.y = .003; const e = f.u * f.u * (3 - 2 * f.u); f.pos.lerpVectors(f.from, f.to, e); f.pos.y += Math.sin(e * Math.PI) * .022; f.yaw = turn(f.yaw, yaw + f.sx * (f.rear ? .75 : .45), e); }
-      const [U, L, foot] = [0, 1, 2].map(j => bones[SPINE + i * 3 + j]), ankle = b.copy(f.pos).setY(f.pos.y + .009); let len = hip.distanceTo(ankle); dir.copy(ankle).sub(hip).normalize(); len = Math.min(len, (UPPER + LOWER) * .995); const x = (UPPER ** 2 + len ** 2 - LOWER ** 2) / (2 * len), h = Math.sqrt(Math.max(0, UPPER ** 2 - x * x)), pole = c.copy(side).multiplyScalar(.35).add(v(sn * (f.rear ? .3 : -.5), 1, cs * (f.rear ? .3 : -.5))); pole.addScaledVector(dir, -pole.dot(dir)).normalize(); const knee = pole.multiplyScalar(h).addScaledVector(dir, x).add(hip);
+      const [U, L, foot] = [0, 1, 2].map(j => bones[SPINE + i * 3 + j]), ankle = b.copy(f.pos).setY(f.pos.y + .02); let len = hip.distanceTo(ankle); dir.copy(ankle).sub(hip).normalize(); len = Math.min(len, (UPPER + LOWER) * .995); const x = (UPPER ** 2 + len ** 2 - LOWER ** 2) / (2 * len), h = Math.sqrt(Math.max(0, UPPER ** 2 - x * x)), pole = c.copy(side).multiplyScalar(.9).add(v(sn * (f.rear ? .5 : -.6), .5, cs * (f.rear ? .5 : -.6))); pole.addScaledVector(dir, -pole.dot(dir)).normalize(); const knee = pole.multiplyScalar(h).addScaledVector(dir, x).add(hip);
       aim(U, hip, knee); aim(L, knee, ankle); foot.position.copy(f.pos); foot.rotation.set(f.u < 1 ? Math.sin(f.u * Math.PI) * .5 : 0, f.yaw, 0, 'YXZ');
     }
     // eyes and tongue
     const blink = !calm && S.t % 4.3 < .16 ? 1 : 0; S.lid = lerp(S.lid, petted ? .86 : bask ? .95 : blink, k(petted || bask ? 5 : 40)); for (const { lid } of eyes) lid.rotation.x = lerp(-.75, 1.05, S.lid); // rolls the lid from the top of the eye down over the front
-    S.lick -= dt; const flick = S.lick < 0 && S.go < .5 && !bask ? Math.sin(clamp(-S.lick / .42, 0, 1) * Math.PI) * (.8 + .2 * Math.sin(S.t * 60)) : 0; tongue.visible = flick > .05; tongue.scale.z = Math.max(.05, flick * 1.3); tongue.rotation.x = -.1 - flick * .25; if (S.lick < -.42) S.lick = 1.5 + Math.random() * 4;
-    S.tagY = lerp(S.tagY, S.hold > 0 || petted ? .72 : .3, k(4)); tag.position.set(chain[1].x, S.tagY, chain[1].z); // above the baby's own tag while they are together
+    S.lick -= dt; const flick = S.lick < 0 && S.go < .5 && !bask ? Math.sin(clamp(-S.lick / .42, 0, 1) * Math.PI) * (.8 + .2 * Math.sin(S.t * 60)) : 0; tongue.scale.z = (bask ? .35 : .62) + flick * .55; tongue.rotation.x = .3 - flick * .35; if (S.lick < -.42) S.lick = 1.5 + Math.random() * 4;
+    S.tagY = lerp(S.tagY, S.hold > 0 || petted ? .72 : .34, k(4)); tag.position.set(chain[1].x, S.tagY, chain[1].z); // above the baby's own tag while they are together
   }
 
   const blob = { root: { position: v(), scale: { x: .3 } }, arms: [{ target: v() }, { target: v() }, { target: v() }] }; // where his shadow falls
