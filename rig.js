@@ -82,7 +82,7 @@ class Monkey {
         .replace('#include <map_fragment>', `#include <map_fragment>
           if(uMouth>.02&&vLip.z>.12&&vLip.y<lips(vLip.x)&&vLip.y>lips(vLip.x)-gape(vLip.x))discard;
           float lum=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
-          float isFur=smoothstep(-.0015,.0015,vFur);
+          float isFur=smoothstep(-.0015,.0015,vFur);isFur=max(isFur,step(-.5,vFur)*smoothstep(1.1,1.35,diffuseColor.g/max(diffuseColor.r,.001))); // the picture is of a green monkey: green at the edge of the skin is fur too
           vec3 re=mix(diffuseColor.rgb*uSkin,mix(uFur*lum*4.6,diffuseColor.rgb,uKeep),isFur);
           // eyes sit at exactly -1 and never change colour
           diffuseColor.rgb=mix(diffuseColor.rgb,re,step(-.5,vFur));
@@ -92,7 +92,7 @@ class Monkey {
             if(n<uH*.85||length(fract(g)-.5+o)>.62*(1.-uH*.75))discard;
             diffuseColor.rgb*=.72+.5*uH+.2*(n-.5);
           }else diffuseColor.rgb*=mix(1.,.72,isFur*step(.001,vFur));
-          if(!gl_FrontFacing)diffuseColor.rgb=vec3(.07,.007,.01); // the inside of the head, seen through the mouth`)
+          if(!gl_FrontFacing&&vLip.y>.45&&abs(vLip.x)<.25)diffuseColor.rgb=vec3(.07,.007,.01); // the inside of the head, seen through the mouth`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=space*.6;');
     };
     m.customProgramCacheKey = () => 'monkey';
@@ -115,10 +115,12 @@ class Monkey {
     if (this.cell === cell) return; this.cell = cell; this.full ??= this.mesh.geometry; let made = lighter.get(this.full); if (!made) lighter.set(this.full, made = new Map([[0, this.full]])); if (!made.has(cell)) made.set(cell, this.thin(cell)); for (const m of [this.mesh, ...this.shells]) m.geometry = made.get(cell);
   }
   thin(cell) {
-    const g = this.full, p = g.attributes.position, f = g.attributes._fur, uv = g.attributes.uv, si = g.attributes.skinIndex, to = new Uint32Array(p.count), seen = new Map(), mid = new Map(), at = [], old = g.index, idx = [];
-    for (let i = 0; i < p.count; i++) { const face = f.getX(i) < -.5 || p.getY(i) > .5 && p.getZ(i) > .08 ? .5 : 1, c = cell * face, k = [Math.round(p.getX(i) / c), Math.round(p.getY(i) / c), Math.round(p.getZ(i) / c), face].join(), n = [k, f.getX(i) < -.5 ? 0 : f.getX(i) > 0 ? 2 : 1, si.getX(i), Math.round(uv.getX(i) * 14), Math.round(uv.getY(i) * 14)].join(); if (!seen.has(n)) seen.set(n, i); to[i] = seen.get(n); const m = mid.get(k) || mid.set(k, [0, 0, 0, 0]).get(k); m[0] += p.getX(i); m[1] += p.getY(i); m[2] += p.getZ(i); m[3]++; at.push(m); }
+    const g = this.full, p = g.attributes.position, f = g.attributes._fur, uv = g.attributes.uv, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, to = new Uint32Array(p.count), seen = new Map(), mid = new Map(), at = [], old = g.index, idx = [];
+    // Your own hands are right in front of you in VR, and they bend a lot, so hands and wrists keep every point unless the monkey is far away
+    const paws = new Set(this.mesh.skeleton.bones.flatMap((b, i) => /^(hand|finger|thumb)/.test(b.name) ? [i] : [])), paw = i => { let w = 0; for (let j = 0; j < 4; j++) if (paws.has(si.getComponent(i, j))) w += sw.getComponent(i, j); return cell < .025 && w > .02; }, index = si.clone(), weight = sw.clone();
+    for (let i = 0; i < p.count; i++) { if (paw(i)) { to[i] = i; at.push(null); continue; } const face = f.getX(i) < -.5 || p.getY(i) > .5 && p.getZ(i) > .08 ? .5 : 1, c = cell * face, k = [Math.round(p.getX(i) / c), Math.round(p.getY(i) / c), Math.round(p.getZ(i) / c), face].join(), n = [k, f.getX(i) < -.5 ? 0 : f.getX(i) > 0 ? 2 : 1, si.getX(i), Math.round(uv.getX(i) * 14), Math.round(uv.getY(i) * 14)].join(); if (!seen.has(n)) seen.set(n, i); to[i] = seen.get(n); const m = mid.get(k) || mid.set(k, [0, 0, 0, 0, i]).get(k); m[0] += p.getX(i); m[1] += p.getY(i); m[2] += p.getZ(i); m[3]++; at.push(m); for (let j = 0; j < 4; j++) { index.setComponent(i, j, si.getComponent(m[4], j)); weight.setComponent(i, j, sw.getComponent(m[4], j)); } } // points in one place also follow the same bones, or the skin tears open where a joint bends
     for (let i = 0; i < old.count; i += 3) { const a = to[old.getX(i)], b = to[old.getX(i + 1)], c = to[old.getX(i + 2)]; if (a !== b && b !== c && a !== c) idx.push(a, b, c); }
-    const small = new T.BufferGeometry(); for (const k in g.attributes) small.setAttribute(k, g.attributes[k]); const moved = p.clone(); at.forEach((m, i) => moved.setXYZ(i, m[0] / m[3], m[1] / m[3], m[2] / m[3])); small.setAttribute('position', moved); small.setIndex(idx); // neighbours meet at the same point, so no gaps open along texture seams
+    const small = new T.BufferGeometry(); for (const k in g.attributes) small.setAttribute(k, g.attributes[k]); const moved = p.clone(); at.forEach((m, i) => m && moved.setXYZ(i, m[0] / m[3], m[1] / m[3], m[2] / m[3])); small.setAttribute('position', moved); small.setAttribute('skinIndex', index); small.setAttribute('skinWeight', weight); small.setIndex(idx); // neighbours meet at the same point, so no gaps open along texture seams
     small.boundingSphere = g.boundingSphere; return small;
   }
   dispose() { for (const m of [this.mesh, ...this.shells]) m.material.dispose(); this.mesh.skeleton.dispose(); } // geometry and texture are shared
