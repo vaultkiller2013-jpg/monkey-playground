@@ -100,9 +100,23 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
     for (let i = 0; i < CAROUSEL.horses; i++) { const a = i / CAROUSEL.horses * 6.2832, hx = x + Math.cos(a) * (r - 1.3), hz = z + Math.sin(a) * (r - 1.3); m.tube([v(hx, .5, hz), v(hx, h - .5, hz)], [.035, .035], 5, METAL(.8, .7, .4)); b.add(block(hx - .5, 1.0, hz - .14, hx + .5, 1.7, hz + .14), [FLATC(.85, .8, .75), WOOD(.5, .2, .18), WOOD(.2, .3, .5)][i % 3]); } }
 
   // ---- the Ferris wheel: a big ring on two legs, with cars hanging from it
-  { const { x, z, r, h } = WHEEL, cy = h - r - 1.5, m = pile('wm', x, z); for (const s of [-1, 1]) m.tube([v(x + s * r * .55, 0, z + .5 * s), v(x, cy, z)], [.2, .1], 7, METAL(.55, .5, .45)); for (const s of [-1, 1]) m.tube([v(x + s * r * .55, 0, z - .5 * s), v(x, cy, z)], [.2, .1], 7, METAL(.55, .5, .45)); m.add(new T.CylinderGeometry(.35, .35, 1.0, 12).rotateX(Math.PI / 2).translate(x, cy, z), METAL(.6, .55, .5));
-    const ring = new Pile(); for (const face of [-1, 1]) for (let i = 0; i < WHEEL.cars; i++) { const a0 = i / WHEEL.cars * 6.2832, a1 = (i + 1) / WHEEL.cars * 6.2832; ring.tube([v(x + Math.cos(a0) * r, cy + Math.sin(a0) * r, z + face * .6), v(x + Math.cos(a1) * r, cy + Math.sin(a1) * r, z + face * .6)], [.06, .06], 5, METAL(.6, .55, .5)); }
-    for (let i = 0; i < WHEEL.cars; i++) { const a = i / WHEEL.cars * 6.2832, px = x + Math.cos(a) * r, py = cy + Math.sin(a) * r; ring.tube([v(px, py, z - .6), v(px, py, z + .6)], [.05, .05], 5, METAL(.6, .55, .5)); const cz = z, col = [[.85, .15, .15], [.15, .4, .85], [.9, .75, .15], [.2, .7, .3], [.7, .2, .7]][i % 5]; ring.add(block(px - .45, py - 1.1, cz - .5, px + .45, py - .2, cz + .5), () => col); } pile('wr', x, z).add(ring.mesh(metalM).geometry, () => [1, 1, 1]); }
+  { const { x, z, r, cars } = WHEEL, cy = r + 2.2, m = pile('wm', x, z);
+    // the A-frame: four splayed legs with a cross-brace on each side, holding the axle
+    for (const fz of [-1, 1]) { for (const s of [-1, 1]) m.tube([v(x + s * r * .6, 0, z + fz * 2.4), v(x, cy, z + fz * .35)], [.26, .12], 7, METAL(.55, .5, .45)); m.tube([v(x - r * .34, cy * .52, z + fz * 1.45), v(x + r * .34, cy * .52, z + fz * 1.45)], [.08, .08], 5, METAL(.5, .46, .42)); }
+    m.add(new T.CylinderGeometry(.22, .22, 1.7, 14).rotateX(Math.PI / 2).translate(x, cy, z), METAL(.6, .55, .5));
+    for (const f of [-1, 1]) m.add(new T.CylinderGeometry(.6, .6, .12, 18).rotateX(Math.PI / 2).translate(x, cy, z + f * .7), METAL(.62, .57, .52));
+    const ring = new Pile();
+    // the two rims, with a spoke from the hub to each rim point
+    for (const face of [-.6, .6]) for (let i = 0; i < cars; i++) { const a0 = i / cars * 6.2832, a1 = (i + 1) / cars * 6.2832; ring.tube([v(x + Math.cos(a0) * r, cy + Math.sin(a0) * r, z + face), v(x + Math.cos(a1) * r, cy + Math.sin(a1) * r, z + face)], [.07, .07], 5, METAL(.6, .55, .5)); ring.tube([v(x, cy, z + face * .4), v(x + Math.cos(a0) * r, cy + Math.sin(a0) * r, z + face)], [.035, .05], 5, METAL(.5, .47, .44)); }
+    // an open gondola swinging from each rim point: floor, back wall and two end walls
+    for (let i = 0; i < cars; i++) { const a = i / cars * 6.2832, px = x + Math.cos(a) * r, py = cy + Math.sin(a) * r, top = py - .4, flr = py - 1.45, col = [[.85, .15, .15], [.15, .4, .85], [.9, .75, .15], [.2, .7, .3], [.7, .2, .7]][i % 5];
+      ring.tube([v(px, py, z - .6), v(px, py, z + .6)], [.05, .05], 5, METAL(.6, .55, .5));
+      for (const s of [-1, 1]) ring.tube([v(px, py, z + s * .5), v(px, top, z + s * .5)], [.028, .028], 4, METAL(.5, .5, .5));
+      ring.add(block(px - .5, flr, z - .55, px + .5, flr + .12, z + .55), () => col);
+      ring.add(block(px - .5, flr, z - .55, px + .5, top, z - .45), () => col);
+      ring.add(block(px - .5, flr, z - .55, px - .4, top - .35, z + .55), () => col);
+      ring.add(block(px + .4, flr, z - .55, px + .5, top - .35, z + .55), () => col); }
+    pile('wr', x, z).add(ring.mesh(metalM).geometry, () => [1, 1, 1]); }
 
   // ---- the funhouse (safe inside): a big striped box with a crooked face over the door
   { const { x, z, w, d, h, door } = FUNHOUSE, t = .2, b = pile('5', x, z); for (const [x0, z0, x1, z1] of [[x - w - t, z - d - t, x - w, z + d + t], [x + w, z - d - t, x + w + t, z + d + t], [x - w, z - d - t, x + w, z - d]]) b.add(block(x0, 0, z0, x1, h, z1), STRIPE([.5, .12, .5], [.9, .85, .3], .6)); b.add(block(x - w, 0, z + d, x - door, h, z + d + t), STRIPE([.5, .12, .5], [.9, .85, .3], .6)); b.add(block(x + door, 0, z + d, x + w, h, z + d + t), STRIPE([.5, .12, .5], [.9, .85, .3], .6)); b.add(block(x - door, 2.3, z + d, x + door, h, z + d + t), STRIPE([.5, .12, .5], [.9, .85, .3], .6));
@@ -128,6 +142,7 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
   const strung = []; { const b = pile('m', O.x, O.z); for (const p of POLES) b.tube([v(p.x, 0, p.z), v(p.x, p.h, p.z)], [.08, .06], 6, WOOD(.2, .14, .1)); }
   const glowT = new T.CanvasTexture(sheet(64, 64, g => { const k = g.createRadialGradient(32, 32, 0, 32, 32, 32); k.addColorStop(0, '#fff'); k.addColorStop(.3, '#ffffff66'); k.addColorStop(1, '#ffffff00'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); })), halo = (c, o, size, to = group) => { const s = new T.Sprite(new T.SpriteMaterial({ map: glowT, color: c, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false, fog: false })); s.scale.setScalar(size); to.add(s); return s; };
   for (const [a, b] of STRINGS) { const n = 7, hue = [0xff6a3a, 0xffd23a, 0x3affa0, 0x3a9aff, 0xff3a9a][strung.length % 5]; for (let i = 0; i <= n; i++) { const t = i / n, x = lerp(a.x, b.x, t), z = lerp(a.z, b.z, t), y = a.h - Math.sin(Math.PI * t) * .7; strung.push({ x, y, z, hue: new T.Color(hue) }); } }
+  { const { x, z, r } = WHEEL, cy = r + 2.2, n = 20; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, hue = [0xff6a3a, 0xffd23a, 0x3affa0, 0x3a9aff, 0xff3a9a][i % 5]; strung.push({ x: x + Math.cos(a) * r, y: cy + Math.sin(a) * r, z: z + .68, hue: new T.Color(hue) }); } }
   // all the bulbs are drawn as one thing and all their glows as another, because hundreds of small things are what makes a headset lag
   const bulbs = new T.InstancedMesh(new T.SphereGeometry(.05, 8, 6), new T.MeshBasicMaterial({ fog: false }), strung.length), glowG = new T.BufferGeometry(); strung.forEach((b, i) => { bulbs.setMatrixAt(i, M4.makeTranslation(b.x, b.y, b.z)); bulbs.setColorAt(i, b.hue); }); glowG.setAttribute('position', new T.Float32BufferAttribute(strung.flatMap(b => [b.x, b.y, b.z]), 3)); glowG.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(strung.length * 3), 3));
   const glows = new T.Points(glowG, new T.PointsMaterial({ map: glowT, size: .5, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false })); glows.visible = false; group.add(bulbs, glows);
