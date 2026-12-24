@@ -126,7 +126,7 @@ A little baby monkey wanders the facility, waves when you come close and gets ou
 
 ## Christmas
 
-From December 1 to January 6, by the player's own clock, the lobby, the jungle, the river and the coin shop are dressed for Christmas. The horror levels and Dreamcore stay as they are, apart from one sad little tree by the door of Sector B. Run up the ramp around the giant tree in the clearing and touch the star. Santa flies over about every minute and a half, and the radio plays carols.
+From December 1 to January 6, at the same moment all over the world (UTC), so friends in a room always see the same map, the lobby, the jungle, the river and the coin shop are dressed for Christmas. The horror levels and Dreamcore stay as they are, apart from one sad little tree by the door of Sector B. Run up the ramp around the giant tree in the clearing and touch the star. Santa flies over about every minute and a half, and the radio plays carols.
 
 - **Switch it on or off:** near the top of `index.html`, `CHRISTMAS` is `'auto'` (the dates above), `'on'` or `'off'`. Add `?xmas=1` or `?xmas=0` to the address to try either one. When it is off, `xmas.js` is not even loaded and the game looks and runs as it always did.
 - **Change the decorations:** `xmas-plan.js` has the places and colors, `xmas.js` builds everything, and the carols are in `music.js`. The carols are old songs in the public domain, played from notes.

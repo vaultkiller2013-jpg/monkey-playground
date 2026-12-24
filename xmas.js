@@ -133,6 +133,7 @@ function eaves(z, a, b, out, deep = .45, ice = true) {
 function giant(z, { shapes, colliders, boxes, ground, path }) {
   const { x, z: zz, h, r, deck } = GIANT, y0 = ground(x, zz) - .05, tree = fir(z, x, y0, zz, h, r, { tiers: 11, foot: .75, around: 44, bulbs: 420, baubles: 150, bulb: .05, snow: .42 }), D = y0 + deck; STAR.y = y0 + h + .5;
   for (let i = 0; i < 12; i++) { const q = .75 + i * .9; colliders.push({ x, z: zz, r: Math.max(.16, tree.radius(q + .45) * .9), top: y0 + q + .9, wood: true, climbTo: 0 }); }
+  { const R0 = Math.max(.16, tree.radius(1.2) * .9), prof = [[1, -.25], [1, .3], [.95, .52], [.8, .72], [.4, .92], [0, .98]].map(([k, y]) => new T.Vector2(R0 * k, y)); z.m.add(new T.LatheGeometry(prof, 36), WHITE, place(x, y0, zz)); } // a drift of snow fills the space under the lowest branches, right where hands and heads are stopped
   // how far out the ramp runs at each height, and how steeply it has to climb to arrive at the deck after three turns
   const way = y => Math.max(tree.radius(y - y0) + .68, 1.55), T0 = .5, STEP = TAU / 24, N = 74, run = k => { const p = []; let y = y0 + .02; for (let i = 0; i <= N; i++) { p.push(y); y += k * way(y) * STEP; } return p; }; let lo = .05, hi = .6; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; run(m)[N] > D ? hi = m : lo = m; }
   const Y = run(lo), at = (i, off = 0, up = 0) => { const a = T0 + i * STEP, q = way(Y[i]) + off; return v(x + Math.sin(a) * q, Y[i] + up, zz + Math.cos(a) * q); }; Y[N] = D; Y[0] = Math.min(Y[0], ground(at(0).x, at(0).z) + .02);
