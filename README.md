@@ -58,7 +58,7 @@ A little baby monkey wanders the facility, waves when you come close and gets ou
 
 ## Sound
 
-The lobby hums, ticks and gurgles, and the jungle has wind, birds, bugs and frogs that you can hear through the open door. Hands sound different on tile, rug, wood, metal, grass, dirt, bark and rock. Everything is made in `sound.js`, with no sound files. 
+The lobby hums, ticks and gurgles, and the jungle has wind, birds, bugs and frogs that you can hear through the open door. Hands sound different on tile, rug, wood, metal, grass, dirt, bark and rock. Sector B has groaning metal, creaks, whispers and a heartbeat that quickens when the monster is near. These are real recordings, all in the public domain, and `sounds/CREDITS.md` lists who made them. `sound.js` plays them. If you change a file in `sounds/`, raise `PACK` in `sound.js`.
 
 The radio on the lounge table has an on/off button and three channels with original music, which `music.js` plays from notes. In a room, everyone hears the same channel. **Settings** on the computer sets the volume of game sounds, the radio and players' voices.
 
