@@ -34,11 +34,11 @@ It is spooky, not gory. Lamps fail slowly instead of flashing, and with reduced 
 
 `sector-plan.js` describes the map, `sector.js` draws it and runs the key and the doors, and `sector-light.js` is its light. After changing the plan run `node source/bake-facility.mjs sector` (see "Changing the facility"). While the lobby door is shut only one side of it is drawn, so the factory does not slow the jungle down, or the other way round.
 
-## The Dream (work in progress)
+## Dreamcore (work in progress)
 
-The white portal by the lobby's east windows leads to the Dream: pastel hills under a pink sky, with a pool to swim in, doors that lead nowhere, a staircase that carries on in the air up to a bed on a cloud, goldfish that swim through the sky, and a moon that sleeps but sometimes peeks. The east side has not been dreamed yet: it is only white squares and wires. The same kind of portal behind you leads back. Nothing in there can hurt you.
+The white portal by the lobby's east windows leads to dreamcore: calm, empty places that feel like a memory you never quite had. You arrive in a dim hallway where one doorway is full of daylight. Behind it is a huge lawn with a lone playground, a rainbow, a television that looks back at you, and a white door with a red question mark, which is the way back to the hallway. A second white door near the playground leads to a street where every house is the same and every house is number 7. Both ends of the street and the blue doors in the hallway are not finished yet. The portal in the hallway leads back to the lobby. Nothing in there can hurt you.
 
-It lies out of reach under the hills east of the jungle, and only the Dream is drawn while you are in it, so neither slows the other down. `dream-plan.js` says where everything stands and what is solid, and `dream.js` draws it, moves it, runs the portals and plays its music. Its light is worked out when the game starts, so nothing has to be baked. To add something, put its solid part in `dreamSolids()` and its looks in `buildDream()`.
+It lies out of reach under the hills east of the jungle. The three places are stacked on top of each other, and only the one you are in is drawn, so neither they nor the rest of the game slow each other down. `dream-plan.js` says where everything stands, where each door leads and what is solid. `dream.js` draws it, moves it, runs the doors and plays its music. Light and shadows are worked out when the game starts, so nothing has to be baked. The grain of an old photo is only drawn on a computer or phone, never in a headset, and it stands still for people who asked for less motion. To add a place, give it a height in `FLOOR`, doors in `GATES`, its solid parts in `dreamSolids()` and its looks in `buildDream()`.
 
 ## The vent, titles and the mod menu
 

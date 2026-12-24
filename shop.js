@@ -71,7 +71,7 @@ export function createShop({ scene, world, wallet, staff, me, sound, calm, shell
   const away = (k, p) => Math.hypot(p.x - BOARDS[k].x, p.z - BOARDS[k].z), at = p => { let best = null, d = NEAR; for (const k in BOARDS) { const a = away(k, p); if (a < d && (k !== 'coins' || staff.S.in && a < 2.3)) { d = a; best = k; } } return best; };
 
   // ---- the building: baked light and the facility's own textures, so it looks the same and draws fast. shop-plan.js describes it
-  const group = new T.Group(), pic = document.createElement('canvas'); pic.width = pic.height = ART.size; const tex = new T.CanvasTexture(pic); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8; scene.add(group);
+  const group = new T.Group(), pic = document.createElement('canvas'); pic.width = pic.height = ART.size; const tex = new T.CanvasTexture(pic); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8; group.name = 'shop'; scene.add(group);
   const HATS = ['party', 'cowboy', 'frog', 'tophat', 'crown', 'wizard', 'viking', 'pirate', 'santa', 'propeller'], SIDE = ['chain', 'jet', 'shell', 'headphones'];
   function paint() {
     const g = pic.getContext('2d'), cream = '#f7ecd4', terra = '#c4613a', brown = '#4a2f1e', must = '#dda23c', green = '#5d8a3c'; g.fillStyle = cream; g.fillRect(0, 0, ART.size, ART.size);

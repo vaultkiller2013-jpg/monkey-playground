@@ -24,7 +24,7 @@ const toTrail = (x, z) => { let m = 1e9; for (const t of TRAILS) for (let i = 1;
 export const offPath = (x, z) => Math.min(Math.abs(Math.hypot(x, z) - 9 - n2(x * .3, z * .3) * 1.5), z > 9 && z < 24 ? Math.abs(x + 1 + Math.sin(z * .5) * .35) - .4 : 1e9, toTrail(x + n2(x, z) * .2, z) + .1);
 const flat = (x, z) => { const dx = Math.max(0, Math.abs(x) - 9.3), dz = Math.max(0, 20.6 - z, z - 41.6); const bx = Math.max(0, SECTOR.x0 - x, x - SECTOR.x1), bz = Math.max(0, SECTOR.z0 - z, z - SECTOR.z1); return T.MathUtils.smoothstep(Math.min(Math.hypot(dx, dz), Math.hypot(bx, bz)), 1.2, 7); }; // 0 at the facility and Sector B, 1 out in the jungle
 const land = (x, z) => level(x, z, flat(x, z) * wild(x, z));
-export const ground = (x, z) => inDream(x, z) ? dreamGround(x, z) : land(x, z); // the Dream lies under the hills in the east, where nobody can walk
+export const ground = (x, z) => inDream(x, z) ? dreamGround(x, z) : land(x, z); // dreamcore lies under the hills in the east, where nobody can walk
 const wild = (x, z) => {
   const r = Math.hypot(x, z - MID), d = Math.abs(z - riverZ(x)), hills = n2(x * .22, z * .22) * .55 * smoothstep(Math.hypot(x, z), 3, 14) + smoothstep(r, 34, 58) * 4.2 + smoothstep(r, 32, 66) * n2(x * .1, z * .1) * 1.6;
   if (d > 9) return hills; const bank = lerp(.05, hills, smoothstep(d, 4.5, 9)); return lerp(-2, bank, smoothstep(d, .5, 5)); // the river bed
@@ -122,7 +122,7 @@ export function buildWorld(scene, facility, sector) {
     solid.push(at(p, x, y, z, R(0, 6))); colliders.push({ x, z, r: r * .96, top: y + h, climbTo: h > 1.5 ? 1e3 : 0 });
   };
   colliders.push(...facility.posts, ...sector.posts); const boxes = [...facility.boxes, ...computerBoxes, radioBox, ...sector.boxes]; for (const [a, b, w] of sector.planks) shapes.push(plank(new T.Vector3(...a), new T.Vector3(...b), w));
-  { const o = dreamSolids(), p = a => new T.Vector3(...a); boxes.push(...o.boxes); for (const [a, b, w] of o.planks) shapes.push(plank(p(a), p(b), w)); for (const [a, b, r] of o.rods) shapes.push(rod(p(a), p(b), r)); }
+  { const o = dreamSolids(), p = a => new T.Vector3(...a); boxes.push(...o.boxes); for (const [a, b, w, more = {}] of o.planks) shapes.push(plank(p(a), p(b), w, more.t, more)); for (const [a, b, r] of o.rods) shapes.push(rod(p(a), p(b), r)); }
   tree(-4.6, -5.6, .42, 4.6); tree(5.4, -7.4, .5, 5.6); tree(8.6, 3.2, .45, 5); tree(-8.4, 4.6, .5, 5.2); tree(1.5, 11, .46, 5.4); tree(14.5, -10.6, .5, 5.8); tree(-5.4, -12.4, .5, 6.2);
   stump(2.6, -3.6, .55, .6); stump(3.9, -5, .6, 1.25); stump(1.2, -7.6, .7, 3.1); stump(-1.6, -9.4, .75, 4.4); stump(-6.4, -.6, .6, .8); stump(6, 8, .7, 2.4);
   rock(-2.7, 4.2, .85, .7); rock(-4.4, 5.8, 1.1, 1.35); rock(11.5, -2.8, 1.5, 1.2); rock(13.2, -6, 1.3, 2.4); rock(-10.6, -2, 1.2, 1); rock(4.6, 13, 1.4, 1.5);

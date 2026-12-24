@@ -2,12 +2,10 @@
 import * as T from 'three';
 import { WATER, riverZ, byRiver, ground } from './world.js';
 import { lift } from './shapes.js';
-import { inDream, inPool } from './dream-plan.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp } = T.MathUtils, FLOW = .35;
 const DEEP = new T.Color(0x1c6f78);
-const flow = p => inDream(p.x, p.z) ? 0 : FLOW; // the pool in the Dream stands still
-export const deep = (x, z) => byRiver(x, z) || inPool(x, z) ? WATER - ground(x, z) : -1; // metres of water here, below 0 on land
+export const deep = (x, z) => byRiver(x, z) ? WATER - ground(x, z) : -1; // metres of water here, below 0 on land
 export const inWater = p => p.y < WATER && deep(p.x, p.z) > .02;
 
 export function buildWater(scene, world) {
@@ -81,7 +79,7 @@ const FLOAT = .07, last = [v(), v()], held = [false, false], move = v();
 export function swimVR({ head, turned }, P, hands, dt, gravity) {
   const over = deep(head.x, head.z) > .3 ? WATER - head.y : -9, wet = clamp((over + .22) / (.22 - FLOAT), 0, 1);
   if (wet) {
-    P.vel.y += clamp(over + FLOAT, 0, .5) * 7 * dt; const k = Math.exp(-dt * 1.5 * wet); P.vel.x = lerp(flow(P.pos) * wet, P.vel.x, k); P.vel.z *= k; P.vel.y *= Math.exp(-dt * (2 + (P.vel.y < 0 ? 1.6 : 0)) * wet); P.vel.y += gravity * wet * dt; // cancels the gravity of the next frame
+    P.vel.y += clamp(over + FLOAT, 0, .5) * 7 * dt; const k = Math.exp(-dt * 1.5 * wet); P.vel.x = lerp(FLOW * wet, P.vel.x, k); P.vel.z *= k; P.vel.y *= Math.exp(-dt * (2 + (P.vel.y < 0 ? 1.6 : 0)) * wet); P.vel.y += gravity * wet * dt; // cancels the gravity of the next frame
   }
   hands.forEach((h, i) => {
     move.copy(h.pos).sub(head); const from = last[i], ok = held[i] && wet > 0 && h.live && !h.grip && !h.hold && !turned && h.pos.y < WATER + .02; held[i] = !!h.live;
@@ -94,7 +92,7 @@ export function swimVR({ head, turned }, P, hands, dt, gravity) {
 const REST = .66; // how deep the feet hang while floating
 export function swimKeys(P, wish, dive, jump, dt) {
   const d = deep(P.pos.x, P.pos.z); if (P.mode !== 'swim') { if (d < REST + .08 || P.pos.y > WATER - REST + .1) return false; P.mode = 'swim'; }
-  const k = 1 - Math.exp(-dt * 2.6); P.vel.x = lerp(P.vel.x, wish.x * 2.5 + flow(P.pos), k); P.vel.z = lerp(P.vel.z, wish.z * 2.5, k);
-  if (jump && P.pos.y > WATER - REST - .15) { P.mode = 'air'; P.vel.y = 4.9; if (inPool(P.pos.x, P.pos.z)) { P.vel.y = 5.6; P.pos.y = Math.max(P.pos.y, WATER - REST + .11); } return false; /* a pool has no shore to walk up */ }
+  const k = 1 - Math.exp(-dt * 2.6); P.vel.x = lerp(P.vel.x, wish.x * 2.5 + FLOW, k); P.vel.z = lerp(P.vel.z, wish.z * 2.5, k);
+  if (jump && P.pos.y > WATER - REST - .15) { P.mode = 'air'; P.vel.y = 4.9; return false; }
   const to = dive ? WATER - d + .1 : WATER - REST; P.vel.y += (clamp((to - P.pos.y) * 9, -7, 7) - P.vel.y * 3) * dt; if (d < REST) P.mode = 'ground'; return true;
 }

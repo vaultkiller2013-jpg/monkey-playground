@@ -4,7 +4,7 @@ import { F, DOOR, inFacility } from './facility-plan.js';
 import { inSector, ROOMS, STEAM } from './sector-plan.js';
 import { ground, offPath, riverZ, byRiver, WATER as RIVER } from './world.js';
 import { loudness } from './os.js';
-import { inDream } from './dream-plan.js';
+import { inDream, dreamSurface } from './dream-plan.js';
 
 const SR = 32000, TAU = Math.PI * 2, { sin, cos, exp, random, min, max, hypot, floor } = Math;
 const clamp = (x, a, b) => min(b, max(a, x)), smooth = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, R = (a, b) => a + (b - a) * random(), pick = a => a[floor(random() * a.length)];
@@ -30,6 +30,7 @@ const DOORWAY = [(DOOR.x0 + DOOR.x1) / 2, 1.3, F.z0], LOUD = { tile: .5, rug: .5
 
 // What is at this spot: tells a hand on tile from one on grass.
 export function surface(p, world) {
+  if (inDream(p.x, p.z)) { const s = dreamSurface(p); if (s) return s; }
   if (inSector(p.x, p.z)) { for (const b of world.boxes) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .14) return b.sound || 'metal'; if (world.shapes.near(p, .16)) return 'metal'; if (p.y > .1) return 'metal'; return p.z < 31.4 && p.x < ROOMS.office.x0 && p.x > ROOMS.boiler.x1 ? 'tile' : 'rock'; }
   const s = p.y > ground(p.x, p.z) + .08 && world.shapes.near(p, .16); if (s) return s.rod ? 'bark' : 'wood';
   if (!inFacility(p.x, p.z, .1)) for (const b of world.boxes) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'wood';

@@ -31,6 +31,7 @@ import { createVoice } from './voice.js';
 import { buildRadio } from './radio.js';
 import { buildMirror } from './mirror.js';
 import { buildDream, createDream } from './dream.js';
+import { inDream, placeAt } from './dream-plan.js';
 import { buildWater, swimKeys, deep } from './water.js';
 
 const $ = i => document.getElementById(i), v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils;
@@ -253,7 +254,7 @@ function move(dt) {
   const swim = !fly && swimKeys(P, wish, keys.has('s'), jump, dt); if (swim) jumpBuf = Math.min(jumpBuf, .05); P.kick = Math.max(0, (P.kick || 0) - dt); // kick: just jumped off a wall, so it carries you
   const g0 = P.mode === 'ground', fast = mods.speed * sector.pace, top = (keys.has('s') && !fly ? 5.4 : 3.1) * fast * (fly ? 1.8 : 1), k = 1 - Math.exp(-dt * (g0 ? 9 : 2.2));
   if (g0) P.wall = null;
-  if (fly) { const e = 1 - Math.exp(-dt * 6); P.vel.x = lerp(P.vel.x, wish.x * top, e); P.vel.z = lerp(P.vel.z, wish.z * top, e); P.vel.y = lerp(P.vel.y, P.pos.y > 30 ? -1 : ((jumpHeld ? 1 : 0) - (keys.has('s') ? 1 : 0) - (coarse && !jumpHeld ? .35 : 0)) * 4.5 * fast, e); }
+  if (fly) { const e = 1 - Math.exp(-dt * 6); P.vel.x = lerp(P.vel.x, wish.x * top, e); P.vel.z = lerp(P.vel.z, wish.z * top, e); P.vel.y = lerp(P.vel.y, P.pos.y > (dream.S.in ? 1e3 : 30) ? -1 : ((jumpHeld ? 1 : 0) - (keys.has('s') ? 1 : 0) - (coarse && !jumpHeld ? .35 : 0)) * 4.5 * fast, e); }
   else if (!swim && !P.kick && (g0 || mag > .05)) { P.vel.x = lerp(P.vel.x, wish.x * top, k); P.vel.z = lerp(P.vel.z, wish.z * top, k); }
   if (mag > .05 && !P.kick) P.yaw = turn(P.yaw, Math.atan2(wish.x, wish.z), 1 - Math.exp(-dt * 9));
   if (fly) { /* no falling */ } else if (g0 && jump) { jumpBuf = 0; P.vel.y = 5.4 * (1 + .2 * mods.S.long); P.mode = 'air'; } else if (P.mode === 'air') { P.vel.y -= 13 * mods.gravity * dt; if (jump && mods.has('platforms')) { jumpBuf = 0; P.vel.y = Math.min(0, P.vel.y); mods.place(0, P.pos.x, P.pos.y, P.pos.z, .45, 6); } else if (jump) wallJump(); }
@@ -376,9 +377,9 @@ const heldAt = v(); let wasHeld = false; function held(dt) { // while it has you
   const on = sector.S.held; if (on && !wasHeld) heldAt.copy(P.pos); wasHeld = on; if (!on) return; P.pos.copy(heldAt); P.vel.set(0, 0, 0); for (const h of vr.hands) h.grip = null; if (vr.S.on) return;
   const q = sector.hunter.S.grabAt; C.yaw = turn(C.yaw, Math.atan2(P.pos.x - q.x, P.pos.z - q.z), 1 - Math.exp(-dt * 8)); C.pitch += (-.12 - C.pitch) * (1 - Math.exp(-dt * 6)); C.idle = 0;
 }
-// The white portal in the lobby, and the Dream behind it
-const outOfDream = () => [...bright.filter(o => !water.spray.includes(o)), pc.root, radio.root, mirror.glass, baby.monkey.root, lizard.root, sectorB.outside, ...sectorB.leaves.map(l => l.m), vent.pad, mods.wall, mods.board, banmenu.wall];
-const dream = createDream({ B: dreamland, sound, hide: outOfDream, onEnter() { page.toast('Dream World is a work in progress. More dreams are coming soon!'); if (vr.S.on) dream.thin(); },
+// The white portal in the lobby, and dreamcore behind it. Players in another of its places are left out too
+const outOfDream = place => [...bright.filter(o => !water.spray.includes(o)), scene.getObjectByName('shop'), sectorB.outside, ...sectorB.leaves.map(l => l.m), ...scene.children.filter(o => !o.isLight && (o.position.x || o.position.z) && !inDream(o.position.x, o.position.z)), ...[...net.others.values()].flatMap(o => o.monkey && placeAt(o.monkey.root.position.y) !== place ? [o.monkey.root, o.tag] : [])];
+const dream = createDream({ B: dreamland, renderer, sound, hide: outOfDream, onEnter() { page.toast('Dreamcore is a work in progress. More dreams are coming soon!'); if (vr.S.on) dream.thin(); },
   go(to, yaw) { P.pos.copy(to); P.vel.set(0, 0, 0); P.fly = false; P.mode = 'ground'; P.tree = null; P.yaw = yaw; C.yaw = yaw + Math.PI; C.pitch = .16; C.at.copy(to).add(v(0, .8, 0)); if (look) setLook(false); for (const h of hands) { h.pos.copy(to).add(v(h.sx * .3, .03, .1)); h.mode = 'air'; h.u = 1; } vr.S.safe.set(to.x, to.y + vr.S.eye, to.z); vr.S.trail.length = 0; vr.S.fresh = true; for (const h of vr.hands) h.grip = null; } });
 const lampAt = v(), lampWay = v(), lampQ = new T.Quaternion();
 function factory(dt) { // Sector B. Your headlamp shines where you look
@@ -399,7 +400,7 @@ shop.ready(renderer); clothe(); payday(); setInterval(payday, 60000); // coins f
 paint(); save(); if (Array.isArray(saved.pos)) { os.skip(); if (saved.code) net.join(saved.code); } else { setUse(true); useMix = 1; }
 // The mirror by the door, drawn only while someone is standing at it.
 const inMirror = [], mirror = buildMirror({ bare: () => !sector.skins.S.on || vr.S.on, renderer, scene, monkey, fill, calm, keep() { inMirror.length = 0; inMirror.push(...[...sector.skins.bodies.values()].flatMap(b => [b.M.root, b.group]), facility.group, facility.blob, dreamland.door.g, world.sky, scene.getObjectByName('ground'), monkey.root, baby.monkey.root, lizard.root, pc.root, radio.root); for (const o of net.others.values()) if (o.monkey) inMirror.push(o.monkey.root); return inMirror; } });
-function draw(dt) { if (!sector.S.shut && !dream.S.in) mirror.update(dt, cam, vr.S.on ? vr.S.head : P.pos, !useMix, vr.S.on); if (dream.S.in) { dream.light({ soft, sun, fill, scene, under: water.S.under }); renderer.shadowMap.autoUpdate = false; } dream.only(() => renderer.render(scene, cam)); }
+function draw(dt) { if (!sector.S.shut && !dream.S.in) mirror.update(dt, cam, vr.S.on ? vr.S.head : P.pos, !useMix, vr.S.on); if (dream.S.in) { dream.light({ soft, sun, fill, scene }); renderer.shadowMap.autoUpdate = false; } dream.only(() => renderer.render(scene, cam)); }
 let last = performance.now();
 if (window.__test) window.__game = { P, C, keys, step, render: (dt = .016) => draw(dt), mirror, setLook, setUse, vr, kb, sound, voice, radio, renderer, scene, os, net, pc, me, baby, lizard, cam, monkey, hands, world, water, floorAt, staff, mods, vent, sector, bans, hammers, banmenu, setBans, punch, throwPunch, nova, ability, shop, wallet, page, payday, dream, hold: on => jumpHeld = on, jump: () => jumpBuf = .14, info: renderer.info };
 if (window.__test !== 1) renderer.setAnimationLoop(t => { const dt = clamp((t - last) / 1000, 0, .1); last = t; if (vr.S.on) vrTune(dt); else tune(dt); step(dt); draw(dt); });
