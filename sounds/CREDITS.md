@@ -1,6 +1,6 @@
 # Where the sounds come from
 
-Every sound in this folder was made from recordings whose authors gave them to the public domain (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/). No credit is required. Thank you to everyone below anyway.
+Every sound in this folder except the dreamcore song was made from recordings whose authors gave them to the public domain (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/). No credit is required. Thank you to everyone below anyway.
 
 The recordings were trimmed, faded, evened out in loudness and saved as MP3. Many were slowed down or layered with each other. A few (the laser, and parts of the chase and creature sounds) were made with effects or instruments by their authors. Copies came from public GitHub projects that list the same sources and licence.
 
@@ -98,3 +98,7 @@ The recordings were trimmed, faded, evened out in loudness and saved as MP3. Man
 | Metal, doors, keys, locks, splashes, bubbles, coins, wet footsteps, tape machine, the baby monkey's hello and sigh | [CC0 sound packs](https://opengameart.org/users/rubberduck) | rubberduck |
 | Fridge, fan and Sector B background | [Fans and Drones](https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) | from the CC0 Public Domain Sounds collection |
 | Coins, drips | [jinglescript sound effects](https://github.com/receptron/jinglescript) | receptron |
+
+## Music
+
+The dreamcore song, "Nobody Home" (`dreamcore1.mp3`), was written for this game. `source/make-dreamcore-song.py` makes it from notes and noise, without any recordings.

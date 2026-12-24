@@ -1,6 +1,7 @@
 // Dreamcore, as plain data: its three places, the doors between them, the shape of the ground, and everything solid.
 // It is hidden east of the jungle, out of reach on foot. The white portal in the lobby leads there (dream.js).
 // The places lie on top of each other, far enough apart never to meet: the hill, a hallway above it, and a street above that.
+import * as T from 'three';
 export const D = { x: 62, z: 14, r: 23, edge: 26 };              // their middle, how far you can walk, and how far they reach
 export const inDream = (x, z, m = 0) => Math.hypot(x - D.x, z - D.z) < D.edge + m;
 export const FLOOR = { hill: 0, hall: 20, street: 40 }, LID = { hill: 12, hall: 22.9, street: 52 }; // LID: nobody flies higher than this
@@ -9,11 +10,14 @@ export const HERE = { place: 'hall' };                            // where this 
 
 const ease = (x, a, b) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 export const PLAY = { x: 60, z: 0 }, PEAK = { x: 98, z: 74 };      // the playground, and the pointed hill far away
-export function hills(x, z) { // one big lawn: the door stands on a small rise and the playground on a wide, flat one
+const wild = (x, z) => { // one big lawn: the door stands on a small rise and the playground on a wide, flat one
   const r = Math.hypot(x - D.x, z - D.z), play = ease(Math.hypot(x - PLAY.x, z - PLAY.z), 19, 8.5), door = ease(Math.hypot(x - 62, z - 30), 10, 1.7), wave = Math.sin(x * .13 + 1) * Math.sin(z * .12 + Math.sin(x * .07));
   const calm = 1 - Math.max(play, door), far = ease(r, 26, 80), p = Math.hypot((x - PEAK.x) / 1.15, z - PEAK.z);
   return play * 1.7 + door * 1.25 + wave * .35 * calm + far * (wave * 3.4 - 2.4) + 21 / (1 + (p / 13) ** 2.4) * ease(r, 26, 50) + ease(z, 52, 95) * 4;
-}
+};
+// Small level spots, so that nothing stands with a foot in the air: [x, z, level this far, and sloping up to here]
+const LEVEL = [[51.5, 6, 2.4, 6], [56.6, 18.4, 1.7, 4.5], [72, 6.5, 1.9, 5]].map(p => [...p, wild(p[0], p[1])]);
+export function hills(x, z) { let h = wild(x, z); for (const [a, b, r0, r1, y] of LEVEL) { const d = Math.hypot(x - a, z - b); if (d < r1) h += (y - h) * ease(d, r1, r0); } return h; }
 // ---- the street: part of a big circle. West houses stand inside it and east houses outside, all facing the road
 export const ROAD = { x: -6, z: 14, r: 66, half: 4.2, front: 11, west: 13 / 55, east: 13 / 77 };
 export const HOUSE = { w: 9, wing: 4.5, h: 2.7, back: -9, main: -2, pitch: .42, door: -3.2 }; // its own coordinates: the garage front is at z 0
@@ -48,7 +52,11 @@ export function dreamSurface(p) { // what the floor sounds like
 // ---- things on the hill, measured from the playground's middle: decks [x, z, width, depth, height, top of the posts], slides and rails
 export const DECKS = [[0, 0, 1.7, 1.7, 1.9, 4], [2.75, 0, 1.6, 1.7, 1.3, 3.4], [-1.65, 0, 1.6, 1.5, 1.9, 3.75]], STEPS = { x: 2.75, z: .85, n: 8, run: .21, top: 1.3, w: 1.15 };
 export const TUBE = { r: .72, at: [[-2.3, 1.93, 0], [-3.4, 1.86, .02], [-4.6, 1.55, .55], [-4.95, 1.18, 1.65], [-4.3, .82, 2.7], [-4.45, .48, 3.75], [-5.4, .24, 4.35]] }; // the middle of its floor
+export const tubePath = () => new T.CatmullRomCurve3(TUBE.at.map(p => new T.Vector3(...p)));
 export const WAVE = [[3.5, 1.3, 0], [4.3, .82, 0], [5, .7, 0], [5.8, .28, 0], [6.4, .2, 0]], SWINGS = { x: 51.5, z: 6, h: 2.5, w: 3.4 };
+export const POSTS = [[6.7, -1.9, 2.1], [8, -1.9, 2.1]], PROPS = [[-3.35, .02, 1.84], [-4.93, 1.75, 1.13], [-4.42, 3.3, .6], [-5.2, 4.24, .25], [4.3, 0, .78], [5.8, 0, .24]]; // lone posts, and what holds the slides up: [x, z, how high]
+export const BAR = [[6.7, 2.05, -1.9], [8, 2.05, -1.9]]; // a bar to swing from, between the two lone posts
+export const SEATS = [-1, 1].map(() => ({ x0: 0, x1: 0, y0: -9, y1: -9, z0: 0, z1: 0, sound: 'wood' })); // the swings move, and dream.js moves these with them
 export const TV = { x: 56.4, z: 17.4, turn: .25, s: .95 }, CHAIR = { x: 56.9, z: 19.6, turn: .25 };
 export const BARS = [{ x: 56.7, z: 34.2, turn: Math.PI }, { x: 57.4, z: -5.2, turn: 0 }]; // road closed, at both ends of the street
 export const ARMCHAIR = { x: 65.6, z: 30.85 };
@@ -67,8 +75,12 @@ export function dreamSolids() {
     for (const [x, z, w, d, h, top] of DECKS) { box(X + x, y + h - .12, Z + z, w, y + h, d); for (const a of [-1, 1]) for (const b of [-1, 1]) box(X + x + a * w / 2, y - .3, Z + z + b * d / 2, .11, y + top, .11, 'metal'); box(X + x, y + top, Z + z, w + .2, y + top + .12, d + .2); if (h !== 1.9 || x === 0) for (const [k, u] of [[1.05, .36], [.6, .56]]) box(X + x, y + top, Z + z, w * k, y + top + u, d * k); }
     planks.push([p([.8, 1.9, 0]), p([1.14, 1.9, 0]), 1.4], [p([1.14, 1.9, 0]), p([1.95, 1.3, 0]), 1.4]); for (const s of [-1, 1]) { rail([.85, 2.55, s * .72], [1.95, 1.95, s * .72]); rail([-2.4, 2.5, s * .75], [-.85, 2.5, s * .75]); } for (const [x0, x1, z, h] of [[-.85, .85, -.85, 1.9], [1.95, 3.55, -.85, 1.3]]) { rail([x0, h + .32, z], [x1, h + .32, z]); rail([x0, h + .64, z], [x1, h + .64, z]); } box(X, y + 1.9, Z + .85, 1.6, y + 2.75, .08);
     { const q = (h, z) => p([STEPS.x, h, z]), end = STEPS.z + STEPS.n * STEPS.run; planks.push([q(STEPS.top, .8), q(STEPS.top, 1.1), STEPS.w], [q(STEPS.top, 1.1), q(0, end + .12), STEPS.w]); } for (const s of [-1, 1]) rail([STEPS.x + s * .62, 2, .9], [STEPS.x + s * .62, .85, 2.5]);
-    for (let i = 1; i < WAVE.length; i++) planks.push([p(WAVE[i - 1]), p(WAVE[i]), .75]); const T = TUBE.at; for (let i = 1; i < T.length; i++) { const a = T[i - 1], b = T[i], l = Math.hypot(b[0] - a[0], b[2] - a[2]), nx = -(b[2] - a[2]) / l, nz = (b[0] - a[0]) / l; planks.push([p(a), p(b), .8]); for (const [o, h] of [[.6, .28], [.73, .66], [.6, 1.1], [0, 1.42]]) for (const s of o ? [-1, 1] : [1]) { const q = c => [c[0] + nx * o * s, c[1] + h, c[2] + nz * o * s]; rail(q(a), q(b), .06); } }
+    for (let i = 1; i < WAVE.length; i++) planks.push([p(WAVE[i - 1]), p(WAVE[i]), .75]);
+    const path = tubePath(), N = 16; for (let i = 0; i < N; i++) { // the tube: a floor, a ceiling and a wall on each side, in short pieces that overlap, so that nobody slips out at a bend
+      const a = path.getPointAt(i / N), b = path.getPointAt((i + 1) / N), l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, more = .12 / a.distanceTo(b), q = (o, h, u) => p([a.x + (b.x - a.x) * u + nx * o, a.y + (b.y - a.y) * u + h, a.z + (b.z - a.z) * u + nz * o]);
+      planks.push([q(0, 0, 0), q(0, 0, 1), 1], [q(0, 1.44, 0), q(0, 1.44, 1), .9, { t: .06 }]); for (const s of [-1, 1]) planks.push([q(.7 * s, 1.2, -more * (i > 0)), q(.7 * s, 1.2, 1 + more * (i < N - 1)), .12, { t: 1.1 }]); }
   }
+  for (const [a, b, h] of POSTS) box(PLAY.x + a, hills(PLAY.x + a, PLAY.z + b) - .3, PLAY.z + b, .1, hills(PLAY.x, PLAY.z) + h, .1, 'metal'); for (const [a, b, h] of PROPS) box(PLAY.x + a, hills(PLAY.x + a, PLAY.z + b) - .3, PLAY.z + b, .1, hills(PLAY.x, PLAY.z) + h - .06, .1, 'metal'); boxes.push(...SEATS); { const y = hills(PLAY.x, PLAY.z); rods.push([...BAR.map(([a, b, c]) => [PLAY.x + a, y + b, PLAY.z + c]), .04]); }
   { const { x, z, h, w } = SWINGS, y = hills(x, z); rods.push([[x, y + h, z - w / 2], [x, y + h, z + w / 2], .06]); for (const s of [-1, 1]) for (const e of [-1, 1]) rods.push([[x, y + h, z + s * w / 2], [x + e * .8, y - .3, z + s * (w / 2 + .25)], .05]); }
   { const y = hills(TV.x, TV.z); box(TV.x, y - .1, TV.z, .9, y + .78, .75, 'metal'); const c = hills(CHAIR.x, CHAIR.z); box(CHAIR.x, c - .1, CHAIR.z, .46, c + .44, .46); box(CHAIR.x + Math.sin(CHAIR.turn) * .2, c + .4, CHAIR.z + .21, .44, c + .92, .08); }
   { // the street: houses you can climb on, mailboxes, lamps and the barriers
