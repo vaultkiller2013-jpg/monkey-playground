@@ -23,6 +23,7 @@ export function createWallet({ onChange, now = () => new Date() }) {
     daily() { const d = today(now()); if (S.day === d) return 0; let got = 0; change(s => { if (s.day === d) return false; if (s.day < d) { got = Math.min(DAILY, MOST - s.coins); s.coins += got; } s.day = d; }); return got; }, // a day in the future means the clock was wrong: no coins, but tomorrow counts again
     add(n) { return change(s => { s.coins = Math.min(MOST, s.coins + n); }); },
     buy(id) { const p = ITEMS[id]?.price; return change(s => { if (!p || s.owned.includes(id) || s.coins < p) return false; s.coins -= p; s.owned.push(id); }); }, // bundles have no coin price, so they cannot be bought
+    give(id) { return change(s => { if (!known(id) || s.owned.includes(id)) return false; s.owned.push(id); }); }, // a present from the owner. false: you had it already
     all() { return change(s => { s.owned = Object.keys(ITEMS); }); },
     toggle(id) { return change(s => { if (!s.owned.includes(id)) return false; const k = slotOf(id); if (s.wear[k] === id) delete s.wear[k]; else s.wear[k] = id; }); },
     bare() { return change(s => { s.wear = {}; }); },

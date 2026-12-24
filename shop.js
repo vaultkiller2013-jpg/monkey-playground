@@ -15,43 +15,56 @@ import { drawTag } from './net.js';
 
 const W = 1100, H = 760, PER = 8, NEAR = 2.9;
 const GRID = [...TABS.map(([tab], i) => ({ tab, x: 24 + i * 177, y: 88, w: 167, h: 62 })), ...Array.from({ length: PER }, (_, i) => ({ card: i, x: 24 + i % 4 * 266, y: 168 + (i / 4 | 0) * 226, w: 254, h: 212 })), { turn: -1, x: 24, y: 634, w: 92, h: 104 }, { turn: 1, x: 128, y: 634, w: 92, h: 104 }, { go: true, x: 732, y: 634, w: 344, h: 104 }];
+const GIVE = { give: true, x: 392, y: 14, w: 280, h: 62, off: true }, SHOPGRID = [...GRID, GIVE]; // the owner's button for giving things away
 const GIFTS = [{ gift: 'coins', x: 24, y: 150, w: 552, h: 190 }, { gift: 'all', x: 24, y: 370, w: 552, h: 190 }];
 const BUNDLES = Object.keys(ITEMS).filter(id => ITEMS[id].usd);
 export const money = n => n.toLocaleString('en-US'), dollars = n => '$' + n.toFixed(2);
 export const priceOf = id => ITEMS[id].usd ? dollars(ITEMS[id].usd) : money(ITEMS[id].price);
 function coin(g, x, y, r) { g.fillStyle = '#c98a10'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = '#ffd21f'; g.beginPath(); g.arc(x, y, r * .84, 0, 7); g.fill(); g.fillStyle = '#c98a10'; g.beginPath(); g.arc(x, y - r * .1, r * .5, .25, Math.PI - .25); g.arc(x, y - r * .42, r * .52, Math.PI - .55, .55, true); g.fill(); } // a banana on a coin
 
+function face(g, x, y, r, fur) { const dot = (dx, dy, q, c) => { g.fillStyle = c; g.beginPath(); g.arc(x + dx * r, y + dy * r, q * r, 0, 7); g.fill(); }; for (const s of [-1, 1]) dot(s * .95, 0, .32, '#8f9696'); dot(0, 0, 1, fur); dot(0, .3, .62, '#a9b0b0'); for (const s of [-1, 1]) { dot(s * .32, -.02, .24, '#fff'); dot(s * .32, 0, .13, '#24160c'); } g.strokeStyle = '#4a4a4a'; g.lineWidth = r * .07; g.beginPath(); g.arc(x, y + r * .4, r * .28, .3, Math.PI - .3); g.stroke(); } // a player, on the gift screen
+
 export function createShop({ scene, world, wallet, staff, me, sound, calm, shells, maps }) {
-  const S = { shop: { tab: 'hat', page: 0, pick: '' }, closet: { tab: 'hat', page: 0, pick: '' }, note: '', noteT: 0, gift: '', open: '' }; let pics = {}, dirty = true, near = null, doll = null, t = 0;
+  const S = { shop: { tab: 'hat', page: 0, pick: '' }, closet: { tab: 'hat', page: 0, pick: '' }, note: '', noteT: 0, gift: '', open: '', giving: false, who: '', busy: false }; let pics = {}, dirty = true, near = null, doll = null, t = 0;
   const F = SHOP.y, mx = (SHOP.x0 + SHOP.x1) / 2;
 
   // ---- what the shop and the equip station do. Used by the screens and by the page
-  const list = mode => { const all = inTab(S[mode].tab); return mode === 'shop' ? all : all.filter(wallet.owns); };
+  // Gifts. The owner picks a thing, presses the gift button, and the cards then show the players in the room. game.js fills in post.
+  let post = { can: () => false, players: () => [], send: async () => '' }, crowd = '', crowdT = 0; const mayGive = () => post.can(), player = id => post.players().find(p => p.id === id);
+  const thing = id => ITEMS[id].gives ?? ITEMS[id].name;
+  function give(on = !S.giving) { if (S.busy) return; if (on && (!mayGive() || !S.shop.pick)) { sound.play('buzz', { vol: .4 }); return; } S.giving = on; S.who = S.note = ''; S.shop.page = 0; sound.play('tick', { vol: .4 }); refresh(); }
+  async function send() {
+    const p = player(S.who), id = S.shop.pick; if (S.busy || !p || !id) return; S.busy = true; say(`Giving it to ${p.name}...`); S.noteT = 20; refresh(); const how = p.device ? await post.send(p.id, id).catch(() => '') : ''; S.busy = false;
+    say(how === 'new' ? `${p.name} got the ${thing(id)}!` : how === 'had' ? `${p.name} already has the ${thing(id)}` : how === 'late' ? `No answer from ${p.name}. They may need to refresh the game` : `That did not work. Try again`); S.noteT = 7; sound.play(how === 'new' ? 'coin' : 'buzz', { vol: how === 'new' ? .7 : .4 }); refresh();
+  }
+  const list = mode => { if (mode === 'shop' && S.giving) return post.players().map(p => p.id); const all = inTab(S[mode].tab); return mode === 'shop' ? all : all.filter(wallet.owns); };
   const pages = mode => Math.max(1, Math.ceil(list(mode).length / PER)), say = s => { S.note = s; S.noteT = 4; };
   const refresh = () => { dirty = true; api.onChange?.(); };
-  function open(mode, tab) { S[mode].tab = tab; S[mode].page = 0; S[mode].pick = ''; sound.play('tick', { vol: .4 }); refresh(); }
+  function open(mode, tab) { if (S.busy && mode === 'shop') return; if (mode === 'shop') S.giving = false; S[mode].tab = tab; S[mode].page = 0; S[mode].pick = ''; sound.play('tick', { vol: .4 }); refresh(); }
   function wear(id) { if (!wallet.toggle(id)) return false; say((wallet.wears(id) ? 'Now wearing: ' : 'Taken off: ') + (ITEMS[id].gives ?? ITEMS[id].name)); sound.play('tick', { vol: .5 }); refresh(); return true; }
-  function pick(mode, id) { if (!id) return; if (mode === 'closet') { wear(id); return; } S.shop.pick = id; S.note = ''; sound.play('tick', { vol: .4 }); refresh(); }
+  function pick(mode, id) { if (!id) return; if (mode === 'closet') { wear(id); return; } if (S.giving) { if (S.busy) return; S.who = id; S.note = ''; sound.play('tick', { vol: .4 }); refresh(); return; } S.shop.pick = id; S.note = ''; sound.play('tick', { vol: .4 }); refresh(); }
   // The big button at the bottom: its words, and whether it can be pressed.
   function action(mode) {
-    if (mode === 'closet') return { text: 'TAKE ALL OFF', on: wallet.wear.length > 0 }; const id = S.shop.pick; if (!id) return { text: 'PICK SOMETHING', on: false };
+    if (mode === 'closet') return { text: 'TAKE ALL OFF', on: wallet.wear.length > 0 }; if (S.giving) return S.busy ? { text: 'SENDING', on: false } : player(S.who) ? { text: 'GIVE IT', on: true, buy: true } : { text: 'PICK A PLAYER', on: false }; const id = S.shop.pick; if (!id) return { text: 'PICK SOMETHING', on: false };
     if (wallet.owns(id)) return { text: wallet.wears(id) ? 'TAKE IT OFF' : 'WEAR IT', on: true }; if (ITEMS[id].usd) return { text: 'NOT FOR SALE YET', on: false }; const short = ITEMS[id].price - wallet.coins; return short > 0 ? { text: `NEED ${money(short)} MORE`, on: false } : { text: `BUY FOR ${money(ITEMS[id].price)}`, on: true, buy: true };
   }
   function go(mode) {
     const a = action(mode), id = S.shop.pick; if (!a.on) { sound.play('buzz', { vol: .4 }); return; } if (mode === 'closet') { wallet.bare(); say('You took everything off'); sound.play('tick', { vol: .5 }); refresh(); return; }
-    if (!a.buy) { wear(id); return; } if (wallet.buy(id)) { say(`You got: ${ITEMS[id].name}!`); sound.play('coin', { vol: .7 }); } else sound.play('buzz', { vol: .4 }); refresh();
+    if (S.giving) { send(); return; } if (!a.buy) { wear(id); return; } if (wallet.buy(id)) { say(`You got: ${ITEMS[id].name}!`); sound.play('coin', { vol: .7 }); } else sound.play('buzz', { vol: .4 }); refresh();
   }
-  const words = mode => S.note || (mode === 'closet' ? list('closet').length ? 'Press a thing to put it on or take it off' : 'Nothing here yet. Get things at the shop' : S.shop.pick ? ITEMS[S.shop.pick].usd ? `Gives you the ${ITEMS[S.shop.pick].gives}` : ITEMS[S.shop.pick].name : 'Press a thing to try it on');
+  const words = mode => S.note || (mode === 'closet' ? list('closet').length ? 'Press a thing to put it on or take it off' : 'Nothing here yet. Get things at the shop' : S.giving ? !post.players().length ? 'Nobody else is here. Join a room first' : player(S.who) ? `Give the ${thing(S.shop.pick)} to ${player(S.who).name}?` : `Who gets the ${thing(S.shop.pick)}?` : S.shop.pick ? ITEMS[S.shop.pick].usd ? `Gives you the ${ITEMS[S.shop.pick].gives}` : ITEMS[S.shop.pick].name : 'Press a thing to try it on');
   // The buttons in the room behind the vent: coins for owners and admins, everything for the owner.
   const mayGift = what => staff.S.in && (what === 'coins' || staff.S.rank === 'owner'), hasAll = () => wallet.count === Object.keys(ITEMS).length;
   function gift(what) { if (!mayGift(what) || what === 'all' && hasAll()) { sound.play('buzz', { vol: .4 }); return false; } if (what === 'coins') wallet.add(GIFT); else wallet.all(); S.gift = what; S.giftT = .25; sound.play('coin', { vol: .7 }); refresh(); return true; }
 
   // ---- the screens
-  const P = {}; for (const k in BOARDS) { const b = BOARDS[k], px = k === 'coins' ? [600, 600] : [W, H], p = P[k] = screen(...px, b.w, b.h, k === 'coins' ? GIFTS : GRID); p.face = p.mesh(); p.face.position.set(b.x, b.y, b.z); p.face.rotation.y = b.ry; scene.add(p.face); const s = Math.cos(b.ry), z = k === 'coins' ? .11 : .13, frame = new T.Mesh(new T.BoxGeometry(b.w + .05, b.h + .05, z - .005), new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 })); frame.position.set(b.x, b.y, b.z - s * (z / 2 + .003)); if (k !== 'coins') { p.face.position.z += .004; continue; } scene.add(frame); world.boxes.push({ x0: b.x - b.w / 2 - .025, x1: b.x + b.w / 2 + .025, y0: b.y - b.h / 2 - .025, y1: b.y + b.h / 2 + .025, z0: Math.min(b.z, b.z - s * z), z1: Math.max(b.z, b.z - s * z), sound: 'metal', touch: true }); }
+  const P = {}; for (const k in BOARDS) { const b = BOARDS[k], px = k === 'coins' ? [600, 600] : [W, H], p = P[k] = screen(...px, b.w, b.h, k === 'coins' ? GIFTS : k === 'shop' ? SHOPGRID : GRID); p.face = p.mesh(); p.face.position.set(b.x, b.y, b.z); p.face.rotation.y = b.ry; scene.add(p.face); const s = Math.cos(b.ry), z = k === 'coins' ? .11 : .13, frame = new T.Mesh(new T.BoxGeometry(b.w + .05, b.h + .05, z - .005), new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 })); frame.position.set(b.x, b.y, b.z - s * (z / 2 + .003)); if (k !== 'coins') { p.face.position.z += .004; continue; } scene.add(frame); world.boxes.push({ x0: b.x - b.w / 2 - .025, x1: b.x + b.w / 2 + .025, y0: b.y - b.h / 2 - .025, y1: b.y + b.h / 2 + .025, z0: Math.min(b.z, b.z - s * z), z1: Math.max(b.z, b.z - s * z), sound: 'metal', touch: true }); }
   function purse(g, x, y) { const s = money(wallet.coins); g.font = `400 44px ${F1}`; const w = g.measureText(s).width; g.fillStyle = '#0006'; g.beginPath(); g.roundRect(x - w - 86, y - 29, w + 86, 58, 29); g.fill(); coin(g, x - w - 52, y, 23); label(g, s, x - w / 2 - 18, y + 3, `400 44px ${F1}`, '#ffd21f'); }
   function drawBoard(mode) {
-    const p = P[mode], { g } = p, s = S[mode], ids = list(mode), base = mode === 'shop' ? '#14301c' : '#1c2748'; s.page = Math.min(s.page, pages(mode) - 1); g.fillStyle = base; g.fillRect(0, 0, W, H); g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `400 56px ${F1}`; g.fillStyle = '#fff8e6'; g.fillText(mode === 'shop' ? 'COIN SHOP' : 'EQUIP STATION', 26, 46); purse(g, W - 24, 45);
-    for (const b of GRID) {
+    const p = P[mode], { g } = p, s = S[mode], ids = list(mode), base = mode === 'shop' ? '#14301c' : '#1c2748'; s.page = Math.min(s.page, pages(mode) - 1); g.fillStyle = base; g.fillRect(0, 0, W, H); g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `400 56px ${F1}`; g.fillStyle = '#fff8e6'; g.fillText(mode === 'shop' ? 'COIN SHOP' : 'EQUIP STATION', 26, 46); purse(g, W - 24, 45); GIVE.off = !mayGive() || !S.shop.pick;
+    for (const b of mode === 'shop' ? SHOPGRID : GRID) {
+      if (b.off) continue; if (b.give) { slab(g, b, S.giving ? '#c4613a' : '#b388ff', 16); label(g, S.giving ? 'GO BACK' : 'GIVE AS A GIFT', b.x + b.w / 2, b.y + b.h / 2 + 2, `400 32px ${F1}`, S.giving ? '#fff8e6' : '#2a1a0c', b.w - 20); continue; }
+      if (b.card != null && mode === 'shop' && S.giving) { const p = player(ids[s.page * PER + b.card]); if (p) { if (S.who === p.id) { g.fillStyle = '#ffd21f'; g.beginPath(); g.roundRect(b.x - 6, b.y - 6, b.w + 12, b.h + 14, 24); g.fill(); } slab(g, b, '#f3e4c0', 18); face(g, b.x + b.w / 2, b.y + 72, 50, p.fur); label(g, p.name, b.x + b.w / 2, b.y + 150, `800 27px ${F2}`, '#3a2417', b.w - 16); label(g, p.key, b.x + b.w / 2, b.y + 184, `800 24px ${F2}`, '#8a6a4a', b.w - 40); continue; } }
       if (b.tab) { const on = s.tab === b.tab; slab(g, b, on ? '#ffd21f' : '#c4613a', 16); label(g, TABS.find(q => q[0] === b.tab)[1], b.x + b.w / 2, b.y + b.h / 2 + 2, `400 32px ${F1}`, on ? '#3a2417' : '#fff8e6', b.w - 16); }
       else if (b.card != null) {
         const id = ids[s.page * PER + b.card]; if (!id) { g.fillStyle = '#ffffff10'; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 18); g.fill(); continue; } const it = ITEMS[id], own = wallet.owns(id), worn = wallet.wears(id), lit = mode === 'shop' ? s.pick === id : worn;
@@ -66,7 +79,7 @@ export function createShop({ scene, world, wallet, staff, me, sound, calm, shell
     const { g } = P.coins; g.fillStyle = '#14301c'; g.fillRect(0, 0, 600, 600); purse(g, 420, 72); for (const b of GIFTS) { const may = mayGift(b.gift), done = b.gift === 'all' && hasAll(), lit = S.gift === b.gift; slab(g, b, lit ? '#fff3b0' : !may || done ? '#33443a' : b.gift === 'coins' ? '#ffd21f' : '#b388ff', 24); const c = !may || done ? '#a9b3a4' : '#2a1a0c'; label(g, b.gift === 'coins' ? '+1000 COINS' : 'EVERY COSMETIC', 300, b.y + 78, `400 64px ${F1}`, c, 510); label(g, !may ? b.gift === 'all' ? 'OWNER ONLY' : 'LOCKED' : done ? 'You have them all' : b.gift === 'coins' ? 'Press as often as you like' : 'Unlocks the whole shop for you', 300, b.y + 140, `800 27px ${F2}`, c, 510); } P.coins.tex.needsUpdate = true;
   }
   function press(k, i) {
-    const b = (k === 'coins' ? GIFTS : GRID)[i]; if (!b) return false; if (b.gift) { gift(b.gift); return true; } if (b.tab) open(k, b.tab); else if (b.card != null) pick(k, list(k)[S[k].page * PER + b.card]); else if (b.turn) { const n = pages(k); if (n < 2) return false; S[k].page = (S[k].page + b.turn + n) % n; sound.play('tick', { vol: .4 }); refresh(); } else go(k); return true;
+    const b = (k === 'coins' ? GIFTS : SHOPGRID)[i]; if (!b) return false; if (b.give) { give(); return true; } if (b.gift) { gift(b.gift); return true; } if (b.tab) open(k, b.tab); else if (b.card != null) pick(k, list(k)[S[k].page * PER + b.card]); else if (b.turn) { const n = pages(k); if (n < 2) return false; S[k].page = (S[k].page + b.turn + n) % n; sound.play('tick', { vol: .4 }); refresh(); } else go(k); return true;
   }
   const away = (k, p) => Math.hypot(p.x - BOARDS[k].x, p.z - BOARDS[k].z), at = p => { let best = null, d = NEAR; for (const k in BOARDS) { const a = away(k, p); if (a < d && (k !== 'coins' || staff.S.in && a < 2.3)) { d = a; best = k; } } return best; };
 
@@ -112,11 +125,11 @@ export function createShop({ scene, world, wallet, staff, me, sound, calm, shell
   }
   function update(dt, p) {
     group.visible = !inSector(p.x, p.z); t += dt; if (!calm) spinner.rotation.y = t * .9; const was = near; near = at(p); if (S.noteT > 0 && (S.noteT -= dt) <= 0) { S.note = ''; refresh(); } if (S.gift && (S.giftT -= dt) < 0) { S.gift = ''; dirty = true; }
-    if (was !== near) dirty = true; const by = Math.hypot(p.x - mx, p.z - SHOP.z0) < 14; if (dirty && (by || staff.S.in && away('coins', p) < 8)) { dirty = false; drawBoard('shop'); drawBoard('closet'); drawCoins(); } pose(dt, p);
+    if (S.giving && !S.busy && (near !== 'shop' || !mayGive())) { S.giving = false; refresh(); } if (S.giving && (crowdT -= dt) < 0) { crowdT = .3; const now = JSON.stringify(post.players()); if (now !== crowd) { crowd = now; refresh(); } } if (was !== near) dirty = true; const by = Math.hypot(p.x - mx, p.z - SHOP.z0) < 14; if (dirty && (by || staff.S.in && away('coins', p) < 8)) { dirty = false; drawBoard('shop'); drawBoard('closet'); drawCoins(); } pose(dt, p);
   }
   const live = (k, p) => away(k, p) < (k === 'coins' ? 2.5 : 3.2) && (k !== 'coins' || staff.S.in);
   const api = {
-    S, P, list, action, words, pick, go, open, gift, mayGift, hasAll, at, press, update, wear, refresh, outfit, get pics() { return pics; }, get doll() { return doll; },
+    S, P, list, action, words, pick, go, open, gift, mayGift, hasAll, at, press, update, wear, refresh, outfit, give, mayGive, player, face, set post(p) { post = p; }, get pics() { return pics; }, get doll() { return doll; },
     near: p => Math.min(...Object.keys(BOARDS).filter(k => k !== 'coins' || staff.S.in).map(k => away(k, p))),
     touch(id, tip) { let hit = false; for (const k in P) if (live(k, tip)) hit = press(k, P[k].touch(id + k, P[k].face, 1, tip)) || hit; return hit; },
     click(ray, p) { const h = ray.intersectObjects(Object.values(P).map(q => q.face), false)[0], k = h && Object.keys(P).find(k => P[k].face === h.object); if (!k || h.distance > 7 || !live(k, p)) return false; press(k, P[k].hit(h.uv)); return true; },
