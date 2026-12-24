@@ -71,7 +71,7 @@ const SIGNS = [ // title, two lines, arrow, where, and the point it faces
   ['2. WALL JUMP', 'Jump between the walls. Push', 'off one wall to reach the other.', '', [-11.1, 11.5], [-9.6, 9.4]],
   ['3. UP TO THE TREES', 'Run up the ramp. The walkways', 'go all the way over the river.', '', [-9.9, 2.9], [-9.6, 6]],
   ['4. BRIDGE', 'The coin shop and the far', 'forest are on the other side.', '', [4.5, -10.6], [3.4, -7]],
-  ['5. SWIM', 'Jump in! Push the water', 'back with your hands.', '', [.9, -11.5], [2, -7]],
+  ['5. SWIM', 'Pull the water back with your', 'hands. Look where you want to go.', '', [.9, -11.5], [2, -7]],
 ];
 function signs(scene, post) {
   const c = document.createElement('canvas'), W = 512, H = 320; c.width = W * 2; c.height = H * 3; const g = c.getContext('2d'), tex = new T.CanvasTexture(c), P = [], U = [], N = [], w = .5, h = .3125;

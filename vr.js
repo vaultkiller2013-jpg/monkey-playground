@@ -123,6 +123,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   function platforms() { // squeeze to put a platform under a hand, let go to take it away
     for (const h of hands) { const shut = h.live && !h.hold && !(hammers.S.kind && h.side === 'right') && mods.has('platforms') && h.curls[0] > (h.plat ? .35 : .65); if (shut === !!h.plat) continue; h.plat = shut; if (shut) { mods.place(h.i, h.pos.x, h.pos.y - BASE * S.k, h.pos.z, .18); buzz(h, .5, 25); } else mods.clear(h.i); }
   }
+  const gaze = v(); // the way you look
   function update(dt) {
     const frame = renderer.xr.getFrame?.(), space = renderer.xr.getReferenceSpace(), pose = frame && space && frame.getViewerPose(space); if (!pose || dt <= 0) return; S.n = (S.n || 0) + 1;
     const t = pose.transform; local.set(t.position.x, t.position.y, t.position.z); quat.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w); e.setFromQuaternion(quat);
@@ -151,7 +152,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     if (S.tall) { walk(dt); platforms(); body(dt); use(); return; }
     // fall and glide first
     const from = P.pos.clone(); P.vel.y -= GRAVITY * mods.gravity * dt; P.pos.addScaledVector(P.vel, dt); let down = collide(); if (down) { const k = Math.exp(-dt * DRAG); P.vel.x *= k; P.vel.z *= k; } seat(); readHands();
-    platforms(); swimVR(S, P, hands, dt, GRAVITY * mods.gravity);
+    platforms(); swimVR(S, P, hands, dt, GRAVITY * mods.gravity, gaze.set(0, 0, -1).applyEuler(e).applyAxisAngle(UP, rig.rotation.y));
     // then the hands: one that touches something stays put, and the body moves instead
     const push = v(), going = (S.held ? S.pace : v().copy(P.vel)).setY(0), flat = v(); let n = 0, holds = 0;
     for (const h of hands) { // how fast each hand moves by itself, apart from the body

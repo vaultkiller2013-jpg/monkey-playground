@@ -73,26 +73,33 @@ export function buildWater(scene, world) {
   return { S, splash, look, spray: [drops, rings], set onSplash(f) { onSplash = f; }, update(dt, P, hands, eye, vrHead) { watch(dt, P, hands, vrHead); float(dt, P); draw(dt); look(eye); } };
 }
 
-// ---- swimming in VR. Runs after gravity and only changes the speed: the water holds you up and slows you down,
-// and a hand moved through it pushes you the other way. A flat palm pushes harder than the edge of a hand.
-const FLOAT = .07, last = [v(), v()], held = [false, false], move = v();
-export function swimVR({ head, turned }, P, hands, dt, gravity) {
+// ---- swimming in VR. Runs after gravity and only changes the speed: the water holds you up and slows you down.
+// Pulling a hand back or sweeping it out sends you where you look, and pressing it down lifts you.
+// Reaching forward or up for the next stroke does nothing, so it never drags you back or under.
+const FLOAT = .07, STROKE = { pull: 3.4, sweep: 1.2, lift: 2.2, top: 3.7 }, last = [v(), v()], held = [false, false], move = v(), step = v(), ahead = v(), side = v(), aim = v();
+export function swimVR({ head, turned }, P, hands, dt, gravity, look) {
   const over = deep(head.x, head.z) > .3 ? WATER - head.y : -9, wet = clamp((over + .22) / (.22 - FLOAT), 0, 1);
   if (wet) {
-    P.vel.y += clamp(over + FLOAT, 0, .5) * 7 * dt; const k = Math.exp(-dt * 1.5 * wet); P.vel.x = lerp(FLOW * wet, P.vel.x, k); P.vel.z *= k; P.vel.y *= Math.exp(-dt * (2 + (P.vel.y < 0 ? 1.6 : 0)) * wet); P.vel.y += gravity * wet * dt; // cancels the gravity of the next frame
+    P.vel.y += clamp(over + FLOAT, 0, .5) * 7 * dt; const k = Math.exp(-dt * 1.05 * wet); P.vel.x = lerp(FLOW * wet, P.vel.x, k); P.vel.z *= k; P.vel.y *= Math.exp(-dt * (2 + (P.vel.y < 0 ? 1.6 : 0)) * wet); P.vel.y += gravity * wet * dt; // cancels the gravity of the next frame
+    if (Math.hypot(look.x, look.z) > .15) ahead.set(look.x, 0, look.z).normalize(); side.set(-ahead.z, 0, ahead.x); // side: to your right
+    const tilt = Math.sign(look.y) * clamp((Math.abs(look.y) - .35) / .45, 0, 1) * .9; aim.copy(ahead).multiplyScalar(Math.sqrt(1 - tilt * tilt)); aim.y = tilt; // a small nod keeps you level, looking well down or up steers you there
   }
   hands.forEach((h, i) => {
-    move.copy(h.pos).sub(head); const from = last[i], ok = held[i] && wet > 0 && h.live && !h.grip && !h.hold && !turned && h.pos.y < WATER + .02; held[i] = !!h.live;
-    if (ok) { const m = move.clone().sub(from), d = m.length(), speed = d / dt; if (speed > .25 && speed < 9) { const flat = .2 + .8 * Math.abs(m.dot(h.nor)) / d; P.vel.addScaledVector(m, -2.6 * flat * Math.min(1, speed)); } } from.copy(move);
+    move.copy(h.pos).sub(head); const from = last[i], ok = held[i] && wet > 0 && h.live && !h.grip && !h.hold && !turned && h.pos.y < WATER + .05; held[i] = !!h.live; step.copy(move).sub(from);
+    const d = step.length(), speed = d / dt;
+    if (ok && speed > .15 && speed < 9) {
+      const flat = (.6 + .4 * Math.abs(step.dot(h.nor)) / d) * Math.min(1, speed / .6), back = -step.dot(ahead), out = step.dot(side) * Math.sign(move.dot(side));
+      P.vel.addScaledVector(aim, (Math.max(0, back) * STROKE.pull + (back > -.3 * d ? Math.max(0, out) * STROKE.sweep : 0)) * flat); P.vel.y += Math.max(0, -step.y) * STROKE.lift * flat;
+    } from.copy(move);
   });
-  if (wet) { const s = Math.hypot(P.vel.x, P.vel.z); if (s > 3.4) { P.vel.x *= 3.4 / s; P.vel.z *= 3.4 / s; } } return wet;
+  if (wet) { const s = Math.hypot(P.vel.x, P.vel.z); if (s > STROKE.top) { P.vel.x *= STROKE.top / s; P.vel.z *= STROKE.top / s; } } return wet;
 }
 
 // ---- swimming with keys or touch. Returns true while in the water.
 const REST = .66; // how deep the feet hang while floating
 export function swimKeys(P, wish, dive, jump, dt) {
   const d = deep(P.pos.x, P.pos.z); if (P.mode !== 'swim') { if (d < REST + .08 || P.pos.y > WATER - REST + .1) return false; P.mode = 'swim'; }
-  const k = 1 - Math.exp(-dt * 2.6); P.vel.x = lerp(P.vel.x, wish.x * 2.5 + FLOW, k); P.vel.z = lerp(P.vel.z, wish.z * 2.5, k);
+  const k = 1 - Math.exp(-dt * 2.6); P.vel.x = lerp(P.vel.x, wish.x * 3.1 + FLOW, k); P.vel.z = lerp(P.vel.z, wish.z * 3.1, k);
   if (jump && P.pos.y > WATER - REST - .15) { P.mode = 'air'; P.vel.y = 4.9; return false; }
   const to = dive ? WATER - d + .1 : WATER - REST; P.vel.y += (clamp((to - P.pos.y) * 9, -7, 7) - P.vel.y * 3) * dt; if (d < REST) P.mode = 'ground'; return true;
 }
