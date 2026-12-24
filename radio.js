@@ -3,13 +3,14 @@
 import * as T from 'three';
 import { SONGS, perform } from './music.js';
 import { loudness } from './os.js';
+import { XMAS } from './xmas-plan.js';
 
 const AT = { x: .7, y: .36, z: 29.6 }, W = .56, H = .3, D = .16, FACE = D / 2, OUT = .016; // where it stands, its size, and how far the buttons stick out
 export const radioBox = { x0: AT.x - W / 2, x1: AT.x + W / 2, y0: AT.y, y1: AT.y + H, z0: AT.z - D / 2, z1: AT.z + D / 2, sound: 'wood', touch: true }; // touch: hands pass, so pressing a button never shoves you
 const BUTTONS = [0, 1, 2, 3].map(i => ({ x: .004 + i * .072, y: .085, w: .062, h: .066 })); // on/off, then the channels
 
 export function buildRadio({ scene, me, sound, click, calm }) {
-  const S = { on: false, ch: 0, rev: 0, loading: false }, root = new T.Group(); root.position.set(AT.x, AT.y, AT.z); scene.add(root);
+  const S = { on: XMAS, ch: 0, rev: 0, loading: false }, root = new T.Group(); root.position.set(AT.x, AT.y, AT.z); scene.add(root);
   const mat = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: .55, ...o }), add = (g, m, x, y, z) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); root.add(o); return o; };
   const slab = (w, h, d, r) => { const s = new T.Shape(), a = w / 2 - r, b = h / 2 - r, c = Math.min(a, b, r * 1.5); s.moveTo(-a + c, -b); s.lineTo(a - c, -b); s.quadraticCurveTo(a, -b, a, -b + c); s.lineTo(a, b - c); s.quadraticCurveTo(a, b, a - c, b); s.lineTo(-a + c, b); s.quadraticCurveTo(-a, b, -a, b - c); s.lineTo(-a, -b + c); s.quadraticCurveTo(-a, -b, -a + c, -b); return new T.ExtrudeGeometry(s, { depth: d - 2 * r, bevelThickness: r, bevelSize: r, bevelSegments: 3, curveSegments: 5 }).translate(0, 0, -d / 2 + r); };
   const wood = mat(0x9a5a30), cream = mat(0xefe0bf), brass = mat(0xb78d48, { roughness: .35, metalness: .4 }), dark = mat(0x33271e);
@@ -59,7 +60,7 @@ export function buildRadio({ scene, me, sound, click, calm }) {
       if (i >= 0 && z < 0 && z > -.12) { caps[i].sink = Math.max(caps[i].sink, .8); if (was) { api.press(i); return true; } } return false;
     },
     // shared with a room like the baby's name: whoever pressed last decides
-    join() { S.rev = S.on ? 1 : 0; }, share: () => ({ m: S.rev ? [S.on ? S.ch + 1 : 0, S.rev] : null }),
+    join() { S.rev = S.on && S.rev ? 1 : 0; } /* a radio that plays by itself at Christmas does not decide for the room */, share: () => ({ m: S.rev ? [S.on ? S.ch + 1 : 0, S.rev] : null }),
     hear(peers) { for (const [, p] of peers) { const m = p.m; if (!Array.isArray(m) || !Number.isInteger(m[0]) || m[0] < 0 || m[0] > SONGS.length || !Number.isInteger(m[1]) || m[1] < 1 || m[1] > 1e6) continue; if (m[1] > S.rev || m[1] === S.rev && m[0] > (S.on ? S.ch + 1 : 0)) { S.rev = m[1]; set(m[0] > 0, m[0] ? m[0] - 1 : S.ch); } } },
     update(dt) {
       time += dt; caps.forEach((p, i) => { p.sink = Math.max(0, p.sink - dt * 5); p.cap.position.z = FACE + OUT - .012 - .01 * Math.min(1, p.sink); }); const going = S.on && !S.loading && me.sound && me.music > 0, beat = Date.now() / 60000 * SONGS[S.ch].bpm % 1, k = going && !calm ? (1 - beat) ** 2 : 0; cap.scale.setScalar(1 + .3 * k); cone.scale.setScalar(1 - .04 * k);

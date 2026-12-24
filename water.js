@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { WATER, riverZ, byRiver, ground } from './world.js';
 import { lift } from './shapes.js';
+import { XMAS } from './xmas-plan.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp } = T.MathUtils, FLOW = .35;
 const DEEP = new T.Color(0x1c6f78);
@@ -22,10 +23,10 @@ export function buildWater(scene, world) {
       float A=dot(p,a)+uT*1.1+sin(p.y*1.3),B=dot(p,b)+uT*1.4+sin(p.x*.9),C=dot(p,c)+uT*2.3+sin(A)*.7,E=dot(p,d)-uT*1.9+sin(B)*.8;
       vec2 s=(a*cos(A)*.030+b*cos(B)*.030+c*cos(C)*.012+d*cos(E)*.010)*exp(-far*.035);
       vec3 n=normalize(vec3(-s.x,1.,-s.y));float f=pow(1.-clamp(abs(dot(n,to)),0.,1.),3.);
-      vec3 sky=mix(vec3(.10,.36,.52),vec3(.45,.70,.78),f),col=mix(vec3(.03,.26,.25),vec3(.008,.13,.20),clamp(vD,0.,1.));
+      vec3 sky=${XMAS ? 'mix(vec3(.08,.16,.40),vec3(.40,.42,.66),f)' : 'mix(vec3(.10,.36,.52),vec3(.45,.70,.78),f)'},col=${XMAS ? 'mix(vec3(.05,.17,.28),vec3(.01,.06,.16),' : 'mix(vec3(.03,.26,.25),vec3(.008,.13,.20),'}clamp(vD,0.,1.));
       col=mix(col,sky,.12+.6*f+dot(s,vec2(.8,.9)));float sun=max(dot(reflect(-to,n),normalize(vec3(.55,.75,.35))),0.);col+=vec3(1.,.9,.65)*(pow(sun,180.)*1.6+pow(sun,24.)*.12);
       float foam=smoothstep(.62,1.,sin(vD*16.-uT*1.6+sin(p.x*3.+p.y*2.)*1.6)*.5+.5)*(1.-smoothstep(.03,.34,vD));foam+=smoothstep(.985,1.,sin(A*.7)*sin(C*.45))*.35;
-      col=mix(col,vec3(.86,.95,.93),clamp(foam,0.,1.)*.7);
+      ${XMAS ? 'foam+=(1.-smoothstep(.10,.42,vD+.07*sin(vW.x*5.+sin(vW.z*4.)*2.)))*.9;' : ''}col=mix(col,${XMAS ? 'vec3(.60,.72,.92)' : 'vec3(.86,.95,.93)'},clamp(foam,0.,1.)*.7);
       float al=mix(.62,.95,f)*smoothstep(0.,.35,vD)*(.75+.25*smoothstep(.3,1.4,vD))+foam*.5*smoothstep(0.,.04,vD);
       if(uUnder>.5){col=mix(vec3(.03,.24,.28),vec3(.35,.72,.74),pow(abs(dot(n,to)),3.));al=.72;}
       else col=mix(col,uFog,smoothstep(uNear.x,uNear.y,far));

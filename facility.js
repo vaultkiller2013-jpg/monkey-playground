@@ -1,7 +1,7 @@
 // The facility: the warm, safe place everyone spawns in. Its light is baked ahead of time, so it costs a headset almost nothing.
 import * as T from 'three';
 import { plan, mesh, ART, LIGHT, CLOCK, REELS, SKY, F, inFacility } from './facility-plan.js';
-import light from './facility-light.js';
+import { XMAS, coat } from './xmas-plan.js';
 import { inSector } from './sector-plan.js';
 import { inShop } from './shop-plan.js';
 import { inDream } from './dream-plan.js';
@@ -56,7 +56,7 @@ function pictures(g) {
 }
 
 export async function buildFacility(scene) {
-  const P = plan(), M = mesh(P.patches), img = new Image(); img.src = light; await img.decode();
+  const P = plan(), M = mesh(coat(P.patches, 'facility')), img = new Image(); img.src = (await (XMAS ? import('./facility-light-xmas.js') : import('./facility-light.js'))).default; await img.decode();
   await Promise.race([Promise.all([document.fonts?.load('40px "Lilita One"'), document.fonts?.load('800 40px Nunito')]).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
   const glow = new T.Texture(img); glow.colorSpace = T.SRGBColorSpace; glow.flipY = false; glow.generateMipmaps = false; glow.minFilter = T.LinearFilter; glow.channel = 1; glow.needsUpdate = true;
   const tex = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }, group = new T.Group(), col = new T.Color(), maps = {}; // maps: the surface textures, which the coin shop uses too
@@ -77,7 +77,7 @@ export async function buildFacility(scene) {
   const face = tex(sheet(256, 256, g => { const d = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }; d(128, 128, 126, '#8a6c4a'); d(128, 128, 116, '#5a4330'); for (let i = 0; i < 3; i++) d(128 + Math.cos(i * 2.094) * 66, 128 + Math.sin(i * 2.094) * 66, 31, '#2e231b'); d(128, 128, 25, '#f7ecd4'); d(128, 128, 10, '#4a2f1e'); g.fillStyle = '#f7ecd4'; g.fillRect(122, 14, 12, 26); })), reelM = new T.MeshBasicMaterial({ map: face, color: 0xd8c8b4 }), reels = REELS.map(p => { const m = new T.Mesh(new T.CircleGeometry(.165, 36), reelM), h = new T.Group(); h.position.set(p.x, p.y, p.z); h.rotation.y = Math.PI; h.add(m); group.add(h); return m; });
   { // sunlight falling through the skylight
     const top = [[SKY.x0, SKY.z0], [SKY.x1, SKY.z0], [SKY.x1, SKY.z1], [SKY.x0, SKY.z1]], pos = [], a = [], idx = [], down = F.h / 17; for (let i = 0; i < 4; i++) { const [p, q] = [top[i], top[(i + 1) % 4]], b = pos.length / 3; for (const [[x, z], k] of [[p, 0], [q, 0], [q, 1], [p, 1]]) { pos.push(x - 12 * down * k, F.h * (1 - k) + .03, z - 8 * down * k); a.push(1 - k); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('a', new T.Float32BufferAttribute(a, 1)); g.setIndex(idx); const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, vertexShader: 'attribute float a;varying float vA;void main(){vA=a;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float vA;void main(){gl_FragColor=vec4(1.,.86,.6,.006+.04*vA*vA);}' })); m.renderOrder = 3; group.add(m); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('a', new T.Float32BufferAttribute(a, 1)); g.setIndex(idx); const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, vertexShader: 'attribute float a;varying float vA;void main(){vA=a;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying float vA;void main(){gl_FragColor=vec4(${XMAS ? '.55,.7,1.' : '1.,.86,.6'},.006+.04*vA*vA);}` })); m.renderOrder = 3; group.add(m); }
   // dust drifting in the skylight
   const N = 90, dust = new Float32Array(N * 3), home = Array.from({ length: N }, () => [R(-1.1, 2.7), R(.2, 3.3), R(28, 31), R(0, 6.3)]), dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(dust, 3)); const motes = new T.Points(dg, new T.PointsMaterial({ color: 0xffe9bf, size: .014, transparent: true, opacity: .55, depthWrite: false })); motes.frustumCulled = false; group.add(motes);
   // soft shadows under hands and bodies, since the baked floor cannot catch real ones

@@ -5,7 +5,7 @@ import { WATER, riverZ, ground } from './world.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = v(0, 1, 0), DECK = 1.3; // half as wide as a deck
 
-export function buildCourse({ scene, tree, rock, solid, shapes, boxes, colliders, paint, R }) {
+export function buildCourse({ scene, tree, rock, solid, shapes, boxes, colliders, paint, R, ropes = [] }) {
   const wood = (dark = 0) => { const t = R(.82, 1.12) * (1 - dark * .4), o = R(0, 9); return (k, x, y, z) => { const g = t * (.88 + .16 * Math.sin((x + y) * 9 + z * 9 + o + Math.sin(x * 3 + z * 2) * 2)); k.setRGB(.36 * g, .225 * g, .115 * g); }; };
   const rope = k => k.setRGB(.42, .33, .19), m4 = new T.Matrix4(), x = v(), y = v(), z = v();
   const beam = (a, b, w, h, col = wood()) => { x.copy(b).sub(a); const l = x.length(); x.divideScalar(l); z.copy(x).cross(Math.abs(x.y) > .99 ? v(0, 0, 1) : UP).normalize(); y.copy(z).cross(x); solid.push(paint(new T.BoxGeometry(l, h, w).applyMatrix4(m4.makeBasis(x, y, z).setPosition(a.clone().add(b).multiplyScalar(.5))), col)); };
@@ -22,7 +22,7 @@ export function buildCourse({ scene, tree, rock, solid, shapes, boxes, colliders
     const side = b.clone().sub(a).setY(0).normalize().cross(UP).multiplyScalar(w / 2 - .02);
     for (let i = 0; i < n; i++) {
       const p = mid(a, b, i / n, sag), q = mid(a, b, (i + 1) / n, sag); boards(p, q, w);
-      for (const e of [-1, 1]) { const o = side.clone().multiplyScalar(e), p1 = p.clone().add(o), q1 = q.clone().add(o), hi = v(0, .55, 0), open = gap((i + .5) / n, e); pole(p1.clone().add(v(0, -.12, 0)), p1.clone().add(v(0, .6, 0)), .035); if (i === n - 1) pole(q1.clone().add(v(0, -.12, 0)), q1.clone().add(v(0, .6, 0)), .035); if (!open) { const r0 = p1.clone().add(hi), r1 = q1.clone().add(hi), m = mid(r0, r1, .5).add(v(0, -.05, 0)); pole(r0, m, .02, rope, 5); pole(m, r1, .02, rope, 5); shapes.push(rod(r0, m, .028), rod(m, r1, .028)); } }
+      for (const e of [-1, 1]) { const o = side.clone().multiplyScalar(e), p1 = p.clone().add(o), q1 = q.clone().add(o), hi = v(0, .55, 0), open = gap((i + .5) / n, e); pole(p1.clone().add(v(0, -.12, 0)), p1.clone().add(v(0, .6, 0)), .035); if (i === n - 1) pole(q1.clone().add(v(0, -.12, 0)), q1.clone().add(v(0, .6, 0)), .035); if (!open) { const r0 = p1.clone().add(hi), r1 = q1.clone().add(hi), m = mid(r0, r1, .5).add(v(0, -.05, 0)); pole(r0, m, .02, rope, 5); pole(m, r1, .02, rope, 5); shapes.push(rod(r0, m, .028), rod(m, r1, .028)); ropes.push([r0, m, r1]); } }
     }
   }
   // A deck around a trunk, with a hole on one side to climb up through. hole: which way it faces, as an angle.

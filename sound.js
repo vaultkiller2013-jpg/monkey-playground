@@ -4,6 +4,7 @@ import { F, DOOR, inFacility } from './facility-plan.js';
 import { inSector, ROOMS, STEAM } from './sector-plan.js';
 import { ground, offPath, riverZ, byRiver, WATER as RIVER } from './world.js';
 import { loudness } from './os.js';
+import { XMAS } from './xmas-plan.js';
 import { inHollow, height, offWay, inCabin } from './hollow-plan.js';
 import { inPines, inRanger, inCamp, offRoad, offPath as offTrail, height as pinesHeight, WIDE, GAS, STOP, CAMP } from './pines-plan.js';
 import { inDream, dreamSurface } from './dream-plan.js';
@@ -20,6 +21,7 @@ const CLIPS = {
   trill: 2, tweet: 3, whistle: 2, chirrup: 2, owl: 2, frog: 2, hoot: 3, rustle: 2,
   horn: 1, buzz: 1, boing: 2, toot: 3, trombone: 1, laser: 2, rimshot: 1, siren: 1, // the soundboard
   shot: 2, reload: 1, void: 1, bonk: 2, // abilities
+  ...(XMAS && { snow: 4, sleigh: 2 }),
 };
 // Loops: how many seconds until they come round.
 const LOOPS = { stream: 14, rush: 10, room: 14, cooler: 10, fan: 10, wind: 20, bugs: 24, steam: 1.7, gloom: 30, howl: 27, heart: 4.6196, hunt: 24, truck: 6 };
@@ -29,7 +31,7 @@ const PACK = 2; // raise this when a file in sounds/ changes, so browsers fetch 
 
 // Things in the lobby that make a noise of their own: [loop, where, loudness]
 const MACHINES = [['cooler', [-8.2, .9, 25.4], .3], ['fan', [-.72, .8, 35.4], .13]], CLOCK = [.8, 2.46, 35.9], TAPE = [-3.5, 1.2, 35.4], WATER = [5.6, 1.2, 35.6];
-const DOORWAY = [(DOOR.x0 + DOOR.x1) / 2, 1.3, F.z0], LOUD = { tile: .5, rug: .55, wood: .5, metal: .4, wall: .5, grass: .42, dirt: .5, bark: .5, rock: .45 };
+const DOORWAY = [(DOOR.x0 + DOOR.x1) / 2, 1.3, F.z0], LOUD = { tile: .5, rug: .55, wood: .5, metal: .4, wall: .5, grass: .42, dirt: .5, bark: .5, rock: .45, snow: .5 };
 
 // What is at this spot: tells a hand on tile from one on grass.
 export function surface(p, world) {
@@ -47,6 +49,7 @@ export function surface(p, world) {
     if (p.y < .09) return Math.abs(p.x - .8) < 2.45 && Math.abs(p.z - 29.45) < 1.85 ? 'rug' : 'tile';
     let best = 'wood', d = .15; for (const b of world.boxes) { const q = hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)); if (q < d) { d = q; best = b.pc ? 'metal' : b.sound || 'wood'; } } return best;
   }
+  if (XMAS && !(byRiver(p.x, p.z) && p.y < RIVER + .12)) return 'snow';
   return offPath(p.x, p.z) < 1 || byRiver(p.x, p.z) && p.y < RIVER + .12 ? 'dirt' : 'grass';
 }
 // How much of each area is heard here, blending through the open door. `clear` is 1 outdoors and falls the deeper you are inside.
@@ -113,7 +116,8 @@ export function createSound({ me, world, water }) {
     ['lobby', 1, 1, () => play('tick', { at: CLOCK, vol: .13, to: 'lobby' })], ['lobby', 7, 16, () => play('reel', { at: TAPE, vol: .22, to: 'lobby' })], ['lobby', 18, 40, () => play('glug', { at: WATER, vol: .4, to: 'lobby' })],
     ['lobby', 20, 45, () => play('clank', { at: [R(-8, 8), 3, 35.8], vol: .13, to: 'lobby', ref: 2 })], ['lobby', 9, 24, () => play('drip', { at: [-8.8, 2.9, R(25, 35)], vol: .16, to: 'lobby' })], ['lobby', 70, 130, () => play('chime', { at: [.8, 3.3, 29.5], vol: .11, to: 'lobby', ref: 3 })],
     ['sector', 14, 32, P => play('groan', { at: far(P), vol: .4 * calm(), to: 'sector', ref: 4 })], ['sector', 18, 45, P => play('bang', { at: far(P), vol: .3 * calm(), to: 'sector', ref: 3 })], ['sector', 9, 24, P => play('creak', { at: far(P), vol: .3 * calm(), to: 'sector', ref: 3 })], ['sector', 3, 9, P => play('drip', { at: far(P), vol: .3, to: 'sector', ref: 3 })], ['sector', 30, 70, P => play('scurry', { at: far(P), vol: .35 * calm(), to: 'sector', ref: 3 })],
-  ].map(([area, a, b, go]) => ({ area, a, b, go, t: a === b ? a : R(a * .3, b * .6) }));
+    ...(XMAS ? [['jungle', 14, 34, P => play('sleigh', { at: around(12, 24, 5, 9, P), vol: .16, to: 'jungle', ref: 6 })], ['lobby', .5, 1.6, () => play('crackle', { at: [8.5, .4, 31.35], vol: .16, to: 'lobby' })]] : []),
+  ].filter(q => !XMAS || !/'(frog|chirrup|hoot)'/.test(q[3]) || q[0] !== 'jungle').map(([area, a, b, go]) => ({ area, a, b, go, t: a === b ? a : R(a * .3, b * .6) }));
 
   // ---- watching the players
   const mine = [0, 1].map(() => ({ u: 1, x: 0, y: 0, z: 0, v: 0, grip: false, t: 0 })), body = { mode: '', vy: 0, air: 0, push: 0 }, theirs = new WeakMap();
@@ -154,7 +158,7 @@ export function createSound({ me, world, water }) {
     const mix = S.mix = areaMix(P.pos); S.area = mix.sector ? 'sector' : mix.lobby > mix.jungle ? 'lobby' : 'jungle'; if (!N || dt <= 0 || ac.state !== 'running') return;
     try {
       const loud = me.sound ? loudness(me.volume) : 0; if (heard !== loud) { heard = loud; ease(N.master.gain, loud, .06); }
-      bed('room', 'room', .2, N.lobby); bed('wind', 'wind', .2, N.jungle); bed('bugs', 'bugs', .22, N.jungle); if (!N.beds.rush && !bed('rush', 'rush', 0, N.master)) return;
+      bed('room', 'room', .2, N.lobby); bed('wind', 'wind', .2, N.jungle); if (!XMAS) bed('bugs', 'bugs', .22, N.jungle); /* no insects in the snow */ if (!N.beds.rush && !bed('rush', 'rush', 0, N.master)) return;
       for (const [k, at, vol] of MACHINES) if (!N.beds[k] && bank[k]) bed(k, k, vol, place(at, N.lobby, .9, 1.6));
       if (mix.sector && !mix.dream) { bed('gloom', 'gloom', .45, N.sector); bed('howl', 'howl', .3, N.sector); ease(N.beds.howl?.gain ?? { setTargetAtTime() {} }, mix.hollow || mix.pines ? .75 : .3, 1.5); /* always there; the two loops differ in length, so the mix keeps changing */ STEAM.forEach((p, i) => { if (!N.beds['steam' + i] && bank.steam) bed('steam' + i, 'steam', .1, place([p[0], .4, p[2]], N.sector, .8, 1.8)); }); } ease(N.sector.gain, mix.sector, .4); ease(N.lobby.gain, mix.lobby); ease(N.jungle.gain, mix.jungle); ease(N.muffle.frequency, water?.S.under ? 420 : 650 * 26 ** mix.clear, water?.S.under ? .05 : .25);
       { const at = [clamp(P.pos.x, -40, 40), RIVER, riverZ(P.pos.x)]; if (!N.beds.stream) { if (bank.stream) { N.river = place(at, N.jungle, 2.6, 1.7); bed('stream', 'stream', .5, N.river); } } else move(N.river, at); } // the river is heard from its nearest point

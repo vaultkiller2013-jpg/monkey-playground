@@ -6,13 +6,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SHOP, DOLL, BOARDS, SHELF, ART, LIGHT, plan } from './shop-plan.js';
 import { mesh } from './facility-plan.js';
 import { inSector } from './sector-plan.js';
-import light from './shop-light.js';
+import { XMAS, coat } from './xmas-plan.js';
 import { ITEMS, TABS, inTab, slotOf, build, dress, kit, drawVip, drawOG, reward, pictures } from './cosmetics.js';
 import { GIFT } from './wallet.js';
 import { screen, label, slab, F1, F2 } from './panel.js';
 import { spawnMonkey } from './rig.js';
 import { drawTag } from './net.js';
 
+const light = (await (XMAS ? import('./shop-light-xmas.js') : import('./shop-light.js'))).default;
 const W = 1100, H = 760, PER = 8, NEAR = 2.9;
 const GRID = [...TABS.map(([tab], i) => ({ tab, x: 24 + i * 177, y: 88, w: 167, h: 62 })), ...Array.from({ length: PER }, (_, i) => ({ card: i, x: 24 + i % 4 * 266, y: 168 + (i / 4 | 0) * 226, w: 254, h: 212 })), { turn: -1, x: 24, y: 634, w: 92, h: 104 }, { turn: 1, x: 128, y: 634, w: 92, h: 104 }, { go: true, x: 732, y: 634, w: 344, h: 104 }];
 const GIVE = { give: true, x: 392, y: 14, w: 280, h: 62, off: true }, SHOPGRID = [...GRID, GIVE]; // the owner's button for giving things away
@@ -103,7 +104,7 @@ export function createShop({ scene, world, wallet, staff, me, sound, calm, shell
     on('out', (w, h) => { card(0, 0, w, h, green); card(8, 8, w - 16, h - 16, cream, 10); card(14, 14, w - 28, h - 28, green, 8); label(g, 'TO THE BRIDGE', w / 2, h / 2 + 3, `400 58px ${F1}`, cream, 440); }); tex.needsUpdate = true;
   }
   {
-    const plan3 = plan(), M = mesh(plan3.patches), img = new Image(), baked = new T.Texture(img), col = new T.Color(); Object.assign(baked, { colorSpace: T.SRGBColorSpace, flipY: false, generateMipmaps: false, minFilter: T.LinearFilter, channel: 1 }); img.onload = () => { baked.needsUpdate = true; }; img.src = light; world.boxes.push(...plan3.boxes); world.colliders.push(...plan3.posts);
+    const plan3 = plan(), M = mesh(coat(plan3.patches, 'shop')), img = new Image(), baked = new T.Texture(img), col = new T.Color(); Object.assign(baked, { colorSpace: T.SRGBColorSpace, flipY: false, generateMipmaps: false, minFilter: T.LinearFilter, channel: 1 }); img.onload = () => { baked.needsUpdate = true; }; img.src = light; world.boxes.push(...plan3.boxes); world.colliders.push(...plan3.posts);
     for (const m in M) {
       const o = M[m], g = new T.BufferGeometry(), [k, map] = maps[m] ?? [1, m === 'art' ? tex : null]; g.setAttribute('position', new T.Float32BufferAttribute(o.pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(o.uv.map(q => q / k), 2)); g.setAttribute('uv1', new T.Float32BufferAttribute(o.luv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(o.col.flatMap(c => m === 'art' ? [1, 1, 1] : col.set(c).toArray()), 3)); g.setIndex(o.idx);
       const mat = new T.MeshBasicMaterial({ vertexColors: true, map, side: m === 'leaf' ? T.DoubleSide : T.FrontSide }); if (m === 'glow') mat.color.setScalar(3.2); else { mat.lightMap = baked; mat.lightMapIntensity = LIGHT.range * Math.PI; } group.add(new T.Mesh(g, mat));

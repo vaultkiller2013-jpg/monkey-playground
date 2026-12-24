@@ -1,5 +1,7 @@
 // The radio's three channels. Each song is original and is played by code: notes in, sound out, no recordings.
 // A song is worked out once, a few bars at a time on the browser's own audio thread, and then loops without a seam.
+import { XMAS } from './xmas-plan.js';
+
 const SR = 32000, NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, freq = n => typeof n === 'number' ? n : 440 * 2 ** ((NOTE[n[0]] + 12 * (+n.at(-1) + 1) - 69) / 12);
 const words = s => s.trim().split(/\s+/), lines = (...a) => a.map(words), chords = o => Object.fromEntries(Object.entries(o).map(([k, s]) => [k, words(s)]));
 
@@ -33,7 +35,7 @@ const ARCADE = { chords: chords({ A: 'A2 A4 C5 E5', F: 'F2 A4 C5 F5', C: 'C3 G4 
   tuneB: lines('D5 F5 A5 . F5 A5 D6 .', 'C6 . A5 . E5 . . .', 'F5 A5 C6 . A5 . F5 .', 'G5 . B5 . D6 . B5 G5') };
 const each = (row, b, fn) => row.forEach((n, i) => { if (n !== '.') { let l = 1; while (i + l < row.length && row[i + l] === '.' && l < 3) l++; fn(b + i / 2, n, l / 2); } });
 
-export const SONGS = [
+const USUAL = [
   { name: 'Jungle Jam', bpm: 110, bars: 32, swing: .04, bar(p, i, b) {
     const part = i >> 3, j = i % 8, [low, ...high] = JAM.chords[(part === 1 ? JAM.B : JAM.A)[j]], f = freq(low), quiet = part === 3 && j < 4;
     for (const [t, k, v] of [[0, 1, .5], [1.5, 1, .34], [2, 1.5, .4], [3.5, 1, .34]]) p.tone(b + t, f * k, .7, v, { type: 'triangle', fall: .22, cut: 700 });
@@ -55,11 +57,37 @@ export const SONGS = [
 ];
 const STEP = 4, TAIL = 3; // bars worked out at a time, and seconds left for notes to die away
 export async function perform(song) {
-  const bar = 240 / song.bpm, n = Math.round(song.bars * bar * SR), all = new Float32Array(n);
+  const beats = song.beats ?? 4, bar = beats * 60 / song.bpm, n = Math.round(song.bars * bar * SR), all = new Float32Array(n);
   for (let i = 0; i < song.bars; i += STEP) {
-    const ac = new OfflineAudioContext(1, Math.ceil((STEP * bar + TAIL) * SR), SR), p = band(ac, song.bpm, song.swing); for (let k = 0; k < STEP; k++) song.bar(p, i + k, k * 4);
+    const ac = new OfflineAudioContext(1, Math.ceil((STEP * bar + TAIL) * SR), SR), p = band(ac, song.bpm, song.swing); for (let k = 0; k < STEP; k++) song.bar(p, i + k, k * beats);
     const d = (await ac.startRendering()).getChannelData(0), from = Math.round(i * bar * SR); for (let k = 0; k < d.length; k++) all[(from + k) % n] += d[k]; await new Promise(r => setTimeout(r, 30));
   }
   let e = 0; for (const x of all) e += x * x; const k = .17 / Math.sqrt(e / n); for (let i = 0; i < n; i++) all[i] = Math.tanh(all[i] * k); // the same loudness for every song, peaks rounded off
   const b = new AudioBuffer({ length: n, numberOfChannels: 1, sampleRate: SR }); b.copyToChannel(all, 0); return b;
 }
+
+// ---- Christmas carols for the radio and for the giant tree. The tunes are so old that they belong to everybody:
+// Jingle Bells (James Pierpont, 1857), Deck the Halls (a Welsh tune from the 1500s), Silent Night (Franz Xaver Gruber, 1818)
+// and O Christmas Tree (a German folk tune). The arrangements are our own and are played by the code above.
+// A tune is written bar by bar, as note:beats. A dot is a rest, and a note without a number lasts one beat.
+const pitch = s => { const o = +s.at(-1), sharp = s[1] === '#' ? 1 : s[1] === 'b' ? -1 : 0; return 440 * 2 ** ((NOTE[s[0]] + sharp + 12 * (o + 1) - 69) / 12); };
+const tune = s => s.trim().split('|').map(bar => { let t = 0; return bar.trim().split(/\s+/).map(w => { const [n, l = 1] = w.split(':'), at = t; t += +l; return n === '.' ? null : [at, pitch(n), +l]; }).filter(Boolean); });
+const TRIADS = { C: ['C3', 'E4', 'G4', 'C5'], F: ['F2', 'F4', 'A4', 'C5'], G: ['G2', 'D4', 'G4', 'B4'], D: ['D3', 'F#4', 'A4', 'D5'], g: ['G2', 'D4', 'G4', 'Bb4'], c: ['C3', 'E4', 'G4', 'Bb4'] }; // c: C7, g: G minor
+const JINGLE = tune(`G4 E5 D5 C5 | G4:3 G4:.5 G4:.5 | G4 E5 D5 C5 | A4:4 | A4 F5 E5 D5 | B4:4 | G5 G5 F5 D5 | E5:4 |
+  G4 E5 D5 C5 | G4:4 | G4 E5 D5 C5 | A4:3 A4 | A4 F5 E5 D5 | G5 G5 G5 G5 | A5 G5 F5 D5 | C5:2 G5:2 |
+  E5 E5 E5:2 | E5 E5 E5:2 | E5 G5 C5:1.5 D5:.5 | E5:4 | F5 F5 F5:1.5 F5:.5 | F5 E5 E5 E5:.5 E5:.5 | E5 D5 D5 E5 | D5:2 G5:2 |
+  E5 E5 E5:2 | E5 E5 E5:2 | E5 G5 C5:1.5 D5:.5 | E5:4 | F5 F5 F5:1.5 F5:.5 | F5 E5 E5 E5:.5 E5:.5 | G5 G5 F5 D5 | C5:4`), JINGLE_C = [...'CCCFFGGCCCCFFGGCCCCCFCDGCCCCFCGC'];
+const DECK = tune(`G5:1.5 F5:.5 E5 D5 | C5 D5 E5 C5 | D5:.5 E5:.5 F5:.5 D5:.5 E5:1.5 D5:.5 | C5 B4 C5:2 | G5:1.5 F5:.5 E5 D5 | C5 D5 E5 C5 | D5:.5 E5:.5 F5:.5 D5:.5 E5:1.5 D5:.5 | C5 B4 C5:2 |
+  D5:1.5 E5:.5 F5 D5 | E5:1.5 F5:.5 G5 D5 | E5:.5 F#5:.5 G5 A5:.5 B5:.5 C6 | B5 A5 G5:2 | G5:1.5 F5:.5 E5 D5 | C5 D5 E5 C5 | A5:.5 A5:.5 A5:.5 A5:.5 G5:1.5 F5:.5 | E5 D5 C5:2`), DECK_C = ['C', 'C', 'GC', 'GC', 'C', 'C', 'GC', 'GC', 'G', 'C', 'C', 'DG', 'C', 'C', 'FC', 'GC'];
+const SILENT = tune(`G4:1.5 A4:.5 G4 | E4:3 | G4:1.5 A4:.5 G4 | E4:3 | D5:2 D5 | B4:3 | C5:2 C5 | G4:3 | A4:2 A4 | C5:1.5 B4:.5 A4 | G4:1.5 A4:.5 G4 | E4:3 | A4:2 A4 | C5:1.5 B4:.5 A4 | G4:1.5 A4:.5 G4 | E4:3 |
+  D5:2 D5 | F5:1.5 D5:.5 B4 | C5:3 | E5:3 | C5:1.5 G4:.5 E4 | G4:1.5 F4:.5 D4 | C4:3 | .:3`), SILENT_C = [...'CCCCGGCCFFCCFFCCGGCCCGCC'];
+const TANNE_A = 'F4:.75 F4:.25 F4:1.5 G4:.5 | A4:.75 A4:.25 A4:1.5 A4:.5 | G4:.5 A4:.5 Bb4 E4 | G4 F4 .:.5 ', TANNE = tune(`${TANNE_A}C4:.5 | ${TANNE_A}C5:.5 | C5:.5 A4:.5 D5:1.5 C5:.5 | C5:.5 Bb4:.5 Bb4:1.5 Bb4:.5 | Bb4:.5 G4:.5 C5:1.5 Bb4:.5 | Bb4:.5 A4:.5 A4:1.5 C4:.5 | ${TANNE_A}C4:.5`), TANNE_C = [...'FFcFFFcFFccFFFcF'];
+const bells = (p, b, f, v = .2) => { p.tone(b, f, 2.2, v, { fall: .55, send: .35 }); p.tone(b, f * 2.76, .8, v * .28, { fall: .16 }); p.tone(b, f * 5.4, .3, v * .12, { fall: .05 }); }; // struck bars of metal ring in these ratios
+const jingles = (p, b, v = .05) => { p.puff(b, v, .035, 7800); p.tone(b, 5200, .2, v * .16, { fall: .04 }); p.tone(b, 6900, .2, v * .12, { fall: .03 }); };
+const CAROLS = [
+  { name: 'Jingle Bells', bpm: 184, bars: 32, swing: 0, bar(p, i, b) { const [low, ...high] = TRIADS[JINGLE_C[i]].map(pitch), chorus = i > 15; for (const [t, k] of [[0, 1], [2, .75]]) p.tone(b + t, low * k, .9, .4, { type: 'triangle', fall: .22, cut: 700 }); for (const t of [1, 3]) for (const f of high) p.tone(b + t, f, .4, .07, { type: 'triangle', fall: .09 }); for (let s = 0; s < 4; s++) jingles(p, b + s, s % 2 ? .1 : .16); if (chorus) { p.kick(b, .5); p.kick(b + 2, .42); p.snare(b + 1, .13); p.snare(b + 3, .15); for (let s = 0; s < 4; s++) jingles(p, b + s + .5, .07); } for (const [t, f] of JINGLE[i]) { p.marimba(b + t, f, .3); if (chorus) bells(p, b + t, f * 2, .09); } } },
+  { name: 'Deck the Halls', bpm: 150, bars: 32, swing: 0, bar(p, i, b) { const j = i % 16, two = i > 15, c = DECK_C[j]; [c[0], c.at(-1)].forEach((k, h) => { const [low, ...high] = TRIADS[k].map(pitch); p.tone(b + h * 2, low, 1.2, .38, { type: 'triangle', fall: .3, cut: 700 }); for (const f of high) p.keys(b + h * 2 + 1, f, .7, .06); }); if (two) for (let s = 0; s < 4; s++) jingles(p, b + s, s % 2 ? .13 : .07); if (two && j % 2 === 0) p.kick(b, .4); for (const [t, f, l] of DECK[j]) { bells(p, b + t, f, .17); if (two) p.tone(b + t, f / 2, l, .11, { type: 'triangle', a: .02, fall: .7, cut: 1800 }); } } },
+  { name: 'Silent Night', bpm: 84, beats: 3, bars: 24, swing: 0, bar(p, i, b) { const [low, ...high] = TRIADS[SILENT_C[i]].map(pitch); p.tone(b, low, 2.6, .34, { a: .03, fall: 1.2 }); [0, 1, 2, 1, 2, 1].forEach((h, s) => p.keys(b + s / 2, high[h], 1.1, .075)); for (const [t, f, l] of SILENT[i]) { p.tone(b + t, f * 2, l + .3, .13, { a: .03, fall: 1, send: .5, wob: .004 }); bells(p, b + t, f * 2, .06); } } },
+];
+export const CAROL = { name: 'O Christmas Tree', bpm: 92, beats: 3, bars: 16, swing: 0, bar(p, i, b) { const [low, ...high] = TRIADS[TANNE_C[i]].map(pitch); bells(p, b, low * 2, .1); bells(p, b + 1, high[1], .05); bells(p, b + 2, high[2], .05); for (const [t, f] of TANNE[i]) { bells(p, b + t, f * 2, .2); bells(p, b + t, f * 4, .05); } } };
+export const SONGS = XMAS ? CAROLS : USUAL;

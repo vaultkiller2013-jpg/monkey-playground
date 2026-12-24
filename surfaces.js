@@ -42,13 +42,14 @@ export function wear(g, kind) {
   g.setAttribute('worn', new T.BufferAttribute(out, 3)); return g;
 }
 // The colors come from the shape itself, and the texture makes them lighter and darker. Bark, leaves and stone do not shine, so the simpler light is enough and saves work for every pixel.
-export function wornMaterial(options) {
+// snow: at Christmas it lies on everything that faces up.
+export function wornMaterial({ snow = false, ...options } = {}) {
   const m = new T.MeshLambertMaterial({ vertexColors: true, ...options });
   m.onBeforeCompile = s => {
     s.uniforms.uDetail = { value: detail() };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 worn;varying vec3 vWorn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorn=worn;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;varying vec3 vWorn;').replace('#include <color_fragment>', `#include <color_fragment>
-      {vec3 t=texture2D(uDetail,vWorn.xy).rgb;float k=vWorn.z<.5?t.r:vWorn.z<1.5?t.g:t.b;diffuseColor.rgb*=.38+1.28*k;}`);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 worn;varying vec3 vWorn;' + (snow ? 'varying float vUp;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorn=worn;' + (snow ? 'vUp=normal.y;' : ''));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;varying vec3 vWorn;' + (snow ? 'varying float vUp;' : '')).replace('#include <color_fragment>', `#include <color_fragment>
+      {vec3 t=texture2D(uDetail,vWorn.xy).rgb;float k=vWorn.z<.5?t.r:vWorn.z<1.5?t.g:t.b;diffuseColor.rgb*=.38+1.28*k;${snow ? 'float w=smoothstep(.34,.6,vUp+(k-.5)*(vWorn.z>.5&&vWorn.z<1.5?1.5:.5));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.87,.98)*(.8+.3*k),w);' : ''}}`);
   };
   return m;
 }

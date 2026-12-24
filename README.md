@@ -124,6 +124,14 @@ A little baby monkey wanders the facility, waves when you come close and gets ou
 
 **Zyvrx's Lizard** roams the facility too. When the two get close, the lizard holds still and the baby walks up and pets him, then they leave each other alone for a little while. Everyone in a room sees the same lizard. His looks are at the top of `lizard.js`.
 
+## Christmas
+
+From December 1 to January 6, by the player's own clock, the lobby, the jungle, the river and the coin shop are dressed for Christmas. The horror levels and Dreamcore stay as they are, apart from one sad little tree by the door of Sector B. Run up the ramp around the giant tree in the clearing and touch the star. Santa flies over about every minute and a half, and the radio plays carols.
+
+- **Switch it on or off:** near the top of `index.html`, `CHRISTMAS` is `'auto'` (the dates above), `'on'` or `'off'`. Add `?xmas=1` or `?xmas=0` to the address to try either one. When it is off, `xmas.js` is not even loaded and the game looks and runs as it always did.
+- **Change the decorations:** `xmas-plan.js` has the places and colors, `xmas.js` builds everything, and the carols are in `music.js`. The carols are old songs in the public domain, played from notes.
+- **Light:** the red and green rooms have light of their own in `facility-light-xmas.js` and `shop-light-xmas.js`. After changing them run `node source/bake-facility.mjs xmas` (see Changing the facility).
+
 ## Sound
 
 The lobby hums, ticks and gurgles, and the jungle has wind, birds, bugs and frogs that you can hear through the open door. Hands sound different on tile, rug, wood, metal, grass, dirt, bark and rock. Sector B always has a hollow, windy drone, with groaning metal, creaks, whispers and a heartbeat that quickens when the monster is near. These are real recordings, all in the public domain, and `sounds/CREDITS.md` lists who made them. `sound.js` plays them. If you change a file in `sounds/`, raise `PACK` in `sound.js`.

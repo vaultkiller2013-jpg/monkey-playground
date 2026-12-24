@@ -1,6 +1,6 @@
 # Where the sounds come from
 
-Every sound in this folder except the dreamcore song was made from recordings whose authors gave them to the public domain (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/). No credit is required. Thank you to everyone below anyway.
+Every sound in this folder except the dreamcore song and the Christmas sounds was made from recordings whose authors gave them to the public domain (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/). No credit is required. Thank you to everyone below anyway.
 
 The recordings were trimmed, faded, evened out in loudness and saved as MP3. Many were slowed down or layered with each other. A few (the laser, and parts of the chase and creature sounds) were made with effects or instruments by their authors. Copies came from public GitHub projects that list the same sources and licence.
 
@@ -110,3 +110,9 @@ The pistol, Endless Night and the bonk stick (`shot1-2.mp3`, `reload1.mp3`, `voi
 ## Music
 
 The dreamcore song, "Nobody Home" (`dreamcore1.mp3`), was written for this game. `source/make-dreamcore-song.py` makes it from notes and noise, without any recordings.
+
+## Christmas
+
+The steps in snow (`snow1` to `snow4`) and the sleigh bells (`sleigh1` and `sleigh2`) are not recordings. They were made for this game by `source/make-christmas-sounds.py`.
+
+The Christmas carols on the radio and from the giant tree are not recordings either. `music.js` plays them from notes, in our own arrangements. The tunes are in the public domain: Jingle Bells (James Pierpont, 1857), Deck the Halls (traditional, Wales), Silent Night (Franz Xaver Gruber, 1818) and O Christmas Tree (traditional, Germany).
