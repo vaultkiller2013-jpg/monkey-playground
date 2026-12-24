@@ -14,6 +14,7 @@ import { radioBox } from './radio.js';
 import { inShop, level } from './shop-plan.js';
 import { plank, rod, createShapes } from './shapes.js';
 import { buildCourse } from './forest.js';
+import { detail, wear, wornMaterial, BARK, LEAF, STONE } from './surfaces.js';
 export const EDGE = 36, MID = -8; // how far you can go, measured from the point x 0, z MID
 export const WATER = -.35, SHORE = 3.7; // the river's surface, and how far its edge is from its middle
 export const riverZ = x => -18 + 1.8 * Math.sin(x * .13 + .4);
@@ -78,14 +79,13 @@ export function buildWorld(scene, facility, sector, hollow, pines) {
     k.setRGB(.07 + .07 * t, .19 + .09 * t, .025).lerp(new T.Color(.27, .16, .075), way * .85); if (sand && Math.abs(z - riverZ(x)) < 6) k.lerp(new T.Color(.30 + .08 * t, .24 + .06 * t, .14), sand); k.toArray(gc, i * 3);
   }
   gg.setAttribute('color', new T.BufferAttribute(gc, 3));
-  const soil = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  const soil = new T.MeshLambertMaterial({ vertexColors: true });
   soil.onBeforeCompile = s => { // fine speckle so the ground never looks flat up close
+    s.uniforms.uDetail = { value: detail() };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vG;float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
-      float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+1.),f.x),f.y);}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;varying vec2 vG;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-      float fade=exp(-length(vViewPosition)*.07);diffuseColor.rgb*=.72+.3*vn(vG*2.3)+fade*(.5*vn(vG*vec2(26.,19.))+.4*vn(vG*71.)-.45)+.13;`);
+      diffuseColor.rgb*=(.5+.5*texture2D(uDetail,vG*.11).b)*(.45+1.1*texture2D(uDetail,vG*1.7).b)+.1;`);
   };
   const gm = new T.Mesh(gg, soil); gm.receiveShadow = true; gm.name = 'ground'; scene.add(gm);
 
@@ -140,7 +140,8 @@ export function buildWorld(scene, facility, sector, hollow, pines) {
   // Split into pieces of the map, so a headset only draws the ones in view. Far trees cast no shadows.
   const piece = (x, z) => { const far = Math.hypot(x, z - MID) > 38; return far ? 'f' + Math.floor((Math.atan2(z - MID, x) / 6.2832 + .5) * 7.999) : 'n' + (x < -9 ? 0 : x < 6 ? 1 : 2) + (z < -18 ? 0 : z < 1 ? 1 : 2); };
   const sort = (list, where) => { const m = new Map(); for (const o of list) { const k = piece(...where(o)); (m.get(k) ?? m.set(k, []).get(k)).push(o); } return m; }, middle = g => { g.computeBoundingBox(); const b = g.boundingBox; return [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2]; };
-  const stuff = new T.MeshStandardMaterial({ vertexColors: true, roughness: .93 }); for (const [k, list] of sort([...solid, ...leaves], middle)) { const m = new T.Mesh(mergeGeometries(list), stuff); m.castShadow = k[0] === 'n'; m.receiveShadow = true; scene.add(m); }
+  for (const g of leaves) wear(g, LEAF); for (const g of solid) { const c = g.attributes.color; let r = 0, b = 0; for (let i = 0; i < c.count; i += 7) { r += c.getX(i); b += c.getZ(i); } wear(g, r > b * 1.5 ? BARK : STONE); } // stone is grey, wood is brown
+  const stuff = wornMaterial(); for (const [k, list] of sort([...solid, ...leaves], middle)) { const m = new T.Mesh(mergeGeometries(list), stuff); m.castShadow = k[0] === 'n'; m.receiveShadow = true; scene.add(m); }
 
   { // canopy leaves
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, .07, .11, .02, 0, .26, -.03, 0, 0, 0, 0, .26, -.03, -.07, .11, .02], 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
@@ -165,8 +166,8 @@ export function buildWorld(scene, facility, sector, hollow, pines) {
   scatter(tuft(8, .014, .62, .16), 420, c => c.setRGB(R(.10, .18), R(.26, .36), R(.05, .09)), .7, 1.5, 36, .1, true); // reeds
   scatter(tuft(7, .035, .13, .13), 420, c => c.setHex([0xffd21f, 0xff6a4d, 0xffffff, 0xd66bff][Math.floor(R(0, 4))]), .6, 1.1, 35, .25);
   // sky
-  const sky = new T.Mesh(new T.SphereGeometry(180, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;void main(){vec3 n=normalize(d);float h=max(n.y,0.);vec3 c=mix(vec3(.80,.93,.93),vec3(.23,.58,.86),pow(h,.55));float s=max(dot(n,normalize(vec3(.55,.75,.35))),0.);c+=vec3(1.,.85,.5)*(pow(s,350.)*1.5+pow(s,9.)*.2);
-    vec2 p=n.xz/(n.y+.25)*2.2;float f=sin(p.x*1.7+sin(p.y*2.1))*sin(p.y*1.9+sin(p.x*1.3))+.4*sin(p.x*5.+p.y*3.)*sin(p.y*6.-p.x);c=mix(c,vec3(1.),smoothstep(.35,1.,f)*.75*smoothstep(.05,.3,n.y));gl_FragColor=vec4(c,1.);
+  const sky = new T.Mesh(new T.SphereGeometry(180, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { uDetail: { value: detail() } }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform sampler2D uDetail;varying vec3 d;void main(){vec3 n=normalize(d);float h=max(n.y,0.);vec3 c=mix(vec3(.80,.93,.93),vec3(.23,.58,.86),pow(h,.55));float s=max(dot(n,normalize(vec3(.55,.75,.35))),0.);c+=vec3(1.,.85,.5)*(pow(s,350.)*1.5+pow(s,9.)*.2);
+    vec2 p=n.xz/(n.y+.22);float a=texture2D(uDetail,p*.085).b,b=texture2D(uDetail,p*.31+a*.12).b,f=smoothstep(.47,.78,a*.72+b*.34),up=smoothstep(.03,.24,n.y);c=mix(c,mix(vec3(.74,.83,.90),vec3(1.,.985,.95),smoothstep(.1,.85,f)*.6+.4*b),f*.88*up);gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
     }` })); scene.add(sky);
   return { colliders, canopies, boxes, shapes: createShapes(shapes), logs: course.logs, facility, grass, time, sky };

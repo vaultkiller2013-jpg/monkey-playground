@@ -8,6 +8,12 @@ A 3D browser game where you play a furry, legless monkey who runs on long arms. 
 - **VR headset:** Open the page in the headset's browser and choose **Enter VR**. Your hands are the only way to move, unless you are Mayday, who walks with the left thumbstick. Push off the ground, trees and rocks to run, jump and climb. A hand that only brushes past something slides along it. Turn with the right thumbstick. Your fingers bend with your own: trigger for the pointer, grip for the others, or bare hands if the headset tracks them. Press keys and screen buttons with the yellow pointer fingertip. Hold the grip button on the keyboard to move it, or pinch its yellow bar with bare hands.
 - **Phone:** Use the on-screen stick and jump button.
 
+## The look
+
+`index.html` opens on a title screen with a loading bar, then **Play** and, when there is a headset, **Enter VR**. `game.js` tells it how far loading is (`window.title`). Colors for everything on the page are at the top of its styles, and the game's own screens and boards use the same green, cream, terracotta and gold with buttons from `slab` in `panel.js`. The `?` button shows the controls. `brand/` holds the emblem, the app icons and the title picture, and `fonts/` the three typefaces, so the signs look right without asking another website.
+
+`surfaces.js` draws the bark, leaves, stone and soil of the jungle into one small texture. Keep it to that one: it adds no draw calls and costs no more than the plain colors did.
+
 ## The forest
 
 A training trail starts by the facility door: climb the pole, jump between two walls, then run up a ramp into the trees. Walkways go from deck to deck over the river and down again, and a bridge crosses it lower down. Every branch holds your weight. `forest.js` builds the course and `shapes.js` works out what sloped planks and branches feel like.
@@ -146,7 +152,7 @@ There is no build step. Serve this folder with any web server, for example `npx 
 
 ## Credits
 
-Uses [three.js](https://threejs.org) and [PeerJS](https://peerjs.com), both under the MIT license. Their licenses are in `lib/`.
+Uses [three.js](https://threejs.org) and [PeerJS](https://peerjs.com), both under the MIT license. The typefaces Lilita One, Nunito and VT323 are under the SIL Open Font License, see `fonts/LICENSES.txt`. Their licenses are in `lib/`.
 
 ## Keeping it fast
 
