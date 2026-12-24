@@ -74,5 +74,5 @@ export function createSlash({ scene, sound, mods, punch, world }) {
     S.shots = S.shots.filter(s => run(s, dt, touch) || (drop(s), false));
     for (const m of marks) if (m.o.visible) { m.t += dt; const hot = 1 - smoothstep(m.t, .1, 1.2); m.o.material.color.setRGB(.05 + .95 * hot, .03 + .25 * hot, .04 + .22 * hot); m.o.material.opacity = .85 * (1 - smoothstep(m.t, LEFT * .6, LEFT)); if (m.t > LEFT) m.o.visible = false; }
   }
-  return { S, marks, ready, fire, pose, update, share: () => S.sent?.note ?? null, FAR };
+  return { S, marks, ready, fire, pose, update, facing, share: () => S.sent?.note ?? null, FAR };
 }

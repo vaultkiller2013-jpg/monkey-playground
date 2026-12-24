@@ -68,7 +68,7 @@ It lies out of reach under the hills east of the jungle. The three places are st
 
 ## The vent, titles and the mod menu
 
-A vent in the back wall of the lobby opens for owners and admins. Type a passcode on the keypad beside it once, and that browser is remembered. The passcode also gives you a title above your name: OWNER, ADMIN or BETA TEST. Beta testers get the title only. While you are near the keypad, other players are not told where you are, so nobody can watch you type.
+A vent in the back wall of the lobby opens for owners and admins. Type a passcode on the keypad beside it once, and that browser is remembered. The passcode also gives you a title above your name: OWNER, ADMIN or BETA TEST. Beta testers cannot open the vent or use the mods. They equip their abilities menu, and put their tag on or off, at the equip station in the coin shop. After that G, the **Abilities** button, or Y on the left controller in VR opens a menu with only the abilities. While you are near the keypad, other players are not told where you are, so nobody can watch you type.
 
 The board in the room behind the vent picks the tag you wear: your own title, one below it, or none.
 
@@ -79,6 +79,10 @@ The menu has three pages: mods, sounds and abilities. Abilities are switched on 
 **Purple Nova** is in `nova.js`, and is thrown the same way. A blue and a red ball grow in your hands, merge, and fly up to 24 metres as one big purple ball that knocks over every player it rolls through, by the same rules as the punch. In VR you hold up both hands, and it goes where the hand that pulled the trigger points. Its light only ever fades in and out, and it turns see-through close to your eyes.
 
 **Phantom Slash** is in `slash.js`. Three thin curved blades fly up to 18 metres, one behind the other and about twice a second, and leave cut marks that fade after a few seconds. It knocks players over by the same rules as the punch and hurts nobody. In VR it goes where your hand points, and turning your hand turns the blades.
+
+The **pistol** is in `pistol.js`. Everyone sees it in your right hand while it is on. It holds 12 shots, flies up to 30 metres and reloads by itself. A hit knocks a player over by the same rules as the punch and hurts nobody. In VR it shoots where your right hand points.
+
+**Endless Night** is in `domain.js`: a cutscene of about eight seconds. A dark ball grows around you, and everyone within 6 metres who does not run out in time is taken to a night sky with a black hole. Players outside only see the ball. Everyone in there stands still, and afterwards the others are knocked over by the same rules as the punch. It needs 25 seconds of rest, and nobody can be taken twice in a row right away. On a computer the camera moves like in a film. In VR your view is never moved, and everything fades slowly. `source/make-ability-sounds.py` makes the sounds of both.
 
 The owner also has a **ban menu** in that room, and in the mod menu's panel. It lists the players in your room, the ones you met before and everyone who is banned, with a name search. A kicked player may join again. A banned one is kept out of rooms until you lift it. The menu also hands you the **kick hammer** and the **ban hammer**: press F or click to swing on a computer, or hold the right trigger and swing in VR, where clicking the right stick puts the hammer away.
 

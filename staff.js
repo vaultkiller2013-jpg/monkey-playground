@@ -1,5 +1,5 @@
 // Titles. Whoever types a passcode on the keypad by the vent gets its title, and this browser then remembers it for good.
-// Owners and admins may also use the vent. A title without a fingerprint cannot be had yet.
+// Owners and admins may also use the vent. Beta testers may use the abilities, once they equip that menu in the coin shop. A title without a fingerprint cannot be had yet.
 // The passcodes are not in here: this page is public, so it only holds fingerprints that cannot be turned back into them.
 // To set or change one, run source/set-passcode.mjs. Everyone who used the old one then has to type the new one.
 // This works in the game itself. It cannot stop someone who rewrites the game in their own browser.
@@ -9,7 +9,7 @@ export const SEAL = { sign: 'BMuGpdomtnlkU4nGA7NbjF6eV6IQsauOyliumCY_DZRkyqRJwHi
 export const TITLES = { owner: ['OWNER', '#ffd21f'], admin: ['ADMIN', '#ff8a5c'], tester: ['BETA TEST', '#7fd4ff'] }, VENT_OPENS = ['owner', 'admin']; // best first
 export const SALT = 'monkey-playground staff', ROUNDS = 600000, LONG = 12;
 export const cleanPass = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, LONG);
-const KEY = 'monkey-staff', TAG = 'monkey-tag', bytes = s => new TextEncoder().encode(s), hex = b => [...new Uint8Array(b)].map(n => n.toString(16).padStart(2, '0')).join('');
+const KEY = 'monkey-staff', TAG = 'monkey-tag', MENU = 'monkey-menu', bytes = s => new TextEncoder().encode(s), hex = b => [...new Uint8Array(b)].map(n => n.toString(16).padStart(2, '0')).join('');
 export const stretch = async pass => hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(SALT), iterations: ROUNDS }, await crypto.subtle.importKey('raw', bytes(pass), 'PBKDF2', false, ['deriveBits']), 256)); // slow on purpose, so trying every passcode takes far too long
 export const print = async key => hex(await crypto.subtle.digest('SHA-256', bytes(key)));
 
@@ -26,15 +26,17 @@ export async function openSeal(key) {
 }
 
 export function createStaff({ onChange }) {
-  let keys = null; const RANKS = Object.keys(TITLES), S = { rank: '', tag: '', in: false, busy: false, error: '' };
+  let keys = null; const RANKS = Object.keys(TITLES), S = { rank: '', tag: '', in: false, menu: false, busy: false, error: '' };
   // A second passcode can raise your title, never lower it.
   const check = async key => { const p = await print(key), rank = RANKS.find(k => PRINTS[k] === p); if (!rank) return ''; if (S.rank && RANKS.indexOf(rank) >= RANKS.indexOf(S.rank)) return 'same'; if (rank === 'owner') keys = await openSeal(key).catch(() => null); S.rank = S.tag = rank; S.in = VENT_OPENS.includes(rank); onChange(); return 'new'; };
   // The tag you wear above your name: your own title, any below it, or '' for none.
   const may = tag => tag === '' || !!S.rank && RANKS.indexOf(tag) >= RANKS.indexOf(S.rank);
-  try { const key = localStorage.getItem(KEY), tag = localStorage.getItem(TAG); if (key) check(key).then(ok => { if (ok && tag !== null && S.in && may(tag)) { S.tag = tag; onChange(); } }).catch(() => {}); } catch { /* private window */ }
+  try { const key = localStorage.getItem(KEY), tag = localStorage.getItem(TAG); if (key) check(key).then(ok => { if (ok && tag !== null && may(tag)) S.tag = tag; if (ok) { S.menu = localStorage.getItem(MENU) === '1'; onChange(); } }).catch(() => {}); } catch { /* private window */ }
   return {
     S, may, get keys() { return keys; }, // the owner's signing key, once the owner has signed in
-    wear(tag) { if (!S.in || !may(tag)) return false; S.tag = tag; try { localStorage.setItem(TAG, tag); } catch { /* until the page closes */ } onChange(); return true; },
+    get tester() { return S.rank === 'tester'; }, get able() { return S.in || S.rank === 'tester' && S.menu; }, // able: may use the abilities
+    equip(on = !S.menu) { if (S.rank !== 'tester') return false; S.menu = on; try { localStorage.setItem(MENU, on ? '1' : ''); } catch { /* until the page closes */ } onChange(); return true; },
+    wear(tag) { if (!S.rank || !may(tag)) return false; S.tag = tag; try { localStorage.setItem(TAG, tag); } catch { /* until the page closes */ } onChange(); return true; },
     async signIn(raw) {
       const pass = cleanPass(raw); if (S.busy || !pass) return false; if (!globalThis.crypto?.subtle) { S.error = 'NEEDS HTTPS'; return false; }
       let ok = ''; S.busy = true; S.error = ''; try { const key = await stretch(pass); ok = await check(key); if (ok === 'new') { try { localStorage.setItem(KEY, key); localStorage.removeItem(TAG); } catch { /* remembered until the page closes */ } } else if (!ok) S.error = 'WRONG CODE'; } catch { S.error = 'TRY AGAIN'; } S.busy = false; return !!ok;

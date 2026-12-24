@@ -19,6 +19,7 @@ const CLIPS = {
   drip: 3, glug: 2, clank: 3, tick: 2, reel: 2, coin: 1, chime: 1, hello: 3, giggle: 3, sigh: 2,
   trill: 2, tweet: 3, whistle: 2, chirrup: 2, owl: 2, frog: 2, hoot: 3, rustle: 2,
   horn: 1, buzz: 1, boing: 2, toot: 3, trombone: 1, laser: 2, rimshot: 1, siren: 1, // the soundboard
+  shot: 2, reload: 1, void: 1, // abilities
 };
 // Loops: how many seconds until they come round.
 const LOOPS = { stream: 14, rush: 10, room: 14, cooler: 10, fan: 10, wind: 20, bugs: 24, steam: 1.7, gloom: 30, howl: 27, heart: 4.6196, hunt: 24, truck: 6 };

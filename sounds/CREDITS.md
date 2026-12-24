@@ -103,6 +103,10 @@ The recordings were trimmed, faded, evened out in loudness and saved as MP3. Man
 
 Mayday's wail, the broken loudspeaker he breathes through and the truck (`wail1-2.mp3`, `crackle1-3.mp3`, `truck1.mp3`) were made for this game. `source/make-siren-sounds.py` makes them from tones and noise, without any recordings.
 
+## Abilities
+
+The pistol and Endless Night (`shot1-2.mp3`, `reload1.mp3`, `void1.mp3`) were made for this game. `source/make-ability-sounds.py` makes them from tones and noise, without any recordings.
+
 ## Music
 
 The dreamcore song, "Nobody Home" (`dreamcore1.mp3`), was written for this game. `source/make-dreamcore-song.py` makes it from notes and noise, without any recordings.
