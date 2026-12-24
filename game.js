@@ -7,11 +7,12 @@ import { VENT, inVent } from './facility-plan.js';
 import { buildSector, createSector, inSector } from './sector.js';
 import { buildHunter } from './hunter.js';
 import { createStaff, TITLES } from './staff.js';
-import { createMods, MODS, TAG_BUTTONS } from './mods.js';
+import { createMods, MODS, PAGES, TAG_BUTTONS } from './mods.js';
 import { buildVent } from './vent.js';
 import { createBans } from './bans.js';
 import { createHammers, KINDS, NAMES } from './hammers.js';
 import { createBanMenu } from './banmenu.js';
+import { createPunch } from './punch.js';
 import { ITEMS, dress } from './cosmetics.js';
 import { createWallet, GIFT } from './wallet.js';
 import { createShop } from './shop.js';
@@ -62,6 +63,7 @@ addEventListener('keydown', e => {
   if (!e.repeat && (e.code === 'KeyE' && nearShop() || e.code === 'Escape' && page.mode)) { setShop(page.mode ? '' : nearShop()); return; }
   if (!e.repeat && (e.code === 'KeyE' && nearBans() || e.code === 'Escape' && !$('bans').hidden)) { setBans($('bans').hidden); e.preventDefault(); return; }
   if (e.code === 'KeyF' && hammers.S.kind && !vr.S.on) { if (!e.repeat) hammers.swing(); return; }
+  if (e.code === 'KeyF' && mods.has('punch') && !vr.S.on) { if (!e.repeat) throwPunch(); return; }
   if ((e.code === 'KeyE' && nearMenu() || e.code === 'KeyG' && (mods.S.taken || nearMenu()) || e.code === 'Escape' && mods.S.carry) && !e.repeat) { setMenu(!mods.S.carry); return; }
   if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
   if (!e.repeat && nearRadio()) { const i = e.code === 'KeyE' ? 0 : ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code) + 1; if (i || e.code === 'KeyE') { radio.press(i); return; } }
@@ -109,7 +111,17 @@ const mods = createMods({ scene, staff, me, monkey, sound, world, calm, coarse, 
 const sector = createSector({ B: sectorB, H: stoker, onCaught: thrownOut, stoker: () => mods.has('stoker'), colors: () => [me.fur, me.skin], loud: () => voice.S.mic === 'on' ? voice.S.level : 0, speaking: () => voice.S.mic === 'on', floor: (x, z, y) => floorAt(x, z, y), scene, sound, wallet, calm, los: (a, b) => !between(world.boxes, a, b, 0), outdoors: () => [...bright, pc.root, radio.root, mirror.glass], onGoal: text => { $('goal').hidden = !text; $('goal').textContent = text; } });
 // the owner's kicks and bans
 const bans = createBans({ staff }), hammers = createHammers({ scene, sound, bans, onHit: (kind, id) => { const p = banmenu.people().find(p => p.peer === id); if (p) banmenu[kind === 'ban' && p.device && !p.banned ? 'ban' : 'kick'](p); }, onChange: () => { banmenu.draw(); hud(); } });
-const net = createNet({ scene, me, baby, radio, sector, mods, bans, hammer: () => hammers.code(), hidden: () => vent.S.hidden, title: () => staff.S.tag, wear: () => wallet.wear, getPose: () => readPose(monkey), shells: coarse ? 2 : 4, onChange: (k, o) => { if (k === 'kicked' || k === 'banned') { $('say').textContent = `${o?.name ?? 'A player'} was ${k}`; if (o?.monkey) { const p = o.monkey.root.position; sound.play('clank', { at: [p.x, p.y + .5, p.z], vol: .5 }); } } else if (k === 'out') { page.toast(net.state.error); os.sfx('bad'); } else if (k) os.sfx(k); hud(); } });
+// the punch: on a computer the right arm goes where the camera points
+const punch = createPunch({ scene, sound, mods, world, ground, floorAt: (...a) => floorAt(...a), muted: id => voice.muted.has(id) }), aimAt = v(), aimWay = v(), handAt = v();
+punch.aim = (from, way) => punch.assist(from, way, net.others, .22) ?? way;
+function throwPunch() {
+  if (!punch.ready() || sector.S.held) return; if (look) setLook(false); handAt.copy(P.pos); handAt.y += P.h + .5; cam.getWorldDirection(aimWay); aimAt.copy(cam.position); const start = C.d + .4; aimAt.addScaledVector(aimWay, start);
+  for (let s = 0; s < punch.REACH && aimAt.y > ground(aimAt.x, aimAt.z); s += .1) aimAt.addScaledVector(aimWay, .1); const flat = aimWay.clone().setY(0).normalize(), to = punch.assist(handAt, flat, net.others, .4) ?? aimAt.clone().sub(handAt); P.yaw = Math.atan2(to.x, to.z); punch.fire(1, handAt, to);
+}
+const punchHome = arm => { const h = vr.S.on && vr.hands.find(h => h.live && h.side === (arm ? 'right' : 'left')); if (h) return h.pos; const s = arm ? -1 : 1; return handAt.set(P.pos.x + Math.cos(P.yaw) * s * .2 + Math.sin(P.yaw) * .22, P.pos.y + P.h + .45, P.pos.z - Math.sin(P.yaw) * s * .2 + Math.cos(P.yaw) * .22); };
+function punches(dt) { const was = punch.S.hit; punch.update(dt, { others: net.others, me: net.id, sector, P, vr: vr.S.on, home: punchHome, ok: !using && !sector.S.held && !vent.S.hidden, onUp() { for (const [i, h] of hands.entries()) { h.pos.copy(monkey.arms[i].target); h.mode = 'air'; h.u = 1; } } }); if (punch.S.hit && punch.S.hit !== was) vr.feel(punch.S.fist?.arm ?? 1); if (!vr.S.on) punch.shove(P, calm); $('punchbar').hidden = !mods.has('punch') || !!hammers.S.kind || using || vr.S.on; }
+$('punch').onclick = () => { throwPunch(); $('punch').blur(); };
+const net = createNet({ scene, me, baby, radio, sector, punch: () => punch.share(), mods, bans, hammer: () => hammers.code(), hidden: () => vent.S.hidden, title: () => staff.S.tag, wear: () => wallet.wear, getPose: () => readPose(monkey), shells: coarse ? 2 : 4, onChange: (k, o) => { if (k === 'kicked' || k === 'banned') { $('say').textContent = `${o?.name ?? 'A player'} was ${k}`; if (o?.monkey) { const p = o.monkey.root.position; sound.play('clank', { at: [p.x, p.y + .5, p.z], vol: .5 }); } } else if (k === 'out') { page.toast(net.state.error); os.sfx('bad'); } else if (k) os.sfx(k); hud(); } });
 const banmenu = createBanMenu({ scene, world, bans, net, hammers, sound, say: s => $('say').textContent = s });
 const os = createOS({ me, coins: () => wallet.coins, net, baby, staff, voice: () => voice, calm, onExit: () => setUse(false), onSave: save, say: s => $('say').textContent = s, onColor: () => { paint(); clearTimeout(colorT); colorT = setTimeout(save, 250); } });
 const pc = buildComputer(scene, os.canvas);
@@ -122,11 +134,11 @@ const rb = [...$('radio').querySelectorAll('button')], nearRadio = () => !using 
 rb.forEach((b, i) => b.onclick = () => { radio.press(i); b.blur(); });
 radio.onChange = () => { rb.forEach((b, i) => b.setAttribute('aria-pressed', i ? radio.S.on && radio.S.ch === i - 1 : radio.S.on)); rb[0].textContent = radio.S.on ? 'Radio on' : 'Radio off'; if (document.body.classList.contains('radio')) $('say').textContent = radio.S.on ? `Radio: ${radio.names[radio.S.ch]}` : 'Radio off'; }; radio.onChange();
 let tapAt = null; canvas.addEventListener('pointerdown', e => { tapAt = using ? null : [e.clientX, e.clientY]; });
-canvas.addEventListener('pointerup', e => { if (!tapAt || using || Math.hypot(e.clientX - tapAt[0], e.clientY - tapAt[1]) > 8 || vr.S.on) return; mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(mouse, cam); if (shop.click(ray, P.pos)) return; if (bans.isOwner() && staff.S.in && banmenu.near(P.pos) < 2.5) { const h = ray.intersectObject(banmenu.wall, false)[0]; if (h && h.distance < 6) { banmenu.click(h.uv); return; } } if (hammers.S.kind && mods.near(P.pos) > 2.5 && vent.away(P.pos) > 1.8 && radio.away(P.pos) > 3.5) { hammers.swing(); return; } { const h = ray.intersectObjects([vent.pad, mods.wall, mods.board], false)[0]; if (h && h.distance < 6 && h.object === mods.board && staff.S.in && mods.byBoard(P.pos) < 2.5) { mods.clickTag(h.uv); return; } if (h && h.distance < 6 && h.object === vent.pad && vent.away(P.pos) < 1.8) { const k = vent.key(h); if (k) vent.press(k); return; } if (h && h.distance < 6 && h.object === mods.wall && mods.near(P.pos) < 2.5) { mods.click(h.uv); return; } } if (radio.away(P.pos) > 3.5) return; const h = ray.intersectObject(radio.root, true)[0]; let o = h?.object; while (o && o.userData.i == null) o = o.parent; if (o) radio.press(o.userData.i); });
+canvas.addEventListener('pointerup', e => { if (!tapAt || using || Math.hypot(e.clientX - tapAt[0], e.clientY - tapAt[1]) > 8 || vr.S.on) return; mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(mouse, cam); if (shop.click(ray, P.pos)) return; if (bans.isOwner() && staff.S.in && banmenu.near(P.pos) < 2.5) { const h = ray.intersectObject(banmenu.wall, false)[0]; if (h && h.distance < 6) { banmenu.click(h.uv); return; } } if (hammers.S.kind && mods.near(P.pos) > 2.5 && vent.away(P.pos) > 1.8 && radio.away(P.pos) > 3.5) { hammers.swing(); return; } { const h = ray.intersectObjects([vent.pad, mods.wall, mods.board], false)[0]; if (h && h.distance < 6 && h.object === mods.board && staff.S.in && mods.byBoard(P.pos) < 2.5) { mods.clickTag(h.uv); return; } if (h && h.distance < 6 && h.object === vent.pad && vent.away(P.pos) < 1.8) { const k = vent.key(h); if (k) vent.press(k); return; } if (h && h.distance < 6 && h.object === mods.wall && mods.near(P.pos) < 2.5) { mods.click(h.uv); return; } } if (mods.has('punch') && radio.away(P.pos) > 1.8) { throwPunch(); return; } if (radio.away(P.pos) > 3.5) return; const h = ray.intersectObject(radio.root, true)[0]; let o = h?.object; while (o && o.userData.i == null) o = o.parent; if (o) radio.press(o.userData.i); });
 const kb = buildKeyboard(pc.root, k => os.key({ key: k, shiftKey: false }));
 const hud = () => { const n = net.state; const on = voice.S.mic === 'on', mic = $('mic'); mic.hidden = !(n.code || sector.S.in) || !voice.S.supported; mic.textContent = on ? '🎤' : '🎤 off'; mic.setAttribute('aria-pressed', on); $('room').hidden = !n.code; $('room').textContent = n.lost ? `Room ${n.code}, reconnecting…` : `Room ${n.code}, ${n.players.length} playing`; };
 // the mod menu on the page, for a computer or a phone
-const mb = mods.BUTTONS.map((b, i) => { const o = document.createElement('button'); o.textContent = b.label; o.onclick = () => { mods.press(i); o.blur(); if (b.mod) $('say').textContent = mods.S.hint; }; $(b.mod ? 'modlist' : 'boardlist').append(o); return o; });
+const mb = mods.BUTTONS.map((b, i) => { const o = document.createElement('button'); o.textContent = b.label; o.onclick = () => { mods.press(i); o.blur(); if (b.mod) $('say').textContent = mods.S.hint; }; $(b.to != null ? 'pagelist' : ['modlist', 'boardlist', 'abilitylist'][b.page]).append(o); return o; });
 const tb = TAG_BUTTONS.map(b => { const o = document.createElement('button'); o.textContent = b.label; o.onclick = () => { if (mods.wear(b.tag)) $('say').textContent = b.tag ? 'You are wearing ' + b.label : 'You are wearing no tag'; o.blur(); }; $('taglist').append(o); return o; });
 const nearMenu = () => !using && !vr.S.on && staff.S.in && mods.near(P.pos) < 1.5, setMenu = on => { mods.S.carry = on && staff.S.in; if (on) { mods.S.taken = true; setShop(''); setBans(false); } mods.onChange(); };
 // the shop on the page. The coin buttons for staff are in the mod menu's panel, while you are in the room behind the vent
@@ -143,7 +155,7 @@ for (const k of KINDS) { const o = document.createElement('button'); o.onclick =
 $('swing').onclick = () => { hammers.swing(); $('swing').blur(); }; $('stow').onclick = () => { hammers.take(''); $('stow').blur(); };
 const gifts = [['coins', `+${GIFT} coins`], ['all', 'Every cosmetic']].map(([k, text]) => { const o = document.createElement('button'); o.textContent = text; o.onclick = () => { if (shop.gift(k)) $('say').textContent = k === 'all' ? 'You have every cosmetic' : `You have ${wallet.coins} coins`; o.blur(); }; $('coinlist').append(o); return [k, o]; });
 shop.onChange = () => { page.draw(); $('giftcoins').textContent = `You have ${wallet.coins.toLocaleString('en-US')} coins.`; for (const [k, o] of gifts) o.disabled = !shop.mayGift(k) || k === 'all' && shop.hasAll(); };
-mods.onChange = () => { $('banopen').hidden = !bans.isOwner(); $('mods').hidden = !mods.S.carry || mods.S.vr; $('menu').hidden = !mods.S.taken; tb.forEach((o, i) => { const k = TAG_BUTTONS[i].tag; o.disabled = !staff.may(k); o.setAttribute('aria-pressed', !o.disabled && staff.S.tag === k); }); $('menu').setAttribute('aria-pressed', mods.S.carry); $('modhint').textContent = mods.S.hint || 'Press a mod to switch it on.'; mb.forEach((o, i) => { const k = mods.BUTTONS[i].mod; if (k) o.setAttribute('aria-pressed', mods.on[k]); }); }; $('menu').onclick = () => { setMenu(!mods.S.carry); $('menu').blur(); }; $('modx').onclick = () => { setMenu(false); canvas.focus({ preventScroll: true }); };
+mods.onChange = () => { $('banopen').hidden = !bans.isOwner(); $('mods').hidden = !mods.S.carry || mods.S.vr; $('menu').hidden = !mods.S.taken; tb.forEach((o, i) => { const k = TAG_BUTTONS[i].tag; o.disabled = !staff.may(k); o.setAttribute('aria-pressed', !o.disabled && staff.S.tag === k); }); $('menu').setAttribute('aria-pressed', mods.S.carry); $('modhint').textContent = mods.S.hint || 'Press a mod to switch it on.'; mb.forEach((o, i) => { const k = mods.BUTTONS[i].mod; if (k) o.setAttribute('aria-pressed', mods.on[k]); else if (mods.BUTTONS[i].to != null) o.setAttribute('aria-pressed', mods.BUTTONS[i].to === mods.S.page); }); ['modlist', 'boardlist', 'abilitylist'].forEach((k, i) => { $(k).hidden = i !== mods.S.page; }); $('modname').textContent = ['Mod menu', 'Soundboard', PAGES[2]][mods.S.page]; }; $('menu').onclick = () => { setMenu(!mods.S.carry); $('menu').blur(); }; $('modx').onclick = () => { setMenu(false); canvas.focus({ preventScroll: true }); };
 // the keypad: a small form on the page, or click the real keys
 const nearPad = () => !using && !vr.S.on && !staff.S.in && vent.away(P.pos) < 1.4, setCode = on => { $('code').hidden = !on; $('pass').value = ''; $('codehint').textContent = 'Other players can\'t see you here.'; if (on) { keys.clear(); jumpHeld = false; $('pass').focus(); } else canvas.focus({ preventScroll: true }); };
 $('code').onsubmit = async e => { e.preventDefault(); const pass = $('pass').value; if (!pass || staff.S.busy) return; $('codehint').textContent = 'Checking…'; const ok = await staff.signIn(pass); sound.play(ok ? 'chime' : 'buzz', { vol: .4 }); if (ok) { setCode(false); $('say').textContent = 'Your title is ' + TITLES[staff.S.rank][0]; } else { $('pass').value = ''; $('codehint').textContent = { 'WRONG CODE': 'That passcode is not right.', 'NEEDS HTTPS': 'This needs a secure (https) page.' }[staff.S.error] ?? 'Could not check it. Try again.'; } };
@@ -177,7 +189,7 @@ function computer(dt) {
   if (using && os.S.phase === 'desk' && os.S.win === 'color' && prevT > .05) { preview(prevT); prevT = 0; }
   if (osT >= every) { os.draw(osT); pc.tex.needsUpdate = true; osT = 0; }
   document.body.classList.toggle('radio', nearRadio()); { const s = nearShop(), w = nearBans() && $('bans').hidden, m = !w && nearMenu() && !mods.S.carry, k = nearPad() && $('code').hidden; $('use').hidden = using || vr.S.on || !(s && !page.mode || w || m || k || nearPC()); $('use').textContent = s ? s === 'shop' ? 'Open the coin shop' : 'Equip cosmetics' : w ? 'Open ban menu' : m ? mods.byBoard(P.pos) < 1.5 ? 'Pick your tag' : 'Open mod menu' : k ? 'Enter passcode' : 'Use computer'; if (!$('code').hidden && !nearPad()) setCode(false); if (page.mode && s !== page.mode) setShop(s); } useMix += ((using ? 1 : 0) - useMix) * (calm ? 1 : 1 - Math.exp(-dt * 5)); if (useMix < .002) useMix = 0;
-  monkey.root.visible = useMix < .35 && (look || useMix || !(C.d < .6)) || vr.S.on; if (net.state.code) hud(); if (!useMix) return;
+  monkey.root.visible = vr.S.on ? !punch.S.down : useMix < .35 && (look || useMix || !(C.d < .6)); if (net.state.code) hud(); if (!useMix) return;
   const f = Math.tan(cam.fov * Math.PI / 360), d = Math.max(.29 / f, .36 / f / cam.aspect), k = useMix * useMix * (3 - 2 * useMix); // the whole screen stays in view on any window shape
   camTo.position.copy(pc.centre).addScaledVector(pc.normal, d); camTo.lookAt(pc.centre); cam.position.lerp(camTo.position, k); cam.quaternion.slerp(camTo.quaternion, k);
 }
@@ -205,6 +217,7 @@ function wallJump() {
 const wish = v(), turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 function move(dt) {
   let ix = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0) + stick.x, iz = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0) + stick.z;
+  if (punch.S.down) { ix = iz = 0; jumpBuf = 0; if (P.mode === 'climb') P.mode = 'air'; }
   const mag = Math.min(1, Math.hypot(ix, iz)), fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw);
   wish.set(fx * iz - fz * ix, 0, fz * iz + fx * ix); if (mag > .05) wish.normalize().multiplyScalar(mag); else wish.set(0, 0, 0);
   jumpBuf -= dt; P.coolT -= dt; const jump = jumpBuf > 0;
@@ -222,7 +235,7 @@ function move(dt) {
     else if (P.pos.y < g) P.pos.y = g;
     return;
   }
-  const y0 = P.pos.y, fly = P.fly = mods.has('fly') && (P.fly || jumpHeld && P.mode !== 'swim' || jumpHeld && P.pos.y > WATER - .7); if (fly) { jumpBuf = 0; P.mode = 'air'; P.coolT = .2; }
+  const y0 = P.pos.y, fly = P.fly = mods.has('fly') && !punch.S.down && (P.fly || jumpHeld && P.mode !== 'swim' || jumpHeld && P.pos.y > WATER - .7); if (fly) { jumpBuf = 0; P.mode = 'air'; P.coolT = .2; }
   const swim = !fly && swimKeys(P, wish, keys.has('s'), jump, dt); if (swim) jumpBuf = Math.min(jumpBuf, .05); P.kick = Math.max(0, (P.kick || 0) - dt); // kick: just jumped off a wall, so it carries you
   const g0 = P.mode === 'ground', fast = mods.speed * sector.pace, top = (keys.has('s') && !fly ? 5.4 : 3.1) * fast * (fly ? 1.8 : 1), k = 1 - Math.exp(-dt * (g0 ? 9 : 2.2));
   if (g0) P.wall = null;
@@ -247,6 +260,7 @@ function move(dt) {
 // ---- body and hands
 const H = v(), Q = v(), fwd = v(), side = v(), tmp = v(), ground3 = v(0, -1, 0); let lastStep = 0;
 function animate(dt) {
+  if (punch.S.down) { P.t += dt; punch.flop(monkey, P, dt); return; } // knocked over
   P.t += dt; const sp = Math.hypot(P.vel.x, P.vel.z), B = monkey.bones, climb = P.mode === 'climb', swim = P.mode === 'swim', air = P.mode === 'air' || swim, k = r => 1 - Math.exp(-dt * r);
   fwd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); side.set(fwd.z, 0, -fwd.x); // side = the monkey's own left
   lookMix += ((look && P.mode === 'ground' ? 1 : 0) - lookMix) * k(7);
@@ -296,7 +310,7 @@ function animate(dt) {
   monkey.lid += ((air ? -.42 : sp > 4 ? -.3 : -.08) - monkey.lid) * k(10);
   root.updateMatrixWorld(true);
   for (const h of hands) { // blend into the open-armed reference pose when being looked at
-    const a = h.a; a.target.copy(h.pos); if (!climb) keepOut(a.target); a.dir.copy(h.dir); a.nor.copy(h.nor); if (hammers.S.kind && h === hands[1] && !climb && !swim) hammers.pose(a, P, fwd, side, h.sx);
+    const a = h.a; a.target.copy(h.pos); if (!climb) keepOut(a.target); a.dir.copy(h.dir); a.nor.copy(h.nor); if (hammers.S.kind && h === hands[1] && !climb && !swim) hammers.pose(a, P, fwd, side, h.sx); punch.reach(1 - (h.sx > 0), a);
     if (m > .002) { Q.copy(a.rest); if (!calm) Q.y += Math.sin(P.t * 1.9 + h.sx) * .012; root.localToWorld(Q); a.target.lerp(Q, m); a.dir.lerp(tmp.copy(a.along).applyQuaternion(root.quaternion), m).normalize(); a.nor.lerp(tmp.copy(a.palm).applyQuaternion(root.quaternion), m).normalize(); a.curl = lerp(a.curl, .12, m); }
   }
   monkey.solve(dt); monkey.face(dt);
@@ -314,7 +328,7 @@ function camera(dt) {
   C.idle += dt; const sp = Math.hypot(P.vel.x, P.vel.z), k = r => 1 - Math.exp(-dt * r);
   if (!look && P.mode === 'climb') C.yaw = turn(C.yaw, P.yaw + Math.PI, k(C.idle > .8 ? 3 : 0)); else if (!look && C.idle > 1 && sp > .8 && !keys.has('b') && stick.z >= -.3) C.yaw = turn(C.yaw, P.yaw + Math.PI, k(1.1));
   if (P.mode === 'climb' && P.pos.y > P.tree.climbTo - 1 && C.idle > .3) C.pitch = lerp(C.pitch, Math.min(C.pitch, -.12), k(3)); // duck under the leaves
-  tmp.copy(P.pos); big = lerp(big, sector.skins.S.on ? 1 : 0, k(3)); tmp.y += (look ? .62 : .8) + .4 * mods.S.long + .75 * big; const body = tmp.clone(); if (!look && mirror.S.mix) { const s = mirror.S.mix * smoothstep(Math.cos(C.yaw), .5, .9) * .62; tmp.x += (P.pos.x > 1.95 ? -1 : 1) * s; } /* step aside at the mirror, so your back does not hide your face */ C.at.x = lerp(C.at.x, tmp.x, k(14)); C.at.z = lerp(C.at.z, tmp.z, k(14)); C.at.y = lerp(C.at.y, tmp.y, k(8));
+  tmp.copy(P.pos); big = lerp(big, sector.skins.S.on ? 1 : 0, k(3)); tmp.y += (look ? .62 : .8) + .4 * mods.S.long + .75 * big; const body = tmp.clone(); if (punch.S.down) tmp.y -= .4; if (punch.S.fist && !calm) { tmp.x += Math.cos(C.yaw) * .45; tmp.z -= Math.sin(C.yaw) * .45; } /* step aside, so you see your own arm fly */ if (!look && mirror.S.mix) { const s = mirror.S.mix * smoothstep(Math.cos(C.yaw), .5, .9) * .62; tmp.x += (P.pos.x > 1.95 ? -1 : 1) * s; } /* step aside at the mirror, so your back does not hide your face */ C.at.x = lerp(C.at.x, tmp.x, k(14)); C.at.z = lerp(C.at.z, tmp.z, k(14)); C.at.y = lerp(C.at.y, tmp.y, k(8));
   const cp = Math.cos(C.pitch), dir = v(Math.sin(C.yaw) * cp, Math.sin(C.pitch), Math.cos(C.yaw) * cp); let d = C.dist * (cam.aspect < .8 ? 1.35 : 1) * (1 + .75 * big); { const h = between(world.boxes, body, C.at.clone().addScaledVector(dir, d), .13); if (h) d = Math.max(.12, h.t * d); } // measured from the body, which is never inside a wall
   for (let s = .12; s < d; s += .12) { const x = C.at.x + dir.x * s, y = C.at.y + dir.y * s, z = C.at.z + dir.z * s; if (world.colliders.some(c => y < c.top && Math.hypot(x - c.x, z - c.z) < c.r + .12) || world.shapes.near(probe.set(x, y, z), .1) || world.canopies.some(c => ((x - c.x) / c.r) ** 2 + ((z - c.z) / c.r) ** 2 + ((y - c.y) / c.ry) ** 2 < 1)) { d = Math.max(.12, s - .12); break; } }
   C.d = lerp(C.d ?? d, d, d < (C.d ?? d) ? 1 : k(4)); cam.position.copy(C.at).addScaledVector(dir, C.d); cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + .15); if (deep(cam.position.x, cam.position.z) > 0 && P.pos.y + .75 > WATER) cam.position.y = Math.max(cam.position.y, WATER + .12); { const h = between(world.boxes, body, cam.position, .11); if (h) cam.position.lerpVectors(body, cam.position.clone(), h.t); } cam.lookAt(C.at);
@@ -331,7 +345,7 @@ P.pos.y = floorAt(P.pos.x, P.pos.z, P.pos.y + 2); C.at.copy(P.pos).add(v(0, .8, 
 for (const h of hands) h.pos.copy(P.pos).add(v(h.sx * .3, .03, .1));
 
 // ---- VR
-const vr = createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, mods, vent, shop, hammers, banmenu, onMic: () => { if (net.state.code || sector.S.in) voice.toggle(); }, radio,
+const vr = createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, mods, vent, shop, hammers, banmenu, punch, onMic: () => { if (net.state.code || sector.S.in) voice.toggle(); }, radio,
   onStart() { setMenu(false); setCode(false); setShop(''); setBans(false); sound.start(); os.S.vr = true; setUse(false); useMix = 0; document.body.classList.add('vr'); P.pos.copy(pc.centre).addScaledVector(pc.normal, .56); P.pos.y = ground(P.pos.x, P.pos.z); P.yaw = Math.atan2(-pc.normal.x, -pc.normal.z); monkey.shells.forEach((s, i) => s.visible = i % 3 === 2); baby.dress(1); world.grass.count = Math.min(world.grass.count, 9000); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; },
   onEnd() { os.S.vr = false; document.body.classList.remove('vr'); cam.fov = 50; size(); monkey.shells.forEach(s => s.visible = true); for (const h of hands) { h.pos.copy(P.pos); h.mode = 'air'; } P.h = .115; C.yaw = P.yaw + Math.PI; } });
 $('vr').onclick = async () => { const asked = await voice.prime(); vr.start().catch(() => { $('say').textContent = 'VR did not start.'; $('vr').textContent = asked ? 'Press again to enter VR' : 'VR did not start. Try again'; }); }; // answering the microphone question can use up the click that VR needs
@@ -356,7 +370,7 @@ function factory(dt) { // Sector B. Your headlamp shines where you look
 let banT = 0; function guard(dt) { // the vent: opens for staff, and puts anyone else back in the lobby
   $('tags').hidden = !(staff.S.in && inVent(P.pos.x, P.pos.z)); mods.update(dt, P.pos); banmenu.update(dt, P.pos); hammers.update(dt, { monkey, others: net.others, P, vr: vr.S.on ? vr.hammer : null }); $('hammer').hidden = !hammers.S.kind || using || vr.S.on; if ((banT -= dt) < 0) { banT = .3; drawBans(); } shop.update(dt, vr.S.on ? vr.S.head : P.pos); if (!vent.update(dt, P.pos, net.others.values())) return; P.pos.set((VENT.x0 + VENT.x1) / 2, 0, 35.2); P.vel.set(0, 0, 0); P.fly = false; P.mode = 'ground'; vr.S.safe.set(P.pos.x, P.pos.y + vr.S.eye, P.pos.z); vr.S.trail.length = 0; for (const h of vr.hands) h.grip = null;
 }
-function step(dt) { voice.update(dt); play(dt); guard(dt); factory(dt); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); for (const o of net.others.values()) if (o.monkey && !o.hidden) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); if (!sector.S.shut) water.update(dt, P, vr.S.on ? vr.hands : hands, vr.S.on ? vr.S.head : cam.position, vr.S.on ? vr.S.head : null); radio.update(dt); sound.update(dt, { P, hands, vr, cam, baby, others: net.others.values(), floorAt }); }
+function step(dt) { voice.update(dt); punches(dt); play(dt); guard(dt); factory(dt); minder(dt); if (!calm) facility.update(world.time.value); shadowed.length = 0; if (monkey.root.visible) shadowed.push(monkey); if (baby.monkey.root.visible) shadowed.push(baby.monkey); for (const o of net.others.values()) if (o.monkey && !o.hidden) shadowed.push(o.monkey); facility.shadows(shadowed, floorAt); if (!sector.S.shut) water.update(dt, P, vr.S.on ? vr.hands : hands, vr.S.on ? vr.S.head : cam.position, vr.S.on ? vr.S.head : null); radio.update(dt); sound.update(dt, { P, hands, vr, cam, baby, others: net.others.values(), floorAt }); }
 const shadowed = []; function payday() { const n = wallet.daily(); if (n) { page.toast(`+${n} daily coins! You have ${wallet.coins.toLocaleString('en-US')}. Come back tomorrow for more.`); sound.play('coin', { vol: .6 }); } }
 function play(dt) { if (vr.S.on) { vrStep(dt); return; } for (let n = Math.max(1, Math.ceil(dt / .017)), i = 0; i < n; i++) { move(dt / n); animate(dt / n); } camera(dt); computer(dt); net.update(dt, cam); if (!calm) world.time.value += dt; }
 // Slow computer: drop sharpness first, then fur layers and grass.
@@ -369,5 +383,5 @@ paint(); save(); if (Array.isArray(saved.pos)) { os.skip(); if (saved.code) net.
 const inMirror = [], mirror = buildMirror({ bare: () => !sector.skins.S.on || vr.S.on, renderer, scene, monkey, fill, calm, keep() { inMirror.length = 0; inMirror.push(...[...sector.skins.bodies.values()].flatMap(b => [b.M.root, b.group]), facility.group, facility.blob, world.sky, scene.getObjectByName('ground'), monkey.root, baby.monkey.root, pc.root, radio.root); for (const o of net.others.values()) if (o.monkey) inMirror.push(o.monkey.root); return inMirror; } });
 function draw(dt) { if (!sector.S.shut) mirror.update(dt, cam, vr.S.on ? vr.S.head : P.pos, !useMix, vr.S.on); renderer.render(scene, cam); }
 let last = performance.now();
-if (window.__test) window.__game = { P, C, keys, step, render: (dt = .016) => draw(dt), mirror, setLook, setUse, vr, kb, sound, voice, radio, renderer, scene, os, net, pc, me, baby, cam, monkey, hands, world, water, floorAt, staff, mods, vent, sector, bans, hammers, banmenu, setBans, shop, wallet, page, payday, hold: on => jumpHeld = on, jump: () => jumpBuf = .14, info: renderer.info };
+if (window.__test) window.__game = { P, C, keys, step, render: (dt = .016) => draw(dt), mirror, setLook, setUse, vr, kb, sound, voice, radio, renderer, scene, os, net, pc, me, baby, cam, monkey, hands, world, water, floorAt, staff, mods, vent, sector, bans, hammers, banmenu, setBans, punch, throwPunch, shop, wallet, page, payday, hold: on => jumpHeld = on, jump: () => jumpBuf = .14, info: renderer.info };
 if (window.__test !== 1) renderer.setAnimationLoop(t => { const dt = clamp((t - last) / 1000, 0, .1); last = t; if (vr.S.on) vrTune(dt); else tune(dt); step(dt); draw(dt); });

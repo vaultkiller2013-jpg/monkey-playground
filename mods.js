@@ -15,23 +15,26 @@ export const MODS = [
   ['rainbow', 'Rainbow fur', ['Everyone sees your colors change', 'Everyone sees your colors change']],
   ['stoker', 'Be the Stoker', ['You are the monster. R roars. Catch monkeys in Sector B', 'You are the monster. Touch monkeys in Sector B']],
 ];
+// Abilities are switched on like mods, on a page of their own. What they do is in a file each.
+export const ABILITIES = [['punch', 'Slingshot punch', ['F or a click throws a fist that stretches up to 7 metres', 'Point a hand and pull its trigger, or pinch']]], PAGES = ['Mods', 'Sounds', 'Abilities'];
 export const SOUNDS = [['horn', 'Air horn'], ['boing', 'Boing'], ['toot', 'Fart'], ['trombone', 'Sad trombone'], ['laser', 'Laser'], ['rimshot', 'Ba dum tss'], ['siren', 'Siren'], ['hoot', 'Monkey']];
-const W = 980, H = 700, SMALL = .4, PLATE = .04, REST = 350; // screen pixels, the size of the copy you carry, how thick a platform is, and the least time between two sounds
-const BUTTONS = [...MODS.map((m, i) => ({ mod: m[0], label: m[1], x: 24 + i % 3 * 316, y: 78 + (i / 3 | 0) * 130, w: 300, h: 116 })), ...SOUNDS.map((s, i) => ({ sound: i, label: s[1], x: 24 + i % 4 * 237, y: 392 + (i / 4 | 0) * 146, w: 221, h: 132 }))];
+const SWITCHES = [...MODS, ...ABILITIES], W = 980, H = 700, SMALL = .4, PLATE = .04, REST = 350; // screen pixels, the size of the copy you carry, how thick a platform is, and the least time between two sounds
+const BUTTONS = [...MODS.map((m, i) => ({ mod: m[0], label: m[1], page: 0, x: 24 + i % 3 * 316, y: 84 + (i / 3 | 0) * 164, w: 300, h: 148 })), ...SOUNDS.map((s, i) => ({ sound: i, label: s[1], page: 1, x: 24 + i % 4 * 237, y: 84 + (i / 4 | 0) * 246, w: 221, h: 230 })), ...ABILITIES.map((m, i) => ({ mod: m[0], label: m[1], page: 2, x: 24, y: 84 + i * 164, w: 932, h: 148 })), ...PAGES.map((name, i) => ({ to: i, label: name, x: 24 + i * 316, y: 588, w: 300, h: 92 }))]; // the mods come first and the sounds next: the number keys count on it
 
 export const TAG_BUTTONS = [...Object.keys(TITLES), ''].map((tag, i) => ({ tag, label: TITLES[tag]?.[0] ?? 'NO TAG', x: 30, y: 116 + i * 144, w: 740, h: 126 })); // the tag board
 
 export function createMods({ scene, staff, me, monkey, sound, world, calm, coarse, onPaint, muted }) {
-  const on = Object.fromEntries(MODS.map(m => [m[0], false])), S = { taken: false, carry: false, hint: '', vr: false, long: 0, fur: null, rev: 0, last: 0, at: -1e9, lit: -1, litT: 0 }; let t = 0, dirty = true;
+  const on = Object.fromEntries(SWITCHES.map(m => [m[0], false])), S = { page: 0, taken: false, carry: false, hint: '', vr: false, long: 0, fur: null, rev: 0, last: 0, at: -1e9, lit: -1, litT: 0 }; let t = 0, dirty = true;
   const has = k => on[k] && staff.S.in;
 
   // ---- the screen
   const P = screen(W, H, MENU.w, MENU.h, BUTTONS), wall = P.mesh(), small = new T.Group(); wall.position.set(MENU.x, MENU.y, MENU.z); wall.rotation.y = Math.PI; scene.add(wall, small);
   small.add(P.mesh(), Object.assign(new T.Mesh(new T.BoxGeometry(MENU.w + .05, MENU.h + .05, .04), new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 })), { castShadow: true })); small.children[1].position.z = -.022; small.scale.setScalar(SMALL); small.visible = false;
   function draw() {
-    dirty = false; const { g } = P; g.fillStyle = '#14301c'; g.fillRect(0, 0, W, H); label(g, S.hint || 'Press a mod to switch it on', W / 2, 40, `800 32px ${F2}`, '#f7ecd4', W - 60); label(g, 'SOUNDBOARD', W / 2, 362, `400 34px ${F1}`, '#dda23c');
-    BUTTONS.forEach((b, i) => { const lit = b.mod ? on[b.mod] : S.lit === i, c = lit ? '#3a2417' : '#fff8e6'; slab(g, b, lit ? '#ffd21f' : b.mod ? '#5d8a3c' : '#c4613a', 18); label(g, b.label, b.x + b.w / 2, b.y + b.h / 2 - (b.mod ? 14 : 0), `400 ${b.mod ? 42 : 34}px ${F1}`, c, b.w - 24); if (b.mod) label(g, lit ? 'ON' : 'OFF', b.x + b.w / 2, b.y + 86, `800 26px ${F2}`, c); }); P.tex.needsUpdate = true;
+    dirty = false; const { g } = P; g.fillStyle = '#14301c'; g.fillRect(0, 0, W, H); label(g, S.hint || 'Press a mod to switch it on', W / 2, 40, `800 32px ${F2}`, '#f7ecd4', W - 60);
+    BUTTONS.forEach((b, i) => { if (b.off) return; if (b.to != null) { const here = b.to === S.page; slab(g, b, here ? '#f7ecd4' : '#2c5236', 18); label(g, b.label, b.x + b.w / 2, b.y + 48, `400 42px ${F1}`, here ? '#24160c' : '#f7ecd4', b.w - 24); return; } const lit = b.mod ? on[b.mod] : S.lit === i, c = lit ? '#3a2417' : '#fff8e6'; slab(g, b, lit ? '#ffd21f' : b.mod ? '#5d8a3c' : '#c4613a', 18); label(g, b.label, b.x + b.w / 2, b.y + b.h / 2 - (b.mod ? 14 : 0), `400 ${b.mod ? 42 : 34}px ${F1}`, c, b.w - 24); if (b.mod) label(g, lit ? 'ON' : 'OFF', b.x + b.w / 2, b.y + b.h - 34, `800 26px ${F2}`, c); }); P.tex.needsUpdate = true;
   }
+  const turn = page => { S.page = page; for (const b of BUTTONS) b.off = b.page != null && b.page !== page; S.hint = page === 0 ? '' : page === 1 ? 'Everyone in your room hears these' : 'Press an ability to switch it on'; dirty = true; }; turn(0);
   document.fonts?.load?.('400 40px "Lilita One"').then(() => { dirty = true; }).catch(() => {});
 
   // ---- the tag board: which title you wear above your name
@@ -46,7 +49,8 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
   // ---- pressing things
   function press(i) {
     const b = BUTTONS[i]; if (!b || !staff.S.in) return false; S.taken = true; S.lit = i; S.litT = .25; dirty = true; api.onChange?.();
-    if (b.mod) { on[b.mod] = !on[b.mod]; const m = MODS.find(m => m[0] === b.mod); S.hint = on[b.mod] ? S.vr ? m[2][1] : coarse && b.mod === 'fly' ? 'Hold Jump to go up, let go to float down' : m[2][0] : m[1] + ' is off'; sound.play('tick', { vol: .5 }); if (b.mod === 'platforms') plates.forEach((_, i) => clear(i)); if (b.mod === 'rainbow' && !on.rainbow) { S.fur = null; onPaint(); } api.onChange?.(); return true; }
+    if (b.to != null) { turn(b.to); sound.play('tick', { vol: .5 }); api.onChange?.(); return true; }
+    if (b.mod) { on[b.mod] = !on[b.mod]; const m = SWITCHES.find(m => m[0] === b.mod); S.hint = on[b.mod] ? S.vr ? m[2][1] : coarse && b.mod === 'fly' ? 'Hold Jump to go up, let go to float down' : m[2][0] : m[1] + ' is off'; sound.play('tick', { vol: .5 }); if (b.mod === 'platforms') plates.forEach((_, i) => clear(i)); if (b.mod === 'rainbow' && !on.rainbow) { S.fur = null; onPaint(); } api.onChange?.(); return true; }
     const now = performance.now(); if (now - S.at < REST) return true; S.at = now; S.rev = S.rev % 1e6 + 1; S.last = b.sound; sound.play(SOUNDS[b.sound][0], { vol: .8 }); return true;
   }
   // the screen on the wall and the one you carry. skip: the hand that carries it

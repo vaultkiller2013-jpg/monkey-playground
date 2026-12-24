@@ -22,7 +22,7 @@ export function drawTag(sprite, { name, title, wear }) {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; sprite.material.map?.dispose(); sprite.material.map = t; sprite.material.needsUpdate = true;
 }
 
-export function createNet({ scene, me, getPose, onChange, shells, baby, radio, sector, mods, hidden, title, wear, bans, hammer }) {
+export function createNet({ scene, me, getPose, onChange, shells, baby, radio, sector, mods, hidden, title, wear, bans, hammer, punch }) {
   const state = { status: 'connecting', code: '', error: '', players: [], lost: false, open: !!window.claude?.use || PUBLIC_ON_WEB }, others = new Map();
   let lobby = null, room = null, shared = false, sent = 0, offAt = 0, joinedAt = 0, turn = 0, proof = null, proofFor = '', order = null, told2 = 0, trial = 0; const kicked = new Map(), proofs = new Map();
   const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: mods.S.fur ?? me.fur, s: me.skin, id: proof, bv: bans.S.at || null, or: order && order.until > performance.now() ? order.signed : null }), quiet = p => p?.catch?.(() => {});
@@ -42,9 +42,9 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
   }
   const make = () => { const r = crypto.getRandomValues(new Uint32Array(4)); return join([...r].map(n => LETTERS[n % LETTERS.length]).join('')); };
   function clear() { for (const o of others.values()) drop(o); others.clear(); mods.leave(); kicked.clear(); proofs.clear(); proof = order = null; proofFor = ''; trial = 0; }
-  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, hm: null, sk: null, mo: null, mg: null, mb: null, mk: null, vl: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
-  function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
-    const p = getPose().map(n => Math.round(n * 1000) / 1000); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
+  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, hm: null, pn: null, sk: null, mo: null, mg: null, mb: null, mk: null, vl: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
+  function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, pn: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
+    const p = getPose().map(n => Math.round(n * 1000) / 1000); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, pn: punch(), hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
 
   // ---- other players
   function tag(o) { if (!o.tag) { o.tag = new T.Sprite(new T.SpriteMaterial({ depthWrite: false, toneMapped: false })); o.tag.scale.set(.96, .3, 1); o.tag.center.set(.5, .3); scene.add(o.tag); } drawTag(o.tag, o); }
@@ -65,7 +65,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
     const s = o.snaps, m = o.monkey; if (!m || !s.length) return; const t = now - o.skew - LAG; while (s.length > 2 && s[1].t <= t) s.shift();
     const b = s[1] ?? s[0], a = s[0].p.length === b.p.length ? s[0] : b, far = Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) > 3, k = b === a ? 0 : far ? 1 : T.MathUtils.clamp((t - a.t) / (b.t - a.t), 0, 1);
     out.length = b.p.length; for (let i = 0; i < out.length; i++) out[i] = lerp(a.p[i], b.p[i], k); const d = b.p[3] - a.p[3]; out[3] = a.p[3] + Math.atan2(Math.sin(d), Math.cos(d)) * k;
-    m.root.visible = !o.stoker; applyPose(m, out, dt, o.long); const away = cam.position.distanceTo(m.root.position); m.shells.forEach(q => q.visible = away < 9); o.tag.position.copy(m.root.position); o.tag.position.y += o.stoker ? 2.3 : 1.28; o.tag.visible = away < 40;
+    m.root.visible = !o.stoker; applyPose(m, out, dt, o.long, Array.isArray(o.last?.pn)); const away = cam.position.distanceTo(m.root.position); m.shells.forEach(q => q.visible = away < 9); o.tag.position.copy(m.root.position); o.tag.position.y += o.stoker ? 2.3 : 1.28; o.tag.visible = away < 40;
   }
   // ---- kicks and bans (bans.js). A kick names this room and this visit, so it cannot be used again anywhere else
   const place = id => state.code + '|' + id;
@@ -108,7 +108,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
     if (mineId && proofFor !== mineId) { proofFor = mineId; bans.prove(place(mineId)).then(p => { if (proofFor === mineId) proof = p; }); }
     baby.hear(told, mineId); radio.hear(told); sector.hear(told, mineId); mods.hear(told, others); if (changed) refresh();
   }
-  return { state, kick, ban, join, make, leave, update, refresh, others, get room() { return room; } };
+  return { state, get id() { return proofFor; }, kick, ban, join, make, leave, update, refresh, others, get room() { return room; } };
 }
 
 // Pose layout: root xyz, yaw, hips xyz, chest xyz, head xyz, eyelids, then per arm: hand xyz, direction xyz, palm xyz, curl.
@@ -117,7 +117,7 @@ export function readPose(m) {
   const B = m.bones, r = m.root, e = b => [b.rotation.x, b.rotation.y, b.rotation.z];
   return [...r.position.toArray(), r.rotation.y, ...e(B.hips), ...e(B.chest), ...e(B.head), m.lid, ...m.arms.flatMap(a => [...a.target.toArray(), ...a.dir.toArray(), ...a.nor.toArray(), a.curl]), ...(m.arms[0].curls ? m.arms.flatMap(a => a.bend.map(n => Math.min(1, Math.max(0, n)))) : [])];
 }
-export function applyPose(m, p, dt, long = false) {
+export function applyPose(m, p, dt, long = false, rubber = false) {
   const B = m.bones; m.root.position.set(p[0], p[1], p[2]); m.root.rotation.set(0, p[3], 0); B.hips.rotation.set(p[4], p[5], p[6]); B.chest.rotation.set(p[7], p[8], p[9]); B.head.rotation.set(p[10], p[11], p[12]); m.lid = p[13]; m.root.updateMatrixWorld(true);
-  m.arms.forEach((a, i) => { const j = 14 + i * 10; a.target.fromArray(p, j); a.dir.fromArray(p, j + 3); a.nor.fromArray(p, j + 6); a.curl = p[j + 9]; const k = POSE + i * 4; a.stretch = long || p.length > POSE; a.curls = p.length > POSE ? p.slice(k, k + 4) : null; }); m.solve(dt); m.face(dt);
+  m.arms.forEach((a, i) => { const j = 14 + i * 10; a.target.fromArray(p, j); a.dir.fromArray(p, j + 3); a.nor.fromArray(p, j + 6); a.curl = p[j + 9]; const k = POSE + i * 4; a.stretch = long || rubber || p.length > POSE; a.most = rubber ? 40 : undefined; a.curls = p.length > POSE ? p.slice(k, k + 4) : null; }); m.solve(dt); m.face(dt);
 }
