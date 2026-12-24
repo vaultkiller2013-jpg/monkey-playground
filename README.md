@@ -1,4 +1,4 @@
-# Monkey playground
+# ST. Monk's
 
 A 3D browser game where you play a furry, legless monkey who runs on long arms. You start in the facility, a warm, safe lobby with a door out to a jungle clearing. The game opens on the facility's old beige computer running MonkeyOS 64, where you pick a name, color your monkey and enter a join code to play with friends.
 
