@@ -1,4 +1,4 @@
-# Makes the sounds of two abilities from tones and noise, without any recordings: the pistol (shot1, shot2, reload1) and Endless Night (void1).
+# Makes the sounds of three abilities from tones and noise, without any recordings: the pistol (shot1, shot2, reload1), Endless Night (void1) and the bonk stick (bonk1, bonk2).
 # python3 source/make-ability-sounds.py sounds      needs numpy and ffmpeg
 import subprocess, sys
 import numpy as np
@@ -40,4 +40,8 @@ def void(sec):  # the air is sucked in, everything goes quiet, and a deep choir 
         d = np.clip(t - at, 0, None); x += sum(.13 / (i + 1) * np.sin(2 * np.pi * f * r * d) * np.exp(-d * (1 + .7 * i)) for i, r in enumerate([1, 2.01, 2.76])) * np.clip(d / .03, 0, 1)
     return x * np.clip((sec - t) / .3, 0, 1)
 
-save('shot1', shot(.5, 95)); save('shot2', shot(.55, 82)); save('reload1', reload(), .5); save('void1', void(9.8), .8)
+def bonk(f):  # a hollow piece of wood on a hard head
+    t = clock(.45); fall = f * (1 + .35 * np.exp(-t * 45)); ph = 2 * np.pi * np.cumsum(fall) / SR
+    return (np.sin(ph) * np.exp(-t * 15) + .55 * np.sin(2.31 * ph) * np.exp(-t * 28) + .3 * np.sin(4.17 * ph) * np.exp(-t * 55) + .5 * band(noise(t), 500, 3500) * np.exp(-t * 150)) * np.clip((.45 - t) / .1, 0, 1)
+
+save('shot1', shot(.5, 95)); save('shot2', shot(.55, 82)); save('reload1', reload(), .5); save('void1', void(9.8), .8); save('bonk1', bonk(330)); save('bonk2', bonk(395))

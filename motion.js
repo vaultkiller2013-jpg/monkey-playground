@@ -25,7 +25,7 @@ export function createMotion() {
     while (s.length > 2 && s[1].t <= S.clock) s.shift();
     const a = s[0], b = s[1] ?? a, over = S.clock - b.t, k = a === b ? 0 : clamp((S.clock - a.t) / (b.t - a.t), 0, 1), same = a.p.length === b.p.length, gone = a !== b && hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) > max(1, TELEPORT * (b.t - a.t) / 1000);
     out.length = b.p.length; for (let i = 0; i < out.length; i++) out[i] = same && !gone ? a.p[i] + (b.p[i] - a.p[i]) * k : b.p[i];
-    if (same && !gone) { const d = b.p[3] - a.p[3]; out[3] = a.p[3] + atan2(sin(d), cos(d)) * k; }
+    if (same && !gone) { const d = b.p[3] - a.p[3]; out[3] = a.p[3] + atan2(sin(d), cos(d)) * k; const e = b.p[4] - a.p[4]; out[4] = a.p[4] + atan2(sin(e), cos(e)) * k; } // angles that can go all the way round: which way you face, and a somersault
     const dry = over > 0; if (dry && same && !gone && b.t - a.t < 400) { const g = min(over, GLIDE), far = g - g * g / (2 * GLIDE); for (const i of MOVES) for (const j of [0, 2]) out[i + j] += speed(a, b, j) * far; } // slows down as it goes. Never up or down, so nobody sinks into the floor
     if (starved && b !== newest) for (let j = 0; j < 3; j++) off[j] = shown[j] - out[j]; if (hypot(...off) > 1.5) off.fill(0); else { const e = exp(-dt / 90); for (let j = 0; j < 3; j++) off[j] *= e; } starved = dry; newest = b;
     for (const i of MOVES) for (let j = 0; j < 3; j++) out[i + j] += off[j]; for (let j = 0; j < 3; j++) shown[j] = out[j]; return out;

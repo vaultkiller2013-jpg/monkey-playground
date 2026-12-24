@@ -105,7 +105,7 @@ Mayday's wail, the broken loudspeaker he breathes through and the truck (`wail1-
 
 ## Abilities
 
-The pistol and Endless Night (`shot1-2.mp3`, `reload1.mp3`, `void1.mp3`) were made for this game. `source/make-ability-sounds.py` makes them from tones and noise, without any recordings.
+The pistol, Endless Night and the bonk stick (`shot1-2.mp3`, `reload1.mp3`, `void1.mp3`, `bonk1-2.mp3`) were made for this game. `source/make-ability-sounds.py` makes them from tones and noise, without any recordings.
 
 ## Music
 
