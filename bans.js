@@ -1,4 +1,4 @@
-// Kicks and bans, for the owner only. Every order is signed with a key that only opens with the owner's passcode (staff.js),
+// Kicks, bans and gifts, for the owner only. Every order is signed with a key that only opens with the owner's passcode (staff.js),
 // and every copy of the game checks the signature, so another player cannot fake one.
 // Each browser gets its own key pair the first time it plays. Its id is a fingerprint of that key, and it proves the id is
 // its own by signing, so nobody can borrow someone else's id. A ban is an id on the owner's signed list, which every
@@ -41,5 +41,6 @@ export function createBans({ staff }) {
   function meet(id, name) { // the owner's device notes who it met, to find them in the menu later
     if (!isOwner() || !id || id === S.id) return; S.met.delete(id); S.met.set(id, { name: cleanName(name) || 'MONKEY', at: Date.now() }); for (const k of S.met.keys()) { if (S.met.size <= MET) break; if (!S.list.has(k)) S.met.delete(k); } store('monkey-met', [...S.met]);
   }
-  return { S, ready, prove, whose, read, write, take, ban, meet, isOwner, get out() { return !!S.id && S.list.has(S.id) && !isOwner(); } };
+  const nonce = () => pack(crypto.getRandomValues(new Uint8Array(9)));
+  return { S, ready, nonce, prove, whose, read, write, take, ban, meet, isOwner, get out() { return !!S.id && S.list.has(S.id) && !isOwner(); } };
 }

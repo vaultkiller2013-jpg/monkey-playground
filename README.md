@@ -64,6 +64,8 @@ You get 100 coins the first time you open the game each day. The coin shop is st
 
 In the room behind the vent, owners and admins have a **+1000 coins** button, and the owner has a button that unlocks every cosmetic.
 
+The owner can also **give cosmetics and bundles away** at the coin shop's screen: pick a thing, press Give as a gift, then pick a player in the room. It costs no coins. A gift is signed with the owner's key and made out to one browser, like a ban (`bans.js`, `net.js`), so other players cannot send one. The player must be in the room at that moment, and keeps the gift in that browser.
+
 **The bundles cannot be bought: VIP ($5.99), OG ($2.99), the galaxy skin ($1.99) and the see-through glass skin ($1.99).** They show a price in dollars, but the game has no accounts and no server, so it cannot take or check a payment. Selling them would need a payment account set up by an adult and a server that remembers who paid.
 
 Coins and cosmetics are saved in your browser only. Another device starts from nothing, and someone who knows how can change their own numbers, so coins should never be worth real money.

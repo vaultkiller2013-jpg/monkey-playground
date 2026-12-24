@@ -25,10 +25,10 @@ export function drawTag(sprite, { name, title, wear }) {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; sprite.material.map?.dispose(); sprite.material.map = t; sprite.material.needsUpdate = true;
 }
 
-export function createNet({ scene, me, getPose, onChange, shells, baby, radio, sector, mods, hidden, title, wear, bans, hammer, punch, nova }) {
+export function createNet({ scene, me, getPose, onChange, shells, baby, radio, sector, mods, hidden, title, wear, bans, hammer, punch, nova, onGift }) {
   const state = { status: 'connecting', code: '', error: '', players: [], lost: false, open: !!window.claude?.use || PUBLIC_ON_WEB }, others = new Map();
-  let lobby = null, room = null, shared = false, sent = 0, offAt = 0, backAt = -1e9, joinedAt = 0, turn = 0, proof = null, proofFor = '', order = null, told2 = 0, trial = 0; const kicked = new Map(), proofs = new Map();
-  const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: mods.S.fur ?? me.fur, s: me.skin, id: proof, bv: bans.S.at || null, or: order && order.until > performance.now() ? order.signed : null }), quiet = p => p?.catch?.(() => {});
+  let lobby = null, room = null, shared = false, sent = 0, offAt = 0, backAt = -1e9, joinedAt = 0, turn = 0, proof = null, proofFor = '', order = null, told2 = 0, trial = 0, giving = null, thanks = null; const kicked = new Map(), proofs = new Map();
+  const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: mods.S.fur ?? me.fur, s: me.skin, id: proof, bv: bans.S.at || null, or: order && order.until > performance.now() ? order.signed : null, gf: giving?.signed ?? null, gg: thanks && thanks.until > performance.now() ? thanks.say : null }), quiet = p => p?.catch?.(() => {});
   const refresh = () => { state.players = state.code ? [{ name: cleanName(me.name) || 'MONKEY', fur: me.fur, me: true }, ...[...others].map(([id, o]) => ({ id, name: o.name, fur: o.fur, device: proofs.get(id)?.device ?? '' }))] : []; };
 
   const ready = (async () => { let r = null; if (!window.claude?.use) r = createP2P(window.PEER_OPTIONS); else try { r = await window.claude?.use?.('room') ?? null; } catch { /* treated as unavailable */ } lobby = r; state.status = r ? 'ready' : 'none'; })();
@@ -44,8 +44,8 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
     push(); refresh(); onChange('join'); return true;
   }
   const make = () => { const r = crypto.getRandomValues(new Uint32Array(4)); return join([...r].map(n => LETTERS[n % LETTERS.length]).join('')); };
-  function clear() { for (const o of others.values()) drop(o); others.clear(); mods.leave(); kicked.clear(); proofs.clear(); proof = order = null; proofFor = ''; trial = 0; }
-  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, lz: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, hm: null, pn: null, nv: null, sk: null, mo: null, mg: null, mb: null, mk: null, vl: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
+  function clear() { for (const o of others.values()) drop(o); others.clear(); mods.leave(); kicked.clear(); proofs.clear(); proof = order = thanks = null; proofFor = ''; trial = 0; giving?.done(''); }
+  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, lz: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, gf: null, gg: null, hm: null, pn: null, nv: null, sk: null, mo: null, mg: null, mb: null, mk: null, vl: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
   function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, pn: null, nv: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
     const p = getPose().map((n, i) => { const k = FINE(i) ? 1000 : 100; return Math.round(n * k) / k; }); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, pn: punch(), nv: nova(), hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
 
@@ -68,11 +68,20 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
   // ---- kicks and bans (bans.js). A kick names this room and this visit, so it cannot be used again anywhere else
   const place = id => state.code + '|' + id;
   function vet(id, pr, now) { // true for someone who was kicked or banned but stays anyway: nobody sees or hears them, and the host hangs up
-    const sig = pr.id?.s; let q = proofs.get(id); if (!q) proofs.set(id, q = { sig: '', device: '', order: '', tries: 0 });
+    const sig = pr.id?.s; let q = proofs.get(id); if (!q) proofs.set(id, q = { sig: '', device: '', order: '', gift: '', tries: 0 });
     if (typeof sig === 'string' && q.sig !== sig) { q.sig = sig; bans.whose(pr.id, place(id)).then(d => { q.device = d; bans.meet(d, pr.n); refresh(); }); }
     const s = pr.or?.s; if (typeof s === 'string' && q.order !== s) { q.order = s; obey(pr.or); }
+    const g = pr.gf?.s; if (typeof g === 'string' && q.gift !== g) { q.gift = g; unwrap(pr.gf); } if (giving?.to === id && Array.isArray(pr.gg) && pr.gg[0] === giving.n) giving.done(pr.gg[1] === 1 ? 'new' : 'had');
     const banned = !!q.device && bans.S.list.has(q.device), k = kicked.get(id); if (banned && !k) kicked.set(id, { at: now, ban: true }); else if (k?.ban && !banned) kicked.delete(id); // the owner lifted it
     if (!kicked.has(id)) return false; if (now - kicked.get(id).at > 1500) room.drop?.(id); return true;
+  }
+  // ---- gifts from the owner. Signed like a kick, and made out to one browser's id, so nobody else can send or take one
+  async function gift(id, item) { // 'new': they got it, 'had': they own it already, 'late': no answer, '': it could not be sent
+    const to = proofs.get(id)?.device, here = room; if (!here || !others.has(id) || !to || giving) return ''; const n = bans.nonce(), signed = await bans.write({ k: 'gift', to, item, n }).catch(() => null); if (!signed || here !== room || giving) return '';
+    return new Promise(ok => { const t = setTimeout(() => giving?.done('late'), 8000); giving = { to: id, n, signed, done(how) { clearTimeout(t); giving = null; ok(how); } }; push(); });
+  }
+  async function unwrap(signed) {
+    const here = room, m = await bans.read(signed); await bans.ready; if (m?.k !== 'gift' || !here || here !== room || !bans.S.id || m.to !== bans.S.id || typeof m.n !== 'string') return; thanks = { say: [m.n, onGift(m.item) ? 1 : 0], until: performance.now() + 10000 }; push();
   }
   async function obey(signed) {
     const here = room, m = await bans.read(signed); if (m?.k !== 'kick' || !here || here !== room || m.room !== state.code || kicked.has(m.to)) return; const o = others.get(m.to), me2 = m.to === proofFor;
@@ -106,7 +115,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
     if (mineId && proofFor !== mineId) { proofFor = mineId; bans.prove(place(mineId)).then(p => { if (proofFor === mineId) proof = p; }); }
     baby.hear(told, mineId); radio.hear(told); sector.hear(told, mineId); mods.hear(told, others); if (changed) refresh();
   }
-  return { state, get id() { return proofFor; }, kick, ban, join, make, leave, update, refresh, others, get room() { return room; } };
+  return { state, get id() { return proofFor; }, kick, ban, gift, join, make, leave, update, refresh, others, get room() { return room; } };
 }
 
 const FINE = i => i < 3 || i > 13 && i < 34 && (i - 14) % 10 < 3; // the numbers that say where something is need more digits than the ones that say how it is turned
