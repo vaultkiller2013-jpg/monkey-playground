@@ -41,7 +41,7 @@ function lighting(U, mine) {
         {vec2 g=abs(n.y)>.6?vW.xz*.6:vec2(vW.x+vW.z,vW.y)*.6;float t=texture2D(uGrain,g).r;diffuseColor.rgb*=.5+1.05*t;
           vec3 dx=dFdx(vW),dy=dFdy(vW),a=cross(dy,n),b=cross(n,dx);float d=dot(dx,a),far=exp(-distance(vW,cameraPosition)*.14);n=normalize(abs(d)*n-.05*far*sign(d)*(dFdx(t)*a+dFdy(t)*b));}
         #endif
-        vec3 lit=uNight*(.045+.035*n.y);
+        vec3 lit=uNight*(.085+.06*n.y)+uNight*max(dot(n,normalize(vec3(.3,.82,.45))),0.)*.62;
         for(int i=0;i<${LAMPS.length};i++){float w=uFire[i].w;if(w<=0.)continue;vec3 q=uFire[i].xyz-vW;float r2=dot(q,q);lit+=uHue[i]*w*uFlick[i]*(.3+.7*max(dot(n,q)/sqrt(r2),0.))*2.8/(1.+r2*.6/(w*w));}
         if(uK[0]>0.){lit+=beam(uL[0],uD[0],uK[0],n);vec3 q=vW-uL[0];lit+=vec3(.9,.95,1.)*uK[0]*.06/(1.+dot(q,q)*.35);}if(uK[1]>0.)lit+=beam(uL[1],uD[1],uK[1],n);
         outgoingLight=diffuseColor.rgb*(lit+${own.toFixed(3)});
@@ -222,7 +222,7 @@ export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud
     B.switches.forEach((g, i) => { const on = S.bits >> i & 1; g.lever.rotation.x += ((on ? .7 : -.7) - g.lever.rotation.x) * (1 - Math.exp(-dt * 6)); g.knob.material.color.setHex(on ? 0x33ff66 : 0xff3322); g.halo.position.set(SWITCHES[i].x, SWITCHES[i].y + .1, SWITCHES[i].z); g.halo.material.color.setHex(on ? 0x33ff66 : 0xff3322); g.halo.material.opacity = on ? .3 : .34 + .16 * Math.sin(t * 3 + i * 2); g.halo.scale.setScalar(on ? .7 : 1.0 + .02 * Math.min(18, g.halo.position.distanceTo(eye))); });
     if (B.gate.bar) B.gate.bar.visible = S.lift < EXIT.h - .3; B.sky.position.copy(ear);
   }
-  function light({ soft, sun, fill, scene }) { soft.color.setHex(0x9a7fc8); soft.groundColor.setHex(0x241a30); soft.intensity = .45; sun.intensity = 0; fill.intensity = .5; const f = scene.fog; f.color.copy(AIR); f.near = 2; f.far = 34; }
+  function light({ soft, sun, fill, scene }) { soft.color.setHex(0x9a7fc8); soft.groundColor.setHex(0x241a30); soft.intensity = .55; sun.intensity = 0; fill.intensity = .5; const f = scene.fog; f.color.copy(AIR); f.near = 3; f.far = 58; }
   function share() { return { cs: [S.rev, S.bits], ...hunter.share() }; }
   function hear(peers, me) { hunter.hear(peers, me); for (const [, p] of peers) { const q = p.cs; if (!Array.isArray(q) || q.length !== 2 || !q.every(Number.isInteger) || q[0] < 0 || q[0] > MOST || q[1] < 0 || q[1] > ALL) continue; if (q[0] > S.rev || q[0] === S.rev && (q[1] | S.bits) !== S.bits) { const was = S.bits; S.bits = q[0] > S.rev ? q[1] : S.bits | q[1]; S.rev = q[0]; news(was); } } }
   return { S, hunter, update, light, share, hear, put, arrive, join() { S.rev = 0; S.bits = 0; }, leave() { hunter.leave(); }, thin() {}, test: { los, throwAll() { put(ALL); } } };
