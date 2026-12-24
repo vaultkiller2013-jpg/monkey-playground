@@ -102,5 +102,5 @@ export function dreamSolids() {
       planks.push([p(-H.w / 2, H.h, mid), p(H.w / 2, H.h, mid), H.main - H.back, wall], [p(0, H.h, -1), p(H.w / 2, H.h, -1), 2, wall]); for (const [z, e] of [[H.main, .35], [H.back, -.35]]) planks.push([p(0, H.h - .35 * H.pitch + .1, z + e), p(0, up + .1, mid), H.w + .7, roof]);
       for (const s of [0, 1]) planks.push([p(s ? H.w / 2 + .35 : -.35, H.h - .35 * H.pitch + .1, -1.4), p(H.w / 4, wing + .1, -1.4), 3.5, roof]); { const [a, b] = fromHouse(h, -4.1, 4.4); box(a, y, b, .16, y + 1.15, .16, 'metal'); } }
     for (const { x, z } of BARS) box(x, y, z, 3, y + 1.15, .3); }
-  const town = townSolids(); boxes.push(...town.boxes); return { boxes, planks, rods, posts: town.posts };
+  const town = townSolids(); boxes.push(...town.boxes); planks.push(...town.planks); return { boxes, planks, rods, posts: town.posts };
 }

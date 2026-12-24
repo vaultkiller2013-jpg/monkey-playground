@@ -55,8 +55,9 @@ export function pushOut(boxes, p, r, vel) {
   } return hit;
 }
 // The first box between two points, grown by m on every side: { t, axis, face, side }.
-export function between(boxes, a, b, m) {
+export function between(boxes, a, b, m, over = false) { // over: look over low things, like fences
   let best = null; for (const o of boxes) {
+    if (over && o.low) continue;
     let t0 = 0, t1 = 1, axis = '', side = 0, miss = false;
     for (const k of ['x', 'y', 'z']) { const lo = o[k + '0'] - m, hi = o[k + '1'] + m, d = b[k] - a[k]; if (Math.abs(d) < 1e-7) { if (a[k] < lo || a[k] > hi) { miss = true; break; } continue; } let u = (lo - a[k]) / d, w = (hi - a[k]) / d, s = -1; if (u > w) { [u, w] = [w, u]; s = 1; } if (u > t0) { t0 = u; axis = k; side = s; } t1 = Math.min(t1, w); if (t0 > t1) { miss = true; break; } }
     if (!miss && axis && (!best || t0 < best.t)) best = { t: t0, axis, side, face: side < 0 ? o[axis + '0'] - m : o[axis + '1'] + m };
