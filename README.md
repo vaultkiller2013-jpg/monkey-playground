@@ -84,6 +84,8 @@ In a room, players hear each other from where their monkeys stand, and each monk
 
 Up to 12 players can share a code. Browsers connect directly to each other for voice, and to the player who opened the room for everything else, so everyone in a room can see each other's internet (IP) address. The public [PeerJS](https://peerjs.com) service introduces them. Share codes only with people you trust. Nothing is stored.
 
+Poses go out about 20 times a second, 12 in a room of more than seven. `motion.js` plays them back smoothly and copes with a shaky connection, and `p2p.js` sends only what changed. Other players' monkeys get a simpler model and less fur the further away they are (`FULL` in `net.js`). If the player who opened the room leaves, someone else takes over and nobody disappears meanwhile.
+
 ## Run it yourself
 
 There is no build step. Serve this folder with any web server, for example `npx http-server`. VR needs HTTPS or localhost.

@@ -7,10 +7,13 @@ import { TITLES } from './staff.js';
 import { ITEMS, dress, drawVip, drawOG } from './cosmetics.js';
 import { cleanWear } from './wallet.js';
 import { createP2P } from './p2p.js';
+import { createMotion } from './motion.js';
 
 export const POSE = 34, VR_POSE = POSE + 8, MAX_SHOWN = 11;
 const PUBLIC_ON_WEB = false; // set to true to offer the public jungle on the game's own web page, where players can see each other's IP addresses
-const HEX = /^#[0-9a-f]{6}$/, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', LAG = 160, BANNED = 'The owner has banned you from playing in rooms.';
+const HEX = /^#[0-9a-f]{6}$/, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', BANNED = 'The owner has banned you from playing in rooms.';
+const FULL = [[2.5, .011, 1], [9, .02, .5], [1e9, .03, 0]]; // how far away a monkey is, how simple its model may be there (rig.js), and how much of its fur it keeps
+const GRACE = 9000, BACK = 4000; // how long everyone stays when the connection drops, and how long they have to turn up again afterwards
 const okPose = p => Array.isArray(p) && (p.length === POSE || p.length === VR_POSE) && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 90 && Math.abs(p[1]) < 60 && p.slice(POSE).every(n => n >= 0 && n <= 1);
 
 // The name tag above a monkey: name, title, and the VIP title and OG badge from the shop.
@@ -24,7 +27,7 @@ export function drawTag(sprite, { name, title, wear }) {
 
 export function createNet({ scene, me, getPose, onChange, shells, baby, radio, sector, mods, hidden, title, wear, bans, hammer, punch, nova }) {
   const state = { status: 'connecting', code: '', error: '', players: [], lost: false, open: !!window.claude?.use || PUBLIC_ON_WEB }, others = new Map();
-  let lobby = null, room = null, shared = false, sent = 0, offAt = 0, joinedAt = 0, turn = 0, proof = null, proofFor = '', order = null, told2 = 0, trial = 0; const kicked = new Map(), proofs = new Map();
+  let lobby = null, room = null, shared = false, sent = 0, offAt = 0, backAt = -1e9, joinedAt = 0, turn = 0, proof = null, proofFor = '', order = null, told2 = 0, trial = 0; const kicked = new Map(), proofs = new Map();
   const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: mods.S.fur ?? me.fur, s: me.skin, id: proof, bv: bans.S.at || null, or: order && order.until > performance.now() ? order.signed : null }), quiet = p => p?.catch?.(() => {});
   const refresh = () => { state.players = state.code ? [{ name: cleanName(me.name) || 'MONKEY', fur: me.fur, me: true }, ...[...others].map(([id, o]) => ({ id, name: o.name, fur: o.fur, device: proofs.get(id)?.device ?? '' }))] : []; };
 
@@ -36,7 +39,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
     try { next = await lobby.join('jungle-' + code.toLowerCase()); }
     catch (e) { if (e?.code === 'not_permitted') { next = lobby; own = true; } else if (e?.code === 'full') state.error = 'That room is full. Try another code.'; else state.error = ['not_granted', 'revoked'].includes(e?.code) ? 'You need an invite to this game to play online.' : 'Could not join. Try again in a moment.'; } // no named rooms here: share the lobby and sort by code
     if (me2 !== turn) return false; state.status = 'ready'; if (!next) { onChange('bad'); return false; }
-    room = next; shared = own; state.code = code; joinedAt = performance.now(); offAt = 0; sent = 0; baby.join(); radio.join(); sector.join();
+    room = next; shared = own; state.code = code; joinedAt = performance.now(); offAt = 0; backAt = -1e9; sent = 0; baby.join(); radio.join(); sector.join();
     const here = room; trial = bans.out ? performance.now() + 3000 : 0; if ('onOrder' in room) room.onOrder = o => bans.take(o).then(ok => { if (ok) refresh(); }); room.onPeers(() => {}, () => { if (room === here) { room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.error = 'The connection closed. Join again.'; refresh(); onChange('leave'); } });
     push(); refresh(); onChange('join'); return true;
   }
@@ -44,7 +47,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
   function clear() { for (const o of others.values()) drop(o); others.clear(); mods.leave(); kicked.clear(); proofs.clear(); proof = order = null; proofFor = ''; trial = 0; }
   function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, hm: null, pn: null, nv: null, sk: null, mo: null, mg: null, mb: null, mk: null, vl: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
   function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, pn: null, nv: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
-    const p = getPose().map(n => Math.round(n * 1000) / 1000); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, pn: punch(), nv: nova(), hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
+    const p = getPose().map((n, i) => { const k = FINE(i) ? 1000 : 100; return Math.round(n * k) / k; }); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, pn: punch(), nv: nova(), hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
 
   // ---- other players
   function tag(o) { if (!o.tag) { o.tag = new T.Sprite(new T.SpriteMaterial({ depthWrite: false, toneMapped: false })); o.tag.scale.set(.96, .3, 1); o.tag.center.set(.5, .3); scene.add(o.tag); } drawTag(o.tag, o); }
@@ -54,18 +57,13 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
     const name = cleanName(pr.n) || 'MONKEY', fur = HEX.test(pr.f) ? pr.f : DEFAULT.fur, skin = HEX.test(pr.s) ? pr.s : DEFAULT.skin, title = pr.hi === 1 ? o.title : Object.hasOwn(TITLES, pr.ti ?? '') ? pr.ti : '';
     if (name !== o.name || fur !== o.fur || skin !== o.skin || title !== o.title) { const renamed = name !== o.name || title !== o.title; Object.assign(o, { name, fur, skin, title }); if (o.monkey) { o.monkey.setColor(fur, skin); if (renamed) tag(o); } refresh(); }
     if (pr.hi !== 1) { const wear = cleanWear(pr.cs); if (wear.join() !== o.wear.join()) { const extra = w => w.filter(id => ITEMS[id].usd).join(), retag = extra(wear) !== extra(o.wear); o.wear = wear; if (o.monkey) { clothe(o); if (retag) tag(o); } } }
-    if (!okPose(pr.p) || !Number.isFinite(pr.t)) return; const last = o.snaps.at(-1);
-    if (last && pr.t <= last.t) { if (last.t - pr.t > 5000) o.snaps.length = 0, o.skew = null; else return; }
-    const d = now - pr.t; o.skew = o.skew == null || Math.abs(d - o.skew) > 2000 ? d : d < o.skew ? d : o.skew + (d - o.skew) * .02; // sender's clock against ours, favouring the fastest arrivals
-    o.snaps.push({ t: pr.t, p: pr.p }); if (o.snaps.length > 12) o.snaps.shift();
+    if (!okPose(pr.p) || !Number.isFinite(pr.t) || !o.motion.push(pr.t, pr.p, now)) return;
     if (!o.monkey && [...others.values()].filter(q => q.monkey).length < MAX_SHOWN) { o.monkey = spawnMonkey(shells); o.monkey.setColor(o.fur, o.skin); scene.add(o.monkey.root); clothe(o); tag(o); }
   }
-  const lerp = T.MathUtils.lerp, out = [];
+  const view = new T.Frustum(), m4 = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), 1.6);
   function show(o, now, dt, cam) {
-    const s = o.snaps, m = o.monkey; if (!m || !s.length) return; const t = now - o.skew - LAG; while (s.length > 2 && s[1].t <= t) s.shift();
-    const b = s[1] ?? s[0], a = s[0].p.length === b.p.length ? s[0] : b, far = Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) > 3, k = b === a ? 0 : far ? 1 : T.MathUtils.clamp((t - a.t) / (b.t - a.t), 0, 1);
-    out.length = b.p.length; for (let i = 0; i < out.length; i++) out[i] = lerp(a.p[i], b.p[i], k); const d = b.p[3] - a.p[3]; out[3] = a.p[3] + Math.atan2(Math.sin(d), Math.cos(d)) * k;
-    m.root.visible = !o.stoker; applyPose(m, out, dt, o.long, Array.isArray(o.last?.pn)); const away = cam.position.distanceTo(m.root.position); m.shells.forEach(q => q.visible = away < 9); o.tag.position.copy(m.root.position); o.tag.position.y += o.stoker ? 2.3 : 1.28; o.tag.visible = away < 40;
+    const m = o.monkey, pose = m && o.motion.sample(now); if (!pose) return;
+    m.root.visible = !o.stoker; applyPose(m, pose, dt, o.long, Array.isArray(o.last?.pn)); const away = cam.position.distanceTo(m.root.position); ball.center.copy(m.root.position); const [, cell, fur] = FULL.find(f => away < f[0]), seen = away < 5 || !cam.isCamera || view.intersectsSphere(ball); m.lighten(cell); m.shells.forEach((q, i) => q.visible = seen && (i + 1) % Math.round(1 / fur) === 0); o.tag.position.copy(m.root.position); o.tag.position.y += o.stoker ? 2.3 : 1.28; o.tag.visible = away < 40;
   }
   // ---- kicks and bans (bans.js). A kick names this room and this visit, so it cannot be used again anywhere else
   const place = id => state.code + '|' + id;
@@ -95,21 +93,23 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
     if (!bans.isOwner() && peers.some(([id, pr]) => pr.bv === bans.S.at && id < proofFor)) return; for (const [id] of late) proofs.get(id).tries++; room.order(bans.S.order);
   }
   function update(dt, cam) {
-    if (!room) return; const now = performance.now(); if (now - sent > 80) { sent = now; push(); }
-    if (lobby.connected()) offAt = 0; else offAt ||= now; state.lost = !!offAt && now - offAt > 2000;
+    if (!room) return; const now = performance.now(), every = shared || !room.quick || others.size > 6 ? 80 : 50; if (now - sent > every - 4) { sent = Math.max(sent + every, now - every); push(); } // the pace stays even when frames do not line up with it
+    if (lobby.connected()) { if (offAt) backAt = now; offAt = 0; } else offAt ||= now; const waiting = offAt ? now - offAt < GRACE : now - backAt < BACK; if (cam.isCamera) view.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); state.lost = !!offAt && now - offAt > 2000;
     const seen = new Set(), told = []; let changed = false, mineId = '';
     for (const p of room.peers()) {
       if (p.isMe) mineId = p.peer; if (p.sameTab || p.kind === 'agent') continue; const pr = p.presence || {}; if (shared ? pr.r !== state.code : !pr.n) continue; if (vet(p.peer, pr, now)) continue; seen.add(p.peer); told.push([p.peer, pr]);
-      let o = others.get(p.peer); if (!o) { others.set(p.peer, o = { snaps: [], skew: null, name: '', fur: '', skin: '', title: '', wear: [] }); changed = true; if (now - joinedAt > 2500) onChange('join'); }
-      if (o.last !== pr) { o.last = pr; o.long = pr.la === 1; o.hammer = pr.hm === 1 || pr.hm === 2 ? pr.hm : 0; o.hidden = pr.hi === 1; if (o.hidden) { o.snaps.length = 0; if (o.monkey) o.monkey.root.visible = o.tag.visible = false; } hear(o, pr, now); }
+      let o = others.get(p.peer); if (!o) { others.set(p.peer, o = { motion: createMotion(), name: '', fur: '', skin: '', title: '', wear: [] }); changed = true; if (now - joinedAt > 2500) onChange('join'); }
+      if (o.last !== pr) { o.last = pr; o.long = pr.la === 1; o.hammer = pr.hm === 1 || pr.hm === 2 ? pr.hm : 0; o.hidden = pr.hi === 1; if (o.hidden) { o.motion.clear(); if (o.monkey) o.monkey.root.visible = o.tag.visible = false; } hear(o, pr, now); }
     }
-    for (const [id, o] of others) if (!seen.has(id)) { drop(o); others.delete(id); changed = true; onChange('leave'); } else show(o, now, dt, cam);
+    for (const [id, o] of others) if (!seen.has(id) && waiting && !kicked.has(id)) { if (o.last) told.push([id, o.last]); show(o, now, dt, cam); } else if (!seen.has(id)) { drop(o); others.delete(id); changed = true; onChange('leave'); } else show(o, now, dt, cam);
     gossip(told, now); if (!bans.out) trial = 0; else if (!trial) trial = now + 1500; else if (now > trial) { sendOff(BANNED); return; } // someone who was banned waits a moment, in case the owner has lifted it
     if (mineId && proofFor !== mineId) { proofFor = mineId; bans.prove(place(mineId)).then(p => { if (proofFor === mineId) proof = p; }); }
     baby.hear(told, mineId); radio.hear(told); sector.hear(told, mineId); mods.hear(told, others); if (changed) refresh();
   }
   return { state, get id() { return proofFor; }, kick, ban, join, make, leave, update, refresh, others, get room() { return room; } };
 }
+
+const FINE = i => i < 3 || i > 13 && i < 34 && (i - 14) % 10 < 3; // the numbers that say where something is need more digits than the ones that say how it is turned
 
 // Pose layout: root xyz, yaw, hips xyz, chest xyz, head xyz, eyelids, then per arm: hand xyz, direction xyz, palm xyz, curl.
 // VR players add the bend of each finger, four per arm.

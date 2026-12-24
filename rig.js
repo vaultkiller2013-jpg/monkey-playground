@@ -17,6 +17,7 @@ function mouthParts() {
   return inside = { throat: [ball(.082, .046, .068), mat(0x4a1216, .9, { side: T.BackSide })], tongue: [ball(.036, .011, .042), mat(0xc9545c, .45)], teeth: [mergeGeometries(teeth), mat(0xf4efe0, .35)] };
 }
 
+const lighter = new WeakMap(); // the models with fewer triangles, see lighten()
 let pristine; // untouched copy that every other player's monkey is cloned from
 export async function loadMonkey(base64, shells) {
   // Decode the texture through an <img>, which works in sandboxed pages where fetching blobs is blocked.
@@ -90,13 +91,17 @@ class Monkey {
   }
   // Make this one smaller or bigger. The arms reach in world units, so they need to know.
   setSize(k) { for (const a of this.arms) { a.l1 *= k; a.l2 *= k; a.size = k; } }
-  // Fewer triangles for a monkey that is always small on screen: points that sit close together share one of them.
+  // Fewer triangles for a monkey that is small on screen: points that sit close together share one of them.
+  // Each size is worked out once and shared. 0 is the full model.
   lighten(cell) {
-    const g = this.mesh.geometry, p = g.attributes.position, f = g.attributes._fur, uv = g.attributes.uv, si = g.attributes.skinIndex, to = new Uint32Array(p.count), seen = new Map(), mid = new Map(), at = [], old = g.index, idx = [];
+    if (this.cell === cell) return; this.cell = cell; this.full ??= this.mesh.geometry; let made = lighter.get(this.full); if (!made) lighter.set(this.full, made = new Map([[0, this.full]])); if (!made.has(cell)) made.set(cell, this.thin(cell)); for (const m of [this.mesh, ...this.shells]) m.geometry = made.get(cell);
+  }
+  thin(cell) {
+    const g = this.full, p = g.attributes.position, f = g.attributes._fur, uv = g.attributes.uv, si = g.attributes.skinIndex, to = new Uint32Array(p.count), seen = new Map(), mid = new Map(), at = [], old = g.index, idx = [];
     for (let i = 0; i < p.count; i++) { const face = f.getX(i) < -.5 || p.getY(i) > .5 && p.getZ(i) > .08 ? .5 : 1, c = cell * face, k = [Math.round(p.getX(i) / c), Math.round(p.getY(i) / c), Math.round(p.getZ(i) / c), face].join(), n = [k, f.getX(i) < -.5 ? 0 : f.getX(i) > 0 ? 2 : 1, si.getX(i), Math.round(uv.getX(i) * 14), Math.round(uv.getY(i) * 14)].join(); if (!seen.has(n)) seen.set(n, i); to[i] = seen.get(n); const m = mid.get(k) || mid.set(k, [0, 0, 0, 0]).get(k); m[0] += p.getX(i); m[1] += p.getY(i); m[2] += p.getZ(i); m[3]++; at.push(m); }
     for (let i = 0; i < old.count; i += 3) { const a = to[old.getX(i)], b = to[old.getX(i + 1)], c = to[old.getX(i + 2)]; if (a !== b && b !== c && a !== c) idx.push(a, b, c); }
     const small = new T.BufferGeometry(); for (const k in g.attributes) small.setAttribute(k, g.attributes[k]); const moved = p.clone(); at.forEach((m, i) => moved.setXYZ(i, m[0] / m[3], m[1] / m[3], m[2] / m[3])); small.setAttribute('position', moved); small.setIndex(idx); // neighbours meet at the same point, so no gaps open along texture seams
-    small.boundingSphere = g.boundingSphere; for (const m of [this.mesh, ...this.shells]) m.geometry = small;
+    small.boundingSphere = g.boundingSphere; return small;
   }
   dispose() { for (const m of [this.mesh, ...this.shells]) m.material.dispose(); this.mesh.skeleton.dispose(); } // geometry and texture are shared
   makeArm(s) {
