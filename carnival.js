@@ -21,7 +21,7 @@ const CANVAS = (r, g, b) => (x, y, z) => { const t = smoothstep(n3(x * 2.4, y * 
 const METAL = (r, g, b) => (x, y, z) => { const rust = smoothstep(n3(x * 3.5, y * 3.5, z * 3.5), .2, .55) * .6; return [lerp(r, .22, rust), lerp(g, .10, rust), lerp(b, .05, rust)]; };
 const PAVE = (x, y, z) => { const t = .5 + .5 * n3(x * .8, 0, z * .8), crack = smoothstep(Math.abs(n3(x * .5, 3, z * .5)), 0, .04) * .4; return [(.07 + .03 * t) * crack, (.065 + .028 * t) * crack, (.075 + .03 * t) * crack]; };
 
-// ---- light: a dark night, the lamps that are powered, and the headlamp Sector B already gives you. No moon, no baked shadows: the fairground lights do all the work
+// ---- light: a dark night, the lamps that are powered, and the headlamp Sector B already gives you. A faint moon, but no baked shadows
 function lighting(U, mine) {
   return (mat, { own = 0 } = {}) => {
     mat.onBeforeCompile = s => {
@@ -112,7 +112,7 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
 
   // ---- the generator shed and the staff trailer
   { const { x, z, w, d, h } = GEN, b = pile('m', x, z); b.add(rough(x - w, 0, z - d, x + w, h, z + d, .05), METAL(.35, .4, .35)); b.add(block(x - w - .1, h, z - d - .1, x + w + .1, h + .12, z + d + .1), METAL(.3, .32, .3)); b.add(new T.CylinderGeometry(.12, .12, 1.2, 8).translate(x + w - .3, h + .6, z), DARK); }
-  { const { x, z, turn, w, l, h } = TRAILER, c = Math.cos(turn), s = Math.sin(turn), b = pile('4', x, z), m = M4.makeRotationY(turn).setPosition(x, 0, z).clone(); b.add(block(-w, .3, -l, w, h, l).applyMatrix4(m), CANVAS(.5, .48, .42)); b.add(block(-w - .02, 1.0, -l - .02, w + .02, 1.3, l + .02).applyMatrix4(m.clone()), () => [.2, .3, .35]); for (const s2 of [-1, 1]) b.add(new T.CylinderGeometry(.32, .32, .2, 14).rotateZ(Math.PI / 2).translate(s2 * (w - .04), .32, -.3).applyMatrix4(m.clone()), DARK); b.add(block(-.04, .3, l, .04, 1.9, l + .02).applyMatrix4(m.clone()), DARK); }
+  { const { x, z, turn, w, l, h } = TRAILER, c = Math.cos(turn), s = Math.sin(turn), b = pile('4', x, z), m = M4.makeRotationY(turn).setPosition(x, 0, z).clone(); b.add(block(-w, .3, -l, w, h, l).applyMatrix4(m), CANVAS(.5, .48, .42)); b.add(block(-w - .02, 1.0, -l - .02, w + .02, 1.3, l + .02).applyMatrix4(m.clone()), () => [.2, .3, .35]); for (const s2 of [-1, 1]) b.add(new T.CylinderGeometry(.32, .32, .2, 14).rotateZ(Math.PI / 2).translate(s2 * (w - .04), .32, -.3).applyMatrix4(m.clone()), DARK); b.add(block(-.5, .02, l, .5, 1.9, l + .03).applyMatrix4(m.clone()), DARK); }
 
   // ---- the booths along the midway
   const KINDS = { ring: [.8, .3, .2], hoop: [.2, .5, .8], dart: [.7, .2, .5], duck: [.3, .7, .4], striker: [.8, .6, .1], bottle: [.5, .3, .7], cotton: [.9, .6, .7], popcorn: [.9, .8, .3] };
@@ -127,7 +127,10 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
   // ---- the poles and strings of bulbs over the midway
   const strung = []; { const b = pile('m', O.x, O.z); for (const p of POLES) b.tube([v(p.x, 0, p.z), v(p.x, p.h, p.z)], [.08, .06], 6, WOOD(.2, .14, .1)); }
   const glowT = new T.CanvasTexture(sheet(64, 64, g => { const k = g.createRadialGradient(32, 32, 0, 32, 32, 32); k.addColorStop(0, '#fff'); k.addColorStop(.3, '#ffffff66'); k.addColorStop(1, '#ffffff00'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); })), halo = (c, o, size, to = group) => { const s = new T.Sprite(new T.SpriteMaterial({ map: glowT, color: c, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false, fog: false })); s.scale.setScalar(size); to.add(s); return s; };
-  for (const [a, b] of STRINGS) { const n = 7, hue = [0xff6a3a, 0xffd23a, 0x3affa0, 0x3a9aff, 0xff3a9a][strung.length % 5]; for (let i = 0; i <= n; i++) { const t = i / n, x = lerp(a.x, b.x, t), z = lerp(a.z, b.z, t), y = a.h - Math.sin(Math.PI * t) * .7; const bulb = new T.Mesh(new T.SphereGeometry(.05, 8, 6), new T.MeshBasicMaterial({ color: hue, fog: false })); bulb.position.set(x, y, z); group.add(bulb); const h = halo(hue, 0, .5); h.position.set(x, y, z); strung.push({ bulb, halo: h, hue: new T.Color(hue) }); } }
+  for (const [a, b] of STRINGS) { const n = 7, hue = [0xff6a3a, 0xffd23a, 0x3affa0, 0x3a9aff, 0xff3a9a][strung.length % 5]; for (let i = 0; i <= n; i++) { const t = i / n, x = lerp(a.x, b.x, t), z = lerp(a.z, b.z, t), y = a.h - Math.sin(Math.PI * t) * .7; strung.push({ x, y, z, hue: new T.Color(hue) }); } }
+  // all the bulbs are drawn as one thing and all their glows as another, because hundreds of small things are what makes a headset lag
+  const bulbs = new T.InstancedMesh(new T.SphereGeometry(.05, 8, 6), new T.MeshBasicMaterial({ fog: false }), strung.length), glowG = new T.BufferGeometry(); strung.forEach((b, i) => { bulbs.setMatrixAt(i, M4.makeTranslation(b.x, b.y, b.z)); bulbs.setColorAt(i, b.hue); }); glowG.setAttribute('position', new T.Float32BufferAttribute(strung.flatMap(b => [b.x, b.y, b.z]), 3)); glowG.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(strung.length * 3), 3));
+  const glows = new T.Points(glowG, new T.PointsMaterial({ map: glowT, size: .5, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false })); glows.visible = false; group.add(bulbs, glows);
 
   // ---- the lamps: a bulb on a little post, and a halo that only shows when it is powered
   const lamps = LAMPS.map(([x, y, z, k, c, burn, arm], i) => { const p = pile('m', x, z); p.tube(arm ? [v(x, y - .3, z), v(x, y, z), v(x + arm[0], y + arm[1], z + arm[2])] : [v(x, 0, z), v(x, y - .1, z)], arm ? [.04, .05, .03] : [.05, .04], 5, DARK); const f = new T.Mesh(new T.SphereGeometry(.07, 10, 8), new T.MeshBasicMaterial({ color: new T.Color(...c), fog: false })); f.position.set(x + (arm ? arm[0] : 0), y + (arm ? arm[1] : 0), z + (arm ? arm[2] : 0)); group.add(f); const s = halo(new T.Color(...c), 0, .8 + k * .5); s.position.copy(f.position); return { x: f.position.x, y: f.position.y, z: f.position.z, k, c, burn, i, s, bulb: f, hue: new T.Color(...c), on: 0, zone: zoneOf(x, z) }; });
@@ -144,7 +147,7 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
   // the doors in Sector B's entry, and the staff trailer sign
   const doorway = (d, to, pic) => { const g = new T.Group(), w = d.half * 2, h = 2.05, p = new Pile(); g.position.set(d.x, 0, d.z); g.rotation.y = Math.atan2(d.dx, d.dz); for (const s of [-1, 1]) p.add(block(s * (d.half + .08) - .08, 0, -.1, s * (d.half + .08) + .08, h + .1, .1), WOOD(.3, .18, .1)); p.add(block(-(w + .5) / 2, h + .09, -.12, (w + .5) / 2, h + .27, .12), WOOD(.3, .18, .1)); g.add(p.mesh(to === group ? woodM : new T.MeshBasicMaterial({ vertexColors: true, color: 0xb0b0b0 }))); const m = new T.Mesh(face(pic, w, h), new T.MeshBasicMaterial({ map: artT, color: 0x9a8a70 })); m.position.set(0, h / 2, -.03); g.add(m); to.add(g); return g; };
   doorway(DOORS.short, sector.group, 'night'); sign('name', DOORS.short.x + DOORS.short.dx * .14, 2.52, DOORS.short.z + DOORS.short.dz * .14, Math.atan2(DOORS.short.dx, DOORS.short.dz), 1.5, .5, sector.group);
-  sign('back', TRAILER.x + Math.sin(TRAILER.turn) * (TRAILER.w + .05), TRAILER.h - .4, TRAILER.z + Math.cos(TRAILER.turn) * (TRAILER.w + .05), TRAILER.turn, 1.0, .44);
+  sign('back', TRAILER.x + Math.sin(TRAILER.turn) * (TRAILER.l + .05), TRAILER.h - .3, TRAILER.z + Math.cos(TRAILER.turn) * (TRAILER.l + .05), TRAILER.turn, 1.0, .44);
 
   for (const [k, p] of piles) { const m = p.mesh(k[1] === 'm' || k.startsWith('wm') || k.startsWith('cm') || k.startsWith('wr') ? metalM : woodM); group.add(m); build.push(m); }
 
@@ -162,7 +165,7 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
   H.carny = (b, dt) => { const { M } = b, p = M.pos; b.sunT -= dt; if (b.sunT < 0) { b.sunT = .12; let near = null, d = 10; for (const l of lamps) { if (l.on < .1) continue; const q = Math.hypot(l.x - p.x, l.z - p.z); if (q < d) { d = q; near = l; } } b.suns[0].way.set(.3, .8, -.4).normalize(); b.suns[0].c.setRGB(...NIGHT).multiplyScalar(.22); if (near) { b.suns[1].way.set(near.x - p.x, near.y - p.y - .6, near.z - p.z).normalize(); b.suns[1].c.copy(near.hue).multiplyScalar(near.on * 2.2 / (1 + d * d * .4)); } else { b.suns[1].way.set(-.4, .5, -.6).normalize(); b.suns[1].c.setRGB(...NIGHT).multiplyScalar(.12); } } b.suns.forEach((s, i) => { const e = 1 - Math.exp(-dt * 7); M.look.uSun.value[i].lerp(s.way, e); M.look.uSunC.value[i].lerp(s.c, e); }); };
 
   const own = [group, sky, veil, H.veil, H.main.M.root, H.main.group];
-  return { group, U, mine, H, gate, gateBox, lamps, switches, strung, sky, veil, board, own, solids: S0, sector, grown: [] };
+  return { group, U, mine, H, gate, gateBox, lamps, switches, strung, bulbs, glows, sky, veil, board, own, solids: S0, sector, grown: [] };
 }
 
 // which ride a lamp belongs to, so a switch lights its own corner. -1 is the midway (lit by the main breaker)
@@ -171,7 +174,7 @@ function zoneOf(x, z) { if (Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) < CAROUSE
 // ---- the game in the carnival
 export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud, speaking }) {
   const S = { in: false, bits: 0, rev: 0, lift: 0, goal: '', held: false, empty: 0, door: '', t: 0, fresh: false, paid: '', thrown: false, warned: false, been: false }, { U, H } = B, boxes = [...B.solids.boxes, B.gateBox], tmp = v(), at = v(), who = [], ghosts = [], others2 = new Map(), self = { id: '', pos: v(), vr: false, safe: false, lamp: false, voice: 0 }; let t = 0, asked = 0, hands2 = [];
-  const OUT = .45, BACK = 1, MOST = 1e6, count = n => SWITCHES.reduce((a, _, i) => a + (n >> i & 1), 0), tell = text => sector.tell(text, true);
+  const tint = new T.Color(), OUT = .45, BACK = 1, MOST = 1e6, count = n => SWITCHES.reduce((a, _, i) => a + (n >> i & 1), 0), tell = text => sector.tell(text, true);
   const done3 = () => { try { return localStorage.getItem('monkey-level3') === '1'; } catch { return S.been3; } };
   const los = (a, b) => { if (between(boxes, a, b, 0)) return false; const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1e-6; for (const p of B.solids.posts) { const u = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / l2, 0, 1); if (u > .02 && u < .98 && lerp(a.y, b.y, u) < p.top && Math.hypot(a.x + dx * u - p.x, a.z + dz * u - p.z) < p.r) return false; } return true; };
   const hunter = createHunter({ H, U, sound, calm, los, tell: text => tell(text) }), pulse = (k, ms = 40) => { for (const h of hands2) try { h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {}); } catch { /* no rumble */ } }; hunter.S.thump = pulse;
@@ -215,9 +218,9 @@ export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud
 
     // a lamp is on when its zone is powered: the midway by the main breaker (switch 0), each ride by its own switch
     const powered = z => z === 0 ? (S.bits & 1) : (S.bits >> z & 1);
-    B.lamps.forEach((l, i) => { const want = powered(l.zone) ? 1 : 0; l.on += (want - l.on) * (1 - Math.exp(-dt * 3)); const flick = l.burn === 2 ? .7 + .3 * Math.sin(t * 13 + i) * Math.sin(t * 7 + i) : l.burn === 1 ? .85 + .15 * Math.sin(t * 20 + i) : l.burn === 3 ? .5 + .5 * smoothstep(Math.sin(t * 1.6 + i), -.2, .6) : 1; B.mine.uFire.value[i].set(l.x, l.y, l.z, l.on * l.k); B.mine.uFlick.value[i] = calm ? l.on : flick; l.s.material.opacity = .5 * l.on * (calm ? 1 : flick); l.bulb.material.color.copy(l.hue).multiplyScalar(.3 + 1.7 * l.on); });
+    B.lamps.forEach((l, i) => { const want = powered(l.zone) ? 1 : 0; l.on += (want - l.on) * (1 - Math.exp(-dt * 3)); const flick = l.burn === 2 ? .7 + .3 * Math.sin(t * 13 + i) * Math.sin(t * 7 + i) : l.burn === 1 ? .85 + .15 * Math.sin(t * 20 + i) : l.burn === 3 ? .5 + .5 * smoothstep(Math.sin(t * 1.6 + i), -.2, .6) : 1; B.mine.uFire.value[i].set(l.x, l.y, l.z, l.on * l.k); B.mine.uFlick.value[i] = calm ? l.on : flick; l.s.material.opacity = .5 * l.on * (calm ? 1 : flick); l.s.visible = l.on > .01; l.bulb.material.color.copy(l.hue).multiplyScalar(.3 + 1.7 * l.on); });
     // the strings glow once the main breaker is on
-    const mid = (S.bits & 1) ? 1 : 0; B.strung.forEach((b, i) => { const k = mid * (calm ? 1 : .7 + .3 * Math.sin(t * 6 + i * .6)); b.halo.material.opacity = .4 * k; b.bulb.material.color.copy(b.hue).multiplyScalar(.2 + 1.3 * mid); });
+    const mid = (S.bits & 1) ? 1 : 0; B.glows.visible = !!mid; if (mid !== S.strung) { S.strung = mid; B.strung.forEach((b, i) => B.bulbs.setColorAt(i, tint.copy(b.hue).multiplyScalar(.2 + 1.3 * mid))); B.bulbs.instanceColor.needsUpdate = true; } if (mid) { const c = B.glows.geometry.attributes.color; B.strung.forEach((b, i) => { const k = .4 * (calm ? 1 : .7 + .3 * Math.sin(t * 6 + i * .6)); c.setXYZ(i, b.hue.r * k, b.hue.g * k, b.hue.b * k); }); c.needsUpdate = true; }
     // the switches: the lever stands up and the knob glows green once thrown
     B.switches.forEach((g, i) => { const on = S.bits >> i & 1; g.lever.rotation.x += ((on ? .7 : -.7) - g.lever.rotation.x) * (1 - Math.exp(-dt * 6)); g.knob.material.color.setHex(on ? 0x33ff66 : 0xff3322); g.halo.position.set(SWITCHES[i].x, SWITCHES[i].y + .1, SWITCHES[i].z); g.halo.material.color.setHex(on ? 0x33ff66 : 0xff3322); g.halo.material.opacity = on ? .3 : .34 + .16 * Math.sin(t * 3 + i * 2); g.halo.scale.setScalar(on ? .7 : 1.0 + .02 * Math.min(18, g.halo.position.distanceTo(eye))); });
     if (B.gate.bar) B.gate.bar.visible = S.lift < EXIT.h - .3; B.sky.position.copy(ear);

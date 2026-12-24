@@ -42,7 +42,7 @@ export const PRIZE = 600; // coins for lighting the carnival and reaching the ex
 // Lamps: where, how strong, their color and how they burn. 0 steady, 1 like a fire, 2 failing/flicker, 3 slowly on and off
 const WARM = [1, .62, .26], WHITE = [.92, .95, 1], RED = [1, .18, .10], PINK = [1, .32, .62], GREEN = [.3, 1, .4], GOLD = [1, .72, .2], BLUE = [.3, .6, 1];
 export const LAMPS = [
-  [ARCH.x - ARCH.w, ARCH.h, ARCH.z, 2.0, GOLD, 2, [0, -.3, 0]], [ARCH.x + ARCH.w, ARCH.h, ARCH.z, 2.0, GOLD, 2, [0, -.3, 0]], [ARCH.x, ARCH.h + .5, ARCH.z, 2.2, RED, 3],
+  [ARCH.x - ARCH.w, ARCH.h, ARCH.z, 2.0, GOLD, 2, [0, -.3, 0]], [ARCH.x + ARCH.w, ARCH.h, ARCH.z, 2.0, GOLD, 2, [0, -.3, 0]], [ARCH.x, ARCH.h + .7, ARCH.z, 2.2, RED, 3, [0, .3, 0]],
   [TICKET.x, TICKET.h + .2, TICKET.z, 1.3, WARM, 0, [0, .3, 0]],
   [CAROUSEL.x, CAROUSEL.h - .3, CAROUSEL.z, 3.0, GOLD, 1], [CAROUSEL.x, 1.2, CAROUSEL.z, 1.4, PINK, 2],
   [WHEEL.x, WHEEL.h * .5, WHEEL.z, 3.4, BLUE, 3], [WHEEL.x, 2.4, WHEEL.z + WHEEL.r, 1.6, WHITE, 0, [0, .4, 0]],
@@ -66,7 +66,7 @@ export const DOORS = {
   // the exit gate at the north, which only opens when the carnival is lit, and pays the prize
   exit: { x: EXIT.x, z: EXIT.z - 0.8, dx: 0, dz: -1, half: .8, to: 'lobby', inside: true, locked: true },
   // the staff trailer, a quick way straight back to the lobby for owners, admins and anyone who has finished Level 3
-  back: { x: TRAILER.x, z: TRAILER.z + 0.1, dx: Math.sin(TRAILER.turn), dz: Math.cos(TRAILER.turn), half: .6, to: 'lobby', inside: true, staff: true },
+  back: { x: TRAILER.x + Math.sin(TRAILER.turn) * (TRAILER.l + .3), z: TRAILER.z + Math.cos(TRAILER.turn) * (TRAILER.l + .3), dx: Math.sin(TRAILER.turn), dz: Math.cos(TRAILER.turn), half: .6, to: 'lobby', inside: true, staff: true },
   // the landing spots: where you stand after stepping through
   entry: { x: ARCH.x, z: ARCH.z - 1.8, dx: 0, dz: -1, half: 0 },
   lobby: { x: -4.9, z: 29.5, dx: 1, dz: 0, half: 0 },
