@@ -63,7 +63,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
   const view = new T.Frustum(), m4 = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), 1.6);
   function show(o, now, dt, cam) {
     const m = o.monkey, pose = m && o.motion.sample(now); if (!pose) return;
-    m.root.visible = !o.stoker; applyPose(m, pose, dt, o.long, Array.isArray(o.last?.pn)); const away = cam.position.distanceTo(m.root.position); ball.center.copy(m.root.position); const [, cell, fur] = FULL.find(f => away < f[0]), seen = away < 5 || !cam.isCamera || view.intersectsSphere(ball); m.lighten(cell); m.shells.forEach((q, i) => q.visible = seen && (i + 1) % Math.round(1 / fur) === 0); o.tag.position.copy(m.root.position); o.tag.position.y += o.giant ? 7.4 : o.stoker ? 2.3 : 1.28; o.tag.visible = away < 40;
+    m.root.visible = !o.stoker; applyPose(m, pose, dt, o.long, Array.isArray(o.last?.pn)); const away = cam.position.distanceTo(m.root.position); ball.center.copy(m.root.position); const [, cell, fur] = FULL.find(f => away < f[0]), seen = away < 5 || !cam.isCamera || view.intersectsSphere(ball); m.lighten(cell); m.shells.forEach((q, i) => q.visible = seen && (i + 1) % Math.round(1 / fur) === 0); o.tag.position.copy(m.root.position); if (o.top) o.tag.position.y = o.top; else o.tag.position.y += o.stoker ? 2.3 : 1.28; o.tag.visible = away < 40;
   }
   // ---- kicks and bans (bans.js). A kick names this room and this visit, so it cannot be used again anywhere else
   const place = id => state.code + '|' + id;

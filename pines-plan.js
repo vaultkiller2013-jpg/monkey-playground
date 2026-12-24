@@ -31,7 +31,9 @@ export const seatAt = (i, T = PARK) => { const [a, y, b] = SEATS[i], c = Math.co
 export const BUBBLE = { x: X(-4.2), z: Z(209.5), r: 1.75 };
 export const GAS = { x: X(9.4), z: Z(46), half: 3.3, long: 4.6, h: 4.7, shop: { x0: X(14.6), x1: X(21.4), z0: Z(41.4), z1: Z(50.6), h: 3.3 } }; // the roof over the pumps, and the shop
 export const PUMPS = [[9.4, 43.8], [9.4, 48.2]].map(([u, w]) => ({ x: X(u), z: Z(w) }));
-export const RANGER = { x: X(-36), z: Z(-20), w: 3.6, d: 2.7, h: 2.8, door: .85, porch: 2 };   // half its width and depth. The door faces south
+export const RANGER = { x: X(-36), z: Z(-20), w: 3.6, d: 2.7, h: 2.8, door: .85, porch: 2, rise: 1.7, lap: .55 };   // half its width and depth. The door faces south
+// Its roof: where the ridge is, how far the two slopes reach, how much higher the ridge is than the walls, and how far it sticks out over the side walls
+export const roof = () => ({ mid: RANGER.z + (RANGER.porch - .3) / 2, reach: RANGER.d + RANGER.porch / 2 + RANGER.lap, rise: RANGER.rise, out: RANGER.w + .6 });
 export const CAMP = { x: X(37), z: Z(-7), r: 7.2 };
 export const TENTS = [[-4.3, -2.6, .9], [.4, -5.2, 0], [4.7, -1.8, -1.1]].map(([a, b, turn]) => ({ x: CAMP.x + a, z: CAMP.z + b, turn }));
 export const TOWER = { x: X(-40), z: Z(-52), half: 1.7, y: 5, foot: X(-27.2) };                 // an old fire lookout. foot: where its ramp starts
@@ -42,11 +44,13 @@ export const CANS = [{ x: TOWER.x - .9, y: TOWER.y, z: TOWER.z + .6, name: 'look
 export const WRECK = { x: X(-60), z: Z(2) }; // what blocks the road
 // Lamps: where, how strong, their color and how they burn: 0 steady, 1 like a fire, 2 failing, 3 slowly on and off
 const WARM = [1, .60, .26], COLD = [.80, .95, 1], RED = [1, .16, .08], AMBER = [1, .55, .16];
+const aside = (a, q) => [a * Math.cos(CAMPER.turn) + q * Math.sin(CAMPER.turn), q * Math.cos(CAMPER.turn) - a * Math.sin(CAMPER.turn)]; // from the middle of the camper
+// The last three numbers: from the lamp to what it hangs on
 export const LAMPS = [
-  [GAS.x - 1.4, 4.3, GAS.z - 2.4, 2.3, COLD, 0], [GAS.x + 1.4, 4.3, GAS.z + 2.4, 2.3, COLD, 2], [GAS.shop.x0 - .35, 2.6, Z(46), 1.1, WARM, 0], [X(5.6), 6.6, Z(38.4), 1.5, RED, 0],
-  [RANGER.x + 1.7, 2.35, RANGER.z + RANGER.d + .5, 1.3, WARM, 0], [RANGER.x - .6, 2.45, RANGER.z - .3, 1.5, WARM, 0], [CAMP.x, .75, CAMP.z, 2.7, [1, .50, .16], 1], [CAMP.x - 4.6, 2.3, CAMP.z + 3.6, .8, WARM, 0], [CAMP.x + 4.6, 2.3, CAMP.z + 3.6, .8, WARM, 0],
-  [TOWER.x, TOWER.y + 1.75, TOWER.z, 1.1, WARM, 0], [CAMPER.x - 1.5, 1.9, CAMPER.z + 1.9, 1, AMBER, 3], [YARD.x + 2.4, 2.6, YARD.z - .6, 1.1, WARM, 2], [MAST.x, 3.2, MAST.z + .5, 1.4, RED, 3], [WRECK.x + 2.4, 1.15, WRECK.z + 1, 1, AMBER, 3],
-  [STOP.x - 7, 3.9, STOP.z - 1.2, 1.9, WARM, 0], [STOP.x + 1.4, 2.4, STOP.z + 8.6, 1, WARM, 0], [X(-14.6), 4.6, Z(12.4), 1.7, WARM, 2],
+  [GAS.x - 1.4, 4.3, GAS.z - 2.4, 2.3, COLD, 0, [0, .4, 0]], [GAS.x + 1.4, 4.3, GAS.z + 2.4, 2.3, COLD, 2, [0, .4, 0]], [GAS.shop.x0 - .35, 2.95, Z(46.85), 1.1, WARM, 0, [.36, .18, 0]], [X(5.6), 6.6, Z(38.4), 1.5, RED, 0],
+  [RANGER.x + 1.7, 2.35, RANGER.z + RANGER.d + .7, 1.3, WARM, 0, [0, .46, 0]], [RANGER.x - .6, 2.4, RANGER.z - .3, 1.9, WARM, 0, [0, .41, 0]], [CAMP.x, .75, CAMP.z, 2.7, [1, .50, .16], 1], [CAMP.x - 4.6, 2.2, CAMP.z + 3.32, .8, WARM, 0, [0, .3, .28]], [CAMP.x + 4.6, 2.2, CAMP.z + 3.32, .8, WARM, 0, [0, .3, .28]],
+  [TOWER.x, TOWER.y + 2.0, TOWER.z, 1.1, WARM, 0, [0, 1.1, 0]], [CAMPER.x + aside(-1.34, 1.0)[0], 1.95, CAMPER.z + aside(-1.34, 1.0)[1], 1, AMBER, 3, [aside(.2, 0)[0], .16, aside(.2, 0)[1]]], [YARD.x + 2.4, 2.35, YARD.z - .34, 1.1, WARM, 2, [0, .25, -.26]], [MAST.x, 3.2, MAST.z + .72, 1.4, RED, 3, [0, .22, -.26]], [WRECK.x, 1.22, WRECK.z + 2.3, 1, AMBER, 3],
+  [STOP.x - 6.4, 3.75, STOP.z - 1.2, 1.9, WARM, 0, [-.6, .28, 0]], [STOP.x + 1.4, 2.2, STOP.z + 8.32, 1, WARM, 0, [0, .24, .28]], [X(-14.6), 4.6, Z(12.4), 1.7, WARM, 2, [-.45, .32, -.6]],
 ];
 export const POLES = []; for (let i = 14; i < ROAD.length - 20; i += 27) { const p = ROAD[i], y = p.yaw; POLES.push({ x: p.x + Math.cos(y) * 4.7, z: p.z - Math.sin(y) * 4.7, yaw: y, h: 7.4 }); } // power poles beside the road. In the dark he looks just like one of them
 // Doors between here and the rest of the game, like those of Level 2. to: where you come out
@@ -88,6 +92,9 @@ for (let i = 0; i < 6000 && ROCKS.length < 46; i++) { const a = R(0, 6.283), d =
 for (let i = 0; i < 26000 && TREES.length < 1350; i++) { const a = R(0, 6.283), d = Math.sqrt(R()) * 90, x = X(Math.cos(a) * d), z = Z(Math.sin(a) * d), r = R(.24, .56), rim = d > O.r + 1; if (built(x, z, .8) || offPath(x, z) < 1.7 + r || roadNear(x, z) < 5 + r || close(x, z, rim ? 2.6 : 3.7)) continue; const o = { x, z, r, h: R(16, 21) + r * 10, spin: R(0, 6.283), lean: [R(-.03, .03), R(-.03, .03)], seed: Math.floor(R(1, 1e6)), rim }; TREES.push(o); put(o); }
 for (let i = 0; i < 9000 && TREES.length < 1660; i++) { const p = ROAD[Math.floor(R(0, 150))], side = R() < .5 ? -1 : 1, d = 5.2 + 17 * R() ** 1.5, x = p.x + Math.cos(p.yaw) * d * side, z = p.z - Math.sin(p.yaw) * d * side, r = R(.24, .5); if (z < Z(74) || roadNear(x, z) < 5 + r || atStop(x, z, -4) || close(x, z, 2.7)) continue; const o = { x, z, r, h: R(15, 20) + r * 9, spin: R(0, 6.283), lean: [R(-.03, .03), R(-.03, .03)], seed: Math.floor(R(1, 1e6)), rim: true }; TREES.push(o); put(o); } // beside the road on the way in
 for (let i = 0; i < 900 && TREES.length < 1725; i++) { const a = R(0, 6.283), d = 12.2 + 15 * R() ** 1.4, x = STOP.x + Math.cos(a) * d, z = STOP.z + Math.sin(a) * d, r = R(.26, .5); if (z < STOP.z - 3 || roadNear(x, z) < 4.6 + r || close(x, z, 2.7)) continue; const o = { x, z, r, h: R(15, 20) + r * 9, spin: R(0, 6.283), lean: [R(-.03, .03), R(-.03, .03)], seed: Math.floor(R(1, 1e6)), rim: true }; TREES.push(o); put(o); } // and around the truck stop
+// Nothing grows through the power lines, the log across the road, the lookout's roof or the parking lot
+export const lane = (x, z) => { let m = 1e9; for (let i = 1; i < POLES.length; i++) { const a = POLES[i - 1], dx = POLES[i].x - a.x, dz = POLES[i].z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1); m = Math.min(m, Math.hypot(x - a.x - dx * t, z - a.z - dz * t)); } return m; };
+for (let i = TREES.length - 1; i >= 0; i--) { const t = TREES[i]; if (lane(t.x, t.z) > 1.9 + t.r && !rect(t.x, t.z, { x: WRECK.x - 4, z: WRECK.z }, .8, 8.4, t.r * 2) && Math.hypot(t.x - TOWER.x, t.z - TOWER.z) > 5.6 && !rect(t.x, t.z, { x: STOP.x - 5.5, z: STOP.z - 2 }, 3.9, 7, t.r * 3.4)) continue; TREES.splice(i, 1); const k = hash.get(slot(t.x, t.z)); k.splice(k.indexOf(t), 1); }
 export const near = (x, z, r, fn) => { for (let i = Math.floor((x - r) / 4); i <= Math.floor((x + r) / 4); i++) for (let j = Math.floor((z - r) / 4); j <= Math.floor((z + r) / 4); j++) for (const o of hash.get(i * 4096 + j) ?? []) fn(o); };
 
 export const EYES = [[-24, 1.4, 34], [22, 1.5, 24], [30, 1.3, -26], [-16, 1.5, -26], [-52, 1.3, -12], [16, 1.6, -20], [-8, 1.4, 8], [52, 1.5, 12], [-30, 1.5, -44], [24, 1.4, -50], [-20, 1.5, 50], [40, 1.4, 34], [-44, 1.4, 44], [12, 1.5, -8]].map(([u, y, w]) => [X(u), y, Z(w)]);
@@ -97,7 +104,8 @@ export const ROUNDS = [[-4, -62], [4, -50], [0, -34], [18, -38], [38, -36], [52,
 export function solids() {
   const boxes = [], posts = [], planks = [], rods = [], box = (x0, y0, z0, x1, y1, z1, sound = 'wood', more) => boxes.push({ x0, x1, y0, y1, z0, z1, sound, ...more });
   { const { x, z, half, long, h, shop: s } = GAS; box(x - half, h, z - long, x + half, h + .5, z + long, 'metal'); for (const p of PUMPS) { box(p.x - .3, 0, p.z - .4, p.x + .3, 1.55, p.z + .4, 'metal'); for (const e of [-1, 1]) posts.push({ x: p.x, z: p.z + e * .75, r: .1, top: h, climbTo: h - 1.2 }); } box(s.x0, 0, s.z0, s.x1, s.h + .4, s.z1, 'wall'); }
-  { const { x, z, w, d, h, door, porch } = RANGER, t = .18; box(x - w - t, 0, z - d - t, x - w, h, z + d + t); box(x + w, 0, z - d - t, x + w + t, h, z + d + t); box(x - w, 0, z - d - t, x + w, h, z - d); box(x - w, 0, z + d, x - door, h, z + d + t); box(x + door, 0, z + d, x + w, h, z + d + t); box(x - door, 2.15, z + d, x + door, h, z + d + t); box(x - w - .5, h, z - d - .6, x + w + .5, h + .16, z + d + porch + .3);
+  { const { x, z, w, d, h, door, porch } = RANGER, t = .18; box(x - w - t, 0, z - d - t, x - w, h, z + d + t); box(x + w, 0, z - d - t, x + w + t, h, z + d + t); box(x - w, 0, z - d - t, x + w, h, z - d); box(x - w, 0, z + d, x - door, h, z + d + t); box(x + door, 0, z + d, x + w, h, z + d + t); box(x - door, 2.15, z + d, x + door, h, z + d + t); const { mid, reach, rise, out } = roof(); box(x - w - t, h, mid - reach + .3, x + w + t, h + .1, mid + reach - .3);
+    for (const s of [-1, 1]) { planks.push([[x, h + rise + .1, mid], [x, h + .1, mid + s * reach], out * 2, { t: .1 }]); for (const k of [0, 1, 2]) box(x + s * (w + t / 2) - t / 2, h + k * rise * .27, mid - reach * (.72 - k * .27), x + s * (w + t / 2) + t / 2, h + (k + 1) * rise * .27, mid + reach * (.72 - k * .27)); }
     for (const s of [-1, 1]) box(x + s * (w - .1) - .09, 0, z + d + porch - .1, x + s * (w - .1) + .09, h, z + d + porch + .08); box(x - w, 0, z - d, x - w + .8, .78, z + .4); box(x + w - 1, 0, z - d, x + w, .5, z - .4); box(x - .9, 0, z - d, x + .7, .8, z - d + .6); }
   for (const t of TENTS) { const c = Math.cos(t.turn), s = Math.sin(t.turn); for (const e of [-1, 1]) planks.push([[t.x + c * e * 1.0 - s * 1.2, .02, t.z - s * e * 1.0 - c * 1.2], [t.x + c * e * .04 - s * 1.2, 1.35, t.z - s * e * .04 - c * 1.2], .06]); }
   for (const a of [.5, 2.1, 3.7, 5.3]) { const x = CAMP.x + Math.cos(a) * 2.5, z = CAMP.z + Math.sin(a) * 2.5, p = -Math.sin(a), q = Math.cos(a); rods.push([[x - p * .8, .24, z - q * .8], [x + p * .8, .24, z + q * .8], .22]); } posts.push({ x: CAMP.x, z: CAMP.z, r: .55, top: .25, climbTo: 0 });
@@ -109,6 +117,7 @@ export function solids() {
   box(WRECK.x - .3, 0, WRECK.z - 3.4, WRECK.x + .3, 1.1, WRECK.z + 3.4, 'metal');
   for (const T of [START, PARK]) { const c = Math.cos(T.yaw), s = Math.sin(T.yaw); planks.push([[T.x - s * 2.4, .98, T.z - c * 2.4], [T.x + s * 2.35, .98, T.z + c * 2.35], 1.8, { t: .72, sound: 'metal' }]); }
   { const { x, z } = DOORS.home; for (const s of [-1, 1]) box(x + s * .93 - .1, 0, z - .1, x + s * .93 + .1, 2.3, z + .2); }
+  posts.push({ x: X(-15.05), z: Z(11.8), r: .1, top: 5.2, climbTo: 0 }); // the street lamp
   for (const p of POLES) if (inPines(p.x, p.z)) posts.push({ x: p.x, z: p.z, r: .17, top: p.h, climbTo: 4.6, wood: true });
   for (const o of FALLEN) { const a = o.ends[0], b = o.ends[5]; rods.push([[a[0], height(a[0], a[1]) + o.r * .75, a[1]], [b[0], height(b[0], b[1]) + o.r * .75, b[1]], o.r]); }
   const trees = [...TREES.filter(t => !t.rim || atStop(t.x, t.z, 3)).map(t => ({ x: t.x, z: t.z, r: t.r, top: 1e3, climbTo: height(t.x, t.z) + 5 })), ...ROCKS.map(q => ({ x: q.x, z: q.z, r: q.r * .92, top: height(q.x, q.z) + q.h, climbTo: 0 }))];

@@ -5,7 +5,7 @@ A 3D browser game where you play a furry, legless monkey who runs on long arms. 
 ## Play
 
 - **Computer:** WASD to run, Shift to sprint, Space to jump, drag to look. Run into a tree to climb it. Press E at the computer.
-- **VR headset:** Open the page in the headset's browser and choose **Enter VR**. Your hands are the only way to move. Push off the ground, trees and rocks to run, jump and climb. A hand that only brushes past something slides along it. Turn with the right thumbstick. Your fingers bend with your own: trigger for the pointer, grip for the others, or bare hands if the headset tracks them. Press keys and screen buttons with the yellow pointer fingertip. Hold the grip button on the keyboard to move it, or pinch its yellow bar with bare hands.
+- **VR headset:** Open the page in the headset's browser and choose **Enter VR**. Your hands are the only way to move, unless you are Mayday, who walks with the left thumbstick. Push off the ground, trees and rocks to run, jump and climb. A hand that only brushes past something slides along it. Turn with the right thumbstick. Your fingers bend with your own: trigger for the pointer, grip for the others, or bare hands if the headset tracks them. Press keys and screen buttons with the yellow pointer fingertip. Hold the grip button on the keyboard to move it, or pinch its yellow bar with bare hands.
 - **Phone:** Use the on-screen stick and jump button.
 
 ## The forest
@@ -56,7 +56,7 @@ The gate of Level 2 leads to a truck stop beside a road through a big forest of 
 
 **Mayday** lives there: a giant more than seven metres tall, grown around a broken power pole, with a big storm siren for a mouth. In the dark he looks like one of the poles along the road, except for the amber lamp on his head. He walks with long, slow steps, sees far, hears running and voices, and wails when he has seen you. When he catches you he bends down, picks you up, lifts you to his horn and eats you, and you are back at the truck. The cans you found stay found. In a headset, or with reduced motion, it goes dark for a moment instead of flying you up to his mouth. He cannot get into the **ranger station** or the **campsite**. He can reach you on the lookout and a little way up a tree.
 
-**Be Mayday** is a mod for owners and admins (`skin.js`). In Level 3 you are as big as he is, and everywhere else you fit through the doors. In a headset you really are him: his arms, claws and fingers follow yours. X on the left controller wails, or R on a keyboard.
+**Be Mayday** is a mod for owners and admins (`skin.js`). In the forest you are as big as he is. Everywhere else you are the same monster at 3.2 metres, three times as tall as a monkey and only just below the lobby's ceiling, and he ducks by himself under doorways and low ceilings (`FITS`, `sizeOf` and `bend` there). Only in a duct too low even for that does he make himself smaller. In a headset you really are him: you look out from his height, his long arms, claws and fingers follow yours, and the left thumbstick walks him where you look, because he is far too tall to push himself along by hand (`walk` in `vr.js`). A jumps, crouching makes him crouch, and he goes down on his knees at the computer. You catch monkeys by walking up to them or with your claws. X on the left controller wails, or R on a keyboard.
 
 `source/make-siren.py` sculpts him and makes `siren-model.js`, and `source/make-siren-sounds.py` makes his sounds and the truck's. `window.__game.pines` has the test hooks.
 

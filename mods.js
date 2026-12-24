@@ -15,7 +15,7 @@ export const MODS = [
   ['rainbow', 'Rainbow fur', ['Everyone sees your colors change', 'Everyone sees your colors change']],
   ['stoker', 'Be the Stoker', ['You are the monster. R roars. Catch monkeys in Sector B', 'You are the monster. Touch monkeys in Sector B']],
   ['skull', 'Be the skull monster', ['You are the monster of Level 2. R roars. Touch monkeys to catch them', 'His arms and hands are yours. X on the left roars']],
-  ['siren', 'Be Mayday', ['You are the siren monster, and a giant in Level 3. R roars. Touch monkeys to eat them', 'His arms and hands are yours. In Level 3 you are a giant. X on the left roars']],
+  ['siren', 'Be Mayday', ['You are the real siren monster, three monkeys tall, and a giant in Level 3. R roars. Touch monkeys to eat them', 'Walk with the left stick, A jumps. His long arms and claws are your own. X on the left roars']],
 ];
 // Abilities are switched on like mods, one at a time, on a page of their own. What they do is in a file each.
 export const ABILITIES = [['punch', 'Slingshot punch', ['F or a click throws a fist that stretches up to 7 metres', 'Point a hand and pull its trigger, or pinch']],

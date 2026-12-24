@@ -170,7 +170,7 @@ export function createHunter({ H, U, sound, calm, los, tell }) {
   }
 
   // Can a monster of that size, standing there, take hold of you?
-  function grabs(q, size, me) { const big = size > 1, up = me.pos.y - q.pos.y, d = Math.hypot(me.pos.x - q.pos.x, me.pos.z - q.pos.z), from = h => los(tmp.copy(q.pos).setY(q.pos.y + h), tmp2.copy(me.pos).setY(me.pos.y + .45)); return big ? d < (up > 2.5 ? 4.6 : 2.7) && up < 7 && up > -2 && (from(2.2) || from(5.4)) : d < REACH && up < HIGH && up > -HIGH && from(1); }
+  function grabs(q, size, me) { const big = size > 2, wide = REACH * Math.min(size, 2), up = me.pos.y - q.pos.y, d = Math.hypot(me.pos.x - q.pos.x, me.pos.z - q.pos.z), from = h => los(tmp.copy(q.pos).setY(q.pos.y + h), tmp2.copy(me.pos).setY(me.pos.y + .45)); return big ? (d < (up > 2.5 ? 4.6 : 2.7) && up < 7 && up > -2 || !!q.claws?.some(c => c.distanceTo(tmp.copy(me.pos).setY(me.pos.y + .3)) < .3 + .18 * size)) && (from(2.2) || from(5.4)) : (d < wide && up < HIGH * Math.min(size, 1.5) && up > -HIGH || !!q.claws?.some(c => c.distanceTo(tmp.copy(me.pos).setY(me.pos.y + .3)) < .3 + .18 * size)) && from(1); }
   const feet = v(), past = v();
 
   // ---- telling the others
@@ -187,7 +187,7 @@ export function createHunter({ H, U, sound, calm, los, tell }) {
     let first = false, lead = null; for (const [id, n] of news) { const fresh = n.m && now - n.at < 1500; if (n.here && now - n.alive < 1500 && id < S.me) { n.since ||= now; if (fresh || now - n.since < 2000) first = true; } else n.since = 0; if (fresh && (!lead || id < lead[0])) lead = [id, n]; }
     
     const was = S.host; S.host = present && !first; S.on = !!who.length || !!lead; if (S.host && !was) { const p = paths.point(pos.x, pos.z, pos.y > 1.6 ? 1 : 0); if (p) pos.set(p.x, p.y, p.z); path = aim = null; minds.clear(); if (S.state === GRAB) go(LEAVE); }
-    if (me && !me.safe && !S.caught && !immune) for (const q of players) if (grabs(q, q.size ?? 1, me)) { S.caught = .001; S.long = q.size > 1; S.by = q.id; S.soft = vr || calm; S.grabAt.copy(q.pos); sound.play(map.voice?.monster_catch ?? 'monster_catch', { at: q.pos.toArray(), vol: .8, to: 'sector', ref: 5 }); S.thump?.(1, 300); break; }
+    if (me && !me.safe && !S.caught && !immune) for (const q of players) if (grabs(q, q.size ?? 1, me)) { S.caught = .001; S.long = q.size > 2; S.by = q.id; S.soft = vr || calm; S.grabAt.copy(q.pos); sound.play(map.voice?.monster_catch ?? 'monster_catch', { at: q.pos.toArray(), vol: .8, to: 'sector', ref: 5 }); S.thump?.(1, 300); break; }
     if (S.away) { if (!S.gonePlayer) { S.gonePlayer = true; reset(); } hide(); S.near = me && players.length ? Math.min(...players.map(q => q.pos.distanceTo(me.pos))) : 99; S.fear += ((me && !me.safe ? 1 - smoothstep(S.near, 3, 14) : 0) - S.fear) * ease(dt, 2.2); veil(); return; } S.gonePlayer = false; // a player is the Stoker, so there is no other
     if (!S.on) { empty += dt; if (empty > 6 && empty < 1e6) { if (!S.caught) reset(); empty = 1e6; } S.fear = 0; hide(); veil(dt); return; } if (empty) empty = 0;
     if (S.host) { const st = S.state; for (const [id, n] of news) if (n.grab && S.state !== GRAB && !S.rest && who.some(q => q.id === id)) { S.target = id; go(GRAB); } if (S.hitT > 0 || [...news.values()].some(n => n.hit)) { if (S.state !== REEL && S.state !== GRAB && !S.dazed) { go(REEL); S.dazed = true; } } else S.dazed = false; think(dt, who); if (st !== S.state) changed(st); }

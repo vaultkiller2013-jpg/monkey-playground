@@ -1,6 +1,6 @@
 // VR mode. You are the monkey. Your hands are the only way to move: they grip what they push on, so pushing drags you
 // along and a quick push throws you. A hand that only brushes past something slides along it. Your fingers bend with your own, and the pointer fingertip presses things on the
-// computer. The right thumbstick only turns you.
+// computer. The right thumbstick only turns you. Mayday is the exception: he is far too tall for that. The left thumbstick walks him, and his long arms follow yours.
 import * as T from 'three';
 import { bound, pushOut, between } from './world.js';
 import { swimVR } from './water.js';
@@ -8,7 +8,8 @@ import { swimVR } from './water.js';
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp } = T.MathUtils, UP = v(0, 1, 0), ONE = v(1, 1, 1);
 const SCALE = 1, BASE = .035; // human reach to monkey reach, hand thickness. S.k makes both bigger while you are a giant
 // The torso touches nothing. Only a small bubble around the head stops you, so you sink until your hands hold you up.
-const BUBBLE = .12, FLOOR = [.18, .4], TALLER = [.38, .8], GIANTS = [1.7, 3.5], SINK = .32; // head size, how near the ground the eyes rest, how near they rest as a monster whose body is yours, and as a giant, and how far the computer is lowered to match
+const BUBBLE = .12, FLOOR = [.18, .4], TALLER = [.38, .8], SINK = .32; // head size, how near the ground the eyes rest, how near they rest as a monster whose body is yours, and how far the computer is lowered to match
+const MAYDAY = { eyes: [1.0, 1.95], me: 1.95 / 1.6, step: .4, girth: .17, crown: .27, reach: 1.55 }; // walking as Mayday, for a size of 1: how low you can crouch and how high his eyes are, how much bigger than you he is, how high he steps, how thick he is, how far his horns reach above his eyes, and how much longer his arms are
 const DRAG = 9; // how quickly the ground stops you when you are resting on it
 const GRAVITY = 9.8 * SCALE, LAUNCH = { min: .4, boost: 1.25, max: 6.5, window: .1 }; // how fast a push must be to throw you, how hard, and over how many seconds it is measured
 
@@ -63,15 +64,18 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
       const eye = S.eye, to = v(P.pos.x, P.pos.y + eye, P.pos.z), n = S.fresh ? 1 : Math.min(40, Math.max(1, Math.ceil(to.distanceTo(S.safe) / .1))), step = S.fresh ? to.clone() : S.safe.clone(), d = to.clone().sub(step).divideScalar(n); if (S.fresh) d.set(0, 0, 0);
       for (let i = 0; i < n; i++) { step.add(d); pushOut(blocks, step, BUBBLE * S.k, P.vel); world.shapes.push(step, BUBBLE * S.k, P.vel); } S.safe.copy(step); P.pos.set(step.x, step.y - eye, step.z);
     }
-    const chin = P.pos.y + S.eye - BUBBLE * S.k;
-    for (const c of world.colliders) { const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + BUBBLE * S.k; if (d < R && chin < c.top - .02) { P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const n = (P.vel.x * dx + P.vel.z * dz) / d; if (n < 0) { P.vel.x -= n * dx / d; P.vel.z -= n * dz / d; } } }
+    if (S.tall) { // his body does not go through furniture either
+      const k = beast.big, r = MAYDAY.girth * k; for (let h = MAYDAY.step * k + r; h < S.eye - r; h += r * 1.5) { a.set(P.pos.x, P.pos.y + h, P.pos.z); b.copy(a); pushOut(blocks, b, r, P.vel); world.shapes.push(b, r, P.vel); if (Math.abs(b.y - a.y) > .8 * a.distanceTo(b)) continue; P.pos.x = b.x; P.pos.z = b.z; } S.safe.x = P.pos.x; S.safe.z = P.pos.z;
+    }
+    const chin = S.tall ? P.pos.y + MAYDAY.step * beast.big + .13 : P.pos.y + S.eye - BUBBLE * S.k;
+    for (const c of world.colliders) { const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + (S.tall ? MAYDAY.girth * beast.big : BUBBLE * S.k); if (d < R && chin < c.top - .02) { P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const n = (P.vel.x * dx + P.vel.z * dz) / d; if (n < 0) { P.vel.x -= n * dx / d; P.vel.z -= n * dz / d; } } }
     const f = floorAt(P.pos.x, P.pos.z, chin - .13), gap = f - P.pos.y; if (gap < 0) return false;
     P.pos.y = gap > .12 * S.k ? P.pos.y + .04 * S.k : f; if (P.vel.y < 0) P.vel.y = 0; return true; // rise gently onto a stump instead of popping up
   }
   // In the truck, or in his claws: you do not go anywhere by yourself, but you can look and lean around. still: you stay turned as you are
   const from = v(); function sit(q, dt) {
     if (S.sat !== q || S.moved !== q.n) { S.sat = q; S.moved = q.n; from.copy(local); S.perch = q.still ? S.eye : .62; if (!q.still) { P.yaw = q.yaw; rig.rotation.set(0, q.yaw + Math.PI - e.y, 0); } }
-    S.fresh = false; last.copy(local); P.pos.copy(q.pos); P.vel.set(0, 0, 0); P.mode = 'ground'; S.held = S.slid = false; S.trail.length = 0; S.head.copy(q.pos); S.head.y += S.perch; S.head.add(a.copy(local).sub(from).multiplyScalar(S.k).applyQuaternion(rig.quaternion)); S.safe.copy(S.head); mods.small.visible = false;
+    S.k = 1; rig.scale.setScalar(SCALE); S.tall = false; S.fresh = false; last.copy(local); P.pos.copy(q.pos); P.vel.set(0, 0, 0); P.mode = 'ground'; S.held = S.slid = false; S.trail.length = 0; S.head.copy(q.pos); S.head.y += S.perch; S.head.add(a.copy(local).sub(from).multiplyScalar(S.k).applyQuaternion(rig.quaternion)); S.safe.copy(S.head); mods.small.visible = false;
     rig.position.copy(S.head).sub(a.copy(local).multiplyScalar(S.k).applyQuaternion(rig.quaternion)); rig.updateMatrixWorld(true); for (const h of hands) { h.grip = h.touch = h.was = null; h.dot.visible = false; h.pulled = !!h.pinch; } readHands(); body(dt);
   }
   const joint = (h, n) => { const j = h.joints.joints?.[n]; return j?.visible ? j : null; }, place = (j, out) => out.setFromMatrixPosition(m4.multiplyMatrices(rig.matrixWorld, j.matrix));
@@ -93,7 +97,22 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   }
   // Long arms: hands go further from the head than your real ones, except where you need to press things.
   const longer = h => { if (S.reach < 1.001) return; a.copy(h.pos).sub(S.head).multiplyScalar(S.reach - 1); h.pos.add(a); h.wrist.add(a); h.realTip?.add(a); };
-  const pressing = () => S.head.distanceTo(pc.centre) < 1.7 || radio.away(S.head) < 1.4 || mods.near(S.head) < 1.3 || vent.away(S.head) < 1.3 || shop.near(S.head) < 1.3 || mods.S.carry;
+  const at = v(), pressing = () => { at.copy(S.head); if (S.tall) at.y = Math.min(at.y, P.pos.y + .75); return at.distanceTo(pc.centre) < 1.7 || !S.tall && radio.away(at) < 1.4 || mods.near(at) < 1.3 || vent.away(at) < 1.3 || shop.near(at) < 1.3 || mods.S.carry; };
+  const stick = (side, i) => { const h = hands.find(h => h.live && h.side === side && !h.src.hand), g = h?.src.gamepad; return g ? (g.axes.length > 2 ? g.axes[2 + i] : g.axes[i]) ?? 0 : 0; };
+  // Mayday walks: the left thumbstick, or a pinch with bare hands, takes him where you look. Low ceilings and doorways make him duck by himself
+  const pace = v(); function stride() {
+    pace.set(stick('left', 0), 0, stick('left', 1)); if (hands.some(h => h.live && h.src.hand && h.pinch && !h.hold) && !pressing()) pace.set(0, 0, -1);
+    const m = Math.min(1, pace.length()); if (m < .15) return pace.set(0, 0, 0); return pace.setLength((m - .15) / .85).applyAxisAngle(UP, e.y + rig.rotation.y);
+  }
+  function duck(dt) {
+    const k = beast.big; let h = 1e9; for (const d of [0, .3, .62]) h = Math.min(h, beast.roof(P.pos.x + pace.x * d * k, P.pos.z + pace.z * d * k, P.pos.y) - P.pos.y); const to = Math.max(.6, h - MAYDAY.crown * k); if (!(S.cap < 50)) S.cap = to; S.cap += (Math.min(to, S.stand + .3) - S.cap) * (1 - Math.exp(-dt * (to < S.cap ? 16 : 4))); S.eye = Math.min(S.stand, S.cap);
+  }
+  function walk(dt) {
+    const k = beast.big, fast = (4 + 1.3 * (k - 1)) * mods.speed, down = !!hands.find(h => h.live && h.side === 'right' && !h.src.hand)?.src.gamepad?.buttons[4]?.pressed, e = 1 - Math.exp(-dt * 8);
+    P.vel.x += (pace.x * fast - P.vel.x) * e; P.vel.z += (pace.z * fast - P.vel.z) * e; if (down && !S.jumpDown && P.mode === 'ground' && !mods.has('fly')) P.vel.y = 4.4 + .8 * (k - 1); S.jumpDown = down;
+    P.vel.y -= GRAVITY * mods.gravity * dt; P.pos.addScaledVector(P.vel, dt); P.mode = collide() ? 'ground' : 'air'; S.held = S.slid = false; S.trail.length = 0; seat(); readHands();
+    for (const h of hands) { h.grip = null; const was = !!h.touch; if (h.live && !h.hold && surface(h.pos, b, false, null)) { if (!was) buzz(h, .3, 15); h.face.copy(face); h.touch = (h.touch ?? v()).copy(b); } else h.touch = null; }
+  }
   function flying(dt) { // the fly mod: hold A, or pinch with a bare hand, to go where you look. Hands hold on to nothing meanwhile
     if (!mods.has('fly') || !hands.some(h => h.live && !h.hold && (h.src.hand ? h.pinch && !pressing() : h.side === 'right' && h.src.gamepad?.buttons[4]?.pressed))) return false;
     a.set(0, 0, -1).applyQuaternion(quat).applyQuaternion(rig.quaternion).multiplyScalar(7 * mods.speed); P.vel.lerp(a, 1 - Math.exp(-dt * 5)); P.pos.addScaledVector(P.vel, dt); P.pos.y = Math.min(P.pos.y, 30); collide(); P.mode = 'air'; S.held = S.slid = false; S.trail.length = 0; for (const h of hands) h.grip = h.touch = h.was = null; seat(); readHands(); return true;
@@ -110,15 +129,16 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     if (S.fresh) { S.fresh = false; last.copy(local); rig.rotation.set(0, P.yaw + Math.PI - e.y, 0); P.vel.set(0, 0, 0); P.mode = 'ground'; }
     if (ride.seat) { sit(ride.seat, dt); return; } S.sat = null;
     // moving your real head moves the monkey; small ups and downs only stretch or crouch
-    { const to = beast.big; S.k = Math.abs(to - S.k) < .01 ? to : S.k + (to - S.k) * (1 - Math.exp(-dt * 5)); rig.scale.setScalar(SCALE * S.k); }
-    S.giant = (S.giant ?? 0) + ((beast.on && !pressing() ? 1 : 0) - (S.giant ?? 0)) * (1 - Math.exp(-dt * 3)); { const k = (S.eye - LOW[0]) / (LOW[1] - LOW[0]); FLOOR.forEach((n, i) => { LOW[i] = T.MathUtils.lerp(T.MathUtils.lerp(n, TALLER[i], S.giant), GIANTS[i], (S.k - 1) / 2.3); }); S.eye = LOW[0] + clamp(k, 0, 1) * (LOW[1] - LOW[0]); } beast.size = T.MathUtils.lerp(beast.size, beast.on && pressing() ? .5 : 1, 1 - Math.exp(-dt * 8));
-    a.copy(local).sub(last).multiplyScalar(SCALE * S.k).applyQuaternion(rig.quaternion); last.copy(local); P.pos.x += a.x; P.pos.z += a.z; const want = S.eye + a.y; S.eye = clamp(want, ...LOW); P.pos.y += want - S.eye;
+    S.tall = !!beast.walks; if (S.tall) stride(); else pace.set(0, 0, 0); S.still = pace.lengthSq() > .04 ? 0 : (S.still ?? 0) + dt; const kneel = S.tall && S.still > .35 && !mods.S.carry && pressing(); // he goes down on his knees to use the computer
+    { const to = S.tall && !kneel ? beast.big * MAYDAY.me : 1; S.k = Math.abs(to - S.k) < .01 ? to : S.k + (to - S.k) * (1 - Math.exp(-dt * 5)); rig.scale.setScalar(SCALE * S.k); }
+    S.giant = (S.giant ?? 0) + ((beast.on && !pressing() ? 1 : 0) - (S.giant ?? 0)) * (1 - Math.exp(-dt * 3)); { if (!S.tall) S.stand = S.eye; const k = (S.stand - LOW[0]) / (LOW[1] - LOW[0]), e = S.tall || LOW[1] > .81 ? 1 - Math.exp(-dt * 5) : 1; FLOOR.forEach((n, i) => { LOW[i] += ((S.tall ? kneel ? n : MAYDAY.eyes[i] * beast.big : T.MathUtils.lerp(n, TALLER[i], S.giant)) - LOW[i]) * e; }); S.stand = LOW[0] + clamp(k, 0, 1) * (LOW[1] - LOW[0]); if (!S.tall) S.eye = S.stand; } beast.size = T.MathUtils.lerp(beast.size, beast.on && pressing() ? .5 : 1, 1 - Math.exp(-dt * 8));
+    a.copy(local).sub(last).multiplyScalar(SCALE * S.k).applyQuaternion(rig.quaternion); last.copy(local); P.pos.x += a.x; P.pos.z += a.z; if (S.tall) { S.stand = clamp(S.stand + a.y, ...LOW); duck(dt); } else { const want = S.eye + a.y; S.eye = clamp(want, ...LOW); P.pos.y += want - S.eye; S.cap = 1e9; }
     collide(); seat();
     { const h = hands.find(h => h.live && h.side === 'left' && !h.src.hand), down = !!h?.src.gamepad?.buttons[3]?.pressed; if (down && !S.micDown) { onMic(); buzz(h, .6, 40); } S.micDown = down; } // clicking the left thumbstick switches your microphone
     { const h = hands.find(h => h.live && h.side === 'left' && !h.src.hand), down = !!h?.src.gamepad?.buttons[5]?.pressed; if (down && !S.menuDown && mods.S.taken) { mods.S.carry = !mods.S.carry; buzz(h, .5, 25); } S.menuDown = down; } // Y on the left controller holds up the mod menu
     { const h = hands.find(h => h.live && h.side === 'right' && !h.src.hand), down = !!h?.src.gamepad?.buttons[3]?.pressed; if (down && !S.stickDown && (hammers.S.kind || S.hammered) && !h.hold) { S.hammered = true; hammers.toggle(); buzz(h, .5, 25); } S.stickDown = down; } // clicking the right thumbstick puts the hammer away and takes it out again // Y on the left controller holds up the mod menu
     { const h = hands.find(h => h.live && h.side === 'left' && !h.src.hand), down = !!h?.src.gamepad?.buttons[4]?.pressed; if (down && !S.roarDown && beast.any) { beast.roar(); buzz(h, .9, 200); } S.roarDown = down; } // X on the left controller roars while you are a monster
-    S.reach += ((pressing() ? 1 : (mods.has('arms') ? 1.9 : 1) * (beast.on ? 2 + .4 * (S.k - 1) / 2.3 : 1)) - S.reach) * (1 - Math.exp(-dt * 6));
+    S.reach += ((pressing() ? 1 : (mods.has('arms') ? 1.9 : 1) * (S.tall ? MAYDAY.reach : beast.on ? 2 : 1)) - S.reach) * (1 - Math.exp(-dt * 6));
     let turn = 0; for (const h of hands) { const g = h.src?.gamepad; if (g && !h.src.hand && h.side === 'right') turn = g.axes[2] ?? g.axes[0] ?? 0; }
     if (Math.abs(turn) > .7) { if (!S.turned) spin(-Math.sign(turn) * Math.PI / 6); S.turned = true; } else if (Math.abs(turn) < .4) S.turned = false;
     if (punch.S.down) { // knocked over: you stay where you are and your hands hold nothing, while the others see you go limp (punch.js)
@@ -128,6 +148,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
       mods.S.carry = mods.small.visible = false; P.vel.x = P.vel.z = 0; P.vel.y -= GRAVITY * dt; P.pos.addScaledVector(P.vel, dt); collide(); S.held = S.slid = false; S.trail.length = 0; for (const h of hands) { h.grip = h.touch = h.was = null; h.pulled = true; h.dot.visible = false; } seat(); readHands(); body(dt); return;
     } punching();
     if (flying(dt)) { platforms(); body(dt); use(); return; }
+    if (S.tall) { walk(dt); platforms(); body(dt); use(); return; }
     // fall and glide first
     const from = P.pos.clone(); P.vel.y -= GRAVITY * mods.gravity * dt; P.pos.addScaledVector(P.vel, dt); let down = collide(); if (down) { const k = Math.exp(-dt * DRAG); P.vel.x *= k; P.vel.z *= k; } seat(); readHands();
     platforms(); swimVR(S, P, hands, dt, GRAVITY * mods.gravity);
