@@ -41,11 +41,16 @@ export const CHAIR = { x: X0 + 9 * CELL, z: Z0 + 12 * CELL, turn: Math.PI * .75 
 export const LAIR = { x: X0 + 10.5 * CELL, z: Z0 + 20 * CELL };
 export const ROUNDS = [[2, 8], [8.5, 2], [9, 5], [13, 5], [17, 2.5], [16, 8], [21, 4], [23.3, 2], [29.6, 8.6], [27, 12], [29, 15], [25, 16], [10.5, 13], [16, 12.7], [21.5, 13.2], [21.8, 19.5], [16, 20], [10.5, 19.6], [6.5, 14], [5, 10], [3, 17], [2, 22.3], [5, 19], [4, 25.5], [2, 26], [8, 28.7], [11, 29], [21, 29], [24, 28.6], [24, 22.4], [30, 22], [29.6, 26], [16, 23]].map(([i, j]) => { const [x, z] = at(i, j); return { x, z, y: 0 }; });
 
+// ---- signs, each on a solid wall: [x and z in squares, which way it faces, how high, which picture]
+export const SIGNS = [[14, 25, 0, 1, 2.0, 2], [5.5, 1, 0, 1, 1.6, 0], [26.5, 1, 0, 1, 1.6, 1], [12.5, 11, 0, 1, 2.3, 2], [8, 16.5, 1, 0, 1.7, 3], [31, 25.5, -1, 0, 1.7, 1]].map(([i, j, dx, dz, y, n]) => { const [x, z] = at(i, j); return { x: x + dx * .08, y, z: z + dz * .08, dx, dz, n }; });
+
 // ---- steps: broad ones from the shallow water to a deck, and long ones down into each basin. [where the top edge is, which way it goes down, how long, how wide, from, to]
 export const STEPS = [];
 const steps = (i, j, dx, dz, down) => { const [x, z] = at(i, j); STEPS.push({ x, z, dx, dz, w: 1.8, run: down ? 3.9 : 1.7, y0: down ? SHALLOW : DRY, y1: down ? DEEP : SHALLOW, n: down ? 10 : 5 }); };
-for (const [i, j, dx, dz] of [[3, 1.5, 1, 0], [1.6, 3, 0, 1], [14, 2, 1, 0], [18, 5, -1, 0], [23, 8, 0, -1], [30, 3, 0, 1], [10, 12, 1, 0], [9, 13, 0, 1], [22, 21, -1, 0], [23, 20, 0, -1], [22, 11.5, -1, 0], [10, 21, 1, 0], [9, 20, 0, -1], [2, 21, 0, 1], [2, 19, 0, -1], [8, 27, 0, 1], [7, 26, -1, 0], [29, 30, -1, 0], [30, 29, 0, -1], [24, 21, 0, 1], [14.5, 26, 0, -1], [17.5, 26, 0, -1], [16, 26, 0, -1], [14, 29, -1, 0], [18, 29, 1, 0]]) steps(i, j, dx, dz, false);
+for (const [i, j, dx, dz] of [[3, 1.5, 1, 0], [1.6, 3, 0, 1], [14, 2, 1, 0], [18, 5, -1, 0], [23, 8, 0, -1], [30, 3, 0, 1], [10, 12, 1, 0], [9, 13, 0, 1], [22, 21, -1, 0], [23, 20, 0, -1], [22, 11.5, -1, 0], [10, 21, 1, 0], [9, 20, 0, -1], [1.5, 21, 0, 1], [2, 19, 0, -1], [8, 27, 0, 1], [7, 26, -1, 0], [29, 30, -1, 0], [30, 29, 0, -1], [24, 21, 0, 1], [14.5, 26, 0, -1], [17.5, 26, 0, -1], [16, 26, 0, -1], [14, 29, -1, 0], [18, 29, 1, 0]]) steps(i, j, dx, dz, false);
 for (const [i, j, dx, dz] of [[4, 7, 0, -1], [7.4, 3, 0, 1], [24, 4, 1, 0], [28.4, 8, 0, -1], [11, 15, 1, 0], [21, 18, -1, 0], [16, 19, 0, -1], [3, 29.4, 1, 0], [6.4, 27, 0, 1], [25, 24, 1, 0], [28.4, 28, 0, -1]]) steps(i, j, dx, dz, true);
+
+export const LIP = .45, stepY = (s, d) => lerp(s.y0, s.y1, clamp((d - LIP) / (s.run - LIP), 0, 1)); // the first bit is level with the edge, so your feet are up before your body meets the side of the deck
 
 // ---- the monster keeps to the water, so every dry deck is safe
 export const dry = (x, z) => { const k = kindAt(x, z); return k === DECK || k === WALL; };
@@ -69,7 +74,7 @@ const last = { x: 1e9, z: 1e9 }; export function bring(x, z) {
   POOL.forEach((b, i) => { if (!l[i]) { b.y0 = b.y1 = -99; return; } const { x0, y0, z0, x1, y1, z1, sound } = l[i][1]; Object.assign(b, { x0, y0, z0, x1, y1, z1, sound }); });
 }
 export function solids() {
-  const planks = STEPS.map(s => [[s.x - s.dx * .25, s.y0 + .02, s.z - s.dz * .25], [s.x + s.dx * s.run, s.y1 + .02, s.z + s.dz * s.run], s.w, { t: .3 }]), posts = COLUMNS.map(p => ({ x: p.x, z: p.z, r: p.r, top: p.top, climbTo: 0 }));
+  const on = (s, d) => [s.x + s.dx * d, stepY(s, d) + .02, s.z + s.dz * d], planks = STEPS.flatMap(s => [[on(s, -.25), on(s, LIP), s.w, { t: .3 }], [on(s, LIP), on(s, s.run), s.w, { t: .3 }]]), posts = COLUMNS.map(p => ({ x: p.x, z: p.z, r: p.r, top: p.top, climbTo: 0 }));
   return { boxes: POOL, posts, planks };
 }
 export function keepIn(p) { p.x = clamp(p.x, X0 + 2, X0 + CELL * N - 2); p.z = clamp(p.z, Z0 + 2, Z0 + CELL * N - 2); p.y = Math.min(p.y, roofAt(p.x, p.z) - .1); }

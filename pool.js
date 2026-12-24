@@ -3,7 +3,7 @@
 // Pull the plug at the bottom of all five deep basins and the water drains away, the lifeguard leaves, and you have won. The map is in pool-plan.js, how he hunts in hunter.js.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CELL, N, O, X0, Z0, FULL, EMPTY, DRY, SHALLOW, DEEP as DEEPF, WALL, DECK, WADE, SWIM, grid, roof, light, col, row, kindAt, roofAt, height, bed, dry, beyond, COLUMNS, PLUGS, CHAIR, LAIR, ROUNDS, STEPS, WALLS, solids, keepIn, bring, POOL_MAP, START, inPool } from './pool-plan.js';
+import { CELL, N, O, X0, Z0, FULL, EMPTY, DRY, SHALLOW, DEEP as DEEPF, WALL, DECK, WADE, SWIM, grid, roof, light, col, row, kindAt, roofAt, height, bed, dry, beyond, COLUMNS, PLUGS, CHAIR, LAIR, ROUNDS, STEPS, stepY, SIGNS, WALLS, solids, keepIn, bring, POOL_MAP, START, inPool } from './pool-plan.js';
 import { sheet, tex, soft, stick, at, NOISE } from './dream.js';
 import { buildHunter, createHunter, dressGuard } from './hunter.js';
 import { setWater, WATER } from './world.js';
@@ -64,7 +64,7 @@ function signTex() {
     // 1: DEEP (top-right)
     panel(256, 0, 1, () => { g.fillStyle = '#0e5fa6'; g.fillRect(14, 14, 228, 228); g.fillStyle = '#eaf4ff'; g.font = `400 70px ${F1}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DEEP', 128, 96); g.font = `400 52px ${F1}`; g.fillText('END', 128, 164); });
     // 2: LIFEGUARD ON DUTY (bottom-left)
-    panel(0, 256, 1, () => { g.fillStyle = '#c8252b'; g.fillRect(14, 14, 228, 228); g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 110, 54, 0, 7); g.fill(); g.fillStyle = '#c8252b'; g.beginPath(); g.moveTo(128, 56); g.arc(128, 110, 54, -1.2, 1.2); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.font = `800 23px ${F2}`; g.textAlign = 'center'; g.fillText('LIFEGUARD', 128, 196); g.fillText('ON DUTY', 128, 224); });
+    panel(0, 256, 1, () => { g.fillStyle = '#c8252b'; g.fillRect(14, 14, 228, 228); g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 110, 54, 0, 7); g.fill(); g.fillStyle = '#c8252b'; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(128, 110); g.arc(128, 110, 54, i * 1.571 + .5, i * 1.571 + 1.07); g.closePath(); g.fill(); } g.beginPath(); g.arc(128, 110, 25, 0, 7); g.fill(); /* a life ring */ g.fillStyle = '#fff'; g.font = `800 23px ${F2}`; g.textAlign = 'center'; g.fillText('LIFEGUARD', 128, 196); g.fillText('ON DUTY', 128, 224); });
     // 3: depth number blanks (bottom-right) a tiled "2.6 m"
     panel(256, 256, 1, () => { g.fillStyle = '#eef1f0'; g.fillRect(14, 14, 228, 228); g.fillStyle = '#2b3a44'; g.font = `400 58px ${F1}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('2.6 m', 128, 128); });
   }));
@@ -82,16 +82,17 @@ function shell(U) {
     const r = roof[j][i], ceil = light[j][i] ? SKY : CEIL;
     p.add(box(CELL, .1, CELL, x, r + .05, z), 0xffffff, null, ceil); // the ceiling
     for (const [di, dj, nx, nz] of [[-1, 0, 1, 0], [1, 0, -1, 0], [0, -1, 0, 1], [0, 1, 0, -1]]) { // a wall wherever this square meets a solid one, or a higher floor
-      const n = grid[j + dj]?.[i + di];
-      if (n === undefined || n === WALL) { const wx = x + di * CELL / 2, wz = z + dj * CELL / 2; p.add(box(di ? .1 : CELL, r - y, dj ? .1 : CELL, wx, (y + r) / 2, wz), 0xffffff, null, WALLT); }
-      else { const ny = height(x + di * CELL, z + dj * CELL); if (ny > y + .2) { const wx = x + di * CELL / 2, wz = z + dj * CELL / 2; p.add(box(di ? .12 : CELL, ny - y, dj ? .12 : CELL, wx, (y + ny) / 2, wz), 0xffffff, null, WALLT); } } // the lip of a basin
+      const n = grid[j + dj]?.[i + di], wx = x + di * CELL / 2, wz = z + dj * CELL / 2;
+      if (n === undefined || n === WALL) { p.add(box(di ? .1 : CELL, r - y, dj ? .1 : CELL, wx, (y + r) / 2, wz), 0xffffff, null, WALLT); }
+      else { const ny = height(x + di * CELL, z + dj * CELL); if (ny > y + .2) p.add(box(di ? .12 : CELL, ny - y, dj ? .12 : CELL, wx, (y + ny) / 2, wz), 0xffffff, null, WALLT); // the lip of a basin
+        const nr = roof[j + dj][i + di]; if (nr < r - .05) p.add(box(di ? .12 : CELL, r - nr, dj ? .12 : CELL, wx, (nr + r) / 2, wz), 0xffffff, null, WALLT); } // a transom filling the wall above a lower-ceilinged opening, so no gap shows through
     }
   }
   return p.geo();
 }
 // a short ramp of steps into a basin or up to a deck
 function rampGeo() {
-  const p = pile(); for (const s of STEPS) { const n = s.n, dx = s.dx, dz = s.dz; for (let i = 0; i < n; i++) { const t = i / n, x = s.x + dx * s.run * t, z = s.z + dz * s.run * t, y = lerp(s.y0, s.y1, t), len = s.run / n + .02; p.add(box(dx ? len : s.w, .12, dz ? len : s.w, x, y, z), 0xffffff, null, TILE); if (i) p.add(box(dx ? .06 : s.w, lerp(s.y0, s.y1, i / n) - y + .18, dz ? .06 : s.w, x - dx * len / 2, y + .09, z - dz * len / 2), 0xffffff, null, WALLT); } }
+  const p = pile(); for (const s of STEPS) { const n = s.n, { dx, dz } = s, len = s.run / n; for (let i = 0; i < n; i++) { const d = (i + .5) * len, top = stepY(s, d) + .02, h = top - s.y1; if (h > .03) p.add(box(dx ? len : s.w, h, dz ? len : s.w, s.x + dx * d, top - h / 2, s.z + dz * d), 0xffffff, null, TILE); } } // solid steps, as high as the slope you walk on
   return p.geo();
 }
 const pillar = (r, h) => { const p = pile(); p.add(new T.CylinderGeometry(r, r, h, 20).translate(0, h / 2, 0), 0xffffff, null, WALLT); p.add(new T.CylinderGeometry(r * 1.18, r * 1.18, .22, 20).translate(0, .11, 0), 0xffffff, null, TRIM); p.add(new T.CylinderGeometry(r * 1.18, r * 1.18, .22, 20).translate(0, h - .11, 0), 0xffffff, null, TRIM); return p.geo(); };
@@ -127,9 +128,9 @@ function surface(scene, U) {
 }
 
 // light shafts falling from each skylight
-function shafts(group) {
-  const out = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (light[j][i] && grid[j][i] !== WALL) { const x = X0 + (i + .5) * CELL, z = Z0 + (j + .5) * CELL, h = roof[j][i]; const m = new T.Mesh(new T.CylinderGeometry(.5, CELL * .7, h, 10, 1, true), new T.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: .05, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); m.position.set(x, h / 2, z); group.add(m); out.push(m); }
-  return out;
+function shafts(group) { // all in one mesh, so they cost a headset one draw and not one each
+  const list = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (light[j][i] && grid[j][i] !== WALL) { const h = roof[j][i]; list.push(new T.CylinderGeometry(.5, CELL * .7, h, 10, 1, true).translate(X0 + (i + .5) * CELL, h / 2, Z0 + (j + .5) * CELL)); }
+  const m = new T.Mesh(mergeGeometries(list), new T.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: .05, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); group.add(m); return m;
 }
 
 export async function buildPool(scene, sector, dreamland, { coarse = false, calm = false } = {}) {
@@ -143,8 +144,7 @@ export async function buildPool(scene, sector, dreamland, { coarse = false, calm
   const chair = own(chairGeo()); chair.position.set(CHAIR.x, DRY, CHAIR.z); chair.rotation.y = CHAIR.turn;
   // signs around the rooms, on the walls
   const signMat = new T.MeshBasicMaterial({ map: signTex(), transparent: true, toneMapped: false }); const signs = [];
-  { const spots = [[START.x, roofAt(START.x, START.z) - 1.2, Z0 + 25 * CELL + .1, 0, 2], [X0 + 5 * CELL, 1.3, Z0 + .2, 0, 0], [X0 + 26 * CELL, 1.3, Z0 + .2, 0, 1], [X0 + 16 * CELL, 2.1, Z0 + 11 * CELL + .1, 0, 2], [X0 + 3 * CELL, 1.4, Z0 + 16 * CELL, Math.PI / 2, 3], [X0 + 27 * CELL, 1.4, Z0 + 24 * CELL, -Math.PI / 2, 1]];
-    for (const [x, y, z, ry, n] of spots) { const g = signUV(new T.PlaneGeometry(1.1, 1.1), n); const m = new T.Mesh(g, signMat); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); signs.push(m); } }
+  for (const q of SIGNS) { const m = new T.Mesh(signUV(new T.PlaneGeometry(1.1, 1.1), q.n), signMat); m.position.set(q.x, q.y, q.z); m.rotation.y = Math.atan2(q.dx, q.dz); group.add(m); signs.push(m); }
   // floating rings and beach balls, bobbing at the surface
   const ringG = ringGeo(), ballG = ballGeo(), floats = []; const openWater = ROUNDS.filter(p => (kindAt(p.x, p.z) === WADE || kindAt(p.x, p.z) === SWIM) && !beyond(p.x, p.z));
   for (let i = 0; i < Math.min(18, openWater.length); i++) { const q = openWater[i], ball = i % 3 === 0, m = own(ball ? ballG : ringG); m.position.set(q.x + R(-.6, .6), FULL, q.z + R(-.6, .6)); m.userData = { x: m.position.x, z: m.position.z, ph: R(0, TAU), ball }; floats.push(m); }
@@ -157,10 +157,10 @@ export async function buildPool(scene, sector, dreamland, { coarse = false, calm
   const los = (a, b) => !between(WALLS, a, b, 0);
   const H = await buildHunter(scene, { U: sector.U, group, boxes: WALLS, planks: [[[0, 0, 0], [0, 0, 0], 1]], lamps3: sector.lamps3 }, { kind: 'guard', map: POOL_MAP, dress: dressGuard }); H.main.M.size = GUARD; H.main.M.root.parent.remove(H.main.M.root, H.main.group); scene.add(H.main.M.root, H.main.group);
   // the yellow duck ring that floats around him at the water
-  const duck = new T.Mesh(new T.TorusGeometry(.62, .26, 12, 24).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xf2c81a })); const head = new T.Mesh(new T.SphereGeometry(.28, 16, 12), new T.MeshBasicMaterial({ color: 0xf2c81a })); const beak = new T.Mesh(new T.ConeGeometry(.1, .3, 10).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xe8821a })); const duckG = new T.Group(); duckG.add(duck, head, beak); head.position.set(.0, .18, .55); beak.position.set(0, .14, .85); scene.add(duckG);
+  const duck = new T.Mesh(new T.TorusGeometry(.62, .26, 12, 24).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xf2c81a })); const head = new T.Mesh(new T.SphereGeometry(.28, 16, 12), new T.MeshBasicMaterial({ color: 0xf2c81a })); const beak = new T.Mesh(new T.ConeGeometry(.1, .3, 10).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xe8821a })); const duckG = new T.Group(); duckG.add(duck, head, beak); head.position.set(.0, .18, .55); beak.position.set(0, .14, .85); group.add(duckG); // with the rest of the pool, so it is never seen anywhere else
   group.add(chair);
 
-  return { group, U, M, H, chair, plugs, floats, sea, beams, duckG, signs, coarse, calm, own: [H.main.M.root, H.main.group, H.veil, duckG] };
+  return { group, U, M, H, chair, plugs, floats, sea, beams, duckG, signs, coarse, calm, own: [H.main.M.root, H.main.group, H.veil] };
 }
 
 export function createPool({ B, sector, sound, wallet, calm, go, him, loud, speaking, dream }) {
@@ -169,7 +169,7 @@ export function createPool({ B, sector, sound, wallet, calm, go, him, loud, spea
   const los = (a, b) => !between(WALLS, a, b, 0), hunter = createHunter({ H, U: H.U ?? {}, sound, calm, los, tell }), pulse = (k, ms = 40) => { for (const h of hands2) try { h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {}); } catch { /* no rumble */ } }; let hands2 = []; hunter.S.thump = pulse;
   const goals = () => S.won ? 'The pool is draining. You did it!' : sector.skins.S.on ? 'You are the lifeguard. Keep them out of the deep end!' : `Pull the plug in each deep basin: ${count(S.pulled)} of ${PLUGS.length}`;
 
-  function set(bits) { const was = S.pulled; S.rev = S.rev % MOST + 1; S.pulled = bits; news(was); }
+  function set(bits) { const was = S.pulled; if (!bits) for (const p of B.plugs) p.k = 0; S.rev = S.rev % MOST + 1; S.pulled = bits; news(was); }
   function news(was) { if (S.pulled === was) return; S.won = S.pulled === ALL; PLUGS.forEach((q, i) => { if (S.pulled >> i & 1 && !(was >> i & 1) && S.in) sound.play('splash', { at: [q.x, 0, q.z], vol: .7, rate: .8, to: 'sector', ref: 8 }); }); if (!S.in) return; if (S.won && was !== ALL) { sound.play('jingle', { vol: .6 }); prize(); } else if (count(S.pulled) > count(was)) tell(`A plug comes loose. The water stirs. ${count(S.pulled)} of ${PLUGS.length}`); }
   function prize() { const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-pool') === d; if (!had) localStorage.setItem('monkey-pool', d); } catch { had = S.paid === d; } if (had || S.paid === d) { tell('The pool is draining. You did it!'); return; } S.paid = d; wallet.add(500); sound.play('coin', { vol: .7 }); tell('The pool is draining. +500 coins'); }
 
@@ -177,6 +177,7 @@ export function createPool({ B, sector, sound, wallet, calm, go, him, loud, spea
     S.vr = vr; const was = S.here; S.here = S.in = inPool(P.pos.x, P.pos.z); hands2 = vr ? grips : []; const beast = !!sector.skins.S.on;
     S.grace = Math.max(0, S.grace - dt); bring(P.pos.x, P.pos.z); mates.length = who.length = ghosts.length = 0;
     for (const [id, o] of others) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; if (!inPool(p.x, p.z) || o.stoker) continue; mates.push(id); let q = others2.get(id); if (!q) others2.set(id, q = { id, pos: v() }); q.pos.copy(p); q.vr = !!o.monkey.arms[0].curls; q.safe = dry(p.x, p.z); q.lamp = false; const n = o.last?.vl; q.voice = Number.isFinite(n) ? clamp(n / 100, 0, 1) : 0; who.push(q); }
+    if (was && !S.in) setWater(-.35); // the river outside gets its own water back
     if (S.in && !was) { fresh = 1.2; if (!mates.length) { S.gen = S.gen % MOST + 1; if (S.pulled) set(0); S.level = FULL; S.drain = 0; S.won = false; } } fresh -= dt;
     spotMe.copy(ear); if (S.in && !beast) { self.id = hunter.S.me; self.pos.copy(P.pos); self.vr = vr; self.voice = loud(); self.safe = him() || S.grace > 0 || dry(P.pos.x, P.pos.z); who.unshift(self); }
     for (const g of sector.beasts) if (inPool(g.pos.x, g.pos.z)) ghosts.push(g); sector.S.wild ||= S.in; if (S.in) sector.S.foe = hunter;
@@ -201,15 +202,15 @@ export function createPool({ B, sector, sound, wallet, calm, go, him, loud, spea
     // the water drains after you win, then is still
     if (S.won) S.drain = Math.min(1, S.drain + dt / 7); else S.drain = Math.max(0, S.drain - dt / 5); S.level = lerp(FULL, EMPTY, S.drain); U.uLevel.value = S.level; setWater(S.level);
     // the floats bob at the surface
-    for (const m of B.floats) { const d = m.userData; m.position.set(d.x, S.level + .02 + (calm ? 0 : Math.sin(t * 1.1 + d.ph) * .04), d.z); m.rotation.y = t * .1 + d.ph; if (d.ball) m.rotation.x = Math.sin(t * .7 + d.ph) * .1; }
+    for (const m of B.floats) { const d = m.userData; m.position.set(d.x, Math.max(height(d.x, d.z) + (d.ball ? .3 : .17), S.level + .02 + (calm ? 0 : Math.sin(t * 1.1 + d.ph) * .04)), d.z); /* and lie on the tiles once it is gone */ m.rotation.y = t * .1 + d.ph; if (d.ball) m.rotation.x = Math.sin(t * .7 + d.ph) * .1; }
     // the plugs glow until pulled
     B.plugs.forEach((pl, i) => { const out = S.pulled >> i & 1; pl.whole.visible = !out; pl.gone.visible = out; pl.halo.visible = !out && !S.won; pl.halo.material.opacity = .5 + .4 * Math.sin(t * 3 + i); });
     // the duck ring follows the lifeguard at the water
-    const gp = hunter.pos; B.duckG.visible = !S.won && hunter.S.present; B.duckG.position.set(gp.x + Math.sin(t * .6) * 1.2, S.level + .02, gp.z + Math.cos(t * .6) * 1.2); B.duckG.rotation.y = t * .6;
+    const gp = hunter.pos; B.duckG.visible = !S.won && hunter.S.present; { const x = gp.x + Math.sin(t * .6) * 1.2, z = gp.z + Math.cos(t * .6) * 1.2; if (!beyond(x, z)) B.duckG.position.set(x, S.level + .02, z); } /* it stops at a wall */ B.duckG.rotation.y = t * .6;
     // skylight shafts twinkle gently
-    for (const b of B.beams) b.material.opacity = .04 + .02 * Math.sin(t * .5 + b.position.x);
-    // underwater look handled by water.look() in game.js; keep the surface level in step
-    U.uUnder.value = B.sea.material.uniforms.uUnder.value;
+    B.beams.material.opacity = .04 + .015 * Math.sin(t * .5);
+    // under water everything goes a deep blue-green. Our own shaders have their own fog, so water.js cannot do it for us
+    const under = eye.y < S.level && !dry(eye.x, eye.z); U.uUnder.value = under ? 1 : 0; U.uFog.value.setHex(under ? 0x1b7f8e : 0xbfeef0); U.uNear.value = under ? 0 : 10; U.uFar.value = under ? 20 : 46;
   }
 
   // ---- the lifeguard's body walks with the hunter; nothing to morph, he is always himself
