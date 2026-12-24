@@ -94,6 +94,12 @@ A white portal in the dark forest of Level 2 leads to dreamcore. It is hidden in
 
 The quiet places lie out of reach under the hills east of the jungle, and the town and the pool lie far away from everything else. The three quiet places are stacked on top of each other, and only the one you are in is drawn, so neither they nor the rest of the game slow each other down. `dream-plan.js` says where everything stands, where each door leads and what is solid. `dream.js` draws it, moves it, runs the doors and plays its song, which `source/make-dreamcore-song.py` makes from notes. Light and shadows are worked out when the game starts, so nothing has to be baked. The grain of an old photo is only drawn on a computer or phone, never in a headset, and it stands still for people who asked for less motion. To add a place, give it a height in `FLOOR`, doors in `GATES`, its solid parts in `dreamSolids()` and its looks in `buildDream()`.
 
+## The portal room
+
+The purple portal in the lobby, between the snack machine and Sector B, leads to a hall with a portal to Level 1, Level 2, Level 3 and Dreamcore. Each one is chained up until you have got to that level by yourself, and the note on it says how. The first time you come back after that, its chains break. What you unlocked is saved in your browser. Owners and admins can go through all of them, like the other doors.
+
+`portals-plan.js` says where everything is, `portals.js` draws the room and runs the locks, and `portals/` holds the pictures you see in the portals. `frames.js` makes the textured frames, also those of the white portals and of the level doors in Sector B. To add a portal, add a line to `LEVELS` with a free wall, a frame and a picture. `window.__game.portals` has the test hooks.
+
 ## The vent, titles and the mod menu
 
 A vent in the back wall of the lobby opens for owners and admins. Type a passcode on the keypad beside it once, and that browser is remembered. The passcode also gives you a title above your name: OWNER, ADMIN or BETA TEST. Beta testers cannot open the vent or use the mods. They equip their abilities menu, and put their tag on or off, at the equip station in the coin shop. After that G, the **Abilities** button, or Y on the left controller in VR opens a menu with only the abilities. While you are near the keypad, other players are not told where you are, so nobody can watch you type.

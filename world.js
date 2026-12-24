@@ -12,6 +12,7 @@ import { inDream, dreamGround, keepIn, dreamSolids } from './dream-plan.js';
 import { inHollow, height, keepIn as inForest, solids as hollowSolids } from './hollow-plan.js';
 import { inPines, height as pinesHeight, keepIn as inBigForest } from './pines-plan.js';
 import { inCarnival, keepIn as inLotKeep } from './carnival-plan.js';
+import { inPortals, keepIn as inHall, solids as portalSolids } from './portals-plan.js';
 import { radioBox } from './radio.js';
 import { inShop, level } from './shop-plan.js';
 import { plank, rod, createShapes } from './shapes.js';
@@ -30,7 +31,7 @@ const toTrail = (x, z) => { let m = 1e9; for (const t of TRAILS) for (let i = 1;
 export const offPath = (x, z) => Math.min(Math.abs(Math.hypot(x, z) - 9 - n2(x * .3, z * .3) * 1.5), z > 9 && z < 24 ? Math.abs(x + 1 + Math.sin(z * .5) * .35) - .4 : 1e9, toTrail(x + n2(x, z) * .2, z) + .1);
 const flat = (x, z) => { const dx = Math.max(0, Math.abs(x) - 9.3), dz = Math.max(0, 20.6 - z, z - 41.6); const bx = Math.max(0, SECTOR.x0 - x, x - SECTOR.x1), bz = Math.max(0, SECTOR.z0 - z, z - SECTOR.z1); return T.MathUtils.smoothstep(Math.min(Math.hypot(dx, dz), Math.hypot(bx, bz)), 1.2, 7); }; // 0 at the facility and Sector B, 1 out in the jungle
 const land = (x, z) => level(x, z, flat(x, z) * wild(x, z));
-export const ground = (x, z) => inDream(x, z) ? dreamGround(x, z) : inHollow(x, z) ? height(x, z) : inPines(x, z) ? pinesHeight(x, z) : inCarnival(x, z) ? 0 : land(x, z); // dreamcore lies under the hills in the east, where nobody can walk, Level 2 under those in the west, Level 3 far to the north, and Level 4 (flat) far to the south-east
+export const ground = (x, z) => inDream(x, z) ? dreamGround(x, z) : inHollow(x, z) ? height(x, z) : inPines(x, z) ? pinesHeight(x, z) : inCarnival(x, z) || inPortals(x, z) ? 0 : land(x, z); // dreamcore lies under the hills in the east, where nobody can walk, Level 2 under those in the west, Level 3 far to the north, and Level 4 (flat) far to the south-east
 const wild = (x, z) => {
   const r = Math.hypot(x, z - MID), d = Math.abs(z - riverZ(x)), hills = n2(x * .22, z * .22) * .55 * smoothstep(Math.hypot(x, z), 3, 14) + smoothstep(r, 34, 58) * 4.2 + smoothstep(r, 32, 66) * n2(x * .1, z * .1) * 1.6;
   if (d > 9) return hills; const bank = lerp(.05, hills, smoothstep(d, 4.5, 9)); return lerp(-2, bank, smoothstep(d, .5, 5)); // the river bed
@@ -46,7 +47,7 @@ const rough = (g, amt, f) => { g = weld(g); // push points about without opening
 };
 
 // Players stay in the clearing or inside the facility.
-export const bound = p => { if (inDream(p.x, p.z)) { keepIn(p); return; } if (inHollow(p.x, p.z, .5)) { inForest(p); return; } /* no wider: the jungle's west side comes within 27 metres of its middle */ if (inPines(p.x, p.z, 4)) { inBigForest(p); return; } if (inCarnival(p.x, p.z, 4)) { inLotKeep(p); return; } const z = p.z - MID, r = Math.hypot(p.x, z), inside = m => r <= EDGE || p.z > 22 && inFacility(p.x, p.z, m) || p.y < SECTOR.top && inSector(p.x, p.z, m); if (inside(0)) { roof.x = p.x; roof.z = p.z; } else if (!inside(.5)) { if (r > EDGE + 1 && p.y > 2.4 && Math.hypot(p.x - roof.x, p.z - roof.z) < 1.5) { p.x = roof.x; p.z = roof.z; } /* flying off a roof: you stop at its edge */ else { p.x *= EDGE / r; p.z = MID + z * EDGE / r; } } };
+export const bound = p => { if (inDream(p.x, p.z)) { keepIn(p); return; } if (inHollow(p.x, p.z, .5)) { inForest(p); return; } /* no wider: the jungle's west side comes within 27 metres of its middle */ if (inPines(p.x, p.z, 4)) { inBigForest(p); return; } if (inCarnival(p.x, p.z, 4)) { inLotKeep(p); return; } if (inPortals(p.x, p.z, 2)) { inHall(p); return; } const z = p.z - MID, r = Math.hypot(p.x, z), inside = m => r <= EDGE || p.z > 22 && inFacility(p.x, p.z, m) || p.y < SECTOR.top && inSector(p.x, p.z, m); if (inside(0)) { roof.x = p.x; roof.z = p.z; } else if (!inside(.5)) { if (r > EDGE + 1 && p.y > 2.4 && Math.hypot(p.x - roof.x, p.z - roof.z) < 1.5) { p.x = roof.x; p.z = roof.z; } /* flying off a roof: you stop at its edge */ else { p.x *= EDGE / r; p.z = MID + z * EDGE / r; } } };
 const roof = { x: 0, z: 0 };
 // Boxes: walls, ceiling and furniture. Pushes a ball at p out of them and returns the way it was pushed, or null.
 const near = new T.Vector3(), away = new T.Vector3();
@@ -138,6 +139,7 @@ export function buildWorld(scene, facility, sector, hollow, pines, christmas = n
   { const o = dreamSolids(), p = a => new T.Vector3(...a); boxes.push(...o.boxes); colliders.push(...o.posts); for (const [a, b, w, more = {}] of o.planks) shapes.push(plank(p(a), p(b), w, more.t, more)); for (const [a, b, r] of o.rods) shapes.push(rod(p(a), p(b), r)); }
   { const o = hollow.solids, p = a => new T.Vector3(...a); boxes.push(...o.boxes, hollow.gateBox); colliders.push(...o.posts); for (const [a, b, w] of o.planks) shapes.push(plank(p(a), p(b), w)); for (const [a, b, r] of o.rods) shapes.push(rod(p(a), p(b), r)); }
   { const o = pines.solids, p = a => new T.Vector3(...a); boxes.push(...o.boxes); colliders.push(...o.posts); for (const [a, b, w, more = {}] of o.planks) shapes.push(plank(p(a), p(b), w, more.t, more)); for (const [a, b, r] of o.rods) shapes.push(rod(p(a), p(b), r)); } // Level 3. Its trees come and go with you, see pines.js
+  { const o = portalSolids(), p = a => new T.Vector3(...a); boxes.push(...o.boxes); colliders.push(...o.posts); for (const [a, b, w, more] of o.planks) shapes.push(plank(p(a), p(b), w, more.t, more)); } // the portal room
   if (carnival) { const o = carnival.solids, p = a => new T.Vector3(...a); boxes.push(...o.boxes, carnival.gateBox); colliders.push(...o.posts); for (const [a, b, w, more = {}] of o.planks) shapes.push(plank(p(a), p(b), w, more.t, more)); for (const [a, b, r] of o.rods) shapes.push(rod(p(a), p(b), r)); } // Level 4, the carnival
   tree(-4.6, -5.6, .42, 4.6); tree(5.4, -7.4, .5, 5.6); tree(8.6, 3.2, .45, 5); tree(-8.4, 4.6, .5, 5.2); tree(1.5, 11, .46, 5.4); tree(14.5, -10.6, .5, 5.8); tree(-5.4, -12.4, .5, 6.2);
   stump(2.6, -3.6, .55, .6); stump(3.9, -5, .6, 1.25); stump(1.2, -7.6, .7, 3.1); stump(-1.6, -9.4, .75, 4.4); stump(-6.4, -.6, .6, .8); stump(6, 8, .7, 2.4);

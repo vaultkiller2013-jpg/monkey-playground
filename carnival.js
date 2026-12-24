@@ -2,6 +2,7 @@
 // You come in under the arch. The power is out. Throw the four switches — the generator, the merry-go-round, the Ferris wheel and the funhouse — to light the carnival,
 // and the exit gate at the north opens. Everyone in a room shares the switches and the gate. The ticket booth and the funhouse are safe. This file draws it all and runs the game in it.
 import * as T from 'three';
+import { frame } from './frames.js';
 import { O, inCarnival, inLot, height, keepIn, ARCH, TICKET, CAROUSEL, WHEEL, FUNHOUSE, GEN, TRAILER, EXIT, LAIR, BOOTHS, SWITCHES, ALL, PRIZE, LAMPS, POLES, STRINGS, DOORS, LAND, inTicket, inFunhouse, safe, beyond, solids, BLOCKS, ROUNDS, EYES } from './carnival-plan.js';
 import { Pile, n3, sheet, block, beam, boulder, rough } from './hollow.js';
 import { buildHunter, createHunter, dressBarker } from './hunter.js';
@@ -164,7 +165,7 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
   const board = sign('goal', TICKET.x - 1.4, 1.3, TICKET.z - TICKET.d - .1, 0, 1.6, 1.6); sign('name', ARCH.x, ARCH.h + .75, ARCH.z + .05, 0, 3.8, 1.26); sign('name', ARCH.x, ARCH.h + .75, ARCH.z - .05, Math.PI, 3.8, 1.26);
   sign('ticket', TICKET.x, TICKET.h + .5, TICKET.z + TICKET.d + .2, 0, 1.3, .56); sign('funhouse', FUNHOUSE.x, FUNHOUSE.h - .1, FUNHOUSE.z + FUNHOUSE.d + .25, 0, 2.2, .94); sign('exit', EXIT.x, EXIT.h + .55, EXIT.z - .05, Math.PI, 1.6, .8);
   // the doors in Sector B's entry, and the staff trailer sign
-  const doorway = (d, to, pic) => { const g = new T.Group(), w = d.half * 2, h = 2.05, p = new Pile(); g.position.set(d.x, 0, d.z); g.rotation.y = Math.atan2(d.dx, d.dz); for (const s of [-1, 1]) p.add(block(s * (d.half + .08) - .08, 0, -.1, s * (d.half + .08) + .08, h + .1, .1), WOOD(.3, .18, .1)); p.add(block(-(w + .5) / 2, h + .09, -.12, (w + .5) / 2, h + .27, .12), WOOD(.3, .18, .1)); g.add(p.mesh(to === group ? woodM : new T.MeshBasicMaterial({ vertexColors: true, color: 0xb0b0b0 }))); const m = new T.Mesh(face(pic, w, h), new T.MeshBasicMaterial({ map: artT, color: 0x9a8a70 })); m.position.set(0, h / 2, -.03); g.add(m); to.add(g); return g; };
+  const doorway = (d, to, pic) => { const g = new T.Group(), w = d.half * 2, h = 2.05; g.position.set(d.x, 0, d.z); g.rotation.y = Math.atan2(d.dx, d.dz); frame('carnival', { half: d.half, h, square: true }, g, { tone: .8, fog: true }); const m = new T.Mesh(face(pic, w, h), new T.MeshBasicMaterial({ map: artT, color: 0x9a8a70 })); m.position.set(0, h / 2, -.03); g.add(m); to.add(g); return g; };
   doorway(DOORS.short, sector.group, 'night'); sign('name', DOORS.short.x + DOORS.short.dx * .14, 2.52, DOORS.short.z + DOORS.short.dz * .14, Math.atan2(DOORS.short.dx, DOORS.short.dz), 1.5, .5, sector.group);
   sign('back', TRAILER.x + Math.sin(TRAILER.turn) * (TRAILER.l + .05), TRAILER.h - .3, TRAILER.z + Math.cos(TRAILER.turn) * (TRAILER.l + .05), TRAILER.turn, 1.0, .44);
 
