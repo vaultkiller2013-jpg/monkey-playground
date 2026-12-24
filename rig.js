@@ -127,7 +127,8 @@ class Monkey {
     const S = v(), to = v(), pole = v(), E = v(), n = v(), W = v(), q = new T.Quaternion(), pq = new T.Quaternion(), rq = this.root.quaternion;
     for (const a of this.arms) {
       a.upper.getWorldPosition(S); to.copy(a.target).sub(S);
-      const grow = a.stretch ? T.MathUtils.clamp(to.length() / ((a.l1 + a.l2) * .997), 1, 2.6) : 1, l1 = a.l1 * grow, l2 = a.l2 * grow; a.fore.position.copy(a.foreAt).multiplyScalar(grow); a.hand.position.copy(a.handAt).multiplyScalar(grow); // VR arms may stretch to where the real hand is
+      const grow = a.stretch ? T.MathUtils.clamp(to.length() / ((a.l1 + a.l2) * .997), 1, a.most ?? 2.6) : 1, l1 = a.l1 * grow, l2 = a.l2 * grow; a.fore.position.copy(a.foreAt).multiplyScalar(grow); a.hand.position.copy(a.handAt).multiplyScalar(grow); a.hand.scale.setScalar(1 + 1.4 * T.MathUtils.clamp((grow - 2) / 3, 0, 1)); // a rubber arm (punch.js) ends in a bigger fist
+      // VR arms may stretch to where the real hand is
       const max = (l1 + l2) * .997, L = T.MathUtils.clamp(to.length(), .12 * (a.size ?? 1), max); to.normalize();
       pole.set(a.sx * .75, a.elbow ?? .15, -.75).applyQuaternion(rq); pole.addScaledVector(to, -pole.dot(to)).normalize();
       const c = (l1 ** 2 + L ** 2 - l2 ** 2) / (2 * l1 * L), h = Math.sqrt(Math.max(0, 1 - c * c));

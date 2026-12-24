@@ -1,10 +1,10 @@
 // A flat screen with buttons on it, pressed with a fingertip in VR or a click.
-// W, H: its size in pixels. w, h: its size in metres. buttons: [{ x, y, w, h }] in pixels.
+// A button with off set is not on the screen right now. W, H: its size in pixels. w, h: its size in metres. buttons: [{ x, y, w, h }] in pixels.
 import * as T from 'three';
 export function screen(W, H, w, h, buttons) {
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const g = canvas.getContext('2d'), tex = new T.CanvasTexture(canvas); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
   const mat = new T.MeshBasicMaterial({ map: tex, toneMapped: false }), geo = new T.PlaneGeometry(w, h), tips = new Map(), L = new T.Vector3();
-  const at = (X, Y) => buttons.findIndex(b => X > b.x - 3 && X < b.x + b.w + 3 && Y > b.y - 3 && Y < b.y + b.h + 3);
+  const at = (X, Y) => buttons.findIndex(b => !b.off && X > b.x - 3 && X < b.x + b.w + 3 && Y > b.y - 3 && Y < b.y + b.h + 3);
   return {
     g, tex, mesh: () => new T.Mesh(geo, mat), at, forget: key => tips.delete(key), hit: uv => at(uv.x * W, (1 - uv.y) * H),
     // A fingertip presses by going through the front, and must come back out before the next press. Returns the button, or -1.
