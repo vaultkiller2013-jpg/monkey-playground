@@ -1,4 +1,4 @@
-# Makes the sounds of three abilities from tones and noise, without any recordings: the pistol (shot1, shot2, reload1), Endless Night (void1) and the bonk stick (bonk1, bonk2).
+# Makes the sounds of the abilities from tones and noise, without any recordings: the pistol (shot1, shot2, reload1), Endless Night (void1) and the bonk stick (bonk1, bonk2).
 # python3 source/make-ability-sounds.py sounds      needs numpy and ffmpeg
 import subprocess, sys
 import numpy as np
@@ -44,4 +44,30 @@ def bonk(f):  # a hollow piece of wood on a hard head
     t = clock(.45); fall = f * (1 + .35 * np.exp(-t * 45)); ph = 2 * np.pi * np.cumsum(fall) / SR
     return (np.sin(ph) * np.exp(-t * 15) + .55 * np.sin(2.31 * ph) * np.exp(-t * 28) + .3 * np.sin(4.17 * ph) * np.exp(-t * 55) + .5 * band(noise(t), 500, 3500) * np.exp(-t * 150)) * np.clip((.45 - t) / .1, 0, 1)
 
+def beam(sec):  # light is drawn in with a rising hum, and at one second it goes off as a long roar
+    t = clock(sec); inn = np.clip(t / .9, 0, 1) ** 1.5 * np.clip((1.05 - t) / .1, 0, 1); ph = 2 * np.pi * np.cumsum(110 + 330 * np.clip(t, 0, 1) ** 2) / SR
+    x = .5 * inn * (np.sin(ph) + .5 * np.sin(2.01 * ph) + .25 * np.sin(3.02 * ph)) + .35 * inn * band(noise(t), 700, 4500)
+    d = np.clip(t - 1, 0, None); on = (t >= 1) * np.clip(d / .03, 0, 1) * np.clip((2.55 - t) / .35, 0, 1)
+    return x + on * (np.tanh(2 * band(noise(t), 70, 1500)) * (.8 + .2 * np.sin(2 * np.pi * 17 * t)) + .7 * np.sin(2 * np.pi * (62 * t + .4 * np.sin(2 * np.pi * 6 * t))) + .25 * np.sin(2 * np.pi * 440 * t + 2 * np.sin(2 * np.pi * 31 * t)))
+
+def thunder(sec):  # sparks gather, a sharp crack, and a rumble that rolls away
+    t = clock(sec); d = np.clip(t - .22, 0, None); x = .25 * band(noise(t), 2500, 9000) * (rng.random(len(t)) > .93) * (t < .22) * (t / .22)
+    return (x + (t >= .22) * (1.3 * band(noise(t), 500, 8000) * np.exp(-d * 32) + 1.1 * band(noise(t), 40, 260) * np.exp(-d * 3.6) * (1 + .5 * np.sin(2 * np.pi * 5 * t)) + .5 * band(noise(t), 200, 1500) * np.exp(-d * 9))) * np.clip((sec - t) / .3, 0, 1)
+
+def ice(sec):  # it creaks, and then many small crystals ring as they shoot up
+    t = clock(sec); x = .3 * band(noise(t), 1500, 7000) * np.clip(t / .3, 0, 1) * np.exp(-np.clip(t - .4, 0, None) * 2.6)
+    for i in range(34):
+        at, f = .25 + 1.05 * i / 34 + .03 * rng.random(), 1500 + 3800 * rng.random(); d = np.clip(t - at, 0, None); x += (t >= at) * (.17 * np.sin(2 * np.pi * f * d) * np.exp(-d * 26) + .12 * np.sin(2 * np.pi * f * 1.51 * d) * np.exp(-d * 40))
+    return x * np.clip((sec - t) / .2, 0, 1)
+
+def shatter(sec):  # a block of ice breaks, and the pieces fall
+    t = clock(sec); x = 1.1 * band(noise(t), 900, 7500) * np.exp(-t * 26) + .5 * np.sin(2 * np.pi * 170 * t) * np.exp(-t * 24)
+    for i in range(26):
+        at, f = .02 + .7 * rng.random() ** 1.5, 2200 + 4200 * rng.random(); d = np.clip(t - at, 0, None); x += (t >= at) * .16 * np.sin(2 * np.pi * f * d) * np.exp(-d * 34)
+    return x * np.clip((sec - t) / .1, 0, 1)
+
+def poof(sec, f):  # a soft puff of smoke with a small pop in it
+    t = clock(sec); return (band(noise(t), 180, 1800) * np.clip(t / .012, 0, 1) * np.exp(-t * 9) + .8 * np.sin(2 * np.pi * (f * t + 2.2 * (1 - np.exp(-t * 30)))) * np.exp(-t * 24)) * np.clip((sec - t) / .1, 0, 1)
+
+save('beam1', beam(2.6)); save('thunder1', thunder(1.7)); save('ice1', ice(1.7), .7); save('shatter1', shatter(1)); save('poof1', poof(.6, 150)); save('poof2', poof(.65, 125))
 save('shot1', shot(.5, 95)); save('shot2', shot(.55, 82)); save('reload1', reload(), .5); save('void1', void(9.8), .8); save('bonk1', bonk(330)); save('bonk2', bonk(395))

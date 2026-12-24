@@ -133,6 +133,12 @@ export function dressBarker(H, b, dt, ear, los) {
   for (const e of b.eyes) { M.spot('head', e.position, e.side * .062, .095, .145); e.material.color.setHex(0xfff0c0); e.scale.setScalar((.05 + .055 * hot) * (1 + .04 * Math.min(16, at1.copy(e.position).distanceTo(ear)))); at2.set(0, 0, 1).transformDirection(M.B.head.matrixWorld); e.visible = !b.inside; e.material.opacity = clamp(at2.dot(at1.copy(ear).sub(e.position).normalize()) * 1.8, 0, 1) * (.35 + .6 * hot); }
   M.spot('head', M.look.uQ.value, 0, .04, .175); M.look.uQc.value.setRGB(1, .12, .10).multiplyScalar(.5 * (.4 + .6 * hot));
 }
+// The Lifeguard of the flooded pool halls (pool.js): no fire, only two small cold lights behind his dark goggles, always faintly on, brighter when he has seen someone
+export function dressGuard(H, b, dt, ear, los) {
+  const { M } = b, k = M.size, show = b.group.visible = M.root.visible; M.look.uQc.value.setScalar(0); if (!show) return; shone(H, b, dt, los); shadow(b); b.shade.scale.multiplyScalar(k * .8); b.shade.position.y += .03; for (const s of b.smoke) s.visible = false; b.sparks.visible = false;
+  const hot = lerp(.4, 1, smoothstep(M.now.heat, .4, 1.1));
+  for (const e of b.eyes) { M.spot('head', e.position, e.side * .073, .09, .17); e.material.color.setHex(0xcdf6ff); e.scale.setScalar(.04 * k * (1 + .04 * Math.min(40, at1.copy(e.position).distanceTo(ear)))); at2.set(0, 0, 1).transformDirection(M.B.head.matrixWorld); e.visible = !b.inside; e.material.opacity = clamp(at2.dot(at1.copy(ear).sub(e.position).normalize()) * 1.8, 0, 1) * hot * .85; }
+}
 
 export function createHunter({ H, U, sound, calm, los, tell }) {
   const { map } = H, { area: AREA, lair: LAIR, rounds: ROUNDS, safe, tight, keys: [MO, MG, MB] } = map, { sight: SIGHT, ears: EARS, tired: TIRED, seen: SEEN, wide: WIDE, vr: SLOW = IN_VR } = { ...SENSES, ...map.tune }, giant = H.main.M.size > 1, eats = giant && !map.leaves, mild = () => map.mild?.() ?? 0, close = eats ? 1.8 : giant ? 1.25 : .85, below = () => giant ? map.height(pos.x, pos.z) : 0; let lure = null;
