@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LITE } from './device.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const UP = v(0, 1, 0);
@@ -17,6 +18,7 @@ function mouthParts() {
   return inside = { throat: [ball(.082, .046, .068), mat(0x4a1216, .9, { side: T.BackSide })], tongue: [ball(.036, .011, .042), mat(0xc9545c, .45)], teeth: [mergeGeometries(teeth), mat(0xf4efe0, .35)] };
 }
 
+export const HOLES = LITE ? 4 : 6; // how many burnt holes one monkey can have at a time (plush.js)
 const lighter = new WeakMap(); // the models with fewer triangles, see lighten()
 
 // Special looks from the shop: 0 none, 1 a galaxy, 2 glass. They are worked out in the same shader as the fur.
@@ -48,7 +50,8 @@ class Monkey {
     scene.traverse(o => { if (o.isBone) this.bones[o.name] = o; if (o.isSkinnedMesh) this.mesh = o; });
     this.restPos = {}; scene.updateMatrixWorld(true);
     for (const k in this.bones) this.restPos[k] = this.bones[k].getWorldPosition(v());
-    this.uniforms = { uFur: { value: v(1, 1, 1) }, uSkin: { value: v(1, 1, 1) }, uKeep: { value: 1 }, uMouth: { value: 0 }, uLook: { value: 0 }, uTime: clock };
+    this.uniforms = { uFur: { value: v(1, 1, 1) }, uSkin: { value: v(1, 1, 1) }, uKeep: { value: 1 }, uMouth: { value: 0 }, uLook: { value: 0 }, uTime: clock,
+      uRip: { value: 0 }, uSewn: { value: 0 }, uHits: { value: 0 }, uHole: { value: Array.from({ length: HOLES }, () => new T.Vector4()) }, uHeat: { value: new Float32Array(HOLES) } }; // the seam round the neck, its new stitches, and the holes with how hot each still is (plush.js)
     const map = this.mesh.material.map; map.anisotropy = 8;
     this.mesh.material = this.material(map, 0);
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
@@ -67,17 +70,18 @@ class Monkey {
     const m = new T.MeshStandardMaterial({ map, roughness: h ? .95 : .72, metalness: 0, side: h ? T.FrontSide : T.DoubleSide, shadowSide: T.BackSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.uniforms, { uH: { value: h } });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float _fur;varying float vFur;varying vec3 vLip;uniform float uH;' + MOUTH)
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float _fur;varying float vFur;varying vec3 vLip,vRest;uniform float uH;' + MOUTH)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-          vFur=_fur; float grow=smoothstep(.0,.012,_fur);
+          vFur=_fur; vRest=position; float grow=smoothstep(.0,.012,_fur);
           transformed+=(normal*uH*.0125+vec3(0.,-.007,0.)*uH*uH)*grow;
           float drop=gape(position.x)*(1.-smoothstep(lips(position.x)-.005,lips(position.x)+.002,position.y))*smoothstep(.07,.165,position.z)*step(.5,position.y);
           transformed.y-=drop; transformed.z-=drop*.25; vLip=vec3(position.x,transformed.y,position.z);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-          varying float vFur;varying vec3 vLip;${MOUTH}uniform float uH,uKeep,uLook,uTime;uniform vec3 uFur,uSkin;
+          varying float vFur;varying vec3 vLip,vRest;${MOUTH}uniform float uH,uKeep,uLook,uTime,uRip,uSewn;uniform vec3 uFur,uSkin;uniform int uHits;uniform vec4 uHole[${HOLES}];uniform float uHeat[${HOLES}];
           float hsh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}${GALAXY}`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(uLook>1.5)roughnessFactor=.12;')
         .replace('#include <opaque_fragment>', `if(uLook>1.5&&vFur>-.5){float rim=pow(1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.),1.8);outgoingLight=mix(outgoingLight*.5,vec3(.72,.93,1.),rim*.75)+reflectedLight.directSpecular*1.5;diffuseColor.a=clamp(.2+.75*rim+dot(reflectedLight.directSpecular,vec3(.6)),0.,.92);}
+          else if(isFur>.1)outgoingLight+=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*pow(1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.),2.5)*.55*isFur; // plush catches the light along its edge
           #include <opaque_fragment>`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           if(uMouth>.02&&vLip.z>.12&&vLip.y<lips(vLip.x)&&vLip.y>lips(vLip.x)-gape(vLip.x))discard;
@@ -87,13 +91,22 @@ class Monkey {
           // eyes sit at exactly -1 and never change colour
           diffuseColor.rgb=mix(diffuseColor.rgb,re,step(-.5,vFur));
           vec3 space=vec3(0.);if(uLook>.5&&uLook<1.5&&vFur>-.5){space=galaxy(vLip)*(vFur>.0005?1.:.75+lum);diffuseColor.rgb=space*.5;}
-          if(uH>0.){ if(vFur<.001)discard; vec2 g=vMapUv*620.,c=floor(g);float n=hsh(c);
+          if(uH>0.){ if(vFur<.001)discard; vec2 g=vMapUv*620.;float clump=sin(vMapUv.y*170.+2.*sin(vMapUv.x*90.))*cos(vMapUv.x*210.+1.7*sin(vMapUv.y*70.));g+=uH*uH*vec2(1.5*clump,1.1*sin(vMapUv.x*150.+vMapUv.y*60.));vec2 c=floor(g);float n=hsh(c); // the strands lean together in tufts
             vec2 o=vec2(hsh(c+7.),hsh(c+19.))*.4-.2;
             if(n<uH*.85||length(fract(g)-.5+o)>.62*(1.-uH*.75))discard;
-            diffuseColor.rgb*=.72+.5*uH+.2*(n-.5);
+            diffuseColor.rgb*=.68+.52*uH+.32*(hsh(c+3.)-.5)+.09*clump;
           }else diffuseColor.rgb*=mix(1.,.72,isFur*step(.001,vFur));
-          if(!gl_FrontFacing&&vLip.y>.45&&abs(vLip.x)<.25)diffuseColor.rgb=vec3(.07,.007,.01); // the inside of the head, seen through the mouth`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=space*.6;');
+          if(!gl_FrontFacing&&vLip.y>.45&&abs(vLip.x)<.25)diffuseColor.rgb=vec3(.07,.007,.01); // the inside of the head, seen through the mouth
+          if(!gl_FrontFacing&&uRip>0.)diffuseColor.rgb=vec3(.62,.55,.44); // the lining of the cloth, seen through the open seam
+          vec3 ember=vec3(0.);
+          if(uRip+uSewn>.001&&abs(vRest.x)<.17){float turn=atan(vRest.x,vRest.z),off=abs(vRest.y-.532+.003*sin(turn*9.));
+            if(uRip>.001){float slit=.5+2.5*smoothstep(.1,.15,length(vRest.xz))+.3*sin(turn*7.+1.)+.2*sin(turn*17.),wide=clamp(uRip*1.9-slit*.9,0.,1.)*(.036+.005*sin(turn*9.))+.0035*(hsh(floor(vec2(turn*60.,1.)))-.5);if(off<wide)discard;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.76,.68),.75*step(off,wide+.003+.004*hsh(floor(vec2(turn*75.,2.))))*step(.01,wide));} // the cloth frays where it tears
+            if(uSewn>.01){float z=abs(fract(turn*3.5)-.5)*2.;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.62,.05),uSewn*step(abs(vRest.y-.532-(z-.5)*.026),.0032));}} // and is sewn up again with yellow yarn
+          if(vFur>-.5)for(int i=0;i<${HOLES};i++){if(i>=uHits)break;vec3 q=vRest-uHole[i].xyz;float r=uHole[i].w,d=length(q);if(d>r*4.)continue;
+            float rough=hsh(floor(vRest.xy*700.)+floor(vRest.z*700.)*3.1),e=d/r*(1.+.16*sin(q.x*420.+float(i)*2.)*cos(q.y*380.+float(i))+.12*sin(q.y*610.+q.z*500.)+.3*(rough-.5));
+            if(e<1.){if(uH>0.)discard;float deep=1.-e;diffuseColor.rgb=mix(vec3(.05,.035,.025),vec3(.93,.89,.8)*(.72+.4*rough),smoothstep(.06,.4,deep))*(1.-.35*smoothstep(.6,1.,deep));ember+=vec3(1.,.22,.02)*uHeat[i]*smoothstep(.3,.0,deep)*1.6;} // cotton, with a burnt edge that glows for a moment
+            else{float burn=1.-smoothstep(1.,2.9,e+.5*(rough-.5));if(uH>1.05-burn)discard;diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.11,.06,.03),vec3(.016,.012,.01),burn),min(1.,burn*1.35));ember+=vec3(1.,.25,.03)*uHeat[i]*step(e,1.35)*step(.55,rough);}}`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=space*.6+ember;');
     };
     m.customProgramCacheKey = () => 'monkey';
     return m;
