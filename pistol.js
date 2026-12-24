@@ -8,8 +8,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const SPEED = 45, FAR = 30, WIDE = .42, REST = .3, FULL = 12, LOAD = 1.3, KICK = .26, LEFT = 4; // metres a second, metres, how far from its middle it hits, seconds between shots, shots before a reload, seconds to reload, seconds the gun kicks, and seconds the marks stay
 const { clamp, lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), MUZZLE = v(.205, .0815, 0);
 
-// It never takes anything off anyone. onHit(id, monkey, from, way): it burns a small hole in the plush (plush.js).
-export function createPistol({ scene, sound, mods, punch, slash, calm, onHit }) {
+// It never takes anything off anyone. onHit(id, monkey, from, way): it burns a small hole in the plush (plush.js). touches(from, way, far, owner): whom the line really touches, and how far away.
+export function createPistol({ scene, sound, mods, punch, slash, calm, onHit, touches }) {
   const S = { shots: [], rest: 0, rev: 0, sent: null, left: FULL, load: 0, kick: 0, up: 0, way: v(0, 0, 1) }, held = new Map(), seen = new Map(), a = v(), b = v(), X = v(), Y = v(), Z = v(), M = new T.Matrix4(), eye = v();
 
   // ---- the gun. It points along x, y is up, and the hand is round the grip at the middle. Every part is joined up by material
@@ -52,7 +52,7 @@ export function createPistol({ scene, sound, mods, punch, slash, calm, onHit }) 
     const d = oldest(dust, 10, () => new T.Sprite(new T.SpriteMaterial({ map: glow, color: 0xd9d0c0, transparent: true, depthWrite: false }))); d.o.position.copy(p).addScaledVector(face, .05); d.way.copy(face).multiplyScalar(.35); d.way.y += .2;
   }
   function send(pos, way, owner, h) {
-    const o = pool.pop() ?? new T.Mesh(streak, new T.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, fog: false, toneMapped: false, depthWrite: false })); scene.add(o); o.visible = false; S.shots.push({ o, pos: pos.clone(), way: way.clone().normalize(), far: 0, owner, done: false }); sound.play('shot', { at: pos.toArray(), vol: owner ? .55 : .5 });
+    const o = pool.pop() ?? new T.Mesh(streak, new T.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, fog: false, toneMapped: false, depthWrite: false })); scene.add(o); o.visible = false; S.shots.push({ o, pos: pos.clone(), way: way.clone().normalize(), far: 0, owner, done: false, sure: touches(pos, way.clone().normalize(), FAR, owner) }); sound.play('shot', { at: pos.toArray(), vol: owner ? .55 : .5 });
     if (h) { h.kick = KICK; const c = oldest(brass, 8, () => new T.Mesh(...parts().brass)); c.o.position.set(.05, .09, .02).applyMatrix4(h.g.matrixWorld); c.way.set(-.4, 1.6, 1.3).applyQuaternion(h.g.quaternion); c.o.quaternion.copy(h.g.quaternion); }
   }
   function run(s, dt, touch) {
@@ -81,8 +81,8 @@ export function createPistol({ scene, sound, mods, punch, slash, calm, onHit }) 
     }
     for (const id of seen.keys()) if (!others.has(id)) seen.delete(id); for (const [id, h] of held) if (id !== 'me' && !others.has(id)) { scene.remove(h.g); h.puff.material.dispose(); held.delete(id); }
     const at = (s, p) => Math.hypot(s.pos.x - p.x, s.pos.z - p.z) < WIDE && s.pos.y > p.y - .25 && s.pos.y < p.y + 1.15;
-    const touch = s => {
-      if (s.owner && ok && at(s, P.pos)) { onHit('me', me, s.pos, s.way); if (punch.open(s.owner)) punch.knock(s.way.x, s.way.z, P); return true; } for (const [id, o] of others) if (id !== s.owner && o.monkey && !o.hidden && !o.stoker && at(s, o.monkey.root.position)) { onHit(id, o.monkey, s.pos, s.way); return true; }
+    const on2 = (s, id) => s.sure?.id === id && s.far >= s.sure.far - .1; /* a hand or an arm held out to the side counts too */ const touch = s => {
+      if (s.owner && ok && (on2(s, 'me') || at(s, P.pos))) { onHit('me', me, s.pos, s.way); if (punch.open(s.owner)) punch.knock(s.way.x, s.way.z, P); return true; } for (const [id, o] of others) if (id !== s.owner && o.monkey && !o.hidden && !o.stoker && (on2(s, id) || at(s, o.monkey.root.position))) { onHit(id, o.monkey, s.pos, s.way); return true; }
       if (!s.owner) for (const m of foes) if (m?.hit && m.model?.root?.visible && Math.hypot(s.pos.x - m.pos.x, s.pos.z - m.pos.z) < .8 && s.pos.y < m.pos.y + 2.6) { m.hit(P.pos); return true; } return false;
     };
     S.shots = S.shots.filter(s => run(s, dt, touch) || (scene.remove(s.o), pool.push(s.o), false));
