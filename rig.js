@@ -48,7 +48,7 @@ class Monkey {
     scene.traverse(o => { if (o.isBone) this.bones[o.name] = o; if (o.isSkinnedMesh) this.mesh = o; });
     this.restPos = {}; scene.updateMatrixWorld(true);
     for (const k in this.bones) this.restPos[k] = this.bones[k].getWorldPosition(v());
-    this.uniforms = { uFur: { value: v(1, 1, 1) }, uSkin: { value: v(1, 1, 1) }, uKeep: { value: 1 }, uMouth: { value: 0 }, uLook: { value: 0 }, uTime: clock };
+    this.uniforms = { uFur: { value: v(1, 1, 1) }, uSkin: { value: v(1, 1, 1) }, uKeep: { value: 1 }, uMouth: { value: 0 }, uLook: { value: 0 }, uRip: { value: 0 }, uWet: { value: v() }, uTime: clock };
     const map = this.mesh.material.map; map.anisotropy = 8;
     this.mesh.material = this.material(map, 0);
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
@@ -74,13 +74,16 @@ class Monkey {
           float drop=gape(position.x)*(1.-smoothstep(lips(position.x)-.005,lips(position.x)+.002,position.y))*smoothstep(.07,.165,position.z)*step(.5,position.y);
           transformed.y-=drop; transformed.z-=drop*.25; vLip=vec3(position.x,transformed.y,position.z);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-          varying float vFur;varying vec3 vLip;${MOUTH}uniform float uH,uKeep,uLook,uTime;uniform vec3 uFur,uSkin;
+          varying float vFur;varying vec3 vLip;${MOUTH}uniform float uH,uKeep,uLook,uTime,uRip;uniform vec3 uFur,uSkin,uWet;
           float hsh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}${GALAXY}`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(uLook>1.5)roughnessFactor=.12;')
         .replace('#include <opaque_fragment>', `if(uLook>1.5&&vFur>-.5){float rim=pow(1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.),1.8);outgoingLight=mix(outgoingLight*.5,vec3(.72,.93,1.),rim*.75)+reflectedLight.directSpecular*1.5;diffuseColor.a=clamp(.2+.75*rim+dot(reflectedLight.directSpecular,vec3(.6)),0.,.92);}
           #include <opaque_fragment>`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           if(uMouth>.02&&vLip.z>.12&&vLip.y<lips(vLip.x)&&vLip.y>lips(vLip.x)-gape(vLip.x))discard;
+          // sandbox mode (toy.js). uRip: how far the seam round the neck has come open. It opens in jagged slits that run together
+          float turn=atan(vLip.x,vLip.z);
+          if(uRip>.001&&abs(vLip.x)<.17){float slit=.5+.3*sin(turn*7.+1.)+.2*sin(turn*17.),open=clamp(uRip*1.9-slit*.9,0.,1.);if(abs(vLip.y-.532+.003*sin(turn*9.))<open*(.036+.005*sin(turn*9.)))discard;}
           float lum=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
           float isFur=smoothstep(-.0015,.0015,vFur);
           vec3 re=mix(diffuseColor.rgb*uSkin,mix(uFur*lum*4.6,diffuseColor.rgb,uKeep),isFur);
@@ -92,6 +95,12 @@ class Monkey {
             if(n<uH*.85||length(fract(g)-.5+o)>.62*(1.-uH*.75))discard;
             diffuseColor.rgb*=.72+.5*uH+.2*(n-.5);
           }else diffuseColor.rgb*=mix(1.,.72,isFur*step(.001,vFur));
+          // uWet: red paint on the fur by the neck, the left and the right shoulder. It runs down in drips and never gets on the face
+          if(uWet.x+uWet.y+uWet.z>.001&&vFur>-.5&&vLip.y<.6){float body=step(abs(vLip.x),.185),col=turn*4.5,n=hsh(vec2(floor(col),3.)),down=.535-vLip.y,len=(.05+.24*n*n)*uWet.x,f=abs(fract(col)-.5)*2.;
+            float w=body*max(step(abs(down),(.016+.012*sin(turn*6.+2.))*uWet.x),step(0.,down)*step(down,len)*step(f,.7*sqrt(max(0.,1.-down/max(len,.001)))+.12));
+            vec3 cell=vLip*34.,id=floor(cell);float h=hsh(id.xy+id.z*7.);vec2 near=vec2(distance(vLip,vec3(.2,.42,0.)),distance(vLip,vec3(-.2,.42,0.)));
+            float at=max(uWet.x*body*smoothstep(.3,.02,abs(down)),max(uWet.y*smoothstep(.24,.05,near.x),uWet.z*smoothstep(.24,.05,near.y)));w=max(w,step(1.-.4*at,h)*step(length(fract(cell)-.5),.42));
+            float edge=.02*sin(vLip.y*70.)+.018*sin(vLip.z*90.+1.);w=max(w,max(step(near.x+edge,.085*uWet.y),step(near.y+edge,.085*uWet.z)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.008,.018)*(uH>0.?.7+.5*uH:.8),w*.93);}
           if(!gl_FrontFacing)diffuseColor.rgb=vec3(.07,.007,.01); // the inside of the head, seen through the mouth`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=space*.6;');
     };

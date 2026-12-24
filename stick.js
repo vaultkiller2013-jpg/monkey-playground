@@ -9,7 +9,7 @@ const LONG = .66, REACH = 2.2, FAST = 2.5, REST = .45, SWING = .44, POW = .8; //
 const { lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
 export function createStick({ scene, sound, mods, punch, calm }) {
-  const S = { t: 0, rest: 0, rev: 0, sent: null, hits: 0 }, held = new Map(), seen = new Map(), pows = [], X = v(), Y = v(), Z = v(), M = new T.Matrix4(), a = v(), to = v(), now = v(), way = v();
+  const S = { t: 0, rest: 0, rev: 0, sent: null, hits: 0, gone: false }, held = new Map(), seen = new Map(), pows = [], X = v(), Y = v(), Z = v(), M = new T.Matrix4(), a = v(), to = v(), now = v(), way = v();
 
   // ---- the stick: a bent branch, thin where you hold it and thick and knobbly at the end, with one leaf left on it
   let kit = null; function parts() {
@@ -30,7 +30,7 @@ export function createStick({ scene, sound, mods, punch, calm }) {
   }
 
   // ---- your own
-  const on = () => mods.has('stick') && !mods.beast(), ready = () => on() && !punch.S.down && S.t <= 0 && S.rest <= 0; let hit = false, was = null, tip = null;
+  const on = () => mods.has('stick') && !mods.beast() && !S.gone, ready = () => on() && !punch.S.down && S.t <= 0 && S.rest <= 0; let hit = false, was = null, tip = null;
   function swing() { if (!ready()) return false; S.t = SWING; hit = false; sound.play('jump', { vol: .4 }); return true; }
   function strike(id, p, x, z) { S.rest = REST; S.hits++; const d = Math.hypot(x, z) || 1, r = n => Math.round(n * 100) / 100; S.rev = S.rev % 1e6 + 1; S.sent = { left: 1.2, note: [S.rev, id, r(x / d), r(z / d)] }; a.copy(p); a.y += 1; pow(a); }
   function pose(m, P, fwd, side) { // on a computer: over the shoulder, and then down in front
@@ -38,7 +38,8 @@ export function createStick({ scene, sound, mods, punch, calm }) {
   }
 
   // ---- everyone's. ok: whether you may be hit now. off: your hand is not free. vr: in VR, whether the hand is busy with something else, and how to buzz it
-  function update(dt, { me, id: mine, others, P, ok, off, foes, vr }) {
+  function update(dt, { me, id: mine, others, P, ok, off, gone, foes, vr }) {
+    S.gone = !!gone; // that arm is missing (toy.js)
     S.rest -= dt; if (S.sent && (S.sent.left -= dt) < 0) S.sent = null; const h = show('me', me, on() && !off && ok && !punch.S.down); if (!h) { S.t = 0; was = tip = null; }
     if (h && vr) { // the thick half of the stick has to really hit them
       let best = null; h.updateMatrixWorld(true); now.set(0, LONG * .85, 0).applyMatrix4(h.matrixWorld); if (was && dt > 0) { way.copy(now).sub(was).divideScalar(dt).sub(P.vel); const speed = way.length(); if (!vr.busy && speed > FAST && speed < 40 && S.rest <= 0) for (const y of [LONG, LONG * .7, LONG * .4]) { if (best) break; a.set(0, y, 0).applyMatrix4(h.matrixWorld); for (const [id, o] of others) if (o.monkey && !o.hidden && !o.stoker) { const p = o.monkey.root.position; if (Math.hypot(a.x - p.x, a.z - p.z) < .42 && a.y > p.y - .25 && a.y < p.y + 1.1) { best = [id, p]; break; } } if (!best) for (const m of foes) if (m?.hit && m.model?.root?.visible && Math.hypot(a.x - m.pos.x, a.z - m.pos.z) < .8 && a.y < m.pos.y + 2.6) { S.rest = REST; m.hit(P.pos); pow(a); vr.buzz(); return; } } }
