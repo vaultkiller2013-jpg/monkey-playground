@@ -22,7 +22,8 @@ The recordings were trimmed, faded, evened out in loudness and saved as MP3. Man
 | Heartbeat | [heartbeat-80bpm.wav](https://freesound.org/people/loudernoises/sounds/332820/) | loudernoises |
 | Chase | [Horror Chase.wav](https://freesound.org/people/jhooper/sounds/141135/) | jhooper |
 | Sector B background | [Dark Dungeon Ambience](https://freesound.org/people/Kinoton/sounds/516566/) | Kinoton |
-| Sector B background | [howling_wind.wav](https://freesound.org/people/juryduty/sounds/185070/) | juryduty |
+| Sector B background | [ambience cave7](https://freesound.org/people/fonografico/sounds/636125/) | fonografico |
+| Sector B background | [wind_howl2_stereo.wav](https://freesound.org/people/swiftoid/sounds/117611/) | swiftoid |
 | Steam | [hiss small pipe ext like propane gas.flac](https://freesound.org/people/kyles/sounds/453443/) | kyles |
 | Metal groans; huge door; sliding door | [Groaning Metal Hinge.wav](https://freesound.org/people/sfstudios/sounds/380005/) | sfstudios |
 | Groans | [tree_creak_04.wav](https://freesound.org/people/Department64/sounds/95262/) | Department64 |
@@ -32,7 +33,7 @@ The recordings were trimmed, faded, evened out in loudness and saved as MP3. Man
 | Scurrying | [vent crawl](https://freesound.org/people/obamaspinal420/sounds/641150/) | obamaspinal420 |
 | Scurrying; climbing | [Clawing or Scratching at wood](https://freesound.org/people/Wigglesworth/sounds/830466/) | Wigglesworth |
 | Whispers, played backwards | [Four_Voices_Whispering_6.wav](https://freesound.org/people/geoneo0/sounds/193812/) | geoneo0 |
-| Huge door | [Large Rattling Ventilation Unit, 3 Perspectives](https://freesound.org/people/HECKFRICKER/sounds/754556/) | HECKFRICKER |
+| Sector B background; huge door | [Large Rattling Ventilation Unit, 3 Perspectives](https://freesound.org/people/HECKFRICKER/sounds/754556/) | HECKFRICKER |
 | Huge door | [Stone Scrape](https://freesound.org/people/alegemaate/sounds/667284/) | alegemaate |
 | Blackout | [Circuit Breaker 3 DP.wav](https://freesound.org/people/sribubba/sounds/130154/) | sribubba |
 | Blackout | [switching_a_rattling_lever_with_room_ambience.wav](https://freesound.org/people/mediatheksuche/sounds/623712/) | mediatheksuche |
@@ -95,5 +96,5 @@ The recordings were trimmed, faded, evened out in loudness and saved as MP3. Man
 | Soundboard: laser | [Sci-Fi Sounds](https://kenney.nl/assets/sci-fi-sounds) | Kenney |
 | Soundboard: rimshot | [Sting.ogg](https://commons.wikimedia.org/wiki/File:Sting.ogg) | Bart Nagel |
 | Metal, doors, keys, locks, splashes, bubbles, coins, wet footsteps, tape machine, the baby monkey's hello and sigh | [CC0 sound packs](https://opengameart.org/users/rubberduck) | rubberduck |
-| Fridge and fan | [Fans and Drones](https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) | from the CC0 Public Domain Sounds collection |
+| Fridge, fan and Sector B background | [Fans and Drones](https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) | from the CC0 Public Domain Sounds collection |
 | Coins, drips | [jinglescript sound effects](https://github.com/receptron/jinglescript) | receptron |
