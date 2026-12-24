@@ -70,7 +70,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     const chin = S.tall ? P.pos.y + MAYDAY.step * beast.big + .13 : P.pos.y + S.eye - BUBBLE * S.k;
     for (const c of world.colliders) { const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + (S.tall ? MAYDAY.girth * beast.big : BUBBLE * S.k); if (d < R && chin < c.top - .02) { P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const n = (P.vel.x * dx + P.vel.z * dz) / d; if (n < 0) { P.vel.x -= n * dx / d; P.vel.z -= n * dz / d; } } }
     const f = floorAt(P.pos.x, P.pos.z, chin - .13), gap = f - P.pos.y; if (gap < 0) return false;
-    P.pos.y = gap > .12 * S.k ? P.pos.y + .04 * S.k : f; if (P.vel.y < 0) P.vel.y = 0; return true; // rise gently onto a stump instead of popping up
+    P.pos.y = gap > .12 * S.k ? Math.max(P.pos.y + .04 * S.k, ground(P.pos.x, P.pos.z) - .1 * S.k) : f; /* but a hard landing never puts your eyes under the ground */ if (P.vel.y < 0) P.vel.y = 0; return true; // rise gently onto a stump instead of popping up
   }
   // In the truck, or in his claws: you do not go anywhere by yourself, but you can look and lean around. still: you stay turned as you are
   const from = v(); function sit(q, dt) {
