@@ -67,7 +67,8 @@ addEventListener('keydown', e => {
   if (!e.repeat && nearRadio()) { const i = e.code === 'KeyE' ? 0 : ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code) + 1; if (i || e.code === 'KeyE') { radio.press(i); return; } }
   if (mods.S.taken && !e.repeat && /^Digit[1-8]$/.test(e.code) && !vr.S.on) { mods.press(MODS.length + +e.code[5] - 1); return; }
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
-  if (e.code === 'KeyV' && !e.repeat && net.state.code) { voice.toggle(); return; }
+  if (e.code === 'KeyR' && !e.repeat && sector.skins.S.on) { sector.skins.roar(); return; }
+  if (e.code === 'KeyV' && !e.repeat && (net.state.code || sector.S.in)) { voice.toggle(); return; }
   if (map[e.code]) { keys.add(map[e.code]); e.preventDefault(); if (look && map[e.code] !== 's') setLook(false); }
   if (e.code === 'Space') { e.preventDefault(); jumpHeld = true; if (!e.repeat) { jumpBuf = .14; if (look) setLook(false); } }
 });
@@ -105,7 +106,7 @@ const staff = createStaff({ onChange() { mods.redraw(); mods.onChange?.(); shop.
 const wallet = createWallet({ onChange() { clothe(); shop.refresh(); } });
 const shop = createShop({ scene, world, wallet, staff, me, sound, calm, shells: coarse ? 2 : 4 }), page = createShopPage({ shop, wallet, canvas, say: s => $('say').textContent = s });
 const mods = createMods({ scene, staff, me, monkey, sound, world, calm, coarse, onPaint: () => paint(), muted: id => voice.muted.has(id) }), vent = buildVent({ facility, world, staff, sound, onOpen: () => { $('code').hidden = true; $('say').textContent = 'The vent is open'; } });
-const sector = createSector({ B: sectorB, H: stoker, onCaught: thrownOut, scene, sound, wallet, calm, los: (a, b) => !between(world.boxes, a, b, 0), outdoors: () => [...bright, pc.root, radio.root, mirror.glass], onGoal: text => { $('goal').hidden = !text; $('goal').textContent = text; } });
+const sector = createSector({ B: sectorB, H: stoker, onCaught: thrownOut, stoker: () => mods.has('stoker'), colors: () => [me.fur, me.skin], loud: () => voice.S.mic === 'on' ? voice.S.level : 0, speaking: () => voice.S.mic === 'on', floor: (x, z, y) => floorAt(x, z, y), scene, sound, wallet, calm, los: (a, b) => !between(world.boxes, a, b, 0), outdoors: () => [...bright, pc.root, radio.root, mirror.glass], onGoal: text => { $('goal').hidden = !text; $('goal').textContent = text; } });
 // the owner's kicks and bans
 const bans = createBans({ staff }), hammers = createHammers({ scene, sound, bans, onHit: (kind, id) => { const p = banmenu.people().find(p => p.peer === id); if (p) banmenu[kind === 'ban' && p.device && !p.banned ? 'ban' : 'kick'](p); }, onChange: () => { banmenu.draw(); hud(); } });
 const net = createNet({ scene, me, baby, radio, sector, mods, bans, hammer: () => hammers.code(), hidden: () => vent.S.hidden, title: () => staff.S.tag, wear: () => wallet.wear, getPose: () => readPose(monkey), shells: coarse ? 2 : 4, onChange: (k, o) => { if (k === 'kicked' || k === 'banned') { $('say').textContent = `${o?.name ?? 'A player'} was ${k}`; if (o?.monkey) { const p = o.monkey.root.position; sound.play('clank', { at: [p.x, p.y + .5, p.z], vol: .5 }); } } else if (k === 'out') { page.toast(net.state.error); os.sfx('bad'); } else if (k) os.sfx(k); hud(); } });
@@ -123,7 +124,7 @@ radio.onChange = () => { rb.forEach((b, i) => b.setAttribute('aria-pressed', i ?
 let tapAt = null; canvas.addEventListener('pointerdown', e => { tapAt = using ? null : [e.clientX, e.clientY]; });
 canvas.addEventListener('pointerup', e => { if (!tapAt || using || Math.hypot(e.clientX - tapAt[0], e.clientY - tapAt[1]) > 8 || vr.S.on) return; mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(mouse, cam); if (shop.click(ray, P.pos)) return; if (bans.isOwner() && staff.S.in && banmenu.near(P.pos) < 2.5) { const h = ray.intersectObject(banmenu.wall, false)[0]; if (h && h.distance < 6) { banmenu.click(h.uv); return; } } if (hammers.S.kind && mods.near(P.pos) > 2.5 && vent.away(P.pos) > 1.8 && radio.away(P.pos) > 3.5) { hammers.swing(); return; } { const h = ray.intersectObjects([vent.pad, mods.wall, mods.board], false)[0]; if (h && h.distance < 6 && h.object === mods.board && staff.S.in && mods.byBoard(P.pos) < 2.5) { mods.clickTag(h.uv); return; } if (h && h.distance < 6 && h.object === vent.pad && vent.away(P.pos) < 1.8) { const k = vent.key(h); if (k) vent.press(k); return; } if (h && h.distance < 6 && h.object === mods.wall && mods.near(P.pos) < 2.5) { mods.click(h.uv); return; } } if (radio.away(P.pos) > 3.5) return; const h = ray.intersectObject(radio.root, true)[0]; let o = h?.object; while (o && o.userData.i == null) o = o.parent; if (o) radio.press(o.userData.i); });
 const kb = buildKeyboard(pc.root, k => os.key({ key: k, shiftKey: false }));
-const hud = () => { const n = net.state; const on = voice.S.mic === 'on', mic = $('mic'); mic.hidden = !n.code || !voice.S.supported; mic.textContent = on ? '🎤' : '🎤 off'; mic.setAttribute('aria-pressed', on); $('room').hidden = !n.code; $('room').textContent = n.lost ? `Room ${n.code}, reconnecting…` : `Room ${n.code}, ${n.players.length} playing`; };
+const hud = () => { const n = net.state; const on = voice.S.mic === 'on', mic = $('mic'); mic.hidden = !(n.code || sector.S.in) || !voice.S.supported; mic.textContent = on ? '🎤' : '🎤 off'; mic.setAttribute('aria-pressed', on); $('room').hidden = !n.code; $('room').textContent = n.lost ? `Room ${n.code}, reconnecting…` : `Room ${n.code}, ${n.players.length} playing`; };
 // the mod menu on the page, for a computer or a phone
 const mb = mods.BUTTONS.map((b, i) => { const o = document.createElement('button'); o.textContent = b.label; o.onclick = () => { mods.press(i); o.blur(); if (b.mod) $('say').textContent = mods.S.hint; }; $(b.mod ? 'modlist' : 'boardlist').append(o); return o; });
 const tb = TAG_BUTTONS.map(b => { const o = document.createElement('button'); o.textContent = b.label; o.onclick = () => { if (mods.wear(b.tag)) $('say').textContent = b.tag ? 'You are wearing ' + b.label : 'You are wearing no tag'; o.blur(); }; $('taglist').append(o); return o; });
@@ -223,7 +224,7 @@ function move(dt) {
   }
   const y0 = P.pos.y, fly = P.fly = mods.has('fly') && (P.fly || jumpHeld && P.mode !== 'swim' || jumpHeld && P.pos.y > WATER - .7); if (fly) { jumpBuf = 0; P.mode = 'air'; P.coolT = .2; }
   const swim = !fly && swimKeys(P, wish, keys.has('s'), jump, dt); if (swim) jumpBuf = Math.min(jumpBuf, .05); P.kick = Math.max(0, (P.kick || 0) - dt); // kick: just jumped off a wall, so it carries you
-  const g0 = P.mode === 'ground', fast = mods.speed, top = (keys.has('s') && !fly ? 5.4 : 3.1) * fast * (fly ? 1.8 : 1), k = 1 - Math.exp(-dt * (g0 ? 9 : 2.2));
+  const g0 = P.mode === 'ground', fast = mods.speed * sector.pace, top = (keys.has('s') && !fly ? 5.4 : 3.1) * fast * (fly ? 1.8 : 1), k = 1 - Math.exp(-dt * (g0 ? 9 : 2.2));
   if (g0) P.wall = null;
   if (fly) { const e = 1 - Math.exp(-dt * 6); P.vel.x = lerp(P.vel.x, wish.x * top, e); P.vel.z = lerp(P.vel.z, wish.z * top, e); P.vel.y = lerp(P.vel.y, P.pos.y > 30 ? -1 : ((jumpHeld ? 1 : 0) - (keys.has('s') ? 1 : 0) - (coarse && !jumpHeld ? .35 : 0)) * 4.5 * fast, e); }
   else if (!swim && !P.kick && (g0 || mag > .05)) { P.vel.x = lerp(P.vel.x, wish.x * top, k); P.vel.z = lerp(P.vel.z, wish.z * top, k); }
@@ -308,13 +309,13 @@ function keepOut(p) {
   }
   for (const c of world.colliders) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + .07; if (d < R && p.y < c.top - .02) { p.x = c.x + dx / d * R; p.z = c.z + dz / d * R; } }
 }
-const probe = v();
+const probe = v(); let big = 0; // big: 1 while you are the Stoker, so the camera stands further back
 function camera(dt) {
   C.idle += dt; const sp = Math.hypot(P.vel.x, P.vel.z), k = r => 1 - Math.exp(-dt * r);
   if (!look && P.mode === 'climb') C.yaw = turn(C.yaw, P.yaw + Math.PI, k(C.idle > .8 ? 3 : 0)); else if (!look && C.idle > 1 && sp > .8 && !keys.has('b') && stick.z >= -.3) C.yaw = turn(C.yaw, P.yaw + Math.PI, k(1.1));
   if (P.mode === 'climb' && P.pos.y > P.tree.climbTo - 1 && C.idle > .3) C.pitch = lerp(C.pitch, Math.min(C.pitch, -.12), k(3)); // duck under the leaves
-  tmp.copy(P.pos); tmp.y += (look ? .62 : .8) + .4 * mods.S.long; const body = tmp.clone(); if (!look && mirror.S.mix) { const s = mirror.S.mix * smoothstep(Math.cos(C.yaw), .5, .9) * .62; tmp.x += (P.pos.x > 1.95 ? -1 : 1) * s; } /* step aside at the mirror, so your back does not hide your face */ C.at.x = lerp(C.at.x, tmp.x, k(14)); C.at.z = lerp(C.at.z, tmp.z, k(14)); C.at.y = lerp(C.at.y, tmp.y, k(8));
-  const cp = Math.cos(C.pitch), dir = v(Math.sin(C.yaw) * cp, Math.sin(C.pitch), Math.cos(C.yaw) * cp); let d = C.dist * (cam.aspect < .8 ? 1.35 : 1); { const h = between(world.boxes, body, C.at.clone().addScaledVector(dir, d), .13); if (h) d = Math.max(.12, h.t * d); } // measured from the body, which is never inside a wall
+  tmp.copy(P.pos); big = lerp(big, sector.skins.S.on ? 1 : 0, k(3)); tmp.y += (look ? .62 : .8) + .4 * mods.S.long + .75 * big; const body = tmp.clone(); if (!look && mirror.S.mix) { const s = mirror.S.mix * smoothstep(Math.cos(C.yaw), .5, .9) * .62; tmp.x += (P.pos.x > 1.95 ? -1 : 1) * s; } /* step aside at the mirror, so your back does not hide your face */ C.at.x = lerp(C.at.x, tmp.x, k(14)); C.at.z = lerp(C.at.z, tmp.z, k(14)); C.at.y = lerp(C.at.y, tmp.y, k(8));
+  const cp = Math.cos(C.pitch), dir = v(Math.sin(C.yaw) * cp, Math.sin(C.pitch), Math.cos(C.yaw) * cp); let d = C.dist * (cam.aspect < .8 ? 1.35 : 1) * (1 + .75 * big); { const h = between(world.boxes, body, C.at.clone().addScaledVector(dir, d), .13); if (h) d = Math.max(.12, h.t * d); } // measured from the body, which is never inside a wall
   for (let s = .12; s < d; s += .12) { const x = C.at.x + dir.x * s, y = C.at.y + dir.y * s, z = C.at.z + dir.z * s; if (world.colliders.some(c => y < c.top && Math.hypot(x - c.x, z - c.z) < c.r + .12) || world.shapes.near(probe.set(x, y, z), .1) || world.canopies.some(c => ((x - c.x) / c.r) ** 2 + ((z - c.z) / c.r) ** 2 + ((y - c.y) / c.ry) ** 2 < 1)) { d = Math.max(.12, s - .12); break; } }
   C.d = lerp(C.d ?? d, d, d < (C.d ?? d) ? 1 : k(4)); cam.position.copy(C.at).addScaledVector(dir, C.d); cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + .15); if (deep(cam.position.x, cam.position.z) > 0 && P.pos.y + .75 > WATER) cam.position.y = Math.max(cam.position.y, WATER + .12); { const h = between(world.boxes, body, cam.position, .11); if (h) cam.position.lerpVectors(body, cam.position.clone(), h.t); } cam.lookAt(C.at);
   follow(cam.position, C.at);
@@ -330,7 +331,7 @@ P.pos.y = floorAt(P.pos.x, P.pos.z, P.pos.y + 2); C.at.copy(P.pos).add(v(0, .8, 
 for (const h of hands) h.pos.copy(P.pos).add(v(h.sx * .3, .03, .1));
 
 // ---- VR
-const vr = createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, mods, vent, shop, hammers, banmenu, onMic: () => { if (net.state.code) voice.toggle(); }, radio,
+const vr = createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, mods, vent, shop, hammers, banmenu, onMic: () => { if (net.state.code || sector.S.in) voice.toggle(); }, radio,
   onStart() { setMenu(false); setCode(false); setShop(''); setBans(false); sound.start(); os.S.vr = true; setUse(false); useMix = 0; document.body.classList.add('vr'); P.pos.copy(pc.centre).addScaledVector(pc.normal, .56); P.pos.y = ground(P.pos.x, P.pos.z); P.yaw = Math.atan2(-pc.normal.x, -pc.normal.z); monkey.shells.forEach((s, i) => s.visible = i % 3 === 2); baby.dress(1); world.grass.count = Math.min(world.grass.count, 9000); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; },
   onEnd() { os.S.vr = false; document.body.classList.remove('vr'); cam.fov = 50; size(); monkey.shells.forEach(s => s.visible = true); for (const h of hands) { h.pos.copy(P.pos); h.mode = 'air'; } P.h = .115; C.yaw = P.yaw + Math.PI; } });
 $('vr').onclick = async () => { const asked = await voice.prime(); vr.start().catch(() => { $('say').textContent = 'VR did not start.'; $('vr').textContent = asked ? 'Press again to enter VR' : 'VR did not start. Try again'; }); }; // answering the microphone question can use up the click that VR needs
@@ -345,12 +346,12 @@ function thrownOut() { // the Stoker had you: you are back in the lobby, facing 
 }
 const heldAt = v(); let wasHeld = false; function held(dt) { // while it has you, you cannot get away. Outside VR the camera turns to it
   const on = sector.S.held; if (on && !wasHeld) heldAt.copy(P.pos); wasHeld = on; if (!on) return; P.pos.copy(heldAt); P.vel.set(0, 0, 0); for (const h of vr.hands) h.grip = null; if (vr.S.on) return;
-  const q = sector.hunter.pos; C.yaw = turn(C.yaw, Math.atan2(P.pos.x - q.x, P.pos.z - q.z), 1 - Math.exp(-dt * 8)); C.pitch += (-.12 - C.pitch) * (1 - Math.exp(-dt * 6)); C.idle = 0;
+  const q = sector.hunter.S.grabAt; C.yaw = turn(C.yaw, Math.atan2(P.pos.x - q.x, P.pos.z - q.z), 1 - Math.exp(-dt * 8)); C.pitch += (-.12 - C.pitch) * (1 - Math.exp(-dt * 6)); C.idle = 0;
 }
 const lampAt = v(), lampWay = v(), lampQ = new T.Quaternion();
 function factory(dt) { // Sector B. Your headlamp shines where you look
   if (vr.S.on) { cam.getWorldQuaternion(lampQ); lampAt.copy(vr.S.head); lampWay.set(0, 0, -1).applyQuaternion(lampQ); lampAt.y += .06; } else { cam.getWorldDirection(lampWay); lampWay.y += .16; lampWay.normalize(); lampAt.copy(P.pos).addScaledVector(lampWay, .1); lampAt.y += .95; }
-  sector.update(dt, { P, eye: lampAt, way: lampWay, hands: vr.hands, vr: vr.S.on, others: net.others, me: monkey }); held(dt);
+  sector.update(dt, { P, eye: lampAt, way: lampWay, hands: vr.hands, vr: vr.S.on, others: net.others, me: monkey, ear: cam.position }); held(dt); if (voice.S.local !== sector.S.in) { voice.S.local = sector.S.in; hud(); }
 }
 let banT = 0; function guard(dt) { // the vent: opens for staff, and puts anyone else back in the lobby
   $('tags').hidden = !(staff.S.in && inVent(P.pos.x, P.pos.z)); mods.update(dt, P.pos); banmenu.update(dt, P.pos); hammers.update(dt, { monkey, others: net.others, P, vr: vr.S.on ? vr.hammer : null }); $('hammer').hidden = !hammers.S.kind || using || vr.S.on; if ((banT -= dt) < 0) { banT = .3; drawBans(); } shop.update(dt, vr.S.on ? vr.S.head : P.pos); if (!vent.update(dt, P.pos, net.others.values())) return; P.pos.set((VENT.x0 + VENT.x1) / 2, 0, 35.2); P.vel.set(0, 0, 0); P.fly = false; P.mode = 'ground'; vr.S.safe.set(P.pos.x, P.pos.y + vr.S.eye, P.pos.z); vr.S.trail.length = 0; for (const h of vr.hands) h.grip = null;
@@ -365,7 +366,7 @@ function tune(dt) { if (++frames < 60 || document.hidden) return; slow += (dt > 
 shop.ready(renderer); clothe(); payday(); setInterval(payday, 60000); // coins for a new day, also when the game stays open past midnight
 paint(); save(); if (Array.isArray(saved.pos)) { os.skip(); if (saved.code) net.join(saved.code); } else { setUse(true); useMix = 1; }
 // The mirror by the door, drawn only while someone is standing at it.
-const inMirror = [], mirror = buildMirror({ renderer, scene, monkey, fill, calm, keep() { inMirror.length = 0; inMirror.push(facility.group, facility.blob, world.sky, scene.getObjectByName('ground'), monkey.root, baby.monkey.root, pc.root, radio.root); for (const o of net.others.values()) if (o.monkey) inMirror.push(o.monkey.root); return inMirror; } });
+const inMirror = [], mirror = buildMirror({ bare: () => !sector.skins.S.on || vr.S.on, renderer, scene, monkey, fill, calm, keep() { inMirror.length = 0; inMirror.push(...[...sector.skins.bodies.values()].flatMap(b => [b.M.root, b.group]), facility.group, facility.blob, world.sky, scene.getObjectByName('ground'), monkey.root, baby.monkey.root, pc.root, radio.root); for (const o of net.others.values()) if (o.monkey) inMirror.push(o.monkey.root); return inMirror; } });
 function draw(dt) { if (!sector.S.shut) mirror.update(dt, cam, vr.S.on ? vr.S.head : P.pos, !useMix, vr.S.on); renderer.render(scene, cam); }
 let last = performance.now();
 if (window.__test) window.__game = { P, C, keys, step, render: (dt = .016) => draw(dt), mirror, setLook, setUse, vr, kb, sound, voice, radio, renderer, scene, os, net, pc, me, baby, cam, monkey, hands, world, water, floorAt, staff, mods, vent, sector, bans, hammers, banmenu, setBans, shop, wallet, page, payday, hold: on => jumpHeld = on, jump: () => jumpBuf = .14, info: renderer.info };

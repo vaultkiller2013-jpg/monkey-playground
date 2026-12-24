@@ -42,7 +42,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
   }
   const make = () => { const r = crypto.getRandomValues(new Uint32Array(4)); return join([...r].map(n => LETTERS[n % LETTERS.length]).join('')); };
   function clear() { for (const o of others.values()) drop(o); others.clear(); mods.leave(); kicked.clear(); proofs.clear(); proof = order = null; proofFor = ''; trial = 0; }
-  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, hm: null, sk: null, mo: null, mg: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
+  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, hm: null, sk: null, mo: null, mg: null, mb: null, mk: null, vl: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
   function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
     const p = getPose().map(n => Math.round(n * 1000) / 1000); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
 
@@ -65,7 +65,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
     const s = o.snaps, m = o.monkey; if (!m || !s.length) return; const t = now - o.skew - LAG; while (s.length > 2 && s[1].t <= t) s.shift();
     const b = s[1] ?? s[0], a = s[0].p.length === b.p.length ? s[0] : b, far = Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) > 3, k = b === a ? 0 : far ? 1 : T.MathUtils.clamp((t - a.t) / (b.t - a.t), 0, 1);
     out.length = b.p.length; for (let i = 0; i < out.length; i++) out[i] = lerp(a.p[i], b.p[i], k); const d = b.p[3] - a.p[3]; out[3] = a.p[3] + Math.atan2(Math.sin(d), Math.cos(d)) * k;
-    m.root.visible = true; applyPose(m, out, dt, o.long); const away = cam.position.distanceTo(m.root.position); m.shells.forEach(q => q.visible = away < 9); o.tag.position.copy(m.root.position); o.tag.position.y += 1.28; o.tag.visible = away < 40;
+    m.root.visible = !o.stoker; applyPose(m, out, dt, o.long); const away = cam.position.distanceTo(m.root.position); m.shells.forEach(q => q.visible = away < 9); o.tag.position.copy(m.root.position); o.tag.position.y += o.stoker ? 2.3 : 1.28; o.tag.visible = away < 40;
   }
   // ---- kicks and bans (bans.js). A kick names this room and this visit, so it cannot be used again anywhere else
   const place = id => state.code + '|' + id;

@@ -1,6 +1,7 @@
 // Voice chat. Everyone in a room sends their voice straight to everyone else, one audio call for each pair of players.
 // You hear each voice from where that monkey stands, and its mouth opens as wide as the voice is loud right now.
 // The microphone is only open while you are in a room and have it switched on. Nothing is recorded.
+// Alone in Sector B you can switch it on too, so that the Stoker hears you. Then only its loudness is looked at, on your own device, and it closes when you leave.
 import { loudness } from './os.js';
 
 const { min, max } = Math, now = () => performance.now(), okId = s => typeof s === 'string' && /^[\w-]{1,64}$/.test(s);
@@ -9,7 +10,7 @@ const TRY = 15000, KNOCK = 10000; // how long a call may take to connect, and ho
 const sdpTransform = sdp => sdp.replace(/useinbandfec=1/g, 'useinbandfec=1;usedtx=1'); // send almost nothing during silence
 
 export function createVoice({ me, net, sound, monkey, onChange }) {
-  const S = { mic: 'off', level: 0, get supported() { return !!navigator.mediaDevices?.getUserMedia && !window.claude?.use; } }; // mic: off, asking, on, blocked or missing
+  const S = { mic: 'off', level: 0, local: false, alone: false, get supported() { return !!navigator.mediaDevices?.getUserMedia && !window.claude?.use; } }; // mic: off, asking, on, blocked or missing
   const links = new Map(), waiting = new Map(), retry = new Map(), muted = new Set();
   let ac = null, out = null, bus = null, room = null, mic = null, turn = 0, tick = 0;
 
@@ -33,12 +34,12 @@ export function createVoice({ me, net, sound, monkey, onChange }) {
   async function listen() {
     if (!S.supported) { set('missing'); return; } const mine = ++turn; set('asking');
     try {
-      const stream = await ask(); if (mine !== turn || !room) { stop(stream); return; } sound.start(); if (!setup()) throw new Error('no audio');
+      const stream = await ask(); if (mine !== turn || !(room || S.local && S.alone)) { stop(stream); return; } sound.start(); if (!setup()) throw new Error('no audio');
       const src = ac.createMediaStreamSource(stream); src.connect(out); mic = { stream, src, m: meter(src) }; stream.getAudioTracks()[0].onended = () => { if (mic?.stream === stream) hush('missing'); }; set('on');
     } catch (e) { if (mine === turn) hush(e?.name === 'NotAllowedError' ? 'blocked' : 'missing'); }
   }
   // The microphone button. The choice is remembered, but the microphone still only opens inside a room.
-  function toggle() { me.mic = room ? S.mic !== 'on' && S.mic !== 'asking' : !me.mic; if (!me.mic) hush(); else if (room) listen(); onChange(S.mic); }
+  function toggle() { if (!room && S.local) { S.alone = !S.alone; if (S.alone) listen(); else hush(); onChange(S.mic); return; } me.mic = room ? S.mic !== 'on' && S.mic !== 'asking' : !me.mic; if (!me.mic) hush(); else if (room) listen(); onChange(S.mic); }
   // Headsets show the browser's question badly inside VR, so it is asked before entering. True if the player was asked.
   async function prime() {
     if (!me.mic || !S.supported || mic) return false; try { if ((await navigator.permissions.query({ name: 'microphone' })).state !== 'prompt') return false; stop(await ask()); } catch { /* they can still play */ } return true;
@@ -69,7 +70,8 @@ export function createVoice({ me, net, sound, monkey, onChange }) {
   }
 
   function update(dt) {
-    const r = net.room; if (r !== room) { reset(); if (room) room.onCall = null; room = r; if (r) { if ('peer' in r) r.onCall = ring; if (me.mic) listen(); } else hush(); }
+    const r = net.room; if (r !== room) { reset(); if (room) room.onCall = null; room = r; if (r) { if ('peer' in r) r.onCall = ring; if (mic) hush(); if (me.mic) listen(); } else hush(); S.alone = false; }
+    if (!room && S.alone && !S.local) { S.alone = false; hush(); }
     if (dt <= 0) return; S.level = mic ? open(mic.m, S.level, dt) : 0; monkey.mouth = S.level;
     if (!room || !('peer' in room)) return; if (!ac) { if (!setup()) return; }
     if ((tick -= dt) <= 0) { tick = .25; connect(); bus.gain.setTargetAtTime(loudness(me.voices), ac.currentTime, .05); }

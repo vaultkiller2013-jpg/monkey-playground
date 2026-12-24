@@ -13,6 +13,7 @@ export const MODS = [
   ['speed', 'Speed boost', ['You run much faster', 'Your pushes throw you much further']],
   ['moon', 'Moon gravity', ['You fall slowly', 'You fall slowly']],
   ['rainbow', 'Rainbow fur', ['Everyone sees your colors change', 'Everyone sees your colors change']],
+  ['stoker', 'Be the Stoker', ['You are the monster. R roars. Catch monkeys in Sector B', 'You are the monster. Touch monkeys in Sector B']],
 ];
 export const SOUNDS = [['horn', 'Air horn'], ['boing', 'Boing'], ['toot', 'Fart'], ['trombone', 'Sad trombone'], ['laser', 'Laser'], ['rimshot', 'Ba dum tss'], ['siren', 'Siren'], ['hoot', 'Monkey']];
 const W = 980, H = 700, SMALL = .4, PLATE = .04, REST = 350; // screen pixels, the size of the copy you carry, how thick a platform is, and the least time between two sounds

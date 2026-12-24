@@ -6,7 +6,7 @@ import { MIRROR as M } from './facility-plan.js';
 const NEAR = 3, FAR = 3.5; // switches on closer than this, and off further than this
 const W = M.x1 - M.x0, H = M.y1 - M.y0, Z = M.z, SIZES = [[768, 960], [512, 640], [320, 400]];
 
-export function buildMirror({ renderer, scene, monkey, fill, keep, calm }) {
+export function buildMirror({ renderer, scene, monkey, fill, keep, calm, bare = () => true }) {
   const S = { on: false, mix: 0, draws: 0, size: 0, slow: 0, wait: 0 }, targets = [], eyes = [];
   // ---- what it shows when it is off: misty glass with a small hint
   const mist = document.createElement('canvas'); mist.width = 384; mist.height = 512; const tex = new T.CanvasTexture(mist); tex.colorSpace = T.SRGBColorSpace;
@@ -53,7 +53,7 @@ export function buildMirror({ renderer, scene, monkey, fill, keep, calm }) {
     S.slow = T.MathUtils.clamp(S.slow + (dt > (vr ? .0165 : .024) ? 1 : -1), 0, 45); const least = vr ? 1 : 0; if (S.slow >= 45 && S.size < SIZES.length - 1) { S.size++; S.slow = 0; } S.size = Math.max(S.size, least);
     // only what belongs in the lobby is drawn, and the player is always whole: no hidden body, no shrunken head
     hidden.length = 0; const allowed = new Set(keep()); for (const o of scene.children) if (o.visible && !o.isLight && !allowed.has(o)) { hidden.push(o); o.visible = false; }
-    const head = monkey.bones.head, seenBefore = monkey.root.visible, shadows = renderer.shadowMap.autoUpdate, xr = renderer.xr.enabled, target = renderer.getRenderTarget(); was.copy(head.scale); monkey.root.visible = true; if (was.x < .5) { head.scale.setScalar(1); monkey.root.updateMatrixWorld(true); monkey.mesh.skeleton.update(); }
+    const head = monkey.bones.head, seenBefore = monkey.root.visible, shadows = renderer.shadowMap.autoUpdate, xr = renderer.xr.enabled, target = renderer.getRenderTarget(); was.copy(head.scale); monkey.root.visible = bare(); if (was.x < .5) { head.scale.setScalar(1); monkey.root.updateMatrixWorld(true); monkey.mesh.skeleton.update(); }
     back.fill.copy(fill.position); back.to.copy(fill.target.position); fill.position.set(glass.position.x, 1.5, Z); fill.target.position.set(who.x, .7, who.z); fill.updateMatrixWorld(); fill.target.updateMatrixWorld(); // light from the glass, so your face is bright
     renderer.shadowMap.autoUpdate = false; renderer.xr.enabled = false;
     list.forEach((c, i) => {

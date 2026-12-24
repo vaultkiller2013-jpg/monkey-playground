@@ -7,6 +7,7 @@ import { mesh, SECTOR_DOOR as D } from './facility-plan.js';
 import { plan, ART, LIGHT, S as AREA, ROOMS, WAYS, GATE, LOCK, KEYS, EYES, STEAM, FLICKER, BEACON, VAULT, inSector } from './sector-plan.js';
 import light from './sector-light.js';
 import { createHunter, safe } from './hunter.js';
+import { createSkins, PACE } from './skin.js';
 export { inSector };
 
 export const PRIZE = 250; // coins for getting into the vault, once a day
@@ -79,7 +80,7 @@ export async function buildSector(scene) {
       vec3 dx=dFdx(vW),dy=dFdy(vW),n=normalize(cross(dx,dy));{ // light and dark in the texture count as high and low
         float h=dot(diffuseColor.rgb,vec3(.5)),far=length(vViewPos0()),hx=dFdx(h),hy=dFdy(h);vec3 a=cross(dy,n),b=cross(n,dx);float d=dot(dx,a);n=normalize(abs(d)*n-.035*exp(-far*.18)*sign(d)*(hx*a+hy*b));}
       float g=uAll;for(int i=0;i<3;i++)g*=mix(1.,uG[i],smoothstep(uF[i].w,uF[i].w*.35,distance(vW,uF[i].xyz)));
-      outgoingLight*=g;if(uK[0]>0.)outgoingLight+=diffuseColor.rgb*beam(uL[0],uD[0],uK[0],n);if(uK[1]>0.)outgoingLight+=diffuseColor.rgb*beam(uL[1],uD[1],uK[1],n);
+      outgoingLight*=g;if(uK[0]>0.){outgoingLight+=diffuseColor.rgb*beam(uL[0],uD[0],uK[0],n);vec3 q=vW-uL[0];outgoingLight+=diffuseColor.rgb*vec3(.9,.95,1.)*uK[0]*.085/(1.+dot(q,q)*.35);}if(uK[1]>0.)outgoingLight+=diffuseColor.rgb*beam(uL[1],uD[1],uK[1],n);
       {vec3 q=uP-vW;float r2=dot(q,q);outgoingLight+=diffuseColor.rgb*uC*(.3+.7*max(dot(n,q)/sqrt(r2),0.))/(1.+r2*.35);}
       {vec3 q=uQ-vW;float r2=dot(q,q);outgoingLight+=diffuseColor.rgb*uQc*(.25+.75*max(dot(n,q)/sqrt(r2),0.))/(1.+r2*1.1);} // the fire in the Stoker's chest
       outgoingLight+=diffuseColor.rgb*(.018+${own.toFixed(3)});
@@ -103,7 +104,8 @@ export async function buildSector(scene) {
   const plate = new T.Mesh(new T.CylinderGeometry(.13, .15, .05, 24).rotateX(Math.PI / 2), metal.clone()); plate.position.set(LOCK.x, LOCK.y, LOCK.z - .02); const hole = new T.Mesh(mergeGeometries([new T.CircleGeometry(.032, 18).translate(0, .025, 0), new T.PlaneGeometry(.026, .09).translate(0, -.025, 0)]), new T.MeshBasicMaterial({ color: 0 })); hole.position.set(LOCK.x, LOCK.y, LOCK.z - .047); hole.rotation.y = Math.PI; const bulb = new T.Mesh(new T.SphereGeometry(.045, 14, 10), new T.MeshBasicMaterial({ color: 0xff2a10 })); bulb.position.set(LOCK.x, 1.2, LOCK.z + .1); group.add(plate, hole, bulb);
   // the prize behind the huge door
   const prize = new T.Group(); { const pts = Array.from({ length: 13 }, (_, i) => { const a = .5 + i / 12 * 2.15; return v(Math.cos(a) * .85, -Math.sin(a) * .85 + .85, 0); }), g = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 40, .24, 12), p = g.attributes.position, c = v(); for (let i = 0; i <= 40; i++) { const k = .22 + .78 * Math.sin(Math.PI * clamp(i / 40, .03, .97)) ** .55; c.copy(new T.CatmullRomCurve3(pts).getPointAt(i / 40)); for (let j = 0; j <= 12; j++) { const q = i * 13 + j; p.setXYZ(q, c.x + (p.getX(q) - c.x) * k, c.y + (p.getY(q) - c.y) * k, c.z + (p.getZ(q) - c.z) * k); } } g.computeVertexNormals(); const m = new T.MeshStandardMaterial({ color: 0xffc21f, metalness: .3, roughness: .3, emissive: 0x8a5200, emissiveIntensity: .7 }); prize.add(new T.Mesh(g, m)); prize.position.set(VAULT.x, .72, VAULT.z); group.add(prize);
-    const heap = new T.InstancedMesh(new T.TorusGeometry(.13, .042, 6, 10, 2.4), m, 260), X = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(); for (let i = 0; i < 260; i++) { const side = i % 2 ? 1 : -1, r = Math.sqrt(R()) * 1.5, a = R(0, 6.3); X.compose(v(VAULT.x + side * 4.1 + Math.cos(a) * r, .05 + (1.5 - r) * .62 * R(.2, 1), VAULT.z - .6 + Math.sin(a) * r), q.setFromEuler(e.set(R(0, 6), R(0, 6), R(0, 6))), v(1, 1, 1)); heap.setMatrixAt(i, X); } heap.computeBoundingSphere(); group.add(heap); }
+    for (const side of [1, -1]) { const g = new T.SphereGeometry(1, 24, 10, 0, 6.2832, 0, Math.PI / 2).scale(1.35, .72, 1.35), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * (.9 + .1 * Math.sin(p.getX(i) * 9) * Math.cos(p.getZ(i) * 8))); g.computeVertexNormals(); const mound = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0x9a6410, roughness: .8, emissive: 0x4a2c00, emissiveIntensity: .6 })); mound.position.set(VAULT.x + side * 4.1, 0, VAULT.z - .6); group.add(mound); }
+    const heap = new T.InstancedMesh(new T.TorusGeometry(.13, .042, 6, 10, 2.4), m, 420), X = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(); for (let i = 0; i < 420; i++) { const side = i % 2 ? 1 : -1, r = Math.sqrt(R()) * 1.52, a = R(0, 6.3); X.compose(v(VAULT.x + side * 4.1 + Math.cos(a) * r, .045 + .72 * Math.sqrt(Math.max(0, 1 - (r / 1.35) ** 2)) * .96, VAULT.z - .6 + Math.sin(a) * r), q.setFromEuler(e.set(1.57 + R(-.45, .45), R(-.45, .45), R(0, 6.3))), v(1, 1, 1)); heap.setMatrixAt(i, X); } heap.computeBoundingSphere(); group.add(heap); }
   // ---- things in the air: dust in your lamp, steam, eyes, and a lamp on every other monkey's head
   const N = 130, dust = new Float32Array(N * 3), home = Array.from({ length: N }, () => [R(0, 8), R(0, 4), R(0, 8), R(0, 6.3)]), dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(dust, 3)); const motes = new T.Points(dg, new T.PointsMaterial({ color: 0xcfc6a8, size: .012, transparent: true, opacity: .35, depthWrite: false })); motes.frustumCulled = false; group.add(motes);
   const mist = new T.SpriteMaterial({ map: shine, color: 0x9aa4a4, transparent: true, opacity: .07, depthWrite: false }), puffs = STEAM.flatMap(([x, y, z]) => Array.from({ length: 5 }, (_, i) => { const s = new T.Sprite(mist); group.add(s); return { s, x, y, z, i }; }));
@@ -114,12 +116,12 @@ export async function buildSector(scene) {
 }
 
 // The game in it. outdoors: everything that cannot be seen from inside while the door is shut.
-export function createSector({ B, H, scene, sound, wallet, calm, los, onGoal, outdoors, onCaught }) {
+export function createSector({ B, H, scene, sound, wallet, calm, los, onGoal, outdoors, onCaught, stoker, colors, loud, speaking, floor }) {
   const n = KEYS.length, S = { in: false, dark: 0, k: 0, lift: 0, stage: 0, spot: Math.floor(Math.random() * n), rev: 0, mine: false, holder: '', empty: 0, lost: 0, vault: false, shut: false, note: 0, goal: '' }, { U } = B, tmp = v(), at = v();
   const MOST = 1e6, NEAR = 2.9, FAR = 3.8; let t = 0, black = 0, blackT = 40 + Math.random() * 40, eyeT = 14, eyeOn = 0, stare = 0, jingle = 1, wasNear = false; const dips = [0, 0, 0], waits = [2, 5, 8];
   const put = (stage, spot = S.spot) => { S.rev = S.rev % MOST + 1; S.stage = stage; S.spot = spot; S.lost = 0; if (stage !== 1) S.mine = false; };
   const next = () => (S.spot + 1 + S.rev % (n - 1)) % n; // somewhere else, and the same for everyone in the room
-  const goals = () => S.stage === 2 ? 'The huge door is open!' : S.stage === 1 ? S.mine ? 'You have the key! Unlock the huge door' : 'A friend has the key. Go to the huge door' : 'Find the key hidden in Sector B';
+  const goals = () => skins.S.on ? 'You are the Stoker. Catch the monkeys!' : S.stage === 2 ? 'The huge door is open!' : S.stage === 1 ? S.mine ? 'You have the key! Unlock the huge door' : 'A friend has the key. Go to the huge door' : 'Find the key hidden in Sector B';
   function tell(text, always) { S.goal = text; S.note = 6; const g = B.board.getContext('2d'); g.clearRect(0, 0, 768, 128); g.fillStyle = '#0b0d0ed8'; g.beginPath(); g.roundRect(4, 14, 760, 100, 26); g.fill(); g.font = `400 40px ${F1}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd21f'; g.fillText(text, 384, 66, 724); B.boardT.needsUpdate = true; onGoal(S.in || always ? text : ''); if (always) S.after = 6; }
   function prize() { // once a day
     const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-vault') === d; if (!had) localStorage.setItem('monkey-vault', d); } catch { had = S.paid; } if (had || S.paid === d) { tell('You opened the vault!'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You opened the vault! +${PRIZE} coins`);
@@ -128,10 +130,22 @@ export function createSector({ B, H, scene, sound, wallet, calm, los, onGoal, ou
   const hunter = createHunter({ H, U, sound, calm, los, tell }), who = [], self = { id: '', pos: v(), vr: false, lamp: false, safe: false }, mates2 = new Map(); let hands2 = [];
   const pulse = (k, ms) => { for (const h of hands2) try { h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {}); } catch { /* no rumble */ } }; hunter.S.thump = (k, ms = 40) => pulse(k, ms);
   const lampOn = (from, way) => tmp.copy(hunter.pos).setY(hunter.pos.y + 1.4).sub(from).normalize().dot(way) > .9; // it sees light
-  function stalk(dt, { P, eye, way, hands, vr, others }) {
-    hands2 = vr ? hands : []; who.length = 0; if (S.in) { self.id = hunter.S.me; self.pos.copy(P.pos); self.vr = vr; self.safe = safe(P.pos.x, P.pos.z); self.lamp = lampOn(eye, way); who.push(self); }
-    for (const [id, o] of others) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; if (!inSector(p.x, p.z) || p.y > AREA.top) continue; let q = mates2.get(id); if (!q) mates2.set(id, q = { id, pos: v() }); q.pos.copy(p); q.vr = !!o.monkey.arms[0].curls; q.safe = safe(p.x, p.z); q.lamp = false; who.push(q); }
-    hunter.update(dt, { inside: S.in, visible: S.in || S.k > 0, who, ear: eye, vr }); S.held = hunter.S.caught > 0 && !hunter.S.out; sound.S.fear = S.in ? hunter.S.fear : 0;
+  // Players who are the Stoker themselves (skin.js)
+  const skins = createSkins({ H, scene, sound, los, calm, floor }), seen = new Set(), ghosts = [], prey = [], far = v(); let peak = 0;
+  function dressed(dt, { P, eye, way, vr, others, me, ear }) {
+    seen.clear(); ghosts.length = prey.length = 0; const K = skins.S, on = stoker(); if (on !== K.on) { K.on = on; me.setColor(...(on ? ['#1b1715', '#5a5148'] : colors())); if (on) tell('You are the Stoker. Touch monkeys in Sector B to catch them', true); } K.roar = Math.max(0, K.roar - dt);
+    for (const [id, o] of others) if (o.monkey && !o.hidden) { const mk = o.last?.mk; o.stoker = Number.isInteger(mk) && mk > 0; if (!o.stoker) prey.push({ pos: o.monkey.root.position, held: o.last?.mg === 1 }); } else o.stoker = false; if (!on) prey.push({ pos: P.pos, held: hunter.S.caught > 0 && hunter.S.caught < 1.4 });
+    const cull = p => inSector(p.x, p.z) ? S.in || S.k > 0 : !S.shut;
+    for (const [id, o] of others) if (o.stoker) { seen.add(id); const m = o.monkey, p = m.root.position, y = m.root.rotation.y + m.bones.head.rotation.y; far.set(Math.sin(y) * 4, 1.2 - Math.tan(m.bones.head.rotation.x) * 4, Math.cos(y) * 4).add(p); skins.pose(id, dt, { monkey: m, yaw: m.root.rotation.y, look: far, mouth: m.mouth, rev: o.last.mk, show: cull(p), ear: eye, prey }); if (inSector(p.x, p.z)) ghosts.push({ id, pos: skins.bodies.get(id).M.pos }); }
+    if (on) { seen.add('me'); const show = me.root.visible && !vr; if (!vr) me.root.visible = false; far.copy(eye).addScaledVector(way, 5); skins.pose('me', dt, { monkey: me, yaw: P.yaw, look: far, mouth: me.mouth, rev: K.rev, show, ear, prey }); }
+    skins.keep(seen);
+  }
+  function stalk(dt, { P, eye, way, hands, vr, others, me, ear }) {
+    peak = Math.max(peak, loud()); const voices = loud() > 0 || S.in && speaking(); if (S.in && voices && !S.warned) { S.warned = true; if (S.note < 3) tell('Your microphone is on. It can hear you!'); }
+    dressed(dt, { P, eye, way, vr, others, me, ear }); hands2 = vr ? hands : []; who.length = 0; if (S.in && !skins.S.on) { self.id = hunter.S.me; self.pos.copy(P.pos); self.vr = vr; self.voice = loud(); self.safe = safe(P.pos.x, P.pos.z); self.lamp = lampOn(eye, way); who.push(self); }
+    for (const [id, o] of others) if (o.monkey && !o.hidden && !o.stoker) { const p = o.monkey.root.position; if (!inSector(p.x, p.z) || p.y > AREA.top) continue; let q = mates2.get(id); if (!q) mates2.set(id, q = { id, pos: v() }); q.pos.copy(p); q.vr = !!o.monkey.arms[0].curls; q.safe = safe(p.x, p.z); q.lamp = false; const n = o.last?.vl; q.voice = Number.isFinite(n) ? clamp(n / 100, 0, 1) : 0; who.push(q); }
+    hunter.update(dt, { inside: S.in, visible: S.in || S.k > 0, who, ear: eye, vr, me: S.in && !skins.S.on ? self : null, players: ghosts }); S.held = hunter.S.caught > 0 && !hunter.S.out; sound.S.fear = S.in && !skins.S.on ? hunter.S.fear : 0;
+    let lit = null, d = 1e9; for (const b of [H.main, ...skins.bodies.values()]) { const k = b.M.pos.distanceTo(P.pos); if (b.M.root.visible && k < d) { d = k; lit = b; } } if (lit) { U.uQ.value.copy(lit.M.look.uQ.value); U.uQc.value.copy(lit.M.look.uQc.value); } else U.uQc.value.setScalar(0); // the fire that lights the room
     if (hunter.S.gone) { hunter.S.gone = false; if (S.in && S.goal !== goals()) tell(goals()); }
     if (hunter.S.out && !S.thrown) { S.thrown = true; if (S.mine) { put(0); S.took = true; } onCaught(); } if (!hunter.S.caught && S.thrown) { S.thrown = false; onGoal(''); tell(S.took ? 'It threw you out and took the key back' : 'It threw you out. Try again!', true); S.took = false; }
   }
@@ -141,7 +155,8 @@ export function createSector({ B, H, scene, sound, wallet, calm, los, onGoal, ou
     B.gate.parts.forEach((m, i) => { const h = GATE.h / 4; m.position.set((GATE.x0 + GATE.x1) / 2, Math.max(i * h, S.lift) + h / 2 + (S.lift > 4.9 ? .02 : 0), 52.2 + i * .11); }); B.gate.box.y0 = S.lift; B.gate.box.y1 = GATE.h + .1;
   }
   doors();
-  function share() { return { sk: [S.rev, S.spot, S.stage, S.mine ? 1 : 0], ...hunter.share() }; }
+  function share() { return { sk: [S.rev, S.spot, S.stage, S.mine ? 1 : 0], ...hunter.share(), mk: skins.S.on ? skins.S.rev : null, vl: voice() }; }
+  function voice() { const n = Math.round(peak * 100); peak = 0; return S.in && n > 4 ? n : null; }
   function hear(peers, me) {
     hunter.hear(peers, me);
     S.holder = ''; for (const [id, p] of peers) {
@@ -158,16 +173,16 @@ export function createSector({ B, H, scene, sound, wallet, calm, los, onGoal, ou
   }
   // Something looks at you from a dark corner, and is gone when you come close or stare back.
   function watch(dt, eye, way) {
-    if (hunter.S.fear > .3) { B.eyes.visible = false; eyeOn = 0; eyeT = Math.max(eyeT, 8); return; }
+    if (hunter.S.fear > .3 || skins.S.on) { B.eyes.visible = false; eyeOn = 0; eyeT = Math.max(eyeT, 8); return; }
     if (!eyeOn) { eyeT -= dt; if (eyeT > 0 || S.vault) return; const seen = EYES.filter(p => { tmp.set(...p).sub(eye); const d = tmp.length(); return d > 5 && d < 17 && tmp.dot(way) / d > .35 && los(eye, at.set(...p)); }); if (!seen.length) { eyeT = 1; return; } B.eyes.position.set(...seen[Math.floor(Math.random() * seen.length)]); eyeOn = 3 + Math.random() * 3; stare = 0; }
     eyeOn -= dt; tmp.copy(B.eyes.position).sub(eye); const d = tmp.length(); if (tmp.dot(way) / d > .965) stare += dt; B.eyes.lookAt(eye); const blink = (eyeOn * .9) % 1.7 < .1; B.eyes.scale.set(1.3, blink ? .08 : 1.3, 1.3); B.eyes.visible = true;
     if (d < 4.5 || stare > 1.1 || eyeOn < 0) { B.eyes.visible = false; eyeOn = 0; eyeT = 16 + Math.random() * 26; sound.play(d < 4.5 || stare > 1.1 ? 'scurry' : 'whisper', { at: B.eyes.position.toArray(), vol: .5, to: 'sector', ref: 2.5 }); }
   }
   // eye, way: your lamp. hands: in VR, where your hands are. carry(holder): where the key hangs on whoever has it.
-  function update(dt, { P, eye, way, hands, vr, others, me }) {
+  function update(dt, { P, eye, way, hands, vr, others, me, ear }) {
     if (S.after > 0 && (S.after -= dt) <= 0 && !S.in) onGoal('');
     t += dt; const was = S.in; S.in = inSector(P.pos.x, P.pos.z) && P.pos.y < AREA.top; S.vault = S.in && P.pos.z > 52.6 && P.pos.x < ROOMS.vault.x1 + .3; let near = false, anyone = S.in; const door = (x, z, r) => Math.hypot(x - D.x, Math.max(0, Math.abs(z - 29.5) - .9)) < r, r = wasNear ? FAR : NEAR;
-    if (door(P.pos.x, P.pos.z, r) && P.pos.y < 3) near = true; const mates = []; for (const o of others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; if (p.y < 3 && door(p.x, p.z, r)) near = true; if (inSector(p.x, p.z)) { anyone = true; mates.push(o.monkey); } }
+    if (door(P.pos.x, P.pos.z, r) && P.pos.y < 3) near = true; const mates = []; for (const o of others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; if (p.y < 3 && door(p.x, p.z, r)) near = true; if (inSector(p.x, p.z)) { anyone = true; if (!(o.last?.mk > 0)) mates.push(o.monkey); } }
     if (near !== wasNear) { sound.play('slide', { at: [D.x, 1.2, 29.5], vol: .6, to: 'sfx', ref: 2 }); wasNear = near; } S.k = clamp(S.k + (near ? dt : -dt) / .8, 0, 1);
 
     // ---- the key, the lock and the huge door
@@ -175,7 +190,7 @@ export function createSector({ B, H, scene, sound, wallet, calm, los, onGoal, ou
     if (S.mine && !S.in) { put(0); sound.play('jingle', { vol: .4 }); tell('The key went back to Sector B'); onGoal(''); }
     if (S.stage && !anyone) { S.empty += dt; if (S.empty > 12) { put(0, next()); S.empty = 0; } } else S.empty = 0; // the next visit starts over, with the key somewhere else
     const K = KEYS[S.spot], reach = (p, far, tall) => vr ? hands.some(h => h.live && h.pos.distanceTo(p) < .24) || eye.distanceTo(p) < .4 : Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < far && Math.abs(P.pos.y + .3 - p.y) < tall;
-    if (S.in && S.stage === 0 && reach(tmp.set(K.x, K.y + .2, K.z), .85, .9)) { put(1); S.mine = true; sound.play('jingle', { vol: .8 }); sound.play('chime', { vol: .25 }); for (const h of vr ? hands : []) try { h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(.8, 120)?.catch?.(() => {}); } catch { /* no rumble */ } }
+    if (S.in && S.stage === 0 && !skins.S.on && reach(tmp.set(K.x, K.y + .2, K.z), .85, .9)) { put(1); S.mine = true; sound.play('jingle', { vol: .8 }); sound.play('chime', { vol: .25 }); for (const h of vr ? hands : []) try { h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(.8, 120)?.catch?.(() => {}); } catch { /* no rumble */ } }
     if (S.mine && reach(tmp.set(LOCK.x, LOCK.y, LOCK.z - .1), 1.15, 2)) put(2);
     const goal = goals(); if (S.in && (S.state !== goal || !was)) { if (S.state !== goal && S.stage === 2) sound.play('unlock', { at: [LOCK.x, LOCK.y, LOCK.z], vol: .9, to: 'sector', ref: 6 }); tell(goal); } S.state = goal; if (was && !S.in) onGoal('');
     const lift = S.stage === 2 ? GATE.h : 0; if (S.lift !== lift) { const start = S.lift === 0 || S.lift === GATE.h; if (start && S.in) sound.play('grind', { at: [BEACON.x, 2.5, 52], vol: 1, to: 'sector', ref: 7 }); S.lift = lift > S.lift ? Math.min(lift, S.lift + dt * .8) : Math.max(lift, S.lift - dt * 2.5); }
@@ -186,9 +201,9 @@ export function createSector({ B, H, scene, sound, wallet, calm, los, onGoal, ou
     const dark = S.in ? clamp((-9.6 - P.pos.x) / 2.6, 0, 1) * (S.vault ? .45 : 1) : 0; S.dark += (dark - S.dark) * (1 - Math.exp(-dt * 6)); if (S.dark < .002) S.dark = 0;
     U.uK.value[0] = S.in ? 2.9 * Math.min(1, S.dark * 1.6 + .1) * (black > 2.6 && !calm ? .55 : 1) * (calm ? 1 : 1 - .32 * hunter.S.fear * smoothstep(Math.sin(t * 3.1) + Math.sin(t * 7.7) * .6 + Math.sin(t * 1.3), .5, 1.6)) : 0; U.uL.value[0].copy(eye); U.uD.value[0].copy(way);
     mates.sort((a, b) => a.root.position.distanceToSquared(P.pos) - b.root.position.distanceToSquared(P.pos)); B.lamps.forEach((s, i) => { const m = mates[i]; s.visible = !!m && B.group.visible; if (m) { m.bones.head.getWorldPosition(s.position); const y = m.root.rotation.y + m.bones.head.rotation.y; tmp.set(Math.sin(y), -.08, Math.cos(y)).normalize(); s.position.addScaledVector(tmp, .2); s.position.y += .22; if (!i) { U.uL.value[1].copy(s.position); U.uD.value[1].copy(tmp); } } }); U.uK.value[1] = mates.length ? 2.3 : 0;
-    B.note.visible = vr && S.note > 0 && (S.in || S.k > 0 || S.after > 0); S.note -= dt; if (B.note.visible) { tmp.copy(eye).addScaledVector(way, 1.25); tmp.y += .3; B.note.position.lerp(tmp, B.note.userData.on ? 1 - Math.exp(-dt * 5) : 1); B.note.material.opacity = Math.min(1, S.note * 1.5); } B.note.userData.on = B.note.visible; if (!B.group.visible) { stalk(dt, { P, eye, way, hands, vr, others }); return; }
+    B.note.visible = vr && S.note > 0 && (S.in || S.k > 0 || S.after > 0); S.note -= dt; if (B.note.visible) { tmp.copy(eye).addScaledVector(way, 1.25); tmp.y += .3; B.note.position.lerp(tmp, B.note.userData.on ? 1 - Math.exp(-dt * 5) : 1); B.note.material.opacity = Math.min(1, S.note * 1.5); } B.note.userData.on = B.note.visible; if (!B.group.visible) { stalk(dt, { P, eye, way, hands, vr, others, me, ear }); return; }
 
-    flicker(dt); stalk(dt, { P, eye, way, hands, vr, others }); if (S.in) watch(dt, eye, way); else { B.eyes.visible = false; eyeOn = 0; }
+    flicker(dt); stalk(dt, { P, eye, way, hands, vr, others, me, ear }); if (S.in) watch(dt, eye, way); else { B.eyes.visible = false; eyeOn = 0; }
     const holder = S.mine ? me : S.stage === 1 ? others.get(S.holder)?.monkey : null; B.spin.visible = S.stage === 0 || !!holder; B.aura.scale.setScalar(.55 + .12 * Math.sin(t * 2.6)); B.aura.material.opacity = holder ? .22 : .42;
     if (S.stage === 0) { B.spin.position.set(K.x, K.y + .24 + (calm ? 0 : Math.sin(t * 1.8) * .04), K.z); B.key.rotation.set(0, t * 1.4, -.5); B.key.scale.setScalar(1.25); jingle -= dt; if (jingle < 0 && S.in) { jingle = 2.6 + Math.random() * 1.6; sound.play('jingle', { at: [K.x, K.y + .2, K.z], vol: .5, to: 'sector', ref: 1.6 }); } } // it jingles, so you can listen for it
     else if (holder) { const a = holder.arms[0]; B.spin.position.copy(a.target).addScaledVector(a.dir, -.12); B.spin.position.y += .06; B.key.rotation.set(0, Math.atan2(a.dir.x, a.dir.z) + 1.57, -1.2); B.key.scale.setScalar(.62); B.aura.scale.multiplyScalar(.5); } // on the wrist
@@ -197,5 +212,5 @@ export function createSector({ B, H, scene, sound, wallet, calm, los, onGoal, ou
     if (S.in) { const w = (a, b, s) => b + ((a - b) % s + s) % s - s / 2; B.home.forEach(([x, y, z, a], i) => { B.dust[i * 3] = w(x + Math.sin(t * .2 + a) * .3, eye.x, 8); B.dust[i * 3 + 1] = w(y - t * .035, eye.y, 4); B.dust[i * 3 + 2] = w(z + Math.cos(t * .17 + a) * .3, eye.z, 8); }); B.dg.attributes.position.needsUpdate = true; } B.motes.visible = S.in;
     for (const q of B.puffs) { const u = (t * .32 + q.i / 5) % 1, show = Math.hypot(q.x - eye.x, q.z - eye.z) < 15; q.s.visible = show; if (show) { q.s.position.set(q.x + Math.sin(q.i * 2 + t * .3) * .25 * u, q.y + .1 + u * 2.4, q.z + Math.cos(q.i * 3) * .25 * u); q.s.scale.setScalar((.35 + u * 1.3) * Math.min(1, (1 - u) * 3)); } }
   }
-  return { S, update, share, hear, join() { S.rev = 0; S.stage = 0; S.mine = false; S.holder = ''; }, leave() { S.holder = ''; hunter.leave(); }, hunter, fog: DARK, put, next, tell, get goal() { return goals(); }, test: { eyes(sec) { eyeT = 0; eyeOn = sec ?? 0; }, black() { blackT = -1; } } };
+  return { S, update, share, hear, join() { S.rev = 0; S.stage = 0; S.mine = false; S.holder = ''; }, leave() { S.holder = ''; hunter.leave(); }, hunter, skins, get pace() { return skins.S.on ? PACE : 1; }, fog: DARK, put, next, tell, get goal() { return goals(); }, test: { eyes(sec) { eyeT = 0; eyeOn = sec ?? 0; }, black() { blackT = -1; } } };
 }

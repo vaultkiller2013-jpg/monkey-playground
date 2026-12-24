@@ -8,12 +8,14 @@ const X = v(1, 0, 0), Y = v(0, 1, 0), Z = v(0, 0, 1), TAU = Math.PI * 2;
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const picture = async (src, color) => { const i = new Image(); i.src = src; await i.decode(); const t = new T.Texture(i); t.flipY = false; if (color) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; };
 
+// Returns a function that makes one: the one that hunts, and one for every player who is the Stoker. They share the shape and the pictures.
 export async function buildMonster(U) {
   const { default: D } = await import('./monster-model.js'), g = new T.BufferGeometry(), n = D.n, arr = (k, C) => new C(bytes(D[k]).buffer), q = arr('pos', Uint16Array), pos = new Float32Array(n * 3), uq = arr('uv', Uint16Array), uv = new Float32Array(n * 2);
   for (let i = 0; i < n * 3; i++) pos[i] = D.lo[i % 3] + q[i] / 65535 * (D.hi[i % 3] - D.lo[i % 3]); for (let i = 0; i < n * 2; i++) uv[i] = uq[i] / 65535 * 3 - 1;
   g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setAttribute('normal', new T.BufferAttribute(arr('nor', Int8Array), 3, true)); g.setAttribute('skinIndex', new T.BufferAttribute(arr('bone', Uint8Array), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(arr('weight', Uint8Array), 4, true)); g.setIndex(new T.BufferAttribute(arr('idx', Uint16Array), 1));
   const [color, normal, glow] = await Promise.all([picture(D.color, true), picture(D.normal), picture(D.glow)]);
-  const mine = { uN: { value: normal }, uE: { value: glow }, uHeat: { value: 1 }, uEye: { value: 1 }, uSun: { value: [v(0, 1, 0), v(0, 1, 0)] }, uSunC: { value: [new T.Color(0), new T.Color(0)] }, uShow: { value: 1 } };
+  return () => {
+  const mine = { uQ: { value: v(0, -9, 0) }, uQc: { value: new T.Color(0) }, uN: { value: normal }, uE: { value: glow }, uHeat: { value: 1 }, uEye: { value: 1 }, uSun: { value: [v(0, 1, 0), v(0, 1, 0)] }, uSunC: { value: [new T.Color(0), new T.Color(0)] }, uShow: { value: 1 } };
   const mat = new T.MeshBasicMaterial({ map: color, side: T.DoubleSide });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, mine);
@@ -27,7 +29,7 @@ export async function buildMonster(U) {
       n=normalize(vTurn*n);diffuseColor.rgb=skin;`)
       .replace('#include <opaque_fragment>', `
       vec3 e=normalize(cameraPosition-vW);float gloss=hair?.5:.18+.5*smoothstep(.25,.7,skin.r);vec3 lit=vec3(.010,.013,.017);
-      for(int i=0;i<2;i++){if(uK[i]>0.)lit+=beam(uL[i],uD[i],uK[i],n,e,gloss);lit+=uSunC[i]*(max(dot(n,uSun[i])*.75+.25,0.)+gloss*.6*pow(max(dot(n,normalize(e+uSun[i])),0.),20.))*uAll;}
+      for(int i=0;i<2;i++){if(uK[i]>0.){lit+=beam(uL[i],uD[i],uK[i],n,e,gloss);if(i==0){vec3 q=vW-uL[0];lit+=vec3(.9,.95,1.)*uK[0]*.085/(1.+dot(q,q)*.35);}}lit+=uSunC[i]*(max(dot(n,uSun[i])*.75+.25,0.)+gloss*.6*pow(max(dot(n,normalize(e+uSun[i])),0.),20.))*uAll;}
       {vec3 q=uP-vW;float r2=dot(q,q);lit+=uC*(.2+.8*max(dot(n,q)/sqrt(r2),0.))/(1.+r2*.35);}
       {vec3 q=uQ-vW;float r2=dot(q,q);lit+=uQc*max(dot(n,q)/sqrt(r2),0.)/(1.+r2*5.)*1.6;}
       float edge=pow(1.-abs(dot(n,e)),3.);lit+=vec3(.05,.065,.08)*edge*(.4+uAll);
@@ -38,6 +40,7 @@ export async function buildMonster(U) {
   const root = new T.Group(), bones = [], B = {}; for (const [name, p, x, y, z] of D.bones) { const b = new T.Bone(), rest = v(x, y, z); b.name = name; b.rest = rest; b.up1 = p < 0 ? null : bones[p]; b.off = p < 0 ? rest.clone() : rest.clone().sub(bones[p].rest); b.position.copy(b.off); (p < 0 ? root : bones[p]).add(b); b.want = Q(); b.at = rest.clone(); bones.push(b); B[name] = b; }
   root.updateMatrixWorld(true); const m = new T.SkinnedMesh(g, mat); m.frustumCulled = false; m.bind(new T.Skeleton(bones), new T.Matrix4()); root.add(m); root.visible = false; root.name = 'stoker';
   return new Stoker(root, bones, B, mine, m);
+  };
 }
 
 // A joint chain's turn: takes the direction a bone has in the model to the direction it should have, with the bend to the wanted side.
@@ -56,7 +59,7 @@ class Stoker {
   update(dt) {
     if (dt <= 0) return; const { B, now: n, want: w } = this; this.t += dt; for (const k in n) n[k] += (w[k] - n[k]) * ease(dt, { jaw: 9, heat: 3, reach: 9, four: 5 }[k] ?? 4);
     if (!this.last) { this.last = this.pos.clone(); this.lastYaw = this.yaw; } const vel = this.vel ??= v(), go = _a.copy(this.pos).sub(this.last).divideScalar(dt); if (go.length() > 14) { go.set(0, 0, 0); for (const l of this.limbs) l.fresh = true; } vel.lerp(go, ease(dt, 12)); this.last.copy(this.pos); const dy = Math.atan2(Math.sin(this.yaw - this.lastYaw), Math.cos(this.yaw - this.lastYaw)); this.lastYaw = this.yaw; this.turnV += (dy / dt - this.turnV) * ease(dt, 8);
-    const sp = this.speed = Math.hypot(vel.x, vel.z), f = n.four, run = smoothstep(sp, 2, 4), stride = lerp(lerp(1.15, 1.5, smoothstep(sp, .8, 2)), 2.5, run * f), rate = Math.max(sp / stride, Math.min(1.1, Math.abs(this.turnV) * .38)), idle = sp < .06 && Math.abs(this.turnV) < .25; const H = v();
+    const sp = this.speed = Math.hypot(vel.x, vel.z), f = n.four, run = smoothstep(sp, 2.6, 4.6), stride = lerp(lerp(1.15, 1.9, smoothstep(sp, .8, 2.6)), 2.5 + clamp(sp - 4, 0, 3) * .3, run * f), rate = Math.max(sp / stride, Math.min(1.1, Math.abs(this.turnV) * .38)), idle = sp < .06 && Math.abs(this.turnV) < .25; const H = v();
     // ---- feet and knuckles. Each has its moment in the cycle to lift, swing over and be put down again
     if (!idle) this.phase = (this.phase + rate * dt) % 1; const duty = lerp(.64, .42, run), offs = [0, lerp(.5, .16, run * f), lerp(.55, .5, run * f), lerp(.05, .66, run * f)]; let down = 0;
     this.limbs.forEach((l, i) => {
