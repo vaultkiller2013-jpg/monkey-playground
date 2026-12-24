@@ -105,7 +105,7 @@ Mayday's wail, the broken loudspeaker he breathes through and the truck (`wail1-
 
 ## Abilities
 
-The pistol, Endless Night, the bonk stick, Dawn Cannon, Thunder Step, Frost Garden and Monkey Troop (`shot1-2.mp3`, `reload1.mp3`, `void1.mp3`, `bonk1-2.mp3`, `beam1.mp3`, `thunder1.mp3`, `ice1.mp3`, `shatter1.mp3`, `poof1-2.mp3`) were made for this game. `source/make-ability-sounds.py` makes them from tones and noise, without any recordings.
+The pistol, Endless Night, the bonk stick, Dawn Cannon, Thunder Step, Frost Garden, Monkey Troop and the plush toys (`shot1-2.mp3`, `pop1-2.mp3`, `tear1-2.mp3`, `reload1.mp3`, `void1.mp3`, `bonk1-2.mp3`, `beam1.mp3`, `thunder1.mp3`, `ice1.mp3`, `shatter1.mp3`, `poof1-2.mp3`) were made for this game. `source/make-ability-sounds.py` makes them from tones and noise, without any recordings.
 
 ## Music
 

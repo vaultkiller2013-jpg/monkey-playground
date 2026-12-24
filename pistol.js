@@ -8,7 +8,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const SPEED = 45, FAR = 30, WIDE = .42, REST = .3, FULL = 12, LOAD = 1.3, KICK = .26, LEFT = 4; // metres a second, metres, how far from its middle it hits, seconds between shots, shots before a reload, seconds to reload, seconds the gun kicks, and seconds the marks stay
 const { clamp, lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), MUZZLE = v(.205, .0815, 0);
 
-export function createPistol({ scene, sound, mods, punch, slash, calm }) {
+// It never takes anything off anyone. onHit(id, monkey, from, way): it burns a small hole in the plush (plush.js).
+export function createPistol({ scene, sound, mods, punch, slash, calm, onHit }) {
   const S = { shots: [], rest: 0, rev: 0, sent: null, left: FULL, load: 0, kick: 0, up: 0, way: v(0, 0, 1) }, held = new Map(), seen = new Map(), a = v(), b = v(), X = v(), Y = v(), Z = v(), M = new T.Matrix4(), eye = v();
 
   // ---- the gun. It points along x, y is up, and the hand is round the grip at the middle. Every part is joined up by material
@@ -81,7 +82,7 @@ export function createPistol({ scene, sound, mods, punch, slash, calm }) {
     for (const id of seen.keys()) if (!others.has(id)) seen.delete(id); for (const [id, h] of held) if (id !== 'me' && !others.has(id)) { scene.remove(h.g); h.puff.material.dispose(); held.delete(id); }
     const at = (s, p) => Math.hypot(s.pos.x - p.x, s.pos.z - p.z) < WIDE && s.pos.y > p.y - .25 && s.pos.y < p.y + 1.15;
     const touch = s => {
-      if (s.owner && ok && at(s, P.pos)) { if (punch.open(s.owner)) punch.knock(s.way.x, s.way.z, P); return true; } for (const [id, o] of others) if (id !== s.owner && o.monkey && !o.hidden && !o.stoker && at(s, o.monkey.root.position)) return true;
+      if (s.owner && ok && at(s, P.pos)) { onHit('me', me, s.pos, s.way); if (punch.open(s.owner)) punch.knock(s.way.x, s.way.z, P); return true; } for (const [id, o] of others) if (id !== s.owner && o.monkey && !o.hidden && !o.stoker && at(s, o.monkey.root.position)) { onHit(id, o.monkey, s.pos, s.way); return true; }
       if (!s.owner) for (const m of foes) if (m?.hit && m.model?.root?.visible && Math.hypot(s.pos.x - m.pos.x, s.pos.z - m.pos.z) < .8 && s.pos.y < m.pos.y + 2.6) { m.hit(P.pos); return true; } return false;
     };
     S.shots = S.shots.filter(s => run(s, dt, touch) || (scene.remove(s.o), pool.push(s.o), false));
