@@ -223,7 +223,7 @@ export function createPool({ B, sector, sound, wallet, calm, go, him, loud, spea
   }
 
   function light({ soft: s, sun, fill, scene }) { s.color.setHex(0xcfeef2); s.groundColor.setHex(0x3f8c92); s.intensity = 2.0; sun.intensity = 1.1; fill.intensity = .8; const f = scene.fog; f.color.copy(U.uFog.value); f.near = U.uNear.value; f.far = U.uFar.value; }
-  const share = () => ({ pw: [S.rev, S.pulled], ...hunter.share() });
-  function hear(peers, me) { hunter.hear(peers, me); for (const [id, p] of peers) { const q = p.pw; if (Array.isArray(q) && q.length === 2 && q.every(Number.isInteger) && q[0] >= 0 && q[0] <= MOST && q[1] >= 0 && q[1] <= ALL && (q[0] > S.rev || q[0] === S.rev && (q[1] | S.pulled) !== S.pulled)) { const was = S.pulled; S.pulled = q[0] > S.rev ? q[1] : S.pulled | q[1]; S.rev = q[0]; news(was); } } }
+  const share = () => ({ pp: [S.rev, S.pulled], ...hunter.share() });
+  function hear(peers, me) { hunter.hear(peers, me); for (const [id, p] of peers) { const q = p.pp; if (Array.isArray(q) && q.length === 2 && q.every(Number.isInteger) && q[0] >= 0 && q[0] <= MOST && q[1] >= 0 && q[1] <= ALL && (q[0] > S.rev || q[0] === S.rev && (q[1] | S.pulled) !== S.pulled)) { const was = S.pulled; S.pulled = q[0] > S.rev ? q[1] : S.pulled | q[1]; S.rev = q[0]; news(was); } } }
   return { S, B, hunter, update, light, share, hear, set, join() { S.rev = 0; S.pulled = 0; S.won = false; S.gen = 0; }, leave() { hunter.leave(); if (!S.in) setWater(-.35); }, thin() {} };
 }

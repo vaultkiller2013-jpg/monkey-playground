@@ -96,6 +96,13 @@ The **pistol** is in `pistol.js`. Everyone sees it in your right hand while it i
 
 **Endless Night** is in `domain.js`: a cutscene of about eight seconds. A dark ball grows around you, and everyone within 6 metres who does not run out in time is taken to a night sky with a black hole. Players outside only see the ball. Everyone in there stands still, and afterwards the others are knocked over by the same rules as the punch. It needs 25 seconds of rest, and nobody can be taken twice in a row right away. On a computer the camera moves like in a film. In VR your view is never moved, and everything fades slowly. `source/make-ability-sounds.py` makes the sounds of these and of the bonk stick.
 
+Four more abilities share `powers.js`, and none of them hurts anybody:
+
+- **Dawn Cannon**: light gathers between your hands for a second and goes off as a beam of up to 28 metres.
+- **Thunder Step**: you turn into lightning, stand up to 9 metres further on, and knock over whoever was in between. In VR only the lightning goes and you stay where you are.
+- **Frost Garden**: ice crystals race 13 metres over the ground. Whoever they reach stands in a block of ice for two seconds and then tumbles out of it. In VR a frozen player only sees ice at their feet.
+- **Monkey Troop**: four copies of you run at the nearest players and burst into smoke when they touch one.
+
 The **bonk stick** is in `stick.js`: a thick branch in your right hand. On a computer F or a click swings it at the nearest player in front of you, and in VR you really swing it. A bonked player flies about 10 metres, limp and head over heels, bounces once and gets up after about 3.5 seconds. The rules are the same as for the punch. A bonked player in VR stays where they are with a still, dimmed view, like with the punch.
 
 The owner also has a **ban menu** in that room, and in the mod menu's panel. It lists the players in your room, the ones you met before and everyone who is banned, with a name search. A kicked player may join again. A banned one is kept out of rooms until you lift it. The menu also hands you the **kick hammer** and the **ban hammer**: press F or click to swing on a computer, or hold the right trigger and swing in VR, where clicking the right stick puts the hammer away.
