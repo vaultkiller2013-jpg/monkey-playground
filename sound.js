@@ -13,7 +13,7 @@ const noise = () => random() * 2 - 1;
 
 // Recordings in sounds/: how many versions of each there are. sounds/CREDITS.md says who recorded them.
 const CLIPS = {
-  tile: 4, rug: 3, wood: 4, metal: 3, wall: 3, grass: 5, dirt: 4, bark: 4, rock: 4, land: 3, jump: 3, splash: 3, paddle: 4,
+  tile: 4, rug: 3, wood: 4, metal: 3, wall: 3, grass: 5, dirt: 4, bark: 4, rock: 4, land: 3, jump: 1, splash: 3, paddle: 4,
   drip: 3, glug: 2, clank: 3, tick: 2, reel: 2, coin: 1, chime: 1, hello: 3, giggle: 3, sigh: 2,
   trill: 2, tweet: 3, whistle: 2, chirrup: 2, owl: 2, frog: 2, hoot: 3, rustle: 2,
   horn: 1, buzz: 1, boing: 2, toot: 3, trombone: 1, laser: 2, rimshot: 1, siren: 1, // the soundboard
@@ -22,7 +22,7 @@ const CLIPS = {
 const LOOPS = { stream: 14, rush: 10, room: 14, cooler: 10, fan: 10, wind: 20, bugs: 24, steam: 1.7, gloom: 30, howl: 27, heart: 4.6196, hunt: 24 };
 // Sector B and its monster: these load last, as nobody starts there.
 const DARK = { slide: 2, grind: 1, unlock: 1, thunk: 2, zap: 3, jingle: 3, groan: 3, creak: 4, bang: 3, scurry: 3, whisper: 3, monster_step: 3, monster_breath: 3, monster_growl: 3, monster_sniff: 2, monster_roar: 2, monster_catch: 2, monster_scrape: 3 };
-const PACK = 1; // raise this when a file in sounds/ changes, so browsers fetch the new one
+const PACK = 2; // raise this when a file in sounds/ changes, so browsers fetch the new one
 
 // Things in the lobby that make a noise of their own: [loop, where, loudness]
 const MACHINES = [['cooler', [-8.2, .9, 25.4], .3], ['fan', [-.72, .8, 35.4], .13]], CLOCK = [.8, 2.46, 35.9], TAPE = [-3.5, 1.2, 35.4], WATER = [5.6, 1.2, 35.6];

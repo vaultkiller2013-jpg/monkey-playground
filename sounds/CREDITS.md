@@ -48,8 +48,8 @@ The recordings were trimmed, faded, evened out in loudness and saved as MP3. Man
 | Hands on dirt | [Walking on pebbles](https://freesound.org/people/Anilan/sounds/840916/) | Anilan |
 | Landing | [Body fall.wav](https://freesound.org/people/DylanTheFish/sounds/417994/) | DylanTheFish |
 | Landing | [Body Fall Over.wav](https://freesound.org/people/raubana/sounds/82027/) | raubana |
-| Jumping | [Swoosh PS 033](https://freesound.org/people/AudioPapkin/sounds/744225/) | AudioPapkin |
-| Jumping | [Swinging staff whoosh (strong) 01.wav](https://freesound.org/people/Nightflame/sounds/422506/) | Nightflame |
+| Monster: catch | [Swoosh PS 033](https://freesound.org/people/AudioPapkin/sounds/744225/) | AudioPapkin |
+| Jumping and pushing off | [Swinging staff whoosh (strong) 01.wav](https://freesound.org/people/Nightflame/sounds/422506/) | Nightflame |
 | Rushing air | [Seamless Windtunnel Loop.wav](https://freesound.org/people/BaDoink/sounds/560554/) | BaDoink |
 | Splash | [Big Water Splash](https://freesound.org/people/qubodup/sounds/442773/) | qubodup |
 | Drips | [Single Water Drop](https://freesound.org/people/paespedro/sounds/174718/) | paespedro |
