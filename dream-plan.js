@@ -3,10 +3,11 @@
 // The places lie on top of each other, far enough apart never to meet: the hill, a hallway above it, and a street above that.
 import * as T from 'three';
 import { CORNERS } from './hollow-plan.js';
+import { inTown, height as townHeight, keepIn as inValley, surface as townSurface, solids as townSolids, HOME, DEEP, LANDING } from './town-plan.js';
 export const D = { x: 62, z: 14, r: 23, edge: 26 };              // their middle, how far you can walk, and how far they reach
-export const inDream = (x, z, m = 0) => Math.hypot(x - D.x, z - D.z) < D.edge + m;
+export const inDream = (x, z, m = 0) => Math.hypot(x - D.x, z - D.z) < D.edge + m || inTown(x, z, m); // the first place is so big that it lies far away from the others: town-plan.js
 export const FLOOR = { hill: 0, hall: 20, street: 40 }, LID = { hill: 12, hall: 22.9, street: 52 }; // LID: nobody flies higher than this
-export const placeAt = y => y > 32 ? 'street' : y > 16 ? 'hall' : 'hill';
+export const placeAt = (y, x = 0) => x > 200 ? 'town' : y > 32 ? 'street' : y > 16 ? 'hall' : 'hill';
 export const HERE = { place: 'hall' };                            // where this player is. The ground follows it
 
 const ease = (x, a, b) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -32,8 +33,10 @@ export const HALL = { x0: 54.6, x1: 71.4, z0: 30.2, z1: 33.8, h: 3, door: 62 };
 const home = { x: 49, z: 14, dx: 1, dz: 0 }, [hx, hz] = fromHouse(home, HOUSE.door, HOUSE.main + .1);
 export const PORTAL = { half: .85, h: 2.2, side: 1.35 }, DOOR = { half: .55, h: 2.1 };
 export const GATES = {
-  forest: { ...CORNERS[0], place: '', to: 'white', out: 1.7, half: .75 }, // it moves: see moveDoor
-  white: { x: HALL.x0 + .32, z: 32, dx: 1, dz: 0, place: 'hall', to: 'forest', out: 2.4, half: .75 },
+  forest: { ...CORNERS[0], place: '', to: 'sky', out: 1.7, half: .75 }, // it moves: see moveDoor
+  sky: { ...LANDING, dx: 0, dz: -1, place: 'town', to: '', out: 0, half: 0, sky: true }, // nothing to walk into: you fall out of the sky here
+  home: { ...HOME, place: 'town', to: 'forest', out: 2.4, half: .75 }, deep: { ...DEEP, place: 'town', to: 'white', out: 2.2, half: .5 },
+  white: { x: HALL.x0 + .32, z: 32, dx: 1, dz: 0, place: 'hall', to: 'deep', out: 2.4, half: .75 },
   exit: { x: HALL.door, z: 30, dx: 0, dz: 1, place: 'hall', to: 'mystery', out: 1.7, half: .5 },
   mystery: { x: HALL.door, z: 30, dx: 0, dz: -1, place: 'hill', to: 'exit', out: 2, half: .5 },
   lawn: { x: 72, z: 6.5, dx: 0, dz: 1, place: 'hill', to: 'house', out: 2, half: .5 },
@@ -46,13 +49,15 @@ export function moveDoor(i) {
   [-1, 1].forEach((s, k) => put(ARCH[k], s * PORTAL.half, -.1, PORTAL.side, .12)); [-.34, 0, .34].forEach((s, k) => put(ARCH[k + 2], s, PORTAL.h - .12, PORTAL.h + .1, .17));
 }
 moveDoor(0);
-export const floorOf = (place, x, z) => place === 'hill' ? hills(x, z) : FLOOR[place] ?? 0;
-export const dreamGround = (x, z) => floorOf(HERE.place, x, z);
+export const floorOf = (place, x, z) => place === 'town' ? townHeight(x, z) : place === 'hill' ? hills(x, z) : FLOOR[place] ?? 0;
+export const dreamGround = (x, z) => inTown(x, z) ? townHeight(x, z) : floorOf(HERE.place, x, z);
 export function keepIn(p) {
+  if (inTown(p.x, p.z)) { inValley(p); return; }
   const k = HERE.place; p.y = Math.min(p.y, k === 'hall' ? LID.hall : LID[k]); if (k === 'hall') { p.x = Math.min(HALL.x1 - .2, Math.max(HALL.x0 + .2, p.x)); p.z = Math.min(HALL.z1 - .2, Math.max(29.4, p.z)); return; }
   const x = p.x - D.x, z = p.z - D.z, r = Math.hypot(x, z); if (r > D.r) { p.x = D.x + x * D.r / r; p.z = D.z + z * D.r / r; }
 }
 export function dreamSurface(p) { // what the floor sounds like
+  if (inTown(p.x, p.z)) return townSurface(p);
   if (p.y - dreamGround(p.x, p.z) > .1) return ''; if (HERE.place !== 'street') return HERE.place === 'hall' ? 'tile' : 'grass';
   return Math.abs(Math.hypot(p.x - ROAD.x, p.z - ROAD.z) - ROAD.r) < 6.1 ? 'rock' : 'grass';
 }
@@ -97,5 +102,5 @@ export function dreamSolids() {
       planks.push([p(-H.w / 2, H.h, mid), p(H.w / 2, H.h, mid), H.main - H.back, wall], [p(0, H.h, -1), p(H.w / 2, H.h, -1), 2, wall]); for (const [z, e] of [[H.main, .35], [H.back, -.35]]) planks.push([p(0, H.h - .35 * H.pitch + .1, z + e), p(0, up + .1, mid), H.w + .7, roof]);
       for (const s of [0, 1]) planks.push([p(s ? H.w / 2 + .35 : -.35, H.h - .35 * H.pitch + .1, -1.4), p(H.w / 4, wing + .1, -1.4), 3.5, roof]); { const [a, b] = fromHouse(h, -4.1, 4.4); box(a, y, b, .16, y + 1.15, .16, 'metal'); } }
     for (const { x, z } of BARS) box(x, y, z, 3, y + 1.15, .3); }
-  return { boxes, planks, rods };
+  const town = townSolids(); boxes.push(...town.boxes); return { boxes, planks, rods, posts: town.posts };
 }

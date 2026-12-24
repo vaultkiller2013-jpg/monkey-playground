@@ -14,7 +14,7 @@ const PUBLIC_ON_WEB = false; // set to true to offer the public jungle on the ga
 const HEX = /^#[0-9a-f]{6}$/, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', BANNED = 'The owner has banned you from playing in rooms.';
 const FULL = [[2.5, .011, 1], [9, .02, .5], [1e9, .03, 0]]; // how far away a monkey is, how simple its model may be there (rig.js), and how much of its fur it keeps
 const GRACE = 9000, BACK = 4000; // how long everyone stays when the connection drops, and how long they have to turn up again afterwards
-const okPose = p => Array.isArray(p) && (p.length === POSE || p.length === VR_POSE) && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 400 && Math.abs(p[1]) < 60 && p.slice(POSE).every(n => n >= 0 && n <= 1);
+const okPose = p => Array.isArray(p) && (p.length === POSE || p.length === VR_POSE) && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 700 && Math.abs(p[1]) < 130 && p.slice(POSE).every(n => n >= 0 && n <= 1);
 
 // The name tag above a monkey: name, title, and the VIP title and OG badge from the shop.
 export function drawTag(sprite, { name, title, wear }) {

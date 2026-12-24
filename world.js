@@ -124,7 +124,7 @@ export function buildWorld(scene, facility, sector, hollow, pines) {
     solid.push(at(p, x, y, z, R(0, 6))); colliders.push({ x, z, r: r * .96, top: y + h, climbTo: h > 1.5 ? 1e3 : 0 });
   };
   colliders.push(...facility.posts, ...sector.posts); const boxes = [...facility.boxes, ...computerBoxes, radioBox, ...sector.boxes]; for (const [a, b, w] of sector.planks) shapes.push(plank(new T.Vector3(...a), new T.Vector3(...b), w));
-  { const o = dreamSolids(), p = a => new T.Vector3(...a); boxes.push(...o.boxes); for (const [a, b, w, more = {}] of o.planks) shapes.push(plank(p(a), p(b), w, more.t, more)); for (const [a, b, r] of o.rods) shapes.push(rod(p(a), p(b), r)); }
+  { const o = dreamSolids(), p = a => new T.Vector3(...a); boxes.push(...o.boxes); colliders.push(...o.posts); for (const [a, b, w, more = {}] of o.planks) shapes.push(plank(p(a), p(b), w, more.t, more)); for (const [a, b, r] of o.rods) shapes.push(rod(p(a), p(b), r)); }
   { const o = hollow.solids, p = a => new T.Vector3(...a); boxes.push(...o.boxes, hollow.gateBox); colliders.push(...o.posts); for (const [a, b, w] of o.planks) shapes.push(plank(p(a), p(b), w)); for (const [a, b, r] of o.rods) shapes.push(rod(p(a), p(b), r)); }
   { const o = pines.solids, p = a => new T.Vector3(...a); boxes.push(...o.boxes); colliders.push(...o.posts); for (const [a, b, w, more = {}] of o.planks) shapes.push(plank(p(a), p(b), w, more.t, more)); for (const [a, b, r] of o.rods) shapes.push(rod(p(a), p(b), r)); } // Level 3. Its trees come and go with you, see pines.js
   tree(-4.6, -5.6, .42, 4.6); tree(5.4, -7.4, .5, 5.6); tree(8.6, 3.2, .45, 5); tree(-8.4, 4.6, .5, 5.2); tree(1.5, 11, .46, 5.4); tree(14.5, -10.6, .5, 5.8); tree(-5.4, -12.4, .5, 6.2);

@@ -51,7 +51,7 @@ export function surface(p, world) {
 }
 // How much of each area is heard here, blending through the open door. `clear` is 1 outdoors and falls the deeper you are inside.
 export function areaMix(p) {
-  if (inDream(p.x, p.z)) return { lobby: 0, jungle: 0, clear: 1, sector: 0, dream: 1 }; // dream.js makes its own sound
+  if (inDream(p.x, p.z)) return { lobby: 0, jungle: 0, clear: 1, sector: p.x > 200 ? .8 : 0, dream: 1 }; // dream.js makes its own sound
   if (inHollow(p.x, p.z)) return { lobby: 0, jungle: 0, clear: .75, sector: .7, hollow: 1 }; // Level 2: the wind and the low hum of Sector B, without its pipes
   if (inPines(p.x, p.z)) return { lobby: 0, jungle: 0, clear: .9, sector: .8, pines: 1 }; // Level 3
   if (inSector(p.x, p.z)) return { lobby: .3 * (1 - smooth(-9.3 - p.x, 0, 5)), jungle: 0, clear: 0, sector: .4 + .6 * smooth(-9.3 - p.x, 0, 3) };
@@ -156,14 +156,14 @@ export function createSound({ me, world, water }) {
       const loud = me.sound ? loudness(me.volume) : 0; if (heard !== loud) { heard = loud; ease(N.master.gain, loud, .06); }
       bed('room', 'room', .2, N.lobby); bed('wind', 'wind', .2, N.jungle); bed('bugs', 'bugs', .22, N.jungle); if (!N.beds.rush && !bed('rush', 'rush', 0, N.master)) return;
       for (const [k, at, vol] of MACHINES) if (!N.beds[k] && bank[k]) bed(k, k, vol, place(at, N.lobby, .9, 1.6));
-      if (mix.sector) { bed('gloom', 'gloom', .45, N.sector); bed('howl', 'howl', .3, N.sector); ease(N.beds.howl?.gain ?? { setTargetAtTime() {} }, mix.hollow || mix.pines ? .75 : .3, 1.5); /* always there; the two loops differ in length, so the mix keeps changing */ STEAM.forEach((p, i) => { if (!N.beds['steam' + i] && bank.steam) bed('steam' + i, 'steam', .1, place([p[0], .4, p[2]], N.sector, .8, 1.8)); }); } ease(N.sector.gain, mix.sector, .4); ease(N.lobby.gain, mix.lobby); ease(N.jungle.gain, mix.jungle); ease(N.muffle.frequency, water?.S.under ? 420 : 650 * 26 ** mix.clear, water?.S.under ? .05 : .25);
+      if (mix.sector && !mix.dream) { bed('gloom', 'gloom', .45, N.sector); bed('howl', 'howl', .3, N.sector); ease(N.beds.howl?.gain ?? { setTargetAtTime() {} }, mix.hollow || mix.pines ? .75 : .3, 1.5); /* always there; the two loops differ in length, so the mix keeps changing */ STEAM.forEach((p, i) => { if (!N.beds['steam' + i] && bank.steam) bed('steam' + i, 'steam', .1, place([p[0], .4, p[2]], N.sector, .8, 1.8)); }); } ease(N.sector.gain, mix.sector, .4); ease(N.lobby.gain, mix.lobby); ease(N.jungle.gain, mix.jungle); ease(N.muffle.frequency, water?.S.under ? 420 : 650 * 26 ** mix.clear, water?.S.under ? .05 : .25);
       { const at = [clamp(P.pos.x, -40, 40), RIVER, riverZ(P.pos.x)]; if (!N.beds.stream) { if (bank.stream) { N.river = place(at, N.jungle, 2.6, 1.7); bed('stream', 'stream', .5, N.river); } } else move(N.river, at); } // the river is heard from its nearest point
       ease(N.wet.gain, .32 * smooth(mix.lobby, .5, 1)); fright(mix.sector); if (S.truck > 0) bed('truck', 'truck', 0, N.master); if (N.beds.truck) { ease(N.beds.truck.gain, S.truck > 0 ? .22 + .2 * S.truck : 0, .35); ease(N.beds.truck.source.playbackRate, .7 + .75 * (S.truck || 0), .5); } // the ride to the gas station
      
       // your ears: at the monkey, facing the way you look
       const L = ac.listener, e = cam.matrixWorld.elements, head = vr.S.on ? vr.S.head : P.pos, y = head.y + (vr.S.on ? 0 : .7);
       if (L.positionX) { L.positionX.value = head.x; L.positionY.value = y; L.positionZ.value = head.z; L.forwardX.value = -e[8]; L.forwardY.value = -e[9]; L.forwardZ.value = -e[10]; L.upX.value = e[4]; L.upY.value = e[5]; L.upZ.value = e[6]; } else { L.setPosition(head.x, y, head.z); L.setOrientation(-e[8], -e[9], -e[10], e[4], e[5], e[6]); }
-      for (const q of EVENTS) { if (!(mix[q.area] >= .2) || (mix.hollow || mix.pines) && q.area === 'sector') continue; q.t -= dt; if (q.t <= 0) { q.t = R(q.a, q.b); q.go(P.pos); } }
+      for (const q of EVENTS) { if (!(mix[q.area] >= .2) || (mix.hollow || mix.pines || mix.dream) && q.area === 'sector') continue; q.t -= dt; if (q.t <= 0) { q.t = R(q.a, q.b); q.go(P.pos); } }
       self(dt, P, hands, vr); for (const o of others) if (o.monkey) other(dt, o.monkey, floorAt); if (baby) little(dt, baby, floorAt);
     } catch (err) { dead = true; N = null; console.warn('Sound stopped:', err); } // never let sound stop the game
   }
