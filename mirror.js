@@ -6,7 +6,7 @@ import { MIRROR as M } from './facility-plan.js';
 const NEAR = 3, FAR = 3.5; // switches on closer than this, and off further than this
 const W = M.x1 - M.x0, H = M.y1 - M.y0, Z = M.z, SIZES = [[768, 960], [512, 640], [320, 400]];
 
-export function buildMirror({ renderer, scene, monkey, fill, keep, calm, bare = () => true, whole = () => {} }) {
+export function buildMirror({ renderer, scene, monkey, fill, keep, calm, lite = false, bare = () => true, whole = () => {} }) {
   const S = { on: false, mix: 0, draws: 0, size: 0, slow: 0, wait: 0 }, targets = [], eyes = [];
   // ---- what it shows when it is off: misty glass with a small hint
   const mist = document.createElement('canvas'); mist.width = 384; mist.height = 512; const tex = new T.CanvasTexture(mist); tex.colorSpace = T.SRGBColorSpace;
@@ -50,15 +50,16 @@ export function buildMirror({ renderer, scene, monkey, fill, keep, calm, bare = 
     let list = []; if (S.near || S.mix > 0) { if (vr) { renderer.xr.updateCamera(cam); list = renderer.xr.getCamera().cameras; } else { cam.updateMatrixWorld(); list = [cam]; } }
     S.on = (S.near || S.mix > 0) && list.some(seen); S.mix = S.near ? Math.min(1, S.mix + dt * (calm ? 99 : 4)) : Math.max(0, S.mix - dt * (calm ? 99 : 4)); mat.uniforms.mix1.value = S.mix; if (!S.on) return;
     // too slow while it is on? make the picture smaller
-    S.slow = T.MathUtils.clamp(S.slow + (dt > (vr ? .0165 : .024) ? 1 : -1), 0, 45); const least = vr ? 1 : 0; if (S.slow >= 45 && S.size < SIZES.length - 1) { S.size++; S.slow = 0; } S.size = Math.max(S.size, least);
+    S.slow = T.MathUtils.clamp(S.slow + (dt > (vr ? .0165 : .024) ? 1 : -1), 0, 45); const least = vr ? lite ? 2 : 1 : 0; if (S.slow >= 45 && S.size < SIZES.length - 1) { S.size++; S.slow = 0; } S.size = Math.max(S.size, least);
     // only what belongs in the lobby is drawn, and the player is always whole: no hidden body, no shrunken head
     hidden.length = 0; const allowed = new Set(keep()); for (const o of scene.children) if (o.visible && !o.isLight && !allowed.has(o)) { hidden.push(o); o.visible = false; }
     const head = monkey.bones.head, seenBefore = monkey.root.visible, shadows = renderer.shadowMap.autoUpdate, xr = renderer.xr.enabled, target = renderer.getRenderTarget(); was.copy(head.scale); monkey.root.visible = bare(); if (was.x < .5) { head.scale.setScalar(1); monkey.root.updateMatrixWorld(true); monkey.mesh.skeleton.update(); }
     whole(true); back.fill.copy(fill.position); back.to.copy(fill.target.position); fill.position.set(glass.position.x, 1.5, Z); fill.target.position.set(who.x, .7, who.z); fill.updateMatrixWorld(); fill.target.updateMatrixWorld(); // light from the glass, so your face is bright
-    renderer.shadowMap.autoUpdate = false; renderer.xr.enabled = false;
+    renderer.shadowMap.autoUpdate = false; renderer.xr.enabled = false; S.turn = (S.turn ?? 0) + 1;
     list.forEach((c, i) => {
+      if (lite && vr && targets[i] && (S.turn ^ i) & 1) return; // an older headset draws one eye at a time, and the other keeps its last picture
       const e = eyes[i] ??= { cam: Object.assign(new T.PerspectiveCamera(), { matrixAutoUpdate: false, matrixWorldAutoUpdate: false }), view: new T.Matrix4() }; twin(e, c); const [w, h] = SIZES[S.size];
-      const t = targets[i] ??= new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: vr ? 2 : 4 }); if (t.width !== w) t.setSize(w, h); renderer.setRenderTarget(t); renderer.clear(); renderer.render(scene, e.cam); S.draws++;
+      const t = targets[i] ??= new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: lite ? 0 : vr ? 2 : 4 }); if (t.width !== w) t.setSize(w, h); renderer.setRenderTarget(t); renderer.clear(); renderer.render(scene, e.cam); S.draws++;
     });
     renderer.setRenderTarget(target); renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = shadows; for (const o of hidden) o.visible = true;
     fill.position.copy(back.fill); fill.target.position.copy(back.to); fill.updateMatrixWorld(); fill.target.updateMatrixWorld(); whole(false); monkey.root.visible = seenBefore; if (was.x < .5) { head.scale.copy(was); monkey.root.updateMatrixWorld(true); monkey.mesh.skeleton.update(); }

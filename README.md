@@ -185,6 +185,12 @@ There is no build step. Serve this folder with any web server, for example `npx 
 
 Uses [three.js](https://threejs.org) and [PeerJS](https://peerjs.com), both under the MIT license. The typefaces Lilita One, Nunito and VT323 are under the SIL Open Font License, see `fonts/LICENSES.txt`. Their licenses are in `lib/`.
 
+## Older headsets
+
+A Quest 2 gets a lighter game by itself, and the corner of the page then says `light mode`: a smaller picture, less grass and fur, simpler trees, a smaller mirror and half the leaves. The Quest Pro and older Pico headsets get it too. The Quest 3 and 3S, computers and phones are not changed by it. `device.js` decides from the browser's name (`LITE`), and `?lite=1` or `?lite=0` at the end of the address tries either one anywhere. `cull.js` leaves out what walls hide while you are in the lobby or the shop, and tiny things far away. Give new places the `light` flag in `game.js`, and keep what one picture draws under about a million triangles there.
+
+**Enter VR** asks the headset for VR before anything else. Never put a question or a wait in front of it: headsets only allow VR right after a press. The microphone therefore has its own button on the title screen, and joining a room inside VR does not ask for it. If VR does not start, the title screen says why.
+
 ## Keeping it fast
 
 A monkey is the heaviest thing on the screen, so its model has fewer triangles as soon as you are not close to it, your own monkey too (`lighten()` in `rig.js`). Monsters look for their way a few milliseconds at a time (`begin()` in `hunter.js`), because a long way through a big map takes longer than one picture may take. The materials and pictures of every place are made ready soon after the game opens (`prepare()` in `game.js`), so nothing stands still the first time you go somewhere. A headset or computer that cannot keep up gets less grass and less fur. Shadows are drawn anew for every picture: skipping some makes a moving monkey flicker, because it wears its own old shadow.

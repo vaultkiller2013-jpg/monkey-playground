@@ -1,5 +1,6 @@
 // The baby monkey. He wanders the facility on his own, comes over to say hello, and carries the name he is given at the
 // computer. When Zyvrx's Lizard (lizard.js) is close he goes over to pet him. In a room one player's game does his thinking and the others follow, so friends all see the same baby.
+import { LITE } from './device.js';
 import * as T from 'three';
 import { spawnMonkey } from './rig.js';
 import { F } from './facility-plan.js';
@@ -13,7 +14,7 @@ const ACT = { none: 0, wave: 1, hop: 2, sit: 3, pet: 4 }, LONG = [0, 2.2, 1.3, 4
 const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k, near = (list, x, z) => { let best = null, d = 1e9; for (const p of list) { const q = Math.hypot(p.x - x, p.z - z); if (q < d) { d = q; best = p; } } return best && { p: best, d }; };
 
 export function createBaby({ scene, world, me, onSave, shells, calm }) {
-  const monkey = spawnMonkey(shells), root = monkey.root; monkey.setColor(FUR, SKIN); monkey.setSize(SIZE); monkey.lighten(.014); root.scale.setScalar(SIZE); monkey.bones.head.scale.setScalar(HEAD); monkey.mesh.castShadow = false; scene.add(root);
+  const monkey = spawnMonkey(shells), root = monkey.root; monkey.setColor(FUR, SKIN); monkey.setSize(SIZE); monkey.lighten(LITE ? .02 : .014); root.scale.setScalar(SIZE); monkey.bones.head.scale.setScalar(HEAD); monkey.mesh.castShadow = false; scene.add(root);
 
   // ---- where he can walk: a grid over the floor, worked out from the same shapes that stop the player
   const X = i => F.x0 + (i + .5) * CELL, Z = j => F.z0 + (j + .5) * CELL, open = new Uint8Array(NX * NZ);

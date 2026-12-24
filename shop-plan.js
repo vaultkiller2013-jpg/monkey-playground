@@ -16,6 +16,7 @@ export const BOARDS = { // screens you can press. ry: which way they face
 export const ART = { size: 2048, name: [0, 0, 1536, 320], shop: [0, 320, 768, 192], closet: [768, 320, 768, 192], bundles: [0, 512, 2048, 860], hats: [0, 1372, 2048, 56], side: [0, 1428, 1024, 56], coin: [0, 1536, 512, 512], daily: [512, 1536, 384, 512], skins: [896, 1536, 384, 512], out: [1280, 1536, 512, 128] };
 export const SHELF = { y: SHOP.y + 1.66, z: SHOP.z0 + .2, side: SHOP.y + .74 }; // the hat shelf, and the counter along the right wall
 const gap = (x, z) => Math.hypot(Math.max(0, SHOP.x0 - x, x - SHOP.x1), Math.max(0, SHOP.z0 - z, z - SHOP.z1));
+export const WAY = DOOR; // the doorway, for cull.js
 export const inShop = (x, z, m = 0) => gap(x, z) < SHOP.wall + m;
 export const level = (x, z, h) => { const t = Math.min(1, Math.max(0, (gap(x, z) - .4) / 1.6)); return SHOP.y - .06 + (h - SHOP.y + .06) * t * t * (3 - 2 * t); }; // flat ground under it, blending into the hills
 

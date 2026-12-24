@@ -31,19 +31,19 @@ export function createVoice({ me, net, sound, monkey, onChange }) {
   const ask = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } }); // automatic gain would make whispering and shouting look the same
   const stop = s => s.getTracks().forEach(t => t.stop());
   function hush(k = 'off') { turn++; if (mic) { mic.src.disconnect(); stop(mic.stream); mic = null; } set(k); }
-  async function listen() {
+  const asks = async () => { try { return !!me.mic && S.supported && !mic && (await navigator.permissions.query({ name: 'microphone' })).state === 'prompt'; } catch { return false; } }; // would the browser put up its question?
+  async function listen(pressed = false) {
     if (!S.supported) { set('missing'); return; } const mine = ++turn; set('asking');
+    if (!pressed && document.body.classList.contains('vr') && await asks()) { if (mine === turn) hush('later'); return; } if (mine !== turn) return; // joining a room must not throw you out of VR with a question
     try {
       const stream = await ask(); if (mine !== turn || !(room || S.local && S.alone)) { stop(stream); return; } sound.start(); if (!setup()) throw new Error('no audio');
       const src = ac.createMediaStreamSource(stream); src.connect(out); mic = { stream, src, m: meter(src) }; stream.getAudioTracks()[0].onended = () => { if (mic?.stream === stream) hush('missing'); }; set('on');
     } catch (e) { if (mine === turn) hush(e?.name === 'NotAllowedError' ? 'blocked' : 'missing'); }
   }
   // The microphone button. The choice is remembered, but the microphone still only opens inside a room.
-  function toggle() { if (!room && S.local) { S.alone = !S.alone; if (S.alone) listen(); else hush(); onChange(S.mic); return; } me.mic = room ? S.mic !== 'on' && S.mic !== 'asking' : !me.mic; if (!me.mic) hush(); else if (room) listen(); onChange(S.mic); }
-  // Headsets show the browser's question badly inside VR, so it is asked before entering. True if the player was asked.
-  async function prime() {
-    if (!me.mic || !S.supported || mic) return false; try { if ((await navigator.permissions.query({ name: 'microphone' })).state !== 'prompt') return false; stop(await ask()); } catch { /* they can still play */ } return true;
-  }
+  function toggle() { if (!room && S.local) { S.alone = !S.alone; if (S.alone) listen(true); else hush(); onChange(S.mic); return; } me.mic = room ? S.mic !== 'on' && S.mic !== 'asking' : !me.mic; if (!me.mic) hush(); else if (room) listen(true); onChange(S.mic); }
+  // Asks for the microphone ahead of time. The button for it is on the title screen.
+  async function prime() { try { stop(await ask()); return true; } catch { return false; /* they can still play */ } }
 
   // ---- everyone else's voices
   function close(id) { const l = links.get(id); if (!l) return; links.delete(id); l.src?.disconnect(); l.gain?.disconnect(); l.pan?.disconnect(); if (l.el) { l.el.pause(); l.el.srcObject = null; } try { l.call.close(); } catch { /* already gone */ } }
@@ -80,5 +80,5 @@ export function createVoice({ me, net, sound, monkey, onChange }) {
       if (o.monkey) o.monkey.mouth = l?.src && !muted.has(id) ? l.level : 0;
     }
   }
-  return { S, update, toggle, prime, links, muted, get output() { return bus; }, level: id => links.get(id)?.level ?? 0, mute: id => { if (!muted.delete(id)) muted.add(id); } };
+  return { S, asks, update, toggle, prime, links, muted, get output() { return bus; }, level: id => links.get(id)?.level ?? 0, mute: id => { if (!muted.delete(id)) muted.add(id); } };
 }

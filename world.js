@@ -1,4 +1,5 @@
 // The jungle clearing: ground, trees, stumps, rocks and grass, plus the shapes the player can touch.
+import { LITE } from './device.js';
 import * as T from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -68,7 +69,8 @@ export function between(boxes, a, b, m, over = false) { // over: look over low t
   } return best;
 }
 
-export function buildWorld(scene, facility, sector, hollow, pines, christmas = null, carnival = null) { // christmas: xmas.js, or null for the normal jungle. carnival: Level 4, or null if it failed to build
+export function buildWorld(scene, facility, sector, hollow, pines, christmas = null, carnival = null) {
+  const before = new Set(scene.children); // christmas: xmas.js, or null for the normal jungle. carnival: Level 4, or null if it failed to build
   const colliders = [], canopies = [], shapes = [], solid = [], leaves = [], leafAt = [];
   const at = (g, x, y, z, ry = 0) => g.applyMatrix4(new T.Matrix4().makeRotationY(ry).setPosition(x, y, z));
   // ground
@@ -89,12 +91,16 @@ export function buildWorld(scene, facility, sector, hollow, pines, christmas = n
       .replace('#include <color_fragment>', `#include <color_fragment>
       ${XMAS ? 'float a=texture2D(uDetail,vG*.11).b,b=texture2D(uDetail,vG*1.7).b;diffuseColor.rgb*=.72+.22*a+.2*b;diffuseColor.rgb+=step(.93,texture2D(uDetail,vG*5.3).b*(.75+.5*b))*.35;' : 'diffuseColor.rgb*=(.5+.5*texture2D(uDetail,vG*.11).b)*(.45+1.1*texture2D(uDetail,vG*1.7).b)+.1;'}`);
   };
-  const gm = new T.Mesh(gg, soil); gm.receiveShadow = true; gm.name = 'ground'; scene.add(gm);
+  const gm = LITE ? new T.Group() : new T.Mesh(gg, soil); gm.receiveShadow = true; gm.name = 'ground'; scene.add(gm);
+  if (LITE) { // in 25 pieces, so that an older headset only draws the ones in view
+    const ix = gg.index.array, parts = Array.from({ length: 25 }, () => []), of = i => Math.min(4, Math.floor(i / (N / 5))); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const k = (r * N + c) * 6, l = parts[of(r) * 5 + of(c)]; for (let j = 0; j < 6; j++) l.push(ix[k + j]); }
+    for (const l of parts) { const g = new T.BufferGeometry(), box = new T.Box3(), p = new T.Vector3(); for (const n in gg.attributes) g.setAttribute(n, gg.attributes[n]); g.setIndex(l); for (const i of l) box.expandByPoint(p.fromBufferAttribute(gp, i)); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new T.Sphere()); const m = new T.Mesh(g, soil); m.receiveShadow = true; gm.add(m); }
+  }
 
   const bark = (k, x, y, z) => { const t = .5 + .5 * Math.sin(Math.atan2(z, x) * 14 + Math.sin(y * 3) * 1.5); k.setRGB(.20 + .13 * t, .11 + .08 * t, .055 + .04 * t); if (y < .5) k.lerp(new T.Color(.08, .2, .04), (.5 - y) * .8); };
   const trunk = (r, h) => rough(new T.CylinderGeometry(r * .94, r, h, 22, Math.ceil(h * 2.5)).translate(0, h / 2, 0), .04, 5);
   const roots = r => { const out = []; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + R(-.2, .2); out.push(paint(new T.ConeGeometry(r * .42, r * 1.7, 7).rotateZ(1.15).translate(r * .95, .06, 0).rotateY(a), bark)); } return out; };
-  const blobs = [], leafy = (r, x, y, z, hue, fine = 0) => { blobs.push({ x, y, z, r }); const far = Math.hypot(x, z - MID) > 38, g = weld(new T.IcosahedronGeometry(r, fine || (far || XMAS ? 2 : 3))), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), q = 1 + .13 * Math.sin(a * 5 / r) * Math.sin(b * 5 / r + 1) * Math.sin(c * 5 / r + 2) + .06 * Math.sin(a * 13 / r + b * 9 / r); p.setXYZ(i, a * q, b * q * .72, c * q); } g.computeVertexNormals();
+  const blobs = [], leafy = (r, x, y, z, hue, fine = 0) => { blobs.push({ x, y, z, r }); const far = Math.hypot(x, z - MID) > 38, g = weld(new T.IcosahedronGeometry(r, LITE ? fine || far ? 1 : 2 : fine || (far || XMAS ? 2 : 3))), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), q = 1 + .13 * Math.sin(a * 5 / r) * Math.sin(b * 5 / r + 1) * Math.sin(c * 5 / r + 2) + .06 * Math.sin(a * 13 / r + b * 9 / r); p.setXYZ(i, a * q, b * q * .72, c * q); } g.computeVertexNormals();
     const N = fine ? 80 : far ? 46 : 190, nn = g.attributes.normal; // loose leaves over the surface
     for (let i = 0; i < N; i++) { const j = Math.floor(R(0, p.count)); leafAt.push([x + p.getX(j) * 1.01, y + p.getY(j) * 1.01, z + p.getZ(j) * 1.01, nn.getX(j), nn.getY(j), nn.getZ(j), hue, far ? 2.3 : fine ? .62 : 1.1]); }
     return at(paint(g, (k, X, Y, Z, ny) => { const t = .5 + .5 * ny, m = .75 + .5 * Math.sin(X * 9) * Math.sin(Y * 11) * Math.sin(Z * 9 + 1); k.setRGB((.035 + .09 * t) * hue * m, (.10 + .19 * t) * m, .02 + .02 * t); }), x, y, z); };
@@ -102,7 +108,7 @@ export function buildWorld(scene, facility, sector, hollow, pines, christmas = n
   const branch = (x, y, z, a, r, len, thick, hue) => {
     if (y < 4.2) { const at = [0, .35, -.35, .7, -.7, 1.05, -1.05, 1.4, -1.4].find(t => ![[len * .55, 0, .3], [len + .35, 0, 1.35], [len * .75, .8, 1.1], [len * .75, -.8, 1.1]].some(([d, o, m]) => inShop(x + Math.sin(a + t) * (r + d) + Math.sin(a + t + o) * (o ? .7 : 0), z + Math.cos(a + t) * (r + d) + Math.cos(a + t + o) * (o ? .7 : 0), m))); a += at ?? 0; } // a branch beside the coin shop turns away from it
     const dx = Math.sin(a), dz = Math.cos(a), p = (d, up) => new T.Vector3(x + dx * d, y + up, z + dz * d), q = [p(r * .6, 0), p(r + len * .55, len * .1), p(r + len, len * .3)], up = new T.Vector3(0, 1, 0), wood = (k, X, Y, Z) => { const t = .5 + .5 * Math.sin((X + Z) * 7 + Y * 23); k.setRGB(.20 + .13 * t, .11 + .08 * t, .055 + .04 * t); };
-    const limb = (u, w, r0, r1, n = 9) => { const d = w.clone().sub(u), l = d.length(); solid.push(paint(new T.CylinderGeometry(r1, r0, l, n, 2).applyQuaternion(new T.Quaternion().setFromUnitVectors(up, d.divideScalar(l))).translate((u.x + w.x) / 2, (u.y + w.y) / 2, (u.z + w.z) / 2), wood)); };
+    const limb = (u, w, r0, r1, n = 9) => { if (LITE) n = 6; const d = w.clone().sub(u), l = d.length(); solid.push(paint(new T.CylinderGeometry(r1, r0, l, n, 2).applyQuaternion(new T.Quaternion().setFromUnitVectors(up, d.divideScalar(l))).translate((u.x + w.x) / 2, (u.y + w.y) / 2, (u.z + w.z) / 2), wood)); };
     limb(q[0], q[1], thick * 1.35, thick); limb(q[1], q[2], thick, thick * .75); shapes.push(rod(q[0], q[1], thick * 1.05), rod(q[1], q[2], thick * .9));
     const side = R(.5, .8) * (R() < .5 ? -1 : 1), t = p(r + len * .75, len * .2), e = t.clone().add(new T.Vector3(Math.sin(a + side) * .7, .35, Math.cos(a + side) * .7)), f = p(r + len + .35, len * .3 + .4); limb(t, e, thick * .55, thick * .25, 6); limb(q[2], f, thick * .7, thick * .3, 6);
     leaves.push(leafy(R(.5, .68), f.x, f.y + .15, f.z, hue, 2), leafy(R(.36, .5), e.x, e.y + .1, e.z, hue, 2));
@@ -150,7 +156,7 @@ export function buildWorld(scene, facility, sector, hollow, pines, christmas = n
   { // canopy leaves
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, .07, .11, .02, 0, .26, -.03, 0, 0, 0, 0, .26, -.03, -.07, .11, .02], 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
     const mat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .7 }), M = new T.Matrix4(), q = new T.Quaternion(), q2 = new T.Quaternion(), Z = new T.Vector3(0, 0, 1), n = new T.Vector3(), c = new T.Color();
-    for (const list of sort(leafAt.filter((l, i) => !(XMAS && i % 2) && !(l[1] < 3 && inShop(l[0], l[2], .3))), l => [l[0], l[2]]).values()) { const m = new T.InstancedMesh(g, mat, list.length); list.forEach(([x, y, z, a, b, d, hue, big], i) => { n.set(a + R(-.5, .5), b + R(-.4, .4), d + R(-.5, .5)).normalize(); q.setFromUnitVectors(Z, n).multiply(q2.setFromAxisAngle(Z, R(0, 6.283))); const s = R(.8, 1.7) * big; M.compose(new T.Vector3(x, y, z), q, new T.Vector3(s, s, s)); m.setMatrixAt(i, M); const t = R(.7, 1.25); if (XMAS && (b > .25 || t < .82)) c.setRGB(.62 * t, .7 * t, .84 * t); else if (XMAS) c.setRGB(.05 * hue * t, .2 * t, .08); else c.setRGB(.13 * hue * t, .33 * t, .04); m.setColorAt(i, c); });
+    for (const list of sort(leafAt.filter((l, i) => !((XMAS || LITE) && i % 2) && !(XMAS && LITE && i % 4) && !(l[1] < 3 && inShop(l[0], l[2], .3))), l => [l[0], l[2]]).values()) { const m = new T.InstancedMesh(g, mat, list.length); list.forEach(([x, y, z, a, b, d, hue, big], i) => { n.set(a + R(-.5, .5), b + R(-.4, .4), d + R(-.5, .5)).normalize(); q.setFromUnitVectors(Z, n).multiply(q2.setFromAxisAngle(Z, R(0, 6.283))); const s = R(.8, 1.7) * big; M.compose(new T.Vector3(x, y, z), q, new T.Vector3(s, s, s)); m.setMatrixAt(i, M); const t = R(.7, 1.25); if (XMAS && (b > .25 || t < .82)) c.setRGB(.62 * t, .7 * t, .84 * t); else if (XMAS) c.setRGB(.05 * hue * t, .2 * t, .08); else c.setRGB(.13 * hue * t, .33 * t, .04); m.setColorAt(i, c); });
     m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); }
   }
   const noel = christmas?.buildXmas(scene, { colliders, canopies, boxes, shapes, ropes, ground, offPath, byRiver, WATER, blobs }) ?? null, taken = noel?.keep ?? [];
@@ -175,7 +181,7 @@ export function buildWorld(scene, facility, sector, hollow, pines, christmas = n
     vec2 p=n.xz/(n.y+.22);float a=texture2D(uDetail,p*.085).b,b=texture2D(uDetail,p*.31+a*.12).b,f=smoothstep(.47,.78,a*.72+b*.34),up=smoothstep(.03,.24,n.y);c=mix(c,mix(vec3(.74,.83,.90),vec3(1.,.985,.95),smoothstep(.1,.85,f)*.6+.4*b),f*.88*up);gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
     }` })); scene.add(sky);
-  return { colliders, canopies, boxes, shapes: createShapes(shapes), logs: course.logs, facility, grass, time, sky, noel };
+  return { colliders, canopies, boxes, shapes: createShapes(shapes), logs: course.logs, facility, grass, time, sky, noel, outside: scene.children.filter(o => !before.has(o) && o !== sky && o !== noel?.lobby) }; // outside: everything that stands in the jungle
 }
 // Christmas Eve: the last pink of the evening, a big moon, stars and northern lights
 const NIGHT = `uniform sampler2D uDetail;varying vec3 d;void main(){vec3 n=normalize(d);float h=max(n.y,0.);vec3 c=mix(vec3(.36,.30,.50),vec3(.045,.075,.22),pow(h,.42));c+=vec3(.55,.22,.20)*pow(max(0.,1.-h*3.2),2.)*(.35+.65*max(0.,-n.x));

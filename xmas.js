@@ -1,6 +1,7 @@
 // Everything that is only there at Christmas: the giant tree with its ramp, fairy lights, candy canes, snow monkeys, presents,
 // the lobby's tree and fireplace, the gingerbread trim on the coin shop, falling snow, and Santa in the sky.
 // It is all merged into a few pieces, one for each part of the map, so a headset draws it in a handful of steps. xmas-plan.js has the switch.
+import { LITE } from './device.js';
 import * as T from 'three';
 import { plank, rod, createShapes } from './shapes.js';
 import { F, inFacility } from './facility-plan.js';
@@ -230,7 +231,7 @@ export function buildXmas(scene, { colliders, canopies, boxes, shapes, ropes, gr
     const m = new T.Mesh(new T.PlaneGeometry(4.3, .437), new T.MeshBasicMaterial({ map: tex, color: 0xdcd2c4 })); m.position.set(.8, 2.66, 32.42); lobby.add(m); const back = m.clone(); back.rotation.y = PI; back.position.z = 32.4; lobby.add(back); }
   const flame = new T.Mesh(new T.PlaneGeometry(.62, .56), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uT: time }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 u;uniform float uT;void main(){float x=(u.x-.5)*2.,t=uT*2.2,w=sin(u.y*9.-t*3.+x*2.)*.12+sin(u.y*17.-t*5.1)*.06,q=x+w*u.y;float h=.62+.2*sin(x*7.+t*1.7)+.13*sin(x*13.-t*2.9);float d=(1.-abs(q)*1.05)*h-u.y*.86;float k=smoothstep(0.,.36,d);vec3 c=mix(vec3(1.,.16,.01),vec3(1.,.74,.2),smoothstep(.08,.5,d));gl_FragColor=vec4(c*k*1.5,1.);\n#include <colorspace_fragment>\n}` })); flame.position.set(FIRE.x - .34, .36, FIRE.z); flame.rotation.y = -PI / 2; lobby.add(flame);
   const [sg] = star(0, 0, 0, .62), starM = new T.Mesh(sg, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); starM.position.copy(STAR); group.add(starM); mid.l.add(STAR.x, STAR.y, STAR.z, 0xffb040, .05, 1.5);
-  for (const z of [mid, out, river, home, shop]) finish(z, group, z === mid || z === home);
+  for (const z of [mid, out, river, home, shop]) finish(z, group, z === mid && !LITE || z === home);
 
   // ---- falling snow. The flakes stay around you and are moved on the graphics card. None fall inside the buildings
   const FLAKES = 1500, SIZE = v(24, 13, 24), fp = [], fc = [], fi = []; for (let i = 0; i < FLAKES; i++) { const p = [Math.random(), Math.random(), Math.random()], s = Math.random(); for (const c of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { fp.push(...p); fc.push(...c, s); } const b = i * 4; fi.push(b, b + 1, b + 2, b, b + 2, b + 3); }

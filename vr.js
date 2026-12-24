@@ -4,6 +4,7 @@
 import * as T from 'three';
 import { bound, pushOut, between } from './world.js';
 import { swimVR } from './water.js';
+import { LITE } from './device.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp } = T.MathUtils, UP = v(0, 1, 0), ONE = v(1, 1, 1);
 const SCALE = 1, BASE = .035; // human reach to monkey reach, hand thickness. S.k makes both bigger while you are a giant
@@ -51,9 +52,9 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   }
   function lower(by) { pc.setLow(by > 0); pc.root.position.y -= by; pc.root.updateMatrixWorld(true); pc.centre.y -= by; for (const b of world.boxes) if (b.pc) { b.y0 -= by; b.y1 -= by; } }
   function start() {
-    renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(.9);
+    renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(LITE ? .8 : .9);
     return navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }).then(async s => {
-      s.addEventListener('end', end); onStart(); lower(SINK); await renderer.xr.setSession(s); renderer.xr.setFoveation(1); S.on = S.fresh = mods.S.vr = true; S.eye = LOW[1]; S.trail.length = 0; rig.scale.setScalar(SCALE);
+      try { await renderer.xr.setSession(s); } catch (e) { s.end().catch(() => {}); throw e; } s.addEventListener('end', end); onStart(); lower(SINK); if (LITE && s.supportedFrameRates?.includes(72)) s.updateTargetFrameRate?.(72)?.catch(() => {}); renderer.xr.setFoveation(1); S.on = S.fresh = mods.S.vr = true; S.eye = LOW[1]; S.trail.length = 0; rig.scale.setScalar(SCALE);
     }).catch(err => { renderer.xr.enabled = false; throw err; });
   }
   function end() { S.on = false; mods.S.vr = mods.S.carry = mods.small.visible = false; S.reach = 1; for (const h of hands) { h.plat = h.pinch = false; mods.clear(h.i); } lower(-SINK); renderer.xr.enabled = false; for (const m of monkey.arms) { m.elbow = undefined; m.curls = null; m.stretch = false; } for (const h of hands) { drop(h); h.grip = h.touch = h.was = null; h.dot.visible = false; } rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1); S.k = 1; S.sat = null; cam.scale.setScalar(1); monkey.bones.head.scale.setScalar(1); onEnd(); }
