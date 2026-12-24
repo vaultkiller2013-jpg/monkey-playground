@@ -5,7 +5,8 @@ import * as T from 'three';
 import { spawnMonkey } from './rig.js';
 import { cleanCode, cleanName, DEFAULT } from './os.js';
 import { TITLES } from './staff.js';
-import { ITEMS, dress, drawVip, drawOG } from './cosmetics.js';
+import { onTag, dress, drawVip, drawOG, drawCreator } from './cosmetics.js';
+import { cleanRide } from './tractor.js';
 import { cleanWear } from './wallet.js';
 import { createP2P } from './p2p.js';
 import { createMotion } from './motion.js';
@@ -17,16 +18,17 @@ const FULL = LITE ? [[2.5, .02, .5], [1e9, .03, 0]] : [[2.5, .011, 1], [9, .02, 
 const GRACE = 9000, BACK = 4000; // how long everyone stays when the connection drops, and how long they have to turn up again afterwards
 const okPose = p => Array.isArray(p) && (p.length === POSE || p.length === VR_POSE) && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 700 && Math.abs(p[1]) < 130 && p.slice(POSE).every(n => n >= 0 && n <= 1);
 
-// The name tag above a monkey: name, title, and the VIP title and OG badge from the shop.
+// The name tag above a monkey: name, title, the content creator's title, and the VIP title and OG badge from the shop.
 export function drawTag(sprite, { name, title, wear }) {
   const c = document.createElement('canvas'); c.width = 384; c.height = 120; const g = c.getContext('2d'), og = wear.includes('og') ? 62 : 0; g.font = 'bold 40px Nunito, Verdana, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = Math.min(370 - og, g.measureText(name).width + 36), x = 192 + og / 2;
   g.fillStyle = '#0c1f12c8'; g.beginPath(); g.roundRect(x - w / 2, 54, w, 60, 18); g.fill(); g.fillStyle = '#fff'; g.fillText(name, x, 86, w - 30); if (og) drawOG(g, x - w / 2 - 34, 84, 30);
-  const t2 = TITLES[title], vip = wear.includes('vip'); let w2 = 0; if (t2) { g.font = 'bold 30px Nunito, Verdana, sans-serif'; w2 = g.measureText(t2[0]).width + 30; } let left = 192 - (w2 + (vip ? 112 + (t2 ? 8 : 0) : 0)) / 2; // the titles sit above the name
-  if (t2) { g.fillStyle = t2[1]; g.beginPath(); g.roundRect(left, 4, w2, 44, 14); g.fill(); g.fillStyle = '#2a1a0c'; g.fillText(t2[0], left + w2 / 2, 28); left += w2 + 8; } if (vip) drawVip(g, left, 4, 44);
+  const t2 = TITLES[title], vip = wear.includes('vip'), star = wear.includes('creator'); let w2 = 0; if (t2) { g.font = 'bold 30px Nunito, Verdana, sans-serif'; w2 = g.measureText(t2[0]).width + 30; } const w3 = star ? drawCreator(g, 0, -99, 44) : 0, w4 = vip ? drawVip(g, 0, -99, 44) : 0 /* drawn out of sight, to measure them */, parts = [w2, w3, w4].filter(Boolean), wide = parts.reduce((a, b) => a + b, 0) + 8 * Math.max(0, parts.length - 1), k = Math.min(1, 380 / wide); let left = -wide / 2; // the titles sit above the name, smaller when there are many
+  g.save(); g.translate(192, 48 - 44 * k); g.scale(k, k);
+  if (t2) { g.fillStyle = t2[1]; g.beginPath(); g.roundRect(left, 0, w2, 44, 14); g.fill(); g.fillStyle = '#2a1a0c'; g.fillText(t2[0], left + w2 / 2, 24); left += w2 + 8; } if (star) { drawCreator(g, left, 0, 44); left += w3 + 8; } if (vip) drawVip(g, left, 0, 44); g.restore();
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; sprite.material.map?.dispose(); sprite.material.map = t; sprite.material.needsUpdate = true;
 }
 
-export function createNet({ scene, me, getPose, onChange, shells, baby, radio, sector, mods, hidden, title, wear, bans, hammer, punch, nova, slash, pistol, domain, stick, powers, frozen, onGift }) {
+export function createNet({ scene, me, getPose, onChange, shells, baby, radio, sector, mods, hidden, title, wear, bans, hammer, punch, nova, slash, pistol, domain, stick, powers, frozen, ride, onGift, onHorn }) {
   const state = { status: 'connecting', code: '', error: '', players: [], lost: false, open: !!window.claude?.use || PUBLIC_ON_WEB }, others = new Map();
   let lobby = null, room = null, shared = false, sent = 0, offAt = 0, backAt = -1e9, joinedAt = 0, turn = 0, proof = null, proofFor = '', order = null, told2 = 0, trial = 0, giving = null, thanks = null; const kicked = new Map(), proofs = new Map();
   const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: mods.S.fur ?? me.fur, s: me.skin, id: proof, bv: bans.S.at || null, or: order && order.until > performance.now() ? order.signed : null, gf: giving?.signed ?? null, gg: thanks && thanks.until > performance.now() ? thanks.say : null }), quiet = p => p?.catch?.(() => {});
@@ -46,9 +48,9 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
   }
   const make = () => { const r = crypto.getRandomValues(new Uint32Array(4)); return join([...r].map(n => LETTERS[n % LETTERS.length]).join('')); };
   function clear() { for (const o of others.values()) drop(o); others.clear(); mods.leave(); kicked.clear(); proofs.clear(); proof = order = thanks = null; proofFor = ''; trial = 0; giving?.done(''); }
-  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, lz: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, gf: null, gg: null, hm: null, pn: null, nv: null, sl: null, gn: null, dm: null, bk: null, pw: null, ic: null, sk: null, mo: null, mg: null, mb: null, mk: null, mw: null, my: null, mf: null, mp: null, lo: null, lg: null, lb: null, pp: null, wo: null, wg: null, wb: null, ws: null, tb: null, tg: null, tr: null, ho: null, hg: null, hb: null, hs: null, vl: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
-  function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, pn: null, nv: null, sl: null, gn: null, dm: null, bk: null, pw: null, ic: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
-    const p = getPose().map((n, i) => { const k = FINE(i) ? 1000 : 100; return Math.round(n * k) / k; }); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, pn: punch(), nv: nova(), sl: slash(), gn: pistol(), dm: domain(), bk: stick(), pw: powers(), ic: frozen(), hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
+  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, lz: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, gf: null, gg: null, hm: null, pn: null, nv: null, sl: null, gn: null, dm: null, bk: null, pw: null, ic: null, rd: null, sk: null, mo: null, mg: null, mb: null, mk: null, mw: null, my: null, mf: null, mp: null, lo: null, lg: null, lb: null, pp: null, wo: null, wg: null, wb: null, ws: null, tb: null, tg: null, tr: null, ho: null, hg: null, hb: null, hs: null, vl: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
+  function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, pn: null, nv: null, sl: null, gn: null, dm: null, bk: null, pw: null, ic: null, rd: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
+    const p = getPose().map((n, i) => { const k = FINE(i) ? 1000 : 100; return Math.round(n * k) / k; }); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, pn: punch(), nv: nova(), sl: slash(), gn: pistol(), dm: domain(), bk: stick(), pw: powers(), ic: frozen(), rd: ride(), hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
 
   // ---- other players
   function tag(o) { if (!o.tag) { o.tag = new T.Sprite(new T.SpriteMaterial({ depthWrite: false, toneMapped: false })); o.tag.scale.set(.96, .3, 1); o.tag.center.set(.5, .3); scene.add(o.tag); } drawTag(o.tag, o); }
@@ -57,14 +59,14 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
   function hear(o, pr, now) {
     const name = cleanName(pr.n) || 'MONKEY', fur = HEX.test(pr.f) ? pr.f : DEFAULT.fur, skin = HEX.test(pr.s) ? pr.s : DEFAULT.skin, title = pr.hi === 1 ? o.title : Object.hasOwn(TITLES, pr.ti ?? '') ? pr.ti : '';
     if (name !== o.name || fur !== o.fur || skin !== o.skin || title !== o.title) { const renamed = name !== o.name || title !== o.title; Object.assign(o, { name, fur, skin, title }); if (o.monkey) { o.monkey.setColor(fur, skin); if (renamed) tag(o); } refresh(); }
-    if (pr.hi !== 1) { const wear = cleanWear(pr.cs); if (wear.join() !== o.wear.join()) { const extra = w => w.filter(id => ITEMS[id].usd).join(), retag = extra(wear) !== extra(o.wear); o.wear = wear; if (o.monkey) { clothe(o); if (retag) tag(o); } } }
+    if (pr.hi !== 1) { const wear = cleanWear(pr.cs); if (wear.join() !== o.wear.join()) { const extra = w => w.filter(onTag).join(), retag = extra(wear) !== extra(o.wear); o.wear = wear; if (o.monkey) { clothe(o); if (retag) tag(o); } } }
     if (!okPose(pr.p) || !Number.isFinite(pr.t) || !o.motion.push(pr.t, pr.p, now)) return;
     if (!o.monkey && [...others.values()].filter(q => q.monkey).length < MAX_SHOWN) { o.monkey = spawnMonkey(shells); o.monkey.setColor(o.fur, o.skin); scene.add(o.monkey.root); clothe(o); tag(o); }
   }
   const view = new T.Frustum(), m4 = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), 1.6);
   function show(o, now, dt, cam) {
     const m = o.monkey, pose = m && o.motion.sample(now); if (!pose) return;
-    m.root.visible = !o.stoker; applyPose(m, pose, dt, o.long, Array.isArray(o.last?.pn)); const away = cam.position.distanceTo(m.root.position); ball.center.copy(m.root.position); const [, cell, fur] = FULL.find(f => away < f[0]), seen = away < 5 || !cam.isCamera || view.intersectsSphere(ball); m.lighten(cell); m.shells.forEach((q, i) => q.visible = seen && (i + 1) % Math.round(1 / fur) === 0); o.tag.position.copy(m.root.position); if (o.top) o.tag.position.y = o.top; else o.tag.position.y += o.stoker ? 2.3 : 1.28; o.tag.visible = away < 40;
+    m.root.visible = !o.stoker; if (o.ride) { const r = m.ride ??= { yaw: o.ride[0] }, [yaw, steer] = o.ride; r.steer = steer; r.yaw = yaw === null ? null : (r.yaw ?? yaw) + Math.atan2(Math.sin(yaw - (r.yaw ?? yaw)), Math.cos(yaw - (r.yaw ?? yaw))) * (1 - Math.exp(-dt * 10)); } else m.ride = null; for (const a of m.arms) a.elbow = o.ride ? -1.1 : undefined; applyPose(m, pose, dt, o.long, Array.isArray(o.last?.pn)); const away = cam.position.distanceTo(m.root.position); ball.center.copy(m.root.position); const [, cell, fur] = FULL.find(f => away < f[0]), seen = away < 5 || !cam.isCamera || view.intersectsSphere(ball); m.lighten(cell); m.shells.forEach((q, i) => q.visible = seen && (i + 1) % Math.round(1 / fur) === 0); o.tag.position.copy(m.root.position); if (o.top) o.tag.position.y = o.top; else o.tag.position.y += o.stoker ? 2.3 : 1.28; o.tag.visible = away < 40;
   }
   // ---- kicks and bans (bans.js). A kick names this room and this visit, so it cannot be used again anywhere else
   const place = id => state.code + '|' + id;
@@ -77,12 +79,12 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
     if (!kicked.has(id)) return false; if (now - kicked.get(id).at > 1500) room.drop?.(id); return true;
   }
   // ---- gifts from the owner. Signed like a kick, and made out to one browser's id, so nobody else can send or take one
-  async function gift(id, item) { // 'new': they got it, 'had': they own it already, 'late': no answer, '': it could not be sent
-    const to = proofs.get(id)?.device, here = room; if (!here || !others.has(id) || !to || giving) return ''; const n = bans.nonce(), signed = await bans.write({ k: 'gift', to, item, n }).catch(() => null); if (!signed || here !== room || giving) return '';
+  async function gift(id, item, off = false) { // off: take it back. 'new': they got it, or lost it. 'had': nothing changed, 'late': no answer, '': it could not be sent
+    const to = proofs.get(id)?.device, here = room; if (!here || !others.has(id) || !to || giving) return ''; const n = bans.nonce(), signed = await bans.write({ k: 'gift', to, item, n, ...(off ? { off: 1 } : {}) }).catch(() => null); if (!signed || here !== room || giving) return '';
     return new Promise(ok => { const t = setTimeout(() => giving?.done('late'), 8000); giving = { to: id, n, signed, done(how) { clearTimeout(t); giving = null; ok(how); } }; push(); });
   }
   async function unwrap(signed) {
-    const here = room, m = await bans.read(signed); await bans.ready; if (m?.k !== 'gift' || !here || here !== room || !bans.S.id || m.to !== bans.S.id || typeof m.n !== 'string') return; thanks = { say: [m.n, onGift(m.item) ? 1 : 0], until: performance.now() + 10000 }; push();
+    const here = room, m = await bans.read(signed); await bans.ready; if (m?.k !== 'gift' || !here || here !== room || !bans.S.id || m.to !== bans.S.id || typeof m.n !== 'string') return; thanks = { say: [m.n, onGift(m.item, m.off === 1) ? 1 : 0], until: performance.now() + 10000 }; push();
   }
   async function obey(signed) {
     const here = room, m = await bans.read(signed); if (m?.k !== 'kick' || !here || here !== room || m.room !== state.code || kicked.has(m.to)) return; const o = others.get(m.to), me2 = m.to === proofFor;
@@ -109,7 +111,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
     for (const p of room.peers()) {
       if (p.isMe) mineId = p.peer; if (p.sameTab || p.kind === 'agent') continue; const pr = p.presence || {}; if (shared ? pr.r !== state.code : !pr.n) continue; if (vet(p.peer, pr, now)) continue; seen.add(p.peer); told.push([p.peer, pr]);
       let o = others.get(p.peer); if (!o) { others.set(p.peer, o = { motion: createMotion(), name: '', fur: '', skin: '', title: '', wear: [] }); changed = true; if (now - joinedAt > 2500) onChange('join'); }
-      if (o.last !== pr) { o.last = pr; o.long = pr.la === 1; o.hammer = pr.hm === 1 || pr.hm === 2 ? pr.hm : 0; o.hidden = pr.hi === 1; if (o.hidden) { o.motion.clear(); if (o.monkey) o.monkey.root.visible = o.tag.visible = false; } hear(o, pr, now); }
+      if (o.last !== pr) { o.last = pr; o.long = pr.la === 1; { const rd = o.wear.includes('tractor') ? cleanRide(pr.rd) : null; if (rd && o.ride && rd[2] !== o.ride[2] && o.monkey) onHorn(o.monkey.root.position); o.ride = rd; } o.hammer = pr.hm === 1 || pr.hm === 2 ? pr.hm : 0; o.hidden = pr.hi === 1; if (o.hidden) { o.motion.clear(); if (o.monkey) o.monkey.root.visible = o.tag.visible = false; } hear(o, pr, now); }
     }
     for (const [id, o] of others) if (!seen.has(id) && waiting && !kicked.has(id)) { if (o.last) told.push([id, o.last]); show(o, now, dt, cam); } else if (!seen.has(id)) { drop(o); others.delete(id); changed = true; onChange('leave'); } else show(o, now, dt, cam);
     gossip(told, now); if (!bans.out) trial = 0; else if (!trial) trial = now + 1500; else if (now > trial) { sendOff(BANNED); return; } // someone who was banned waits a moment, in case the owner has lifted it

@@ -3,14 +3,16 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { spawnMonkey } from './rig.js';
+import { createPet } from './pet.js';
+import { createTractor } from './tractor.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = v(0, 1, 0), PI = Math.PI, TAU = PI * 2;
-// matte, shiny, and glowing
-const MATS = { m: new T.MeshStandardMaterial({ vertexColors: true, roughness: .85 }), s: new T.MeshStandardMaterial({ vertexColors: true, roughness: .25 }), g: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
+// matte, shiny, glowing, and the glass of a lens
+const MATS = { l: new T.MeshStandardMaterial({ vertexColors: true, roughness: .08, transparent: true, opacity: .2, depthWrite: false }), m: new T.MeshStandardMaterial({ vertexColors: true, roughness: .85 }), s: new T.MeshStandardMaterial({ vertexColors: true, roughness: .25 }), g: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
 
 // A box of shapes. c is a color, or a function of the place that returns one. k is the material.
 export function kit() {
-  const parts = { m: [], s: [], g: [] }, col = new T.Color();
+  const parts = { m: [], s: [], g: [], l: [] }, col = new T.Color();
   const K = {
     add(g, c, k = 'm') { g = g.index ? g.toNonIndexed() : g; for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n); const p = g.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { if (typeof c === 'function') col.set(c((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3)); else col.set(c); for (let j = 0; j < 3; j++) col.toArray(a, (i + j) * 3); } g.setAttribute('color', new T.BufferAttribute(a, 3)); parts[k].push(g); return K; },
     put: (g, x, y, z, [a = 0, b = 0, c = 0] = []) => g.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(a, b, c)).setPosition(x, y, z)),
@@ -82,14 +84,25 @@ export const ITEMS = {
   sweat: wrist('Sweatbands', 100, (k, W) => W(at => { k.add(at(new T.CylinderGeometry(.058, .058, .07, 24), 0), 0xf4f1e8); k.add(at(new T.CylinderGeometry(.0595, .0595, .018, 24), 0), RED); })),
   watch: wrist('Smart watch', 250, (k, W) => W((at, s) => { if (s < 0) return; k.add(at(new T.CylinderGeometry(.056, .056, .034, 24), 0), INK); k.add(at(new T.BoxGeometry(.056, .056, .02).translate(0, 0, .06), 0), 0xc9ced4, 's'); k.add(at(new T.BoxGeometry(.044, .044, .004).translate(0, 0, .071), 0), 0x35e0a0, 'g'); })),
   bangles: wrist('Gold bangles', 450, (k, W) => W(at => { for (const d of [-.03, 0, .03]) k.add(at(new T.TorusGeometry(.058, .008, 8, 28).rotateX(PI / 2), d), GOLD, 's'); })),
+  // ---- the admin cosmetics. Nobody can buy these: owners and admins have them, and the owner gives them away. model: made by a file of its own, and it moves
+  nerd: { name: 'Nerd glasses + teeth', slot: 'face', admin: true, make(k) {
+    const rim = (w, h, r, x) => { const s = new T.Shape(round(w, h, r).map(p => new T.Vector2(...p))); s.holes.push(new T.Path(round(w - .013, h - .013, r * .7).map(p => new T.Vector2(...p)))); return k.put(new T.ExtrudeGeometry(s, { depth: .014, bevelEnabled: true, bevelSize: .003, bevelThickness: .003, bevelSegments: 2 }).translate(0, 0, -.007), x, .724, .215, [0, Math.sign(x) * .14, 0]); };
+    k.both(s => { k.add(rim(.062, .052, .02, s * .072), INK, 's'); k.add(k.put(new T.SphereGeometry(1, 24, 12).scale(.052, .042, .01), s * .072, .724, .214, [0, s * .14, 0]), 0xdff4ff, 'l'); k.bar([s * .128, .74, .204], [s * .222, .745, .02], .009, INK, 's'); k.box(.012, .012, .006, s * .118, .757, .216, 0xe9edf0, 's', [0, s * .14, 0]); k.box(.028, .006, .002, s * .058, .752, .2255, WHITE, 'g', [0, s * .14, .5]); });
+    k.bar([-.016, .735, .22], [.016, .735, .22], .009, INK, 's'); k.cyl(.0145, .0145, .024, 0, .735, .22, 0xf6f1e2, 'm', [0, 0, PI / 2], 16); k.cyl(.0152, .0152, .006, .004, .735, .22, 0xddd5bd, 'm', [0, 0, PI / 2 + .3], 16); // mended with tape
+    k.box(.06, .012, .02, 0, .611, .19, 0xd98a90, 'm'); k.both(s => k.cut(round(.0165, .024, .008), .012, s * .0185, .587, .2, 0xfffbea, 's', [-.08, s * .12, s * .03])); // and the teeth
+  } },
+  zyvex: { name: "Zyvex's Lizard", slot: 'pet', admin: true, model: createPet },
+  tractor: { name: 'Tractor', slot: 'ride', admin: true, model: createTractor, how: 'Press T to ride, or X on the left controller in VR' },
+  creator: { name: 'Creator tag', gives: 'Content Creator tag', slot: 'creator', admin: true, tag: true, owner: true }, // owner: admins do not get this one by themselves
   // ---- the bundles. Real money, so they cannot be bought: see the README
   vip: { name: 'VIP bundle', gives: 'VIP title', slot: 'title', usd: 5.99 },
   og: { name: 'OG bundle', gives: 'OG badge', slot: 'badge', usd: 2.99 },
   galaxy: { name: 'Galaxy bundle', gives: 'Galaxy skin', slot: 'skin', usd: 1.99, look: 1 }, // look: how rig.js draws the body
   glass: { name: 'Glass bundle', gives: 'Glass skin', slot: 'skin', usd: 1.99, look: 2 },
 };
-export const slotOf = id => ITEMS[id].slot, tabOf = id => ITEMS[id].usd ? 'bundle' : ITEMS[id].slot;
-export const TABS = [['hat', 'Hats'], ['face', 'Face'], ['neck', 'Neck'], ['back', 'Back'], ['wrist', 'Wrists'], ['bundle', 'Bundles']];
+export const slotOf = id => ITEMS[id].slot, tabOf = id => ITEMS[id].admin ? 'admin' : ITEMS[id].usd ? 'bundle' : ITEMS[id].slot;
+export const onTag = id => ['title', 'badge', 'creator'].includes(ITEMS[id].slot), STAFFED = Object.keys(ITEMS).filter(id => ITEMS[id].admin && !ITEMS[id].owner); // drawn on the name tag, and what every owner and admin has
+export const TABS = [['hat', 'Hats'], ['face', 'Face'], ['neck', 'Neck'], ['back', 'Back'], ['wrist', 'Wrists'], ['bundle', 'Bundles'], ['admin', 'Admin']];
 export const inTab = tab => Object.keys(ITEMS).filter(id => tabOf(id) === tab).sort((a, b) => (ITEMS[a].price ?? 0) - (ITEMS[b].price ?? 0));
 
 const BONES = { hat: ['head'], face: ['head'], neck: ['chest'], back: ['chest'], wrist: ['foreArmL', 'foreArmR'] }, ELBOW = [.355, .215, -.015], WRIST = [.525, 0, 0], made = new Map();
@@ -101,8 +114,9 @@ export function build(id) {
 }
 // Put a list of things on a monkey, instead of what it has on.
 export function dress(monkey, ids) {
-  const key = ids.join(); if (monkey.worn?.key === key) return; for (const m of monkey.worn?.list ?? []) m.removeFromParent(); const list = [];
-  monkey.setLook(ITEMS[ids.find(id => ITEMS[id].look)]?.look ?? 0); for (const id of ids) build(id).forEach((parts, i) => { const bone = BONES[ITEMS[id].slot]?.[i]; for (const [g, mat] of parts) { const m = new T.Mesh(g, mat); m.position.copy(monkey.restPos[bone]).negate(); m.castShadow = m.receiveShadow = mat !== MATS.g; monkey.bones[bone].add(m); list.push(m); } }); monkey.worn = { key, list };
+  const key = ids.join(); if (monkey.worn?.key === key) return; for (const m of monkey.worn?.list ?? []) m.removeFromParent(); for (const m of monkey.worn?.live ?? []) m.free(); const list = [], live = [];
+  monkey.setLook(ITEMS[ids.find(id => ITEMS[id].look)]?.look ?? 0); for (const id of ids) build(id).forEach((parts, i) => { const bone = BONES[ITEMS[id].slot]?.[i]; for (const [g, mat] of parts) { const m = new T.Mesh(g, mat); m.position.copy(monkey.restPos[bone]).negate(); m.castShadow = m.receiveShadow = mat !== MATS.g && mat !== MATS.l; monkey.bones[bone].add(m); list.push(m); } });
+  for (const id of ids) if (ITEMS[id].model) { const m = ITEMS[id].model(); if (ITEMS[id].slot === 'ride') monkey.root.add(m.root); else { const hold = new T.Group(); hold.position.copy(monkey.restPos.chest).negate(); hold.add(m.root); monkey.bones.chest.add(hold); } live.push(m); list.push(ITEMS[id].slot === 'ride' ? m.root : m.root.parent); } monkey.worn = { key, list, live }; // rig.js moves the live ones
 }
 
 // ---- the two bundle rewards, drawn on name tags
@@ -115,16 +129,24 @@ export function drawOG(g, x, y, r) { // a round badge around x, y
   g.save(); g.translate(x, y); g.fillStyle = '#ffc21f'; g.beginPath(); for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, q = i % 2 ? r * .88 : r; g.lineTo(Math.sin(a) * q, Math.cos(a) * q); } g.closePath(); g.fill(); const k = g.createLinearGradient(0, -r, 0, r); k.addColorStop(0, '#23b7a4'); k.addColorStop(1, '#0c5a6b'); g.fillStyle = k; g.beginPath(); g.arc(0, 0, r * .74, 0, 7); g.fill(); g.fillStyle = '#fff8e0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `400 ${r * .84}px "Lilita One", Nunito, "Arial Black", sans-serif`; g.fillText('OG', 0, r * .05, r * 1.3); g.restore();
 }
 
-export function reward(id, g) { g.fillStyle = '#f3e4c0'; g.fillRect(0, 0, 160, 160); if (id === 'vip') drawVip(g, 15, 53, 54); else drawOG(g, 80, 80, 62); }
+// The content creator's title: a play button and the words. It is drawn around x, y when most is given, and from the left otherwise. Returns its width
+export function drawCreator(g, x, y, h, most) {
+  if (most) { const k = most / 220; g.save(); g.translate(x, y); g.scale(k, k); g.fillStyle = '#7a1fd6'; g.beginPath(); g.roundRect(-108, -84, 216, 168, 34); g.fill(); const c = g.createLinearGradient(-100, -76, 100, 76); c.addColorStop(0, '#ff3d6e'); c.addColorStop(1, '#a63dff'); g.fillStyle = c; g.beginPath(); g.roundRect(-100, -76, 200, 152, 28); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-20, -56); g.lineTo(34, -24); g.lineTo(-20, 8); g.closePath(); g.fill(); g.font = '400 42px "Lilita One", Nunito, "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CREATOR', 0, 44, 180); g.restore(); return most; }
+  g.save(); g.font = `400 ${h * .62}px "Lilita One", Nunito, "Arial Black", sans-serif`; const s = 'CONTENT CREATOR', w = g.measureText(s).width + h * 1.35, c = g.createLinearGradient(x, y, x + w, y); c.addColorStop(0, '#ff3d6e'); c.addColorStop(1, '#a63dff'); g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, h * .32); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x + h * .2, y + h * .22, h * .74, h * .56, h * .16); g.fill(); g.fillStyle = '#e8325f'; g.beginPath(); g.moveTo(x + h * .47, y + h * .35); g.lineTo(x + h * .74, y + h * .5); g.lineTo(x + h * .47, y + h * .65); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(s, x + h * 1.1, y + h * .54); g.restore(); return w;
+}
+
+export function reward(id, g) { g.fillStyle = '#f3e4c0'; g.fillRect(0, 0, 160, 160); if (id === 'vip') drawVip(g, 15, 53, 54); else if (id === 'creator') { drawCreator(g, 80, 80, 0, 150); } else drawOG(g, 80, 80, 62); }
 // Small pictures for the shop, drawn once off the game's own canvas.
 export function pictures(renderer) {
   const out = {}, scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, .01, 20), sun = new T.DirectionalLight(0xfff4e0, 2.8), src = renderer.domElement, q = renderer.getPixelRatio(), n = Math.min(160, src.width, src.height); sun.position.set(1, 2, 2.5); scene.add(new T.HemisphereLight(0xffffff, 0xb0a890, 2.2), sun); scene.background = new T.Color(0xf3e4c0);
   const shoot = g => { renderer.setViewport(0, 0, n / q, n / q); renderer.setScissor(0, 0, n / q, n / q); renderer.setScissorTest(true); renderer.render(scene, cam); g.drawImage(src, 0, src.height - n, n, n, 0, 0, 160, 160); };
   for (const id in ITEMS) {
-    const c = out[id] = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); if (ITEMS[id].usd && !ITEMS[id].look) { reward(id, g); continue; } if (!n) continue;
+    const c = out[id] = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); if (!ITEMS[id].make && !ITEMS[id].model && !ITEMS[id].look) { reward(id, g); continue; } if (!n) continue;
     if (ITEMS[id].look) { const m = spawnMonkey(4); m.setLook(ITEMS[id].look); scene.add(m.root); m.root.updateMatrixWorld(true); m.face(0); cam.position.set(.5, .82, 1.75); cam.lookAt(0, .69, 0); sun.position.set(1, 2, 2.5); scene.background.set(ITEMS[id].look > 1 ? 0x17596b : 0x1d1450); shoot(g); scene.remove(m.root); m.dispose(); scene.background.set(0xf3e4c0); continue; } // on a dark card, so that both stand out
-    const group = new T.Group(), only = ITEMS[id].slot === 'wrist' ? build(id).slice(0, 1) : build(id); for (const parts of only) for (const p of parts) group.add(new T.Mesh(...p)); scene.add(group); const s = new T.Box3().setFromObject(group).getBoundingSphere(new T.Sphere()), a = ITEMS[id].slot === 'back' ? PI - .45 : .38, d = s.radius / Math.sin(12 * PI / 180) * .92;
-    cam.position.set(s.center.x + Math.sin(a) * d * .95, s.center.y + d * .3, s.center.z + Math.cos(a) * d * .95); cam.lookAt(s.center); sun.position.set(Math.sin(a + .5), 1.2, Math.cos(a + .5)); shoot(g); scene.remove(group);
+    if (ITEMS[id].admin && ITEMS[id].slot !== 'ride') { const m = spawnMonkey(4); dress(m, [id]); scene.add(m.root); m.root.updateMatrixWorld(true); m.face(0); if (ITEMS[id].slot === 'pet') { cam.position.set(1.25, 1.0, 1.05); cam.lookAt(.16, .6, 0); } else { cam.position.set(.32, .78, 1.45); cam.lookAt(0, .69, .05); } sun.position.set(1, 2, 2.5); shoot(g); scene.remove(m.root); dress(m, []); m.dispose(); continue; } // worn by a monkey, so that you see what it is
+    const group = new T.Group(), only = ITEMS[id].slot === 'wrist' ? build(id).slice(0, 1) : build(id); for (const parts of only) for (const p of parts) group.add(new T.Mesh(...p)); const live = ITEMS[id].model?.(); if (live) { live.root.visible = true; group.add(live.root); } scene.add(group); group.updateMatrixWorld(true); const s = new T.Box3().setFromObject(group).getBoundingSphere(new T.Sphere()), a = ITEMS[id].slot === 'back' ? PI - .45 : ITEMS[id].model ? .8 : .38, d = s.radius / Math.sin(12 * PI / 180) * (live ? .53 : .92); if (live) s.center.y -= s.radius * .24; // its smoke counts in the size, above it
+    cam.position.set(s.center.x + Math.sin(a) * d * .95, s.center.y + d * .3, s.center.z + Math.cos(a) * d * .95); cam.lookAt(s.center); sun.position.set(Math.sin(a + .5), 1.2, Math.cos(a + .5)); shoot(g); scene.remove(group); live?.free();
   }
   renderer.setScissorTest(false); renderer.setViewport(0, 0, src.width / q, src.height / q); return out;
 }

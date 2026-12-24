@@ -1,11 +1,11 @@
-// Zyvrx's Lizard. He scurries about the facility in short dashes, basks, and holds still when the baby monkey comes to pet
+// Zyvex's Lizard. He scurries about the facility in short dashes, basks, and holds still when the baby monkey comes to pet
 // him. The baby's game leads him too (baby.js), so everyone in a room sees the same lizard in the same place.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { F } from './facility-plan.js';
 
 // ---- how he looks. Lengths are in metres, from the nose (0) back to the tip of the tail
-const NAME = "Zyvrx's Lizard";
+const NAME = "Zyvex's Lizard";
 const LOOK = { // a stocky Gila monster: black with orange blotches, bands on the tail, black feet and a pink tongue
   skin: 0x17130f, mark: 0xe64f12, eye: 0x080706, mouth: 0x8a3a46, tongue: 0xc9405f,
   //      from the nose, half width, half height, height of the middle
@@ -53,11 +53,11 @@ function hide(bump) {
   return m;
 }
 
-export function createLizard({ scene, baby, calm }) {
-  const { free, route, spot, nearest, open } = baby.nav, bump = scales(); bump.repeat.set(3, 3);
-  // ---- body
-  const root = new T.Group(), bones = Array.from({ length: SPINE + 12 }, () => new T.Bone()), rest = REST.map(s => v(0, profile(s)[2], -s)); bones.forEach(b => root.add(b)); scene.add(root);
-  const skin = new T.SkinnedMesh(build(), hide(bump)); skin.frustumCulled = false; skin.receiveShadow = true; root.add(skin);
+// His body, not posed yet. The one on the floor and the one on a shoulder (pet.js) are both made here, and share their shape and skin.
+let shared; const hideAndShape = () => { if (!shared) { const bump = scales(); bump.repeat.set(3, 3); shared = [build(), hide(bump)]; } return shared; };
+export function lizardBody() {
+  const root = new T.Group(), bones = Array.from({ length: SPINE + 12 }, () => new T.Bone()), rest = REST.map(s => v(0, profile(s)[2], -s)); bones.forEach(b => root.add(b));
+  const skin = new T.SkinnedMesh(...hideAndShape()); skin.frustumCulled = false; skin.receiveShadow = true; root.add(skin);
   skin.bind(new T.Skeleton(bones, bones.map((_, i) => i < SPINE ? new T.Matrix4().makeTranslation(0, -rest[i].y, -rest[i].z) : new T.Matrix4())), new T.Matrix4());
   const head = new T.Group(); head.position.copy(rest[0]).negate(); bones[0].add(head); const put = (g, c, o = {}, p = head) => { const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: c, roughness: .35, ...o })); p.add(m); return m; };
   const eyes = [1, -1].map(sx => { // shiny black eyes, and a lid that comes down
@@ -67,6 +67,14 @@ export function createLizard({ scene, baby, calm }) {
   const tongue = new T.Group(); tongue.position.set(0, .106, -.008); head.add(tongue); { // wide and forked, bending down over his lip
     const S = new T.Shape(); S.moveTo(-.0065, 0); S.lineTo(.0065, 0); S.quadraticCurveTo(.0085, .022, .0065, .034); S.lineTo(.0062, .06); S.lineTo(.0012, .036); S.lineTo(-.0012, .036); S.lineTo(-.0062, .06); S.lineTo(-.0065, .034); S.quadraticCurveTo(-.0085, .022, -.0065, 0);
     const g = new T.ExtrudeGeometry(S, { depth: .0016, bevelEnabled: true, bevelSize: .0008, bevelThickness: .0008, bevelSegments: 2, curveSegments: 8 }).rotateX(Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setY(i, p.getY(i) - z * z * 9); } g.computeVertexNormals(); put(g, LOOK.tongue, { roughness: .3, side: T.DoubleSide }, tongue); }
+  return { root, bones, rest, skin, eyes, tongue };
+}
+export { REST, SPINE, UPPER, LOWER };
+
+export function createLizard({ scene, baby, calm }) {
+  const { free, route, spot, nearest, open } = baby.nav;
+  // ---- body
+  const { root, bones, rest, eyes, tongue } = lizardBody(); scene.add(root);
 
   const label = document.createElement('canvas'); label.width = 512; label.height = 72; const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(label), depthWrite: false, toneMapped: false })); tag.material.map.colorSpace = T.SRGBColorSpace; tag.scale.set(.8, .1125, 1); scene.add(tag);
   function write() { const g = label.getContext('2d'); g.clearRect(0, 0, 512, 72); g.font = 'bold 40px Nunito, Verdana, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = Math.min(500, g.measureText(NAME).width + 36); g.fillStyle = '#245a24d8'; g.beginPath(); g.roundRect(256 - w / 2, 6, w, 60, 18); g.fill(); g.fillStyle = '#fff'; g.fillText(NAME, 256, 38, 470); tag.material.map.needsUpdate = true; }

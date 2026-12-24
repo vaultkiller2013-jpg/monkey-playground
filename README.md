@@ -141,11 +141,21 @@ Coins and cosmetics are saved in your browser only. Another device starts from n
 
 To add a cosmetic, add a line to `ITEMS` in `cosmetics.js`. `wallet.js` keeps the coins, `shop.js` builds the shop and its screens, `shop-page.js` is the panel on the page, and `shop-plan.js` says where everything stands. After changing `shop-plan.js`, run `node source/bake-facility.mjs shop` to work out the light in `shop-light.js` again. The galaxy and glass skins are drawn in `rig.js`.
 
+### Admin cosmetics
+
+The **Admin** tab at the coin shop and the equip station, and the **Admin cosmetics** page of the mod menu, hold things that cannot be bought: nerd glasses with nerd teeth, **Zyvex's Lizard** as a shoulder pet (`pet.js`), and a **tractor** you can drive (`tractor.js`). Owners and admins have them as soon as their passcode is known. The owner gives them to anyone else in the room with **Give as a gift** at the coin shop's screen. Giving one to a player who already has it offers to take it back.
+
+The owner gives away the **Content Creator tag** the same way. It goes on by itself, above the player's name. Admins do not get it automatically and cannot give it. Like all titles it is only checked by the game itself, so someone who rewrites the game in their own browser could fake it.
+
+**Driving:** wear the tractor, then press T or the button at the top, or X on the left controller in VR. W and S drive, A and D steer, Shift is faster and Space is the horn. In VR the left thumbstick drives and steers, the right one turns you and the tractor, and A is the horn. It cannot swim, fit in the vent or be driven by a monster, and in the horror levels it is no faster than a sprinting monkey.
+
+To add an admin cosmetic, give a line in `ITEMS` `admin: true` instead of a price.
+
 ## The baby monkey
 
 A little baby monkey wanders the facility, waves when you come close and gets out of your way. Pick **Name the baby** on the computer to name him. Your browser remembers the name. In a room, everyone sees the same baby, and anyone can rename him. His code is in `baby.js`.
 
-**Zyvrx's Lizard** roams the facility too. When the two get close, the lizard holds still and the baby walks up and pets him, then they leave each other alone for a little while. Everyone in a room sees the same lizard. His looks are at the top of `lizard.js`.
+**Zyvex's Lizard** roams the facility too. When the two get close, the lizard holds still and the baby walks up and pets him, then they leave each other alone for a little while. Everyone in a room sees the same lizard. His looks are at the top of `lizard.js`.
 
 ## Christmas
 

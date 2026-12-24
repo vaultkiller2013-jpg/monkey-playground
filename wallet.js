@@ -24,6 +24,8 @@ export function createWallet({ onChange, now = () => new Date() }) {
     add(n) { return change(s => { s.coins = Math.min(MOST, s.coins + n); }); },
     buy(id) { const p = ITEMS[id]?.price; return change(s => { if (!p || s.owned.includes(id) || s.coins < p) return false; s.coins -= p; s.owned.push(id); }); }, // bundles have no coin price, so they cannot be bought
     give(id) { return change(s => { if (!known(id) || s.owned.includes(id)) return false; s.owned.push(id); }); }, // a present from the owner. false: you had it already
+    take(id) { return change(s => { if (!s.owned.includes(id)) return false; s.owned = s.owned.filter(k => k !== id); if (s.wear[slotOf(id)] === id) delete s.wear[slotOf(id)]; }); }, // the owner took it back
+    grant(ids) { if (ids.every(id => S.owned.includes(id))) return false; return change(s => { s.owned = [...new Set([...s.owned, ...ids])]; }); }, // what comes with a title
     all() { return change(s => { s.owned = Object.keys(ITEMS); }); },
     toggle(id) { return change(s => { if (!s.owned.includes(id)) return false; const k = slotOf(id); if (s.wear[k] === id) delete s.wear[k]; else s.wear[k] = id; }); },
     bare() { return change(s => { s.wear = {}; }); },

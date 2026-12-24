@@ -4,6 +4,7 @@
 import * as T from 'three';
 import { TITLES } from './staff.js';
 import { MENU, TAGS, inVent } from './facility-plan.js';
+import { ITEMS } from './cosmetics.js';
 import { screen, label, slab, F1, F2 } from './panel.js';
 
 export const MODS = [
@@ -31,16 +32,17 @@ export const ABILITIES = [['punch', 'Slingshot punch', ['F or a click throws a f
   ['dawn', 'Dawn Cannon', ['F or a click gathers light, and then a huge beam goes off', 'Hold your hands together and pull a trigger, or pinch']],
   ['thunder', 'Thunder Step', ['F or a click turns you into lightning for 9 metres', 'Point a hand and pull its trigger, or pinch. The lightning runs, you stay']],
   ['frost', 'Frost Garden', ['F or a click sends ice over the ground that freezes players', 'Point a hand and pull its trigger, or pinch. Ice runs that way']],
-  ['troop', 'Monkey Troop', ['F or a click calls four copies of you. They chase the nearest players', 'Point a hand and pull its trigger, or pinch. Four copies of you run']]], PAGES = ['Mods', 'Sounds', 'Abilities', 'Monsters'];
+  ['troop', 'Monkey Troop', ['F or a click calls four copies of you. They chase the nearest players', 'Point a hand and pull its trigger, or pinch. Four copies of you run']]], PAGES = ['Mods', 'Sounds', 'Abilities', 'Monsters', 'Admin cosmetics'];
 export const SOUNDS = [['horn', 'Air horn'], ['boing', 'Boing'], ['toot', 'Fart'], ['trombone', 'Sad trombone'], ['laser', 'Laser'], ['rimshot', 'Ba dum tss'], ['siren', 'Siren'], ['hoot', 'Monkey']];
 export const BEASTS = ['stoker', 'skull', 'siren', 'flesh', 'guard', 'barker']; // the monsters you can be, one at a time. They have a page of their own
+export const WORN = Object.keys(ITEMS).filter(id => ITEMS[id].admin); // the admin cosmetics, on a page of their own
 const SWITCHES = [...MODS, ...ABILITIES], W = 980, H = 700, SMALL = .4, PLATE = .04, REST = 350; // screen pixels, the size of the copy you carry, how thick a platform is, and the least time between two sounds
 const PLAIN = MODS.filter(m => !BEASTS.includes(m[0])), WILD = MODS.filter(m => BEASTS.includes(m[0]));
-const BUTTONS = [...MODS.map(m => { const i = PLAIN.indexOf(m), j = WILD.indexOf(m); return i < 0 ? { mod: m[0], label: m[1], page: 3, x: 24 + j % 3 * 316, y: 84 + (j / 3 | 0) * 246, w: 300, h: 230 } : { mod: m[0], label: m[1], page: 0, x: 24 + i % 3 * 316, y: 84 + (i / 3 | 0) * 246, w: 300, h: 230 }; }), ...SOUNDS.map((s, i) => ({ sound: i, label: s[1], page: 1, x: 24 + i % 4 * 237, y: 84 + (i / 4 | 0) * 246, w: 221, h: 230 })), ...ABILITIES.map((m, i) => ({ mod: m[0], label: m[1], page: 2, x: 24 + i % 3 * 316, y: 84 + (i / 3 | 0) * 124, w: 300, h: 112 })), ...PAGES.map((name, i) => ({ to: i, label: name, x: 24 + [0, 2, 3, 1][i] * 237, y: 588, w: 221, h: 92 }))]; // the mods come first and the sounds next: the number keys count on it
+const BUTTONS = [...MODS.map(m => { const i = PLAIN.indexOf(m), j = WILD.indexOf(m); return i < 0 ? { mod: m[0], label: m[1], page: 3, x: 24 + j % 3 * 316, y: 84 + (j / 3 | 0) * 246, w: 300, h: 230 } : { mod: m[0], label: m[1], page: 0, x: 24 + i % 3 * 316, y: 84 + (i / 3 | 0) * 246, w: 300, h: 230 }; }), ...SOUNDS.map((s, i) => ({ sound: i, label: s[1], page: 1, x: 24 + i % 4 * 237, y: 84 + (i / 4 | 0) * 246, w: 221, h: 230 })), ...ABILITIES.map((m, i) => ({ mod: m[0], label: m[1], page: 2, x: 24 + i % 3 * 316, y: 84 + (i / 3 | 0) * 124, w: 300, h: 112 })), ...WORN.map((id, i) => ({ wear: id, label: ITEMS[id].name, page: 4, x: 24 + i % 2 * 474, y: 84 + (i / 2 | 0) * 246, w: 458, h: 230 })), ...PAGES.map((name, i) => ({ to: i, label: name, x: 24 + [0, 2, 3, 1, 4][i] * 189, y: 588, w: 176, h: 92 }))]; // the mods come first and the sounds next: the number keys count on it
 
 export const TAG_BUTTONS = [...Object.keys(TITLES), ''].map((tag, i) => ({ tag, label: TITLES[tag]?.[0] ?? 'NO TAG', x: 30, y: 116 + i * 144, w: 740, h: 126 })); // the tag board
 
-export function createMods({ scene, staff, me, monkey, sound, world, calm, coarse, onPaint, muted }) {
+export function createMods({ scene, staff, me, monkey, sound, world, calm, coarse, onPaint, muted, wallet }) {
   const on = Object.fromEntries(SWITCHES.map(m => [m[0], false])), S = { page: 0, taken: false, carry: false, hint: '', vr: false, long: 0, fur: null, rev: 0, last: 0, at: -1e9, lit: -1, litT: 0 }; let t = 0, dirty = true;
   const able = new Set(ABILITIES.map(m => m[0])), has = k => on[k] && (staff.S.in || staff.able && able.has(k)), him = () => has('flesh'), beast = () => { const k = BEASTS.find(has) ?? ''; return k === 'flesh' && !S.shifted ? '' : k; }; // the shifter is a monkey until you press B
 
@@ -49,9 +51,9 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
   small.add(P.mesh(), Object.assign(new T.Mesh(new T.BoxGeometry(MENU.w + .05, MENU.h + .05, .04), new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 })), { castShadow: true })); small.children[1].position.z = -.022; small.scale.setScalar(SMALL); small.visible = false;
   function draw() {
     dirty = false; const { g } = P; g.fillStyle = '#14301c'; g.fillRect(0, 0, W, H); label(g, S.hint || 'Press a mod to switch it on', W / 2, 40, `800 32px ${F2}`, '#f7ecd4', W - 60);
-    BUTTONS.forEach((b, i) => { if (b.off) return; if (b.to != null) { const here = b.to === S.page; slab(g, b, here ? '#f7ecd4' : '#2c5236', 18); label(g, b.label, b.x + b.w / 2, b.y + 48, `400 42px ${F1}`, here ? '#24160c' : '#f7ecd4', b.w - 24); return; } const lit = b.mod ? on[b.mod] : S.lit === i, c = lit ? '#3a2417' : '#fff8e6'; slab(g, b, lit ? '#ffd21f' : b.mod ? '#5d8a3c' : '#c4613a', 18); label(g, b.label, b.x + b.w / 2, b.y + b.h / 2 - (b.mod ? 14 : 0), `400 ${b.mod ? b.h < 130 ? 36 : 42 : 34}px ${F1}`, c, b.w - 24); if (b.mod) label(g, lit ? 'ON' : 'OFF', b.x + b.w / 2, b.y + b.h - (b.h < 130 ? 26 : 34), `800 26px ${F2}`, c); }); P.tex.needsUpdate = true;
+    BUTTONS.forEach((b, i) => { if (b.off) return; if (b.to != null) { const here = b.to === S.page; slab(g, b, here ? '#f7ecd4' : '#2c5236', 18); label(g, b.label, b.x + b.w / 2, b.y + 48, `400 42px ${F1}`, here ? '#24160c' : '#f7ecd4', b.w - 24); return; } const own = !b.wear || wallet().owns(b.wear), lit = b.mod ? on[b.mod] : b.wear ? own && wallet().wears(b.wear) : S.lit === i, c = lit ? '#3a2417' : '#fff8e6'; slab(g, b, lit ? '#ffd21f' : !own ? '#4c5a50' : b.wear ? '#8a4fd0' : b.mod ? '#5d8a3c' : '#c4613a', 18); label(g, b.label, b.x + b.w / 2, b.y + b.h / 2 - (b.mod || b.wear ? 14 : 0), `400 ${b.mod || b.wear ? b.h < 130 ? 36 : 42 : 34}px ${F1}`, c, b.w - 24); if (b.mod || b.wear) label(g, !own ? 'OWNER ONLY' : b.wear ? lit ? 'WEARING' : 'PUT ON' : lit ? 'ON' : 'OFF', b.x + b.w / 2, b.y + b.h - (b.h < 130 ? 26 : 34), `800 26px ${F2}`, c); }); P.tex.needsUpdate = true;
   }
-  const turn = page => { S.page = page; for (const b of BUTTONS) b.off = b.page != null ? b.page !== page : staff.tester; S.hint = page === 0 ? '' : page === 1 ? 'Everyone in your room hears these' : page === 2 ? 'Press an ability to switch it on' : 'Pick the monster you want to be'; dirty = true; }; turn(0);
+  const turn = page => { S.page = page; for (const b of BUTTONS) b.off = b.page != null ? b.page !== page : staff.tester; S.hint = page === 0 ? '' : page === 1 ? 'Everyone in your room hears these' : page === 2 ? 'Press an ability to switch it on' : page === 4 ? 'Press one to put it on or take it off' : 'Pick the monster you want to be'; dirty = true; }; turn(0);
   document.fonts?.load?.('400 40px "Lilita One"').then(() => { dirty = true; }).catch(() => {});
 
   // ---- the tag board: which title you wear above your name
@@ -68,6 +70,7 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
     const b = BUTTONS[i]; if (!b || !staff.S.in && !(staff.able && b.page === 2)) return false; S.taken = true; S.lit = i; S.litT = .25; dirty = true; api.onChange?.();
     if (b.to != null) { turn(b.to); sound.play('tick', { vol: .5 }); api.onChange?.(); return true; }
     if (b.mod) { on[b.mod] = !on[b.mod]; if (BEASTS.includes(b.mod)) S.shifted = false; if (b.page === 2) for (const [k] of ABILITIES) if (k !== b.mod) on[k] = false; for (const k of BEASTS) if (BEASTS.includes(b.mod) && k !== b.mod) on[k] = false; const m = SWITCHES.find(m => m[0] === b.mod); S.hint = on[b.mod] ? S.vr ? m[2][1] : coarse && b.mod === 'fly' ? 'Hold Jump to go up, let go to float down' : m[2][0] : m[1] + ' is off'; sound.play('tick', { vol: .5 }); if (b.mod === 'platforms') plates.forEach((_, i) => clear(i)); if (b.mod === 'rainbow' && !on.rainbow) { S.fur = null; onPaint(); } api.onChange?.(); return true; }
+    if (b.wear) { const it = ITEMS[b.wear], ok = wallet().toggle(b.wear), yes = ok && wallet().wears(b.wear); S.hint = !ok ? 'The owner has to give you this one' : yes ? it.how ?? 'You are wearing: ' + (it.gives ?? it.name) : 'You took it off'; sound.play(ok ? 'tick' : 'buzz', { vol: .5 }); dirty = true; api.onChange?.(); return true; }
     const now = performance.now(); if (now - S.at < REST) return true; S.at = now; S.rev = S.rev % 1e6 + 1; S.last = b.sound; sound.play(SOUNDS[b.sound][0], { vol: .8 }); return true;
   }
   // Beta testers carry the abilities page and nothing else. They equip it at the equip station in the coin shop.

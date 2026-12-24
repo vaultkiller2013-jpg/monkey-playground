@@ -170,6 +170,7 @@ class Monkey {
     }
   }
   face(dt, rand = Math.random) {
+    if (this.worn) for (const m of this.worn.live) m.tick(dt, this); // the pet and the tractor (cosmetics.js)
     this.mouthNow += (this.mouth - this.mouthNow) * Math.min(1, dt * 40); const wide = this.uniforms.uMouth.value = this.mouthNow < .02 ? 0 : this.mouthNow; this.inside.visible = wide > 0 && this.uniforms.uLook.value !== 2; if (!still) clock.value = performance.now() / 1000 % 3600; this.tongue.position.set(0, .592 - wide * JAW * .8, .128);
     this.blink -= dt; if (this.blink < -.16) this.blink = 1.6 + rand() * 3.5;
     const shut = this.blink < 0 ? Math.sin(-this.blink / .16 * Math.PI) : 0;

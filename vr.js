@@ -5,6 +5,7 @@ import * as T from 'three';
 import { bound, pushOut, between } from './world.js';
 import { swimVR } from './water.js';
 import { LITE } from './device.js';
+import { SEAT } from './tractor.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp } = T.MathUtils, UP = v(0, 1, 0), ONE = v(1, 1, 1);
 const SCALE = 1, BASE = .035; // human reach to monkey reach, hand thickness. S.k makes both bigger while you are a giant
@@ -79,6 +80,14 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     S.k = 1; rig.scale.setScalar(SCALE); S.tall = false; S.fresh = false; last.copy(local); P.pos.copy(q.pos); P.vel.set(0, 0, 0); P.mode = 'ground'; S.held = S.slid = false; S.trail.length = 0; S.head.copy(q.pos); S.head.y += S.perch; S.head.add(a.copy(local).sub(from).multiplyScalar(S.k).applyQuaternion(rig.quaternion)); S.safe.copy(S.head); mods.small.visible = false;
     rig.position.copy(S.head).sub(a.copy(local).multiplyScalar(S.k).applyQuaternion(rig.quaternion)); rig.updateMatrixWorld(true); for (const h of hands) { h.grip = h.touch = h.was = null; h.dot.visible = false; h.pulled = !!h.pinch; } readHands(); body(dt);
   }
+  // On the tractor: the left thumbstick drives and steers, the right one turns you and it together, and A is the horn. You sit still on it, and can look and lean around
+  let wayWas = 0, high = 0; const lean = v(), satAt = v(); function driving(dt) {
+    const t = ride.tractor, T0 = t.S; if (S.drove !== T0.n) { S.drove = T0.n; from.copy(local); wayWas = T0.yaw; high = P.pos.y; rig.rotation.set(0, T0.yaw + Math.PI - e.y, 0); }
+    const side = stick('right', 0), dead = n => Math.abs(n) < .15 ? 0 : (n - Math.sign(n) * .15) / .85, horn = !!hands.find(h => h.live && h.side === 'right' && !h.src.hand)?.src.gamepad?.buttons[4]?.pressed; if (Math.abs(side) > .7) { if (!S.turned) T0.yaw -= Math.sign(side) * Math.PI / 6; S.turned = true; } else if (Math.abs(side) < .4) S.turned = false;
+    t.drive(dt, -dead(stick('left', 1)), dead(stick('left', 0)), horn && !S.jumpDown); S.jumpDown = horn; rig.rotation.y += T0.yaw - wayWas; wayWas = T0.yaw; high += (P.pos.y - high) * (1 - Math.exp(-dt * 12)); if (Math.abs(high - P.pos.y) > .4) high = P.pos.y;
+    S.k = 1; rig.scale.setScalar(SCALE); S.tall = S.held = S.slid = false; S.trail.length = 0; lean.copy(local).sub(from).applyQuaternion(rig.quaternion).clampLength(0, .4); S.head.set(P.pos.x + Math.sin(T0.yaw) * SEAT.z, high + SEAT.y + .7, P.pos.z + Math.cos(T0.yaw) * SEAT.z).add(lean); S.safe.copy(S.head); satAt.copy(S.head);
+    rig.position.copy(S.head).sub(a.copy(local).multiplyScalar(SCALE).applyQuaternion(rig.quaternion)); rig.updateMatrixWorld(true); for (const h of hands) { h.grip = h.touch = h.was = null; } readHands(); punching(); body(dt); use();
+  }
   const joint = (h, n) => { const j = h.joints.joints?.[n]; return j?.visible ? j : null; }, place = (j, out) => out.setFromMatrixPosition(m4.multiplyMatrices(rig.matrixWorld, j.matrix));
   const FINGERS = [['pinky-finger', 'ring-finger'], ['middle-finger'], ['index-finger']], j1 = v(), j2 = v();
   const bent = (h, names, open, shut) => { const p = names.map(n => joint(h, n)); if (p.some(q => !q)) return 0; j1.setFromMatrixPosition(p[1].matrix).sub(j2.setFromMatrixPosition(p[0].matrix)); const u = j1.clone(); j1.setFromMatrixPosition(p[3].matrix).sub(j2.setFromMatrixPosition(p[2].matrix)); return clamp((u.angleTo(j1) - open) / (shut - open), 0, 1); };
@@ -140,7 +149,8 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     { const h = hands.find(h => h.live && h.side === 'left' && !h.src.hand), down = !!h?.src.gamepad?.buttons[5]?.pressed; if (down && !S.menuDown && mods.S.taken) { mods.S.carry = !mods.S.carry; buzz(h, .5, 25); } S.menuDown = down; } // Y on the left controller holds up the mod menu
     { const h = hands.find(h => h.live && h.side === 'right' && !h.src.hand), down = !!h?.src.gamepad?.buttons[3]?.pressed; if (down && !S.stickDown && (hammers.S.kind || S.hammered) && !h.hold) { S.hammered = true; hammers.toggle(); buzz(h, .5, 25); } S.stickDown = down; } // clicking the right thumbstick puts the hammer away and takes it out again // Y on the left controller holds up the mod menu
     { const h = hands.find(h => h.live && h.side === 'right' && !h.src.hand), down = !!h?.src.gamepad?.buttons[5]?.pressed; if (down && !S.shiftDown && beast.shift()) buzz(h, .9, 250); S.shiftDown = down; } // B on the right controller: the shifter shifts
-    { const h = hands.find(h => h.live && h.side === 'left' && !h.src.hand), down = !!h?.src.gamepad?.buttons[4]?.pressed; if (down && !S.roarDown && beast.any) { beast.roar(); buzz(h, .9, 200); } S.roarDown = down; } // X on the left controller roars while you are a monster
+    { const h = hands.find(h => h.live && h.side === 'left' && !h.src.hand), down = !!h?.src.gamepad?.buttons[4]?.pressed; if (down && !S.roarDown) { if (beast.any) { beast.roar(); buzz(h, .9, 200); } else if (ride.tractor.toggle()) buzz(h, .7, 60); } S.roarDown = down; } // X on the left controller roars while you are a monster, and otherwise gets on and off the tractor
+    if (ride.tractor.S.on) { driving(dt); return; } if (S.drove) { S.drove = 0; if (Math.hypot(satAt.x - P.pos.x, satAt.z - P.pos.z) < 2) { P.pos.x = satAt.x; P.pos.z = satAt.z; } S.safe.set(P.pos.x, P.pos.y + S.eye, P.pos.z); S.trail.length = 0; seat(); } // you step off where you sat
     S.reach += ((pressing() ? 1 : (mods.has('arms') ? 1.9 : 1) * (S.tall ? MAYDAY.reach : beast.on ? 2 : 1)) - S.reach) * (1 - Math.exp(-dt * 6));
     let turn = 0; for (const h of hands) { const g = h.src?.gamepad; if (g && !h.src.hand && h.side === 'right') turn = g.axes[2] ?? g.axes[0] ?? 0; }
     if (Math.abs(turn) > .7) { if (!S.turned) spin(-Math.sign(turn) * Math.PI / 6); S.turned = true; } else if (Math.abs(turn) < .4) S.turned = false;
