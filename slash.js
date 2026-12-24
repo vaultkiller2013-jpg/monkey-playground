@@ -51,7 +51,7 @@ export function createSlash({ scene, sound, mods, punch, world }) {
   }
 
   // ---- your own. way: where it goes. roll: how the blades are turned
-  const ready = () => mods.has('slash') && !mods.has('stoker') && !punch.S.down && S.rest <= 0;
+  const ready = () => mods.has('slash') && !mods.beast() && !punch.S.down && S.rest <= 0;
   function fire(arm, pos, way, roll = S.rev % 2 ? .6 : -.6) {
     if (!ready()) return false; S.rest = REST; S.arm = arm; S.swipe = SWIPE; S.rev = S.rev % 1e6 + 1; const s = send(pos, way, roll, ''), r = n => Math.round(n * 100) / 100; S.sent = { left: .7, note: [S.rev, ...s.pos.toArray().map(r), ...s.way.toArray().map(r), r(roll)] }; return true;
   }

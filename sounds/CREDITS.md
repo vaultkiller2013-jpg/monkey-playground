@@ -99,6 +99,10 @@ The recordings were trimmed, faded, evened out in loudness and saved as MP3. Man
 | Fridge, fan and Sector B background | [Fans and Drones](https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds) | from the CC0 Public Domain Sounds collection |
 | Coins, drips | [jinglescript sound effects](https://github.com/receptron/jinglescript) | receptron |
 
+## Level 3
+
+Mayday's wail, the broken loudspeaker he breathes through and the truck (`wail1-2.mp3`, `crackle1-3.mp3`, `truck1.mp3`) were made for this game. `source/make-siren-sounds.py` makes them from tones and noise, without any recordings.
+
 ## Music
 
 The dreamcore song, "Nobody Home" (`dreamcore1.mp3`), was written for this game. `source/make-dreamcore-song.py` makes it from notes and noise, without any recordings.

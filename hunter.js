@@ -1,17 +1,18 @@
-// What a monster does: the Stoker in Sector B, and the skull monster in the forest of Level 2 (each has a `map` below or in hollow.js that says where it lives).
+// What a monster does: the Stoker in Sector B, the skull monster in the forest of Level 2 and Mayday in the big forest of Level 3 (each has a `map`, below, in hollow.js or in pines.js, that says where it lives).
 // It walks its rounds, looks where it hears running, chases whoever it has seen, searches when it loses them and gives up.
 // It never leaves the dark part: the entry with the warm lamp, the crawlway and the vault are safe, and so is the lobby.
 // In a room one player's game moves it and tells the others where it is. Whether it has caught you is decided by your own game.
 import * as T from 'three';
-import { buildMonster } from './monster.js';
+import { buildMonster, MEAL } from './monster.js';
 import { S as AREA, ROOMS, GATE, inSector } from './sector-plan.js';
 import { inHollow } from './hollow-plan.js';
+import { inPines } from './pines-plan.js';
 
 const { clamp, lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), ease = (dt, r) => 1 - Math.exp(-dt * r), turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const ROAM = 0, LISTEN = 1, CHECK = 2, ROAR = 3, CHASE = 4, SEARCH = 5, STRETCH = 6, GRAB = 7, LEAVE = 8, REEL = 9, CREEP = 10;
 const SPEED = { [ROAM]: 1.7, [LISTEN]: 0, [CHECK]: 3, [ROAR]: 0, [CHASE]: 6, [SEARCH]: 2.3, [STRETCH]: 0, [GRAB]: 0, [LEAVE]: 3, [REEL]: 0, [CREEP]: 0 }; // metres a second. You walk 3.1 and sprint 5.4
 const CREEPS = [.8, 2.4], VOICE = [6, 30]; // how fast it walks towards a voice, from a murmur to a shout, and from how far away it hears them
-const IN_VR = .74, SIGHT = 15, EARS = 10, REACH = 1.15, HIGH = 2, TIRED = 24; // slower after someone in VR, how far it sees and hears running, how far and how high it can grab, and how many seconds it can chase
+const IN_VR = .74, REACH = 1.15, HIGH = 2, SENSES = { sight: 15, ears: 10, tired: 24, seen: 40, wide: 1 }; // slower after someone in VR, how far and how high it can grab, how far it sees and hears running, how many seconds it can chase, how far away you still see it, and how much further than usual it can be heard and feared. A map can have its own
 const LAIR = [-45.9, 34.2], ROUNDS = [[-44, 32.8], [-39.5, 35], [-45.2, 40.3], [-47.3, 44.2], [-40, 48.8], [-44, 49.8], [-35, 37], [-34.6, 42.4], [-23, 36.6], [-22.4, 42.4], [-17, 37.3], [-19, 33.3], [-23, 30], [-33.4, 29.4], [-33.8, 48.7], [-24.6, 51.3], [-15.4, 51.3], [-22.7, 56.4], [-31.6, 56.6], [-16.6, 59.4], [-28, 59.6], [-25.3, 42.6], [-20, 46.2], [-25.3, 36]].map(([x, z], i) => ({ x, z, y: i > 20 ? 3.2 : 0 }));
 const inside = (r, x, z, m = 0) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m;
 export const safe = (x, z) => x > ROOMS.entry.x0 - .1 && z < ROOMS.entry.z1 + .2 || inside(ROOMS.crawl, x, z, .15) || z > GATE.z + .1 && x < ROOMS.gate.x1 + .3 || x > AREA.x1 || z < AREA.z0 || z > AREA.z1 || x < AREA.x0;
@@ -21,16 +22,19 @@ const LOW = [[-21.5, -20.1, 30.6, 32.4], [-31, -29.6, 28.5, 30.2], [-37, -35.6, 
 export const SECTOR = { area: AREA, lair: LAIR, rounds: ROUNDS, safe, block: () => false, posts: B => B.posts, deck: 3.2, planks: true, height: () => 0, tight: p => LOW.some(([a, b, c, d]) => p.x > a - .5 && p.x < b + .5 && p.z > c - .5 && p.z < d + .5), keys: ['mo', 'mg', 'mb'], crawls: false, pace: 1, hint: 'It saw you! Run to the crawlway or the entry' };
 
 // ---- where it can walk: a grid over the floor and another over the catwalks, joined by the ramp
-const ROOM = .78; // its shoulders
 export function buildPaths(B, map = SECTOR) {
-  const { area: AREA, lair: LAIR, safe } = map, c = .3, W = Math.ceil((AREA.x1 - AREA.x0) / c), H = Math.ceil((AREA.z1 - AREA.z0) / c), N = W * H, free = new Uint8Array(N * 2), roomy = new Uint8Array(N * 2), DECK = map.deck, [A0, A1] = B.planks[0], ramp = !map.planks ? [] : [{ x: A0[0] - .75, y: 0, z: A0[2] }, { x: A1[0] + .7, y: DECK, z: A1[2] }];
+  const { area: AREA, lair: LAIR, safe } = map, c = map.cell ?? .3, [SLIM, ROOM] = map.girth ?? [.42, .78], // cells, how close it can squeeze past something, and its shoulders
+     W = Math.ceil((AREA.x1 - AREA.x0) / c), H = Math.ceil((AREA.z1 - AREA.z0) / c), N = W * H, free = new Uint8Array(N * 2), roomy = new Uint8Array(N * 2), DECK = map.deck, [A0, A1] = B.planks[0], ramp = !map.planks ? [] : [{ x: A0[0] - .75, y: 0, z: A0[2] }, { x: A1[0] + .7, y: DECK, z: A1[2] }];
   const X = i => AREA.x0 + (i % W + .5) * c, Z = i => AREA.z0 + (Math.floor(i % N / W) + .5) * c, cell = (x, z, up) => { const i = Math.floor((x - AREA.x0) / c), j = Math.floor((z - AREA.z0) / c); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i + (up ? N : 0); };
   const decks = B.boxes.filter(b => Math.abs(b.y1 - DECK) < .01 && b.y1 - b.y0 < .15), low = B.boxes.filter(b => b.y0 < 1.75 && b.y1 > .3), high = B.boxes.filter(b => b.y0 < DECK + 1.6 && b.y1 > DECK + .2);
-  const posts = map.posts(B); if (map.planks) low.push({ x0: A0[0], x1: -28.3, z0: 44.1, z1: 45.4 }); // under the ramp
+  const posts = map.posts(B), full = new Uint8Array(N), thin = new Uint8Array(N); if (map.planks) low.push({ x0: A0[0], x1: -28.3, z0: 44.1, z1: 45.4 }); // under the ramp
+  // every thing marks the cells around it, so that a forest with many trees does not take longer
+  const stamp = (x0, x1, z0, z1, r, on, near) => { for (let j = Math.max(0, Math.floor((z0 - r - AREA.z0) / c - .5)), J = Math.min(H - 1, Math.ceil((z1 + r - AREA.z0) / c)); j <= J; j++) for (let i = Math.max(0, Math.floor((x0 - r - AREA.x0) / c - .5)), I = Math.min(W - 1, Math.ceil((x1 + r - AREA.x0) / c)); i <= I; i++) { const k = j * W + i; if (!on[k] && near(X(k), Z(k)) < r) on[k] = 1; } };
+  for (const b of low) { const d = (x, z) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)); stamp(b.x0, b.x1, b.z0, b.z1, SLIM, full, d); stamp(b.x0, b.x1, b.z0, b.z1, ROOM, thin, d); } for (const p of posts) if (p.top > .3) { const d = (x, z) => Math.hypot(p.x - x, p.z - z) - p.r; stamp(p.x - p.r, p.x + p.r, p.z - p.r, p.z + p.r, SLIM, full, d); stamp(p.x - p.r, p.x + p.r, p.z - p.r, p.z + p.r, ROOM, thin, d); }
   for (let i = 0; i < N; i++) {
     const x = X(i), z = Z(i), hit = (b, r) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)) < r; if (safe(x, z) || map.block(x, z)) continue;
-    free[i] = low.some(b => hit(b, .42)) || posts.some(p => p.top > .3 && Math.hypot(p.x - x, p.z - z) < p.r + .42) ? 0 : 1; free[i + N] = decks.some(b => hit(b, .02)) && !high.some(b => hit(b, .36)) ? 1 : 0; roomy[i + N] = 1;
-    roomy[i] = free[i] && !low.some(b => hit(b, ROOM)) && !posts.some(p => p.top > .3 && Math.hypot(p.x - x, p.z - z) < p.r + ROOM) ? 1 : 0;
+    free[i] = full[i] ? 0 : 1; free[i + N] = decks.some(b => hit(b, .02)) && !high.some(b => hit(b, .36)) ? 1 : 0; roomy[i + N] = 1;
+    roomy[i] = free[i] && !thin[i] ? 1 : 0;
   }
   // only what can be walked to counts
   const from = [cell(...LAIR)], seen = new Uint8Array(N * 2), R = ramp.map((p, i) => near(p.x, p.z, i, free)); seen[from[0]] = 1; const step = [1, -1, W, -W, W + 1, W - 1, 1 - W, -1 - W], open = (i, d) => { const a = i % N % W, j = i + d, b = j % N % W; return j >= 0 && Math.floor(i / N) === Math.floor(j / N) && j < N * 2 && Math.abs(a - b) < 2 && free[j]; };
@@ -73,9 +77,9 @@ export async function buildHunter(scene, B, { kind = 'stoker', map = SECTOR, dre
 
 // ---- how a Stoker looks where it stands: lamps, eyes, smoke, sparks and shadow
 const at1 = v(), at2 = v();
-// moon: what shines on it in the forest of Level 2, which hollow.js works out
+// moon, night: what shines on it in the forests of Level 2 and Level 3, which hollow.js and pines.js work out
 function shone(H, b, dt, los) {
-  const { M } = b, pos = M.pos; if (inHollow(pos.x, pos.z) && H.moon) { H.moon(b, dt); return; }
+  const { M } = b, pos = M.pos; if (inHollow(pos.x, pos.z) && H.moon) { H.moon(b, dt); return; } if (inPines(pos.x, pos.z) && H.night) { H.night(b, dt); return; }
   // The baked light only knows the walls, so the two lamps that reach it best shine on it from where they hang. Outside Sector B it is simply day
   b.sunT -= dt; if (b.sunT < 0) { b.sunT = .15; const mid = at1.copy(pos).setY(pos.y + 1.4), dark = inSector(pos.x, pos.z), top = dark ? H.lamps.map(l => ({ l, k: l.power / (1 + ((l.x - mid.x) ** 2 + (l.y - mid.y) ** 2 + (l.z - mid.z) ** 2) * .16) })).sort((a, b) => b.k - a.k).filter((q, i) => i < 6 && los(mid, at2.set(q.l.x, q.l.y - .25, q.l.z))) : []; b.suns.forEach((s, i) => { const q = top[i]; if (!dark) { s.c.setRGB(...(i ? [.55, .6, .65] : [1.9, 1.8, 1.6])); s.way.set(...(i ? [-.4, .5, -.7] : [.5, .75, .4])).normalize(); return; } s.c.setRGB(...(q ? q.l.c : [0, 0, 0])).multiplyScalar(q ? q.k * .22 : 0); if (q) s.way.set(q.l.x, q.l.y, q.l.z).sub(mid).normalize(); }); }
   b.suns.forEach((s, i) => { M.look.uSun.value[i].lerp(s.way, ease(dt, 5)); M.look.uSunC.value[i].lerp(s.c, ease(dt, 5)); });
@@ -95,18 +99,27 @@ export function dressSkull(H, b, dt, ear, los) {
   for (const e of b.eyes) { M.spot('head', e.position, e.side * .062, .085, .135); e.material.color.setHex(0xbfe6ff); e.scale.setScalar(.045 * (1 + .05 * Math.min(14, at1.copy(e.position).distanceTo(ear)))); at2.set(0, 0, 1).transformDirection(M.B.head.matrixWorld); e.visible = hot > .02 && !b.inside; e.material.opacity = clamp(at2.dot(at1.copy(ear).sub(e.position).normalize()) * 1.8, 0, 1) * hot * .9; }
 }
 
+// Mayday has one amber lamp on top of his head that blinks slowly, and something glows deep in his horn when it opens
+export function dressSiren(H, b, dt, ear, los) {
+  const { M } = b, show = b.group.visible = M.root.visible, k = M.size; if (!show) { M.look.uQc.value.setScalar(0); return; } shone(H, b, dt, los); shadow(b); b.shade.scale.multiplyScalar(k * .7); b.shade.position.y += .03 * (k - 1); for (const s of b.smoke) s.visible = false; b.sparks.visible = false;
+  const hot = smoothstep(M.now.heat, .8, 1.25), blink = lerp(.35 + .65 * smoothstep(Math.sin(M.t * 1.9), -.2, .6), 1, hot), open = clamp(M.now.jaw, 0, 1), [lamp, deep] = b.eyes, far = at1.copy(ear); M.look.uEye.value = blink * 1.2;
+  M.spot('head', lamp.position, -.013, .182, -.02); lamp.material.color.setHex(0xff9a30); lamp.visible = !b.inside; lamp.scale.setScalar((.13 + .06 * hot) * k * (1 + .010 * Math.min(60, far.distanceTo(lamp.position)))); lamp.material.opacity = .75 * blink;
+  M.spot('head', deep.position, 0, .02, .16); at2.set(0, 0, 1).transformDirection(M.B.head.matrixWorld); deep.material.color.setHex(0xff5a18); deep.visible = !b.inside; deep.scale.setScalar(.22 * k); deep.material.opacity = clamp(at2.dot(at1.copy(ear).sub(deep.position).normalize()) * 1.6 - .3, 0, 1) * open * (.25 + .45 * hot);
+  M.spot('head', M.look.uQ.value, 0, .01, .22); M.look.uQc.value.setRGB(1, .34, .08).multiplyScalar(.5 * open * M.now.heat);
+}
+
 export function createHunter({ H, U, sound, calm, los, tell }) {
-  const { map } = H, { area: AREA, lair: LAIR, rounds: ROUNDS, safe, tight, keys: [MO, MG, MB] } = map; let lure = null;
+  const { map } = H, { area: AREA, lair: LAIR, rounds: ROUNDS, safe, tight, keys: [MO, MG, MB] } = map, { sight: SIGHT, ears: EARS, tired: TIRED, seen: SEEN, wide: WIDE, vr: SLOW = IN_VR } = { ...SENSES, ...map.tune }, giant = H.main.M.size > 1, close = giant ? 1.8 : .85, below = () => giant ? map.height(pos.x, pos.z) : 0; let lure = null;
   const { M, paths } = H, w = M.want, S = { on: false, away: false, players: [], voices: false, hitT: 0, grabAt: v(), state: ROAM, t: 0, host: true, me: '', target: '', held: 0, chased: false, near: 99, fear: 0, caught: 0, out: false, rest: 0 }, pos = v(), look = v(), last = v(), eye = v(), tmp = v(), tmp2 = v(), minds = new Map(), news = new Map(); w.calm = calm;
   let yaw = 0, path = null, plan = 0, wait = 0, seq = 0, empty = 0, lostFor = 0, spots = [], quietT = 0, breathT = 2, scrapeT = 12, chaseT = 0, sprint = 0, aim = null, told = 0, immune = 0;
   const go = (state, t = 0) => { S.state = state; S.t = 0; wait = t; path = null; plan = 0; };
   function reset() { pos.set(LAIR[0], 0, LAIR[1]); yaw = -Math.PI / 2; M.place(pos.x, 0, pos.z, yaw); go(ROAM, 22); S.target = ''; S.rest = 0; quietT = 0; minds.clear(); S.caught = 0; } reset();
-  const say = (name, vol, o = {}) => { if (S.hear) sound.play(name, { at: M.spot('head', tmp2).toArray(), vol, to: 'sector', ref: 3, ...o }); };
-  M.onStep = (p, speed, arm) => { if (!S.hear) return; const d = p.distanceTo(S.ear); sound.play('monster_step', { at: [p.x, p.y, p.z], vol: (arm ? .3 : .5) + Math.min(.4, speed * .09), rate: arm ? 1.12 : 1, to: 'sector', ref: 3 }); if (d < 7) S.thump?.((1 - d / 7) * .5); };
+  const say = (name, vol, o = {}) => { if (S.hear) sound.play(map.voice?.[name] ?? name, { at: M.spot('head', tmp2).toArray(), vol, to: 'sector', ref: 3 * WIDE, ...o }); };
+  M.onStep = (p, speed, arm) => { if (!S.hear) return; const d = p.distanceTo(S.ear) / WIDE; sound.play('monster_step', { at: [p.x, p.y, p.z], vol: (arm ? .3 : .5) + Math.min(.4, speed * .09), rate: (arm ? 1.12 : 1) * (giant ? .72 : 1), to: 'sector', ref: 3 * WIDE }); if (d < 7) S.thump?.((1 - d / 7) * .5); };
 
   // ---- walking. It turns before it runs, and slows down in corners
   function walk(dt, to, speed) {
-    plan -= dt; if (!to) { sprint += (0 - sprint) * ease(dt, 7); return true; } if (paths.clear(pos, to, S.state === CHASE && Math.hypot(to.x - pos.x, to.z - pos.z) < 2.5 ? 1.5 : 0)) path = { points: [{ x: to.x, y: pos.y > 1.6 ? map.deck : 0, z: to.z }], end: 0 }; else if (!path || plan < 0) { path = paths.find(pos, to); plan = S.state === CHASE ? .45 : 2.5; }
+    plan -= dt; if (to && giant) to = { x: to.x, y: 0, z: to.z }; /* the ground here goes up and down */ if (!to) { sprint += (0 - sprint) * ease(dt, 7); return true; } if (paths.clear(pos, to, S.state === CHASE && Math.hypot(to.x - pos.x, to.z - pos.z) < 2.5 ? 1.5 : 0)) path = { points: [{ x: to.x, y: pos.y > 1.6 ? map.deck : 0, z: to.z }], end: 0 }; else if (!path || plan < 0) { path = paths.find(pos, to); plan = S.state === CHASE ? .45 : 2.5; }
     if (!path?.points.length) return true; const p = path.points[0], dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), off = turn(want - yaw); yaw += clamp(off, -dt * (3 + speed * 1.2), dt * (3 + speed * 1.2)); const k = speed * clamp(1.35 - Math.abs(off) * .85, .12, 1); sprint += (k - sprint) * ease(dt, k > sprint ? 3 : 7);
     const m = Math.min(d, sprint * dt), y0 = pos.y; if (d > .001) { pos.x += dx / d * m; pos.z += dz / d * m; pos.y = d > .05 && Math.abs(p.y - y0) > .01 ? y0 + (p.y - y0) * m / d : p.y; } if (d - m < .08) { path.points.shift(); if (!path.points.length) return true; } return false;
   }
@@ -123,7 +136,7 @@ export function createHunter({ H, U, sound, calm, los, tell }) {
   // ---- what to do next. Only runs in the game of whoever moves it
   function think(dt, who) {
     S.t += dt; S.rest = Math.max(0, S.rest - dt); quietT += dt; const best = S.rest > 0 ? (sense(dt, who), null) : sense(dt, who), hunt = who.find(q => q.id === S.target), mind = minds.get(S.target); let to = null, speed = SPEED[S.state] * map.pace;
-    const far = (p, away) => who.reduce((a, q) => Math.min(a, Math.hypot(q.pos.x - p.x, q.pos.z - p.z)), 99) * (away ? 1 : -1), apart = q => Math.hypot(q.pos.x - pos.x, q.pos.z - pos.z) + Math.abs(q.pos.y - pos.y) * 1.5, start = q => { for (const o of who) if (!o.safe && minds.get(o.id)?.know > .4 && apart(o) < apart(q)) q = o; S.target = q.id; last.copy(q.pos); quietT = 0; go(ROAR); };
+    const far = (p, away) => who.reduce((a, q) => Math.min(a, Math.hypot(q.pos.x - p.x, q.pos.z - p.z)), 99) * (away ? 1 : -1), apart = q => Math.hypot(q.pos.x - pos.x, q.pos.z - pos.z) + Math.abs(q.pos.y - pos.y - below()) * (giant ? .3 : 1.5), start = q => { for (const o of who) if (!o.safe && minds.get(o.id)?.know > .4 && apart(o) < apart(q)) q = o; S.target = q.id; last.copy(q.pos); quietT = 0; go(ROAR); };
     // the voice it hears best: how loud, and how near
     let loud = null, best2 = 0; for (const q of who) { const s = minds.get(q.id)?.say ?? 0, k = s > .12 ? s * (1 - apart(q) / lerp(...VOICE, s)) : 0; if (k > best2) { best2 = k; loud = { q, s }; } }
     if (loud && !S.rest && [ROAM, LISTEN, CHECK, SEARCH, LEAVE].includes(S.state)) { S.target = loud.q.id; last.copy(loud.q.pos); quietT = 0; go(CREEP); say('monster_growl', .45); }
@@ -137,60 +150,72 @@ export function createHunter({ H, U, sound, calm, los, tell }) {
       case CHECK: to = last; if (S.t > 14) go(SEARCH); break;
       case ROAR: if (hunt) { last.copy(hunt.pos); look.copy(hunt.pos); look.y += .5; face(dt, hunt.pos, 5); } if (S.t > 1.15) { go(CHASE); chaseT = 0; lostFor = 0; } break;
       case CREEP: { // slowly towards whoever is talking, faster when they are louder. It forgets them when they are quiet
-        if (loud) { S.target = loud.q.id; last.copy(loud.q.pos); S.t = 0; S.loud = loud.s; } look.copy(last); look.y += .5; speed = lerp(...CREEPS, clamp((S.loud - .12) / .75, 0, 1)); const near = Math.hypot(last.x - pos.x, last.z - pos.z) < 1.9; if (near) face(dt, last, 3); else to = last; if (S.t > (near ? 2.5 : 7)) { spots = null; go(SEARCH); } break;
+        if (loud) { S.target = loud.q.id; last.copy(loud.q.pos); S.t = 0; S.loud = loud.s; } look.copy(last); look.y += .5; speed = lerp(...CREEPS, clamp((S.loud - .12) / .75, 0, 1)); const near = Math.hypot(last.x - pos.x, last.z - pos.z) < (giant ? 3.2 : 1.9); if (near) face(dt, last, 3); else to = last; if (S.t > (near ? 2.5 : 7)) { spots = null; go(SEARCH); } break;
       }
       case REEL: if (S.t > 3) { S.rest = 0; const q = who.filter(q => !q.safe).sort((a, b) => apart(a) - apart(b))[0]; if (q && apart(q) < 12) start(q); else go(ROAM, 1); } break;
       case CHASE: {
         chaseT += dt; let near = hunt; for (const q of who) if (!q.safe && q !== near && apart(q) < (near && !near.safe ? apart(near) - .8 : SIGHT) && (minds.get(q.id)?.seen || apart(q) < 5)) near = q; // always whoever is closest
         if (near && near !== hunt) { S.target = near.id; last.copy(near.pos); lostFor = 0; sprint *= .8; break; } if (!hunt) { go(LEAVE); break; } if (hunt.safe) { lostFor += dt; if (pos.distanceTo(last) < 1.4 || lostFor > 2.5) { look.copy(hunt.pos); go(LISTEN); wait = -1; S.rest = 9; say('monster_growl', .7); break; } } else if (mind?.seen || mind?.d < 3) { last.copy(hunt.pos); lostFor = 0; } else { lostFor += dt; if (lostFor < .9) last.copy(hunt.pos); if (lostFor > 4.5) { spots = null; go(SEARCH); break; } }
-        if (chaseT > TIRED) { go(LEAVE); break; } speed *= (hunt.vr ? IN_VR : 1) * (chaseT < 1 ? .85 : 1) * (chaseT > TIRED - 5 ? .8 : 1); to = last; look.copy(hunt.pos); look.y += .5; const flat = Math.hypot(hunt.pos.x - pos.x, hunt.pos.z - pos.z), up = hunt.pos.y - pos.y; if (flat < .85 && Math.abs(up) < HIGH) speed = 0;
-        if (flat < 2.6 && up > HIGH - .1 && (!path || path.end > 1 || Math.abs((path.up ?? 0) - pos.y) < 1 && path.points.length < 2)) { sprint *= .5; go(STRETCH); } break;
+        if (chaseT > TIRED) { go(LEAVE); break; } speed *= (hunt.vr ? SLOW : 1) * (chaseT < 1 ? .85 : 1) * (chaseT > TIRED - 5 ? .8 : 1); to = last; look.copy(hunt.pos); look.y += .5; const flat = Math.hypot(hunt.pos.x - pos.x, hunt.pos.z - pos.z), up = hunt.pos.y - pos.y - below(); if (flat < close && Math.abs(up) < (giant ? 7 : HIGH)) speed = 0;
+        if (!giant && flat < 2.6 && up > HIGH - .1 && (!path || path.end > 1 || Math.abs((path.up ?? 0) - pos.y) < 1 && path.points.length < 2)) { sprint *= .5; go(STRETCH); } break;
       }
       case STRETCH: if (!hunt || hunt.safe) { go(SEARCH); break; } look.copy(hunt.pos); look.y += .4; face(dt, hunt.pos, 4); if (hunt.pos.y - pos.y < HIGH - .3 || Math.hypot(hunt.pos.x - pos.x, hunt.pos.z - pos.z) > 4) { go(CHASE); chaseT = 6; } else if (S.t > 6.5) { S.rest = 14; go(LEAVE); } break; // you are too high up for it
       case SEARCH: if (!spots?.length) { if (S.t > .1 && spots) { S.rest = 4; spots = null; go(ROAM, .5); aim = null; quietT = 20; break; } spots = [{ x: last.x, y: last.y > 2.6 ? 3.2 : 0, z: last.z }, ...[...ROUNDS].sort((a, b) => Math.hypot(a.x - last.x, a.z - last.z) - Math.hypot(b.x - last.x, b.z - last.z)).slice(0, 4).sort(() => Math.random() - .5).slice(0, 2)].map(p => paths.point(p.x, p.z, p.y > 1 ? 1 : 0)).filter(Boolean); if (!spots.length) { go(ROAM); break; } }
         if (wait > 0) { wait -= dt; if (wait <= 0) spots.shift(); } else to = spots[0]; break;
-      case GRAB: if (hunt) face(dt, hunt.pos, 9); if (S.t > 1.7) { S.rest = 20; quietT = 0; go(LEAVE); } break;
+      case GRAB: if (hunt && apart(hunt) < 9) face(dt, hunt.pos, 9); if (S.t > (giant ? 3.5 : 1.7)) { S.rest = 20; quietT = 0; go(LEAVE); } break;
       case LEAVE: if (!aim) { const l = ROUNDS.map(p => ({ p, s: Math.min(24, far(p, true)) + Math.random() * 5 })).sort((a, b) => b.s - a.s); aim = paths.point(l[0].p.x, l[0].p.z, l[0].p.y > 1 ? 1 : 0); path = null; } to = aim; if (S.t > 30) aim = null, go(ROAM); break;
     }
     if (S.state !== ROAM && S.state !== LEAVE) aim = null; const there = walk(dt, to, speed);
     if (there && to) { if (S.state === ROAM) { aim = null; wait = 1.5 + Math.random() * 2.5; } else if (S.state === LEAVE) { aim = null; go(ROAM, 2); } else if (S.state === CHECK) { spots = null; go(SEARCH); } else if (S.state === SEARCH) { if (S.sniffed !== spots[0]) { S.sniffed = spots[0]; say('monster_sniff', .6); } wait = 2.6; } }
   }
 
+  // Can a monster of that size, standing there, take hold of you?
+  function grabs(q, size, me) { const big = size > 1, up = me.pos.y - q.pos.y, d = Math.hypot(me.pos.x - q.pos.x, me.pos.z - q.pos.z), from = h => los(tmp.copy(q.pos).setY(q.pos.y + h), tmp2.copy(me.pos).setY(me.pos.y + .45)); return big ? d < (up > 2.5 ? 4.6 : 2.7) && up < 7 && up > -2 && (from(2.2) || from(5.4)) : d < REACH && up < HIGH && up > -HIGH && from(1); }
+  const feet = v(), past = v();
+
   // ---- telling the others
   const r2 = x => Math.round(x * 100) / 100, okay = m => Array.isArray(m) && m.length === 10 && typeof m[9] === 'string' && m[9].length < 60 && m.slice(0, 9).every(n => Number.isFinite(n) && Math.abs(n) < 1e7) && m[4] >= 0 && m[4] <= CREEP && Number.isInteger(m[4]) && !safe(m[0], m[2]) && Math.abs(m[1]) < 4;
-  function share() { return { [MO]: S.on && !S.away && S.host && S.present ? [r2(pos.x), r2(pos.y), r2(pos.z), r2(yaw), S.state, r2(look.x), r2(look.y), r2(look.z), seq = (seq + 1) % 1e6, S.target] : null, [MG]: S.caught > 0 && S.caught < 1.4 ? 1 : null, [MB]: S.hitT > 0 ? 1 : null }; }
+  function share() { return { [MO]: S.on && !S.away && S.host && S.present ? [r2(pos.x), r2(pos.y), r2(pos.z), r2(yaw), S.state, r2(look.x), r2(look.y), r2(look.z), seq = (seq + 1) % 1e6, S.target] : null, [MG]: S.caught > 0 && !S.out ? 1 : null, [MB]: S.hitT > 0 ? 1 : null }; }
   function hear(peers, me) { S.me = me; const now = performance.now(), here = new Set(); for (const [id, p] of peers) { here.add(id); let n = news.get(id); if (!n) news.set(id, n = { at: 0, m: null, seq: -1, grab: false, t: 0, alive: 0, since: 0, here: false }); n.grab = p[MG] === 1; n.hit = p[MB] === 1; if (p.t !== n.t) { n.t = p.t; n.alive = now; } n.here = Array.isArray(p.p) && p.p[0] < AREA.x1 && p.p[0] > AREA.x0 && p.p[2] > AREA.z0 && p.p[2] < AREA.z1 && p.p[1] < AREA.top; if (okay(p[MO])) { const mo = p[MO]; if (mo[8] !== n.seq) { n.old = n.m; n.gap = Math.min(.4, (now - n.at) / 1000); n.at = now; n.seq = mo[8]; n.m = mo; } } else n.m = null; } for (const id of news.keys()) if (!here.has(id)) news.delete(id); }
 
   // ---- every frame. who: everyone in Sector B, me first. ear: where I listen. Returns nothing; S.caught and S.fear say how it stands
   function update(dt, { inside: present, visible, who, ear, vr, me, players }) { // me: you, unless you are the Stoker. players: others who are
     S.hitT = Math.max(0, S.hitT - dt); S.players = players; S.away = players.length > 0 || present && !me;
-    if (S.caught) { S.caught += dt; if (S.caught > 1.4 && !S.out) S.out = true; if (S.caught > 2.4) { S.caught = 0; S.out = false; immune = 4; } }
-    const now = performance.now(); S.present = present; S.ear = ear; S.hear = present && visible; M.floor = map.crawls ? map.height : null; immune = Math.max(0, immune - dt); 
+    if (S.caught) { const end = S.long ? 2.9 : 1.4; S.caught += dt; if (S.caught > end && !S.out) S.out = true; if (S.caught > end + 1) { S.caught = 0; S.out = false; immune = 4; } }
+    const now = performance.now(); S.present = present; S.ear = ear; S.hear = present && visible; M.floor = map.crawls || giant ? map.height : null; immune = Math.max(0, immune - dt); 
     // whoever in here comes first in the list moves it. Someone whose game has gone quiet, such as a tab in the background, is passed over
     let first = false, lead = null; for (const [id, n] of news) { const fresh = n.m && now - n.at < 1500; if (n.here && now - n.alive < 1500 && id < S.me) { n.since ||= now; if (fresh || now - n.since < 2000) first = true; } else n.since = 0; if (fresh && (!lead || id < lead[0])) lead = [id, n]; }
     
     const was = S.host; S.host = present && !first; S.on = !!who.length || !!lead; if (S.host && !was) { const p = paths.point(pos.x, pos.z, pos.y > 1.6 ? 1 : 0); if (p) pos.set(p.x, p.y, p.z); path = aim = null; minds.clear(); if (S.state === GRAB) go(LEAVE); }
-    if (me && !me.safe && !S.caught && !immune) for (const q of players) if (Math.hypot(me.pos.x - q.pos.x, me.pos.z - q.pos.z) < REACH && Math.abs(me.pos.y - q.pos.y) < HIGH && los(tmp.copy(q.pos).setY(q.pos.y + 1), tmp2.copy(me.pos).setY(me.pos.y + .45))) { S.caught = .001; S.grabAt.copy(q.pos); sound.play('monster_catch', { at: q.pos.toArray(), vol: .8, to: 'sector', ref: 5 }); S.thump?.(1, 300); break; }
+    if (me && !me.safe && !S.caught && !immune) for (const q of players) if (grabs(q, q.size ?? 1, me)) { S.caught = .001; S.long = q.size > 1; S.by = q.id; S.soft = vr || calm; S.grabAt.copy(q.pos); sound.play(map.voice?.monster_catch ?? 'monster_catch', { at: q.pos.toArray(), vol: .8, to: 'sector', ref: 5 }); S.thump?.(1, 300); break; }
     if (S.away) { if (!S.gonePlayer) { S.gonePlayer = true; reset(); } hide(); S.near = me && players.length ? Math.min(...players.map(q => q.pos.distanceTo(me.pos))) : 99; S.fear += ((me && !me.safe ? 1 - smoothstep(S.near, 3, 14) : 0) - S.fear) * ease(dt, 2.2); veil(); return; } S.gonePlayer = false; // a player is the Stoker, so there is no other
     if (!S.on) { empty += dt; if (empty > 6 && empty < 1e6) { if (!S.caught) reset(); empty = 1e6; } S.fear = 0; hide(); veil(dt); return; } if (empty) empty = 0;
     if (S.host) { const st = S.state; for (const [id, n] of news) if (n.grab && S.state !== GRAB && !S.rest && who.some(q => q.id === id)) { S.target = id; go(GRAB); } if (S.hitT > 0 || [...news.values()].some(n => n.hit)) { if (S.state !== REEL && S.state !== GRAB && !S.dazed) { go(REEL); S.dazed = true; } } else S.dazed = false; think(dt, who); if (st !== S.state) changed(st); }
     else if (lead) { const [id, n] = lead, m = n.m, k = Math.min(.25, (now - n.at) / 1000), o = n.old && n.gap > .02 ? n.old : m, vx = (m[0] - o[0]) / (n.gap || 1), vz = (m[2] - o[2]) / (n.gap || 1), fast = Math.hypot(vx, vz) < 8 ? 1 : 0; tmp.set(m[0] + vx * k * fast, m[1], m[2] + vz * k * fast); if (tmp.distanceTo(pos) > 4) pos.copy(tmp); else pos.lerp(tmp, ease(dt, 11)); yaw += turn(m[3] - yaw) * ease(dt, 10); look.set(m[5], m[6], m[7]); if (!(S.caught > 0)) S.target = m[9]; if (m[4] !== S.state && !(S.caught > 0)) { const st = S.state; S.state = m[4]; S.t = 0; changed(st); } S.t += dt; }
     const d = me ? Math.hypot(me.pos.x - pos.x, me.pos.z - pos.z) : 99; S.near = d;
     // ---- has it got you?
-    if (me && !me.safe && !S.caught && !immune && !S.out && S.state === CHASE && d < REACH && me.pos.y - pos.y < HIGH && me.pos.y - pos.y > -1 && los(tmp.copy(pos).setY(pos.y + 1), tmp2.copy(me.pos).setY(me.pos.y + .45))) { S.caught = .001; S.grabAt.copy(pos); S.target = S.me; if (S.host) go(GRAB); else { S.state = GRAB; S.t = 0; } say('monster_catch', .8, { ref: 5 }); S.thump?.(1, 300); }
+    if (me && !me.safe && !S.caught && !immune && !S.out && S.state === CHASE && grabs({ pos: feet.copy(pos).setY(pos.y + below()) }, M.size, me)) { S.caught = .001; S.long = giant; S.by = ''; S.soft = vr || calm; S.grabAt.copy(pos); S.target = S.me; if (S.host) go(GRAB); else { S.state = GRAB; S.t = 0; } say('monster_catch', .8, { ref: 5 }); S.thump?.(1, 300); }
     // ---- how it looks
     const st = S.state, run = st === CHASE, busy = st === CHECK || st === SEARCH || st === CREEP; w.four = run || tight(pos) ? 1 : st === LEAVE ? .75 : st === CHECK ? .55 : st === CREEP ? .22 : 0; w.low = tight(pos) ? 1 : 0; w.sniff = st === REEL ? 1.15 * (1 - smoothstep(S.t, 2.3, 3)) : st === SEARCH && M.speed < .3 ? 1 : 0; w.tall = st === STRETCH ? 1 : 0; w.jaw = st === REEL ? .8 : st === CREEP ? .25 : st === ROAR ? smoothstep(S.t, .25, .5) * (1 - smoothstep(S.t, .9, 1.3)) + .15 : run ? .55 : st === GRAB ? .9 : st === STRETCH ? .4 : busy ? .2 : .08; w.heat = st === REEL ? .15 : st === ROAR || run || st === GRAB ? 1.35 : busy || st === STRETCH ? .95 : st === LISTEN ? .8 : st === LEAVE ? .4 : .55; w.sway = st === SEARCH ? 1.3 : 1;
     const prey = who.find(q => q.id === S.target) ?? (S.caught ? me : null); w.reach = st === GRAB ? smoothstep(S.t, 0, .22) * (1 - smoothstep(S.t, 1.3, 1.6)) : 0; if (st === GRAB && prey) { if (!S.out || prey !== me) w.grab.copy(prey.pos).setY(prey.pos.y + .5); w.look = w.grab; } else w.look = run || st === ROAR || st === LISTEN || st === STRETCH || st === CREEP ? look : null;
     if (map.crawls) { // the skull monster goes on all fours. It rears up to listen, to roar and to reach
       w.four = st === LISTEN ? .35 : st === ROAR ? lerp(1, .15, smoothstep(S.t, 0, .35) * (1 - smoothstep(S.t, .8, 1.15))) : st === GRAB ? .45 : st === STRETCH ? 0 : st === REEL ? .7 : 1; w.low = 0; w.sniff = st === REEL ? 1 - smoothstep(S.t, 2.3, 3) : st === SEARCH && M.speed < .3 ? .8 : 0; w.jaw = Math.max(w.jaw, .16); if (st === CHECK || st === ROAM || st === LEAVE) w.heat = .55;
     }
-    M.pos.copy(pos); M.pos.y += map.height(pos.x, pos.z); M.yaw = yaw; M.root.visible = visible && (!me || tmp.copy(pos).distanceTo(ear) < 40); M.update(Math.min(dt, .05)); H.dress(H, H.main, dt, ear, los); noise(dt);
-    const mine = S.target === S.me || !news.size; S.fear += ((!me ? 0 : (run || st === ROAR || st === GRAB) && mine ? 1 : me.safe ? .12 : Math.max((run || st === ROAR) && d < 16 ? .7 : 0, busy || st === LISTEN || st === STRETCH ? .5 * smoothstep(18 - d, 2, 10) : 0, .5 * (1 - smoothstep(d, 4, 13)))) - S.fear) * ease(dt, 2.2); veil(dt);
+    if (giant) giantPose(st, run, busy, prey, me);
+    M.pos.copy(pos); M.pos.y += map.height(pos.x, pos.z); M.yaw = yaw; M.root.visible = visible && (!me || tmp.copy(pos).distanceTo(ear) < SEEN); M.update(Math.min(dt, .05)); H.dress(H, H.main, dt, ear, los); noise(dt);
+    const mine = S.target === S.me || !news.size, far = d / WIDE; S.fear += ((!me ? 0 : me.safe && giant ? .1 : (run || st === ROAR || st === GRAB) && mine ? 1 : me.safe ? .12 : Math.max((run || st === ROAR) && far < 16 ? .7 : 0, busy || st === LISTEN || st === STRETCH ? .5 * smoothstep(18 - far, 2, 10) : 0, .5 * (1 - smoothstep(far, 4, 13)))) - S.fear) * ease(dt, 2.2); veil(dt);
+  }
+  // Mayday walks upright with long slow strides, and goes down on all fours where there is a roof. He bends down for you, lifts you up to his horn and swallows you (meal in monster.js)
+  function giantPose(st, run, busy, prey, me) {
+    const roof = tight(pos); w.four = roof ? 1 : 0; w.low = 0; if (run) w.jaw = .35; w.sniff = roof ? 0 : st === REEL ? 1 - smoothstep(S.t, 2.3, 3) : st === SEARCH && M.speed < .5 ? .75 : st === CREEP ? .25 : 0; if (st !== GRAB) return;
+    const t = prey && prey === me && S.caught ? S.caught : S.t, here = prey && Math.hypot(prey.pos.x - pos.x, prey.pos.z - pos.z) < 7 && !(prey === me && S.out), gone = t > MEAL.gulp[1] || !here; w.four = roof ? 1 : 0; w.reach = gone ? 0 : 1; w.jaw = gone ? .02 : smoothstep(t, 1.3, 1.9); w.heat = 1.35;
+    if (here) { const down = 1 - clamp((prey.pos.y - pos.y - below() - .3) / 2.5, 0, 1); w.sniff = gone ? 0 : down; w.low = gone ? 0 : down; w.grab.copy(prey.pos).setY(prey.pos.y + .5); w.look = w.grab; if (prey === me && S.soft && t > .3) { w.sniff = .14 * smoothstep(t, 1.1, 2.3); w.low = 0; w.grab.y -= .95; w.look = past.set(pos.x + Math.sin(yaw) * 12, prey.pos.y + .2, pos.z + Math.cos(yaw) * 12); } /* his hands hold you lower, so that you see him */ } else { w.sniff = w.low = 0; w.look = null; }
   }
   function changed(from) { const st = S.state, mine = S.present && (S.target === S.me || !news.size); if (from === CHASE && st !== STRETCH && st !== GRAB && mine) S.gone = true; if (st === ROAR || st === CHASE && from !== ROAR && from !== STRETCH) say('monster_roar', .8, { ref: 5 }); if (st === STRETCH || st === REEL) say('monster_growl', .7); if (st === CREEP && mine && !S.toldVoice) { S.toldVoice = true; tell('Shh! It can hear you talking'); } if (st === ROAR && mine && told++ < 3) tell(told === 1 ? map.hint : 'RUN!'); }
-  function noise(dt) { if (!S.hear || S.near > 24) return; breathT -= dt; if (breathT < 0) { breathT = S.state === CHASE ? 1.7 : 3.6 + Math.random() * 1.5; if (S.state !== ROAR && S.state !== GRAB) say('monster_breath', S.state === CHASE ? .55 : .4, { rate: S.state === CHASE ? 1.35 : 1, ref: 2 }); } scrapeT -= dt; if (scrapeT < 0) { scrapeT = 11 + Math.random() * 16; if (S.state === ROAM && M.speed > .4) say('monster_scrape', .4, { ref: 4 }); } }
+  function noise(dt) { if (!S.hear || S.near > 24 * WIDE) return; breathT -= dt; if (breathT < 0) { breathT = S.state === CHASE ? 1.7 : 3.6 + Math.random() * 1.5; if (S.state !== ROAR && S.state !== GRAB) say('monster_breath', S.state === CHASE ? .55 : .4, { rate: S.state === CHASE ? 1.35 : 1, ref: 2 }); } scrapeT -= dt; if (scrapeT < 0) { scrapeT = 11 + Math.random() * 16; if (S.state === ROAM && M.speed > .4) say('monster_scrape', .4, { ref: 4 }); } }
   function hide() { M.root.visible = H.main.group.visible = false; M.look.uQc.value.setScalar(0); }
-  function veil() { const c = S.caught, k = c ? smoothstep(c, .75, 1.3) * (1 - smoothstep(c, 1.6, 2.4)) : 0; H.veil.visible = k > 0; H.veil.material.uniforms.k.value = k; }
+  function veil() { const c = S.caught, k = !c ? 0 : !S.long ? smoothstep(c, .75, 1.3) * (1 - smoothstep(c, 1.6, 2.4)) : Math.max(smoothstep(c, 2.5, 2.75) * (1 - smoothstep(c, 3.1, 3.9)), S.soft ? smoothstep(c, .08, .32) * (1 - smoothstep(c, .45, .95)) : 0); // in a headset you do not fly up to his mouth: it goes dark for a moment and you are there
+    H.veil.visible = k > 0; H.veil.material.uniforms.k.value = k; }
   return { S, U, H, hit() { S.hitT = .6; }, lure(p) { lure = { x: p.x, z: p.z }; }, // a loud noise somewhere: it goes to look
      update, share, hear, reset, go, pos, get yaw() { return yaw; }, set yaw(a) { yaw = a; }, minds, model: M, paths, leave() { news.clear(); S.me = ''; } };
 }

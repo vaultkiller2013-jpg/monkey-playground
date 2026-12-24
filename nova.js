@@ -70,7 +70,7 @@ vec3 col=mix(c*.55,c,w);col=mix(col,vec3(1.),smoothstep(.72,1.,f)*.55+pow(1.-f,3
       const nv = o.last?.nv, q = theirs.get(id) ?? theirs.set(id, { rev: Array.isArray(nv) ? nv[0] : 0, at: -1e9, c: null }).get(id), good = Array.isArray(nv) && Number.isInteger(nv[0]) && o.monkey && !o.hidden;
       if (good && nv[0] !== q.rev && performance.now() - q.at > (REST + PULL) * 800) { q.rev = nv[0]; q.at = performance.now(); hide(q.c); q.c = begin(); sound.play('zap', { at: o.monkey.root.position.toArray(), vol: .35 }); }
       const c = q.c; if (!c) continue;
-      if (c.state === 'pull' && good && nv[0] === q.rev && nv.length === 7 && nv.every(n => Number.isFinite(n) && Math.abs(n) < 100)) { a.set(nv[1], nv[2], nv[3]); b.set(nv[4], nv[5], nv[6]); if (a.distanceTo(o.monkey.root.position) < 4 && b.lengthSq() > .01) launch(c, a, b); else { hide(c); q.c = null; continue; } }
+      if (c.state === 'pull' && good && nv[0] === q.rev && nv.length === 7 && nv.every(n => Number.isFinite(n) && Math.abs(n) < 400)) { a.set(nv[1], nv[2], nv[3]); b.set(nv[4], nv[5], nv[6]); if (a.distanceTo(o.monkey.root.position) < 4 && b.lengthSq() > .01) launch(c, a, b); else { hide(c); q.c = null; continue; } }
       if (!o.monkey) { hide(c); q.c = null; continue; }
       if (!run(c, dt, [held(o.monkey.arms[0], L), held(o.monkey.arms[1], R)], c => { if (c.hit || !ok || Math.hypot(c.pos.x - P.pos.x, c.pos.z - P.pos.z) > WIDE || c.pos.y < P.pos.y - .5 || c.pos.y > P.pos.y + 1.5) return; c.hit = true; if (punch.open(id)) punch.knock(c.way.x, c.way.z, P); })) { hide(c); q.c = null; }
     }

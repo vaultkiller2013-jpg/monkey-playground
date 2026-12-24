@@ -10,11 +10,11 @@ export const PRIZE = 300; // coins for getting out through the gate, once a day
 const F1 = '"Lilita One", Nunito, "Arial Black", sans-serif', F2 = 'Nunito, "Trebuchet MS", Verdana, sans-serif', AIR = new T.Color(0x0b131b), MOON = new T.Vector3(-.50, .74, .45).normalize(), NIGHT = [.40, .56, .86];
 const { clamp, lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = v(0, 1, 0);
 let seed = 97; const R = (a = 0, b = 1) => { seed = seed * 16807 % 2147483647; return a + (b - a) * seed / 2147483647; };
-const n3 = (x, y, z) => Math.sin(x * 1.9 + Math.sin(z * 1.3 + y) * 1.4) * Math.sin(z * 2.1 + Math.sin(y * 1.7 + x) * 1.2) * .6 + Math.sin(x * 5.3 + y * 4.1) * Math.sin(z * 4.7 - y * 3.7) * .4;
-const sheet = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
+export const n3 = (x, y, z) => Math.sin(x * 1.9 + Math.sin(z * 1.3 + y) * 1.4) * Math.sin(z * 2.1 + Math.sin(y * 1.7 + x) * 1.2) * .6 + Math.sin(x * 5.3 + y * 4.1) * Math.sin(z * 4.7 - y * 3.7) * .4;
+export const sheet = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
 
 // ---- shapes are collected in piles, one for every piece of the map, so that only the ones in view are drawn
-class Pile {
+export class Pile {
   constructor() { this.p = []; this.n = []; this.c = []; this.i = []; }
   add(g, col) { const p = g.attributes.position, n = g.attributes.normal, b = this.p.length / 3; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); this.p.push(x, y, z); this.n.push(n.getX(i), n.getY(i), n.getZ(i)); this.c.push(...col(x, y, z, n.getY(i))); } if (g.index) for (const k of g.index.array) this.i.push(b + k); else for (let i = 0; i < p.count; i++) this.i.push(b + i); return this; }
   // A bent pipe through some points, with a radius at each
@@ -28,10 +28,10 @@ class Pile {
   mesh(mat) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.BufferAttribute(Int8Array.from(this.n, n => Math.round(clamp(n, -1, 1) * 127)), 3, true)); g.setAttribute('color', new T.BufferAttribute(Uint16Array.from(this.c, n => clamp(n * 65535, 0, 65535)), 3, true)); g.setIndex(this.i); g.computeBoundingSphere(); return new T.Mesh(g, mat); }
 }
 // A block of rock or wood with an uneven skin
-const rough = (x0, y0, z0, x1, y1, z1, amt = .1, cell = .55) => { const w = x1 - x0, h = y1 - y0, d = z1 - z0, g = new T.BoxGeometry(w, h, d, Math.max(1, Math.round(w / cell)), Math.max(1, Math.round(h / cell)), Math.max(1, Math.round(d / cell))), p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const x = p.getX(i) + (x0 + x1) / 2, y = p.getY(i) + (y0 + y1) / 2, z = p.getZ(i) + (z0 + z1) / 2, k = amt * n3(x * .8, y * .8, z * .8); p.setXYZ(i, x + k * Math.sign(p.getX(i)) * (Math.abs(p.getX(i)) > w / 2 - .01 ? 1 : 0), y + k * (y > y1 - .01 ? 1 : 0), z + k * Math.sign(p.getZ(i)) * (Math.abs(p.getZ(i)) > d / 2 - .01 ? 1 : 0)); } if (amt) g.computeVertexNormals(); return g; };
-const block = (x0, y0, z0, x1, y1, z1) => new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-const beam = (a, b, w, h) => { const x = b.clone().sub(a), l = x.length(); x.divideScalar(l); const z = x.clone().cross(Math.abs(x.y) > .99 ? v(0, 0, 1) : UP).normalize(), y = z.clone().cross(x); return new T.BoxGeometry(l, h, w).applyMatrix4(new T.Matrix4().makeBasis(x, y, z).setPosition(a.clone().add(b).multiplyScalar(.5))); };
-const boulder = (x, y, z, r, h, spin) => { const g = new T.IcosahedronGeometry(1, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), k = 1 + .16 * n3(a * 1.4 + spin, b * 1.4, c * 1.4) + .05 * n3(a * 4 + spin, b * 4, c * 4); p.setXYZ(i, x + a * k * r, y + h * .42 + b * k * h * .6, z + c * k * r); } const q = g.attributes.normal, at = v(); for (let i = 0; i < p.count; i++) { at.set((p.getX(i) - x) / r, (p.getY(i) - y - h * .42) / h * 1.3, (p.getZ(i) - z) / r).normalize(); q.setXYZ(i, at.x, at.y, at.z); } return g; };
+export const rough = (x0, y0, z0, x1, y1, z1, amt = .1, cell = .55) => { const w = x1 - x0, h = y1 - y0, d = z1 - z0, g = new T.BoxGeometry(w, h, d, Math.max(1, Math.round(w / cell)), Math.max(1, Math.round(h / cell)), Math.max(1, Math.round(d / cell))), p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const x = p.getX(i) + (x0 + x1) / 2, y = p.getY(i) + (y0 + y1) / 2, z = p.getZ(i) + (z0 + z1) / 2, k = amt * n3(x * .8, y * .8, z * .8); p.setXYZ(i, x + k * Math.sign(p.getX(i)) * (Math.abs(p.getX(i)) > w / 2 - .01 ? 1 : 0), y + k * (y > y1 - .01 ? 1 : 0), z + k * Math.sign(p.getZ(i)) * (Math.abs(p.getZ(i)) > d / 2 - .01 ? 1 : 0)); } if (amt) g.computeVertexNormals(); return g; };
+export const block = (x0, y0, z0, x1, y1, z1) => new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+export const beam = (a, b, w, h) => { const x = b.clone().sub(a), l = x.length(); x.divideScalar(l); const z = x.clone().cross(Math.abs(x.y) > .99 ? v(0, 0, 1) : UP).normalize(), y = z.clone().cross(x); return new T.BoxGeometry(l, h, w).applyMatrix4(new T.Matrix4().makeBasis(x, y, z).setPosition(a.clone().add(b).multiplyScalar(.5))); };
+export const boulder = (x, y, z, r, h, spin) => { const g = new T.IcosahedronGeometry(1, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), k = 1 + .16 * n3(a * 1.4 + spin, b * 1.4, c * 1.4) + .05 * n3(a * 4 + spin, b * 4, c * 4); p.setXYZ(i, x + a * k * r, y + h * .42 + b * k * h * .6, z + c * k * r); } const q = g.attributes.normal, at = v(); for (let i = 0; i < p.count; i++) { at.set((p.getX(i) - x) / r, (p.getY(i) - y - h * .42) / h * 1.3, (p.getZ(i) - z) / r).normalize(); q.setXYZ(i, at.x, at.y, at.z); } return g; };
 
 // ---- colors
 const shadeOf = (x, y, z) => { const up = y - height(x, z); return .35 + .65 * smoothstep(up, -.05, .9); };
@@ -192,7 +192,7 @@ export async function buildHollow(scene, sector, { renderer, coarse }) {
 }
 
 // ---- the game in it
-export function createHollow({ B, sector, sound, wallet, staff, calm, go, loud, speaking }) {
+export function createHollow({ B, sector, sound, wallet, staff, calm, go, onward, loud, speaking }) { // onward: what comes behind the gate
   const S = { in: false, bits: 0, rev: 0, lift: 0, goal: '', held: false, empty: 0, door: '', t: 0, flash: 0, fresh: false, paid: '' }, { U, H } = B, boxes = [...B.solids.boxes, B.gateBox], tmp = v(), at = v(), who = [], ghosts = [], others2 = new Map(), self = { id: '', pos: v(), vr: false, safe: false, lamp: false, voice: 0 }; let t = 0, eyeT = 12, eyeOn = 0, stare = 0, asked = 0, bellT = 5, hands2 = [];
   const OUT = .45, BACK = 1, ALL = (1 << BELLS.length) - 1, MOST = 1e6, count = n => BELLS.reduce((a, _, i) => a + (n >> i & 1), 0), tell = text => sector.tell(text, true), opened = () => { try { return localStorage.getItem('monkey-level2') === '1'; } catch { return S.been; } };
   // Trunks and rocks hide you as well as walls do
@@ -202,13 +202,13 @@ export function createHollow({ B, sector, sound, wallet, staff, calm, go, loud, 
   function ring(i) { const b = B.bells[i]; b.t = 0; if (S.in) { const p = BELLS[i]; for (const [rate, wait, vol] of [[.42, 0, .9], [.42, 1100, .6], [.42, 2300, .35]]) setTimeout(() => S.in && sound.play('chime', { at: [p.x, p.y, p.z], vol, rate, to: 'sector', ref: 9 }), wait); sound.play('clank', { at: [p.x, p.y, p.z], vol: .35, rate: .7, to: 'sector', ref: 4 }); } if (hunter.S.host && S.in) hunter.lure(BELLS[i]); }
   function put(bits) { const was = S.bits; S.rev = S.rev % MOST + 1; S.bits = bits; news(was); }
   function news(was) { BELLS.forEach((b, i) => { if (S.bits >> i & 1 && !(was >> i & 1)) ring(i); }); if (S.in && S.bits !== was) { if (S.bits === ALL) { sound.play('grind', { at: [GATE.x, 2, GATE.z], vol: 1, to: 'sector', ref: 8 }); tell('All the bells! The gate is open. RUN!'); } else if (S.bits) tell(`${count(S.bits)} of ${BELLS.length} bells. It heard that!`); } }
-  function prize() { const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-hollow') === d; if (!had) localStorage.setItem('monkey-hollow', d); } catch { had = S.paid === d; } if (had || S.paid === d) { tell('You escaped the dark forest!'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You escaped the dark forest! +${PRIZE} coins`); }
+  function prize() { const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-hollow') === d; if (!had) localStorage.setItem('monkey-hollow', d); } catch { had = S.paid === d; } if (had || S.paid === d) { tell('You escaped the dark forest!'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You escaped the dark forest! +${PRIZE} coins. Next: Level 3`); }
 
   // ---- the doors. Stepping into one fades to black and brings you out of the other
   const may = k => k !== 'short' || opened() || staff.S.in, into = (d, p) => Math.abs((p.x - d.x) * d.dx + (p.z - d.z) * d.dz) < .32 && Math.abs((p.x - d.x) * d.dz - (p.z - d.z) * d.dx) < d.half && p.y < 1.6;
   function doors(dt, P) {
     if (!S.door && !S.held) for (const [k, d] of Object.entries(DOORS)) { if (!d.half || !!d.inside !== S.in || !into(d, P.pos) || k === 'gate' && S.lift < 2) continue; if (!may(k)) { if (asked <= 0) { asked = 5; sound.play('buzz', { vol: .4 }); tell('Finish Level 1 first: open the vault!'); } continue; } S.door = k; S.t = 0; sound.play('creak', { vol: .5 }); break; }
-    asked -= dt; if (S.door) { const was = S.t; S.t += dt; if (was < OUT && S.t >= OUT) { const k = S.door, d = DOORS[k], e = DOORS[d.to], far = d.to === 'lobby' ? 0 : .75; if (k === 'vault') { S.been = true; try { localStorage.setItem('monkey-level2', '1'); } catch { /* private window */ } } go(v(e.x + e.dx * far, 0, e.z + e.dz * far), Math.atan2(e.dx, e.dz)); S.in = !d.inside; if (k === 'gate') prize(); } if (S.t > OUT + BACK) S.door = ''; }
+    asked -= dt; if (S.door) { const was = S.t; S.t += dt; if (was < OUT && S.t >= OUT) { const k = S.door, d = DOORS[k], e = DOORS[d.to], far = d.to === 'lobby' ? 0 : .75; if (k === 'vault') { S.been = true; try { localStorage.setItem('monkey-level2', '1'); } catch { /* private window */ } } if (k === 'gate') onward(); else go(v(e.x + e.dx * far, 0, e.z + e.dz * far), Math.atan2(e.dx, e.dz)); S.in = !d.inside; if (k === 'gate') prize(); } if (S.t > OUT + BACK) S.door = ''; }
     const k = !S.door ? 0 : S.t < OUT ? smoothstep(S.t, 0, OUT * .9) : 1 - smoothstep(S.t, OUT + .12, OUT + BACK); B.veil.visible = k > 0; B.veil.material.uniforms.k.value = k;
   }
   // Something looks at you from between the trees, and is gone when you come close or stare back
@@ -220,7 +220,7 @@ export function createHollow({ B, sector, sound, wallet, staff, calm, go, loud, 
 
   // eye, way: your lamp. Called right after sector.update, which knows who is a monster
   function update(dt, { P, eye, way, hands, vr, others, me, ear }) {
-    t += dt; const was = S.in; S.in = inHollow(P.pos.x, P.pos.z); doors(dt, P); S.in = inHollow(P.pos.x, P.pos.z); sector.S.wild = S.in; sector.S.foe = S.in ? hunter : null; hands2 = vr ? hands : []; const beast = !!sector.skins.S.on;
+    t += dt; const was = S.in; S.in = inHollow(P.pos.x, P.pos.z); doors(dt, P); S.in = inHollow(P.pos.x, P.pos.z); sector.S.wild = S.in;  sector.S.foe = S.in ? hunter : null; hands2 = vr ? hands : []; const beast = !!sector.skins.S.on;
     who.length = ghosts.length = 0; const mates = []; if (S.in && !beast) { self.id = hunter.S.me; self.pos.copy(P.pos); self.vr = vr; self.voice = loud(); self.safe = safe(P.pos.x, P.pos.z) && !!(inCabin(P.pos.x, P.pos.z, .12) || P.pos.y < 1 || P.pos.z < GATE.z); tmp.copy(hunter.pos).setY(1.2).sub(eye).normalize(); self.lamp = tmp.dot(way) > .9; who.push(self); }
     for (const [id, o] of others) if (o.monkey && !o.hidden && !o.stoker) { const p = o.monkey.root.position; if (!inHollow(p.x, p.z)) continue; mates.push(o.monkey); let q = others2.get(id); if (!q) others2.set(id, q = { id, pos: v() }); q.pos.copy(p); q.vr = !!o.monkey.arms[0].curls; q.safe = safe(p.x, p.z); q.lamp = false; const n = o.last?.vl; q.voice = Number.isFinite(n) ? clamp(n / 100, 0, 1) : 0; who.push(q); }
     for (const g of sector.beasts) if (inHollow(g.pos.x, g.pos.z)) ghosts.push(g);

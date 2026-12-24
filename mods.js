@@ -15,13 +15,14 @@ export const MODS = [
   ['rainbow', 'Rainbow fur', ['Everyone sees your colors change', 'Everyone sees your colors change']],
   ['stoker', 'Be the Stoker', ['You are the monster. R roars. Catch monkeys in Sector B', 'You are the monster. Touch monkeys in Sector B']],
   ['skull', 'Be the skull monster', ['You are the monster of Level 2. R roars. Touch monkeys to catch them', 'His arms and hands are yours. X on the left roars']],
+  ['siren', 'Be Mayday', ['You are the siren monster, and a giant in Level 3. R roars. Touch monkeys to eat them', 'His arms and hands are yours. In Level 3 you are a giant. X on the left roars']],
 ];
 // Abilities are switched on like mods, one at a time, on a page of their own. What they do is in a file each.
 export const ABILITIES = [['punch', 'Slingshot punch', ['F or a click throws a fist that stretches up to 7 metres', 'Point a hand and pull its trigger, or pinch']],
   ['nova', 'Purple Nova', ['F or a click pulls red and blue together into a big blast', 'Hold up both hands and pull a trigger, or pinch']],
   ['slash', 'Phantom Slash', ['F or a click sends three fast blades flying', 'Point a hand and pull its trigger, or pinch. Turn your hand to turn the blades']]], PAGES = ['Mods', 'Sounds', 'Abilities'];
 export const SOUNDS = [['horn', 'Air horn'], ['boing', 'Boing'], ['toot', 'Fart'], ['trombone', 'Sad trombone'], ['laser', 'Laser'], ['rimshot', 'Ba dum tss'], ['siren', 'Siren'], ['hoot', 'Monkey']];
-export const BEASTS = ['stoker', 'skull']; // the monsters you can be, one at a time
+export const BEASTS = ['stoker', 'skull', 'siren']; // the monsters you can be, one at a time
 const SWITCHES = [...MODS, ...ABILITIES], W = 980, H = 700, SMALL = .4, PLATE = .04, REST = 350; // screen pixels, the size of the copy you carry, how thick a platform is, and the least time between two sounds
 const BUTTONS = [...MODS.map((m, i) => ({ mod: m[0], label: m[1], page: 0, x: 24 + i % 3 * 316, y: 84 + (i / 3 | 0) * 164, w: 300, h: 148 })), ...SOUNDS.map((s, i) => ({ sound: i, label: s[1], page: 1, x: 24 + i % 4 * 237, y: 84 + (i / 4 | 0) * 246, w: 221, h: 230 })), ...ABILITIES.map((m, i) => ({ mod: m[0], label: m[1], page: 2, x: 24, y: 84 + i * 164, w: 932, h: 148 })), ...PAGES.map((name, i) => ({ to: i, label: name, x: 24 + i * 316, y: 588, w: 300, h: 92 }))]; // the mods come first and the sounds next: the number keys count on it
 
@@ -58,7 +59,7 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
     const now = performance.now(); if (now - S.at < REST) return true; S.at = now; S.rev = S.rev % 1e6 + 1; S.last = b.sound; sound.play(SOUNDS[b.sound][0], { vol: .8 }); return true;
   }
   // the screen on the wall and the one you carry. skip: the hand that carries it
-  function touch(id, tip, skip) { let hit = false; for (const [k, m, size] of [['w', wall, 1], ['s', small, SMALL]]) { if (m === small && (!small.visible || skip)) { P.forget(id + k); continue; } hit = press(P.touch(id + k, m, size, tip)) || hit; } const b = skip ? null : TAG_BUTTONS[Q.touch(id + 'b', board, 1, tip)]; return b ? wear(b.tag) || true : hit; }
+  function touch(id, tip, skip) { let hit = false; for (const [k, m, size] of [['w', wall, 1], ['s', small, small.scale.x]]) { if (m === small && (!small.visible || skip)) { P.forget(id + k); continue; } hit = press(P.touch(id + k, m, size, tip)) || hit; } const b = skip ? null : TAG_BUTTONS[Q.touch(id + 'b', board, 1, tip)]; return b ? wear(b.tag) || true : hit; }
   const byBoard = p => Math.hypot(p.x - TAGS.x, p.z - TAGS.z), near = p => Math.min(Math.hypot(p.x - MENU.x, p.z - MENU.z), byBoard(p));
 
   // ---- platforms: two of your own, which are solid, and the other players', which are only to look at
@@ -75,7 +76,7 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
     const now = performance.now(), seen = new Set(); for (const [id, pr] of peers) {
       seen.add(id); let h = heard.get(id); const fresh = !h; if (fresh) heard.set(id, h = { rev: 0, at: -1e9, plates: [plate(), plate()] }); const b = pr.sb, o = others.get(id)?.monkey;
       if (Array.isArray(b) && SOUNDS[b[0]] && Number.isInteger(b[1]) && b[1] !== h.rev) { h.rev = b[1]; if (!fresh && o && now - h.at > REST * .8 && !muted(id)) { h.at = now; const p = o.root.position; sound.play(SOUNDS[b[0]][0], { at: [p.x, p.y + .6, p.z], vol: .8, ref: 3 }); } }
-      h.plates.forEach((m, i) => { const q = Array.isArray(pr.pl) ? pr.pl[i] : null; if (Array.isArray(q) && num(q[0], 90) && num(q[1], 60) && num(q[2], 90) && num(q[3], .6)) show(m, q[0], q[1], q[2], Math.max(.05, Math.abs(q[3]))); else m.visible = false; });
+      h.plates.forEach((m, i) => { const q = Array.isArray(pr.pl) ? pr.pl[i] : null; if (Array.isArray(q) && num(q[0], 400) && num(q[1], 60) && num(q[2], 400) && num(q[3], .6)) show(m, q[0], q[1], q[2], Math.max(.05, Math.abs(q[3]))); else m.visible = false; });
     }
     for (const [id, h] of heard) if (!seen.has(id)) { h.plates.forEach(m => scene.remove(m)); heard.delete(id); }
   }

@@ -14,7 +14,7 @@ const PUBLIC_ON_WEB = false; // set to true to offer the public jungle on the ga
 const HEX = /^#[0-9a-f]{6}$/, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', BANNED = 'The owner has banned you from playing in rooms.';
 const FULL = [[2.5, .011, 1], [9, .02, .5], [1e9, .03, 0]]; // how far away a monkey is, how simple its model may be there (rig.js), and how much of its fur it keeps
 const GRACE = 9000, BACK = 4000; // how long everyone stays when the connection drops, and how long they have to turn up again afterwards
-const okPose = p => Array.isArray(p) && (p.length === POSE || p.length === VR_POSE) && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 90 && Math.abs(p[1]) < 60 && p.slice(POSE).every(n => n >= 0 && n <= 1);
+const okPose = p => Array.isArray(p) && (p.length === POSE || p.length === VR_POSE) && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 400 && Math.abs(p[1]) < 60 && p.slice(POSE).every(n => n >= 0 && n <= 1);
 
 // The name tag above a monkey: name, title, and the VIP title and OG badge from the shop.
 export function drawTag(sprite, { name, title, wear }) {
@@ -45,7 +45,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
   }
   const make = () => { const r = crypto.getRandomValues(new Uint32Array(4)); return join([...r].map(n => LETTERS[n % LETTERS.length]).join('')); };
   function clear() { for (const o of others.values()) drop(o); others.clear(); mods.leave(); kicked.clear(); proofs.clear(); proof = order = thanks = null; proofFor = ''; trial = 0; giving?.done(''); }
-  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, lz: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, gf: null, gg: null, hm: null, pn: null, nv: null, sl: null, sk: null, mo: null, mg: null, mb: null, mk: null, mw: null, ho: null, hg: null, hb: null, hs: null, vl: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
+  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, lz: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, gf: null, gg: null, hm: null, pn: null, nv: null, sl: null, sk: null, mo: null, mg: null, mb: null, mk: null, mw: null, my: null, wo: null, wg: null, wb: null, ws: null, tb: null, tg: null, tr: null, ho: null, hg: null, hb: null, hs: null, vl: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
   function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, pn: null, nv: null, sl: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
     const p = getPose().map((n, i) => { const k = FINE(i) ? 1000 : 100; return Math.round(n * k) / k; }); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, pn: punch(), nv: nova(), sl: slash(), hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
 
@@ -63,7 +63,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
   const view = new T.Frustum(), m4 = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), 1.6);
   function show(o, now, dt, cam) {
     const m = o.monkey, pose = m && o.motion.sample(now); if (!pose) return;
-    m.root.visible = !o.stoker; applyPose(m, pose, dt, o.long, Array.isArray(o.last?.pn)); const away = cam.position.distanceTo(m.root.position); ball.center.copy(m.root.position); const [, cell, fur] = FULL.find(f => away < f[0]), seen = away < 5 || !cam.isCamera || view.intersectsSphere(ball); m.lighten(cell); m.shells.forEach((q, i) => q.visible = seen && (i + 1) % Math.round(1 / fur) === 0); o.tag.position.copy(m.root.position); o.tag.position.y += o.stoker ? 2.3 : 1.28; o.tag.visible = away < 40;
+    m.root.visible = !o.stoker; applyPose(m, pose, dt, o.long, Array.isArray(o.last?.pn)); const away = cam.position.distanceTo(m.root.position); ball.center.copy(m.root.position); const [, cell, fur] = FULL.find(f => away < f[0]), seen = away < 5 || !cam.isCamera || view.intersectsSphere(ball); m.lighten(cell); m.shells.forEach((q, i) => q.visible = seen && (i + 1) % Math.round(1 / fur) === 0); o.tag.position.copy(m.root.position); o.tag.position.y += o.giant ? 7.4 : o.stoker ? 2.3 : 1.28; o.tag.visible = away < 40;
   }
   // ---- kicks and bans (bans.js). A kick names this room and this visit, so it cannot be used again anywhere else
   const place = id => state.code + '|' + id;

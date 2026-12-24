@@ -46,6 +46,20 @@ Three bells hang in the forest: on the red watchtower, in the stone circle and i
 
 The moon's shadows are drawn once while the game loads and then kept. `window.__game.hollow` has the test hooks.
 
+## Level 3: the long road
+
+The gate of Level 2 leads to a truck stop beside a road through a big forest of tall pines at night, by far the biggest map in the game (`pines-plan.js` is the map, `pines.js` draws it and runs the game in it). Once you have been there, a second dark door in Sector B's entry takes you straight back. Owners and admins can always use that one.
+
+**The ride.** Step into the bubble at the truck stop. The number above it says how many of you are in it, 1/4 to 4/4, and it counts down, faster when it is full. Fewer than four can go, also one alone. Everyone in it rides in the old red truck to the gas station, where the level begins. On a computer the camera follows the truck, in a headset you sit in it and can look around. The truck really stands still at the gas station the whole time and the forest is moved past it, so that nobody's place is out of step and a headset stays comfortable.
+
+**The goal.** The truck is out of gas. Four gas cans are hidden in the forest: on the lookout, by the camper, in the logging camp and under the siren mast. Everyone in a room shares them. The map in the ranger station and on the gas station's wall shows where to look. With all four, go back to the truck to drive away: 500 coins once a day, and you are back in the lobby. When everyone has left, the cans are hidden again.
+
+**Mayday** lives there: a giant more than seven metres tall, grown around a broken power pole, with a big storm siren for a mouth. In the dark he looks like one of the poles along the road, except for the amber lamp on his head. He walks with long, slow steps, sees far, hears running and voices, and wails when he has seen you. When he catches you he bends down, picks you up, lifts you to his horn and eats you, and you are back at the truck. The cans you found stay found. In a headset, or with reduced motion, it goes dark for a moment instead of flying you up to his mouth. He cannot get into the **ranger station** or the **campsite**. He can reach you on the lookout and a little way up a tree.
+
+**Be Mayday** is a mod for owners and admins (`skin.js`). In Level 3 you are as big as he is, and everywhere else you fit through the doors. In a headset you really are him: his arms, claws and fingers follow yours. X on the left controller wails, or R on a keyboard.
+
+`source/make-siren.py` sculpts him and makes `siren-model.js`, and `source/make-siren-sounds.py` makes his sounds and the truck's. `window.__game.pines` has the test hooks.
+
 ## Dreamcore (work in progress)
 
 The white portal by the lobby's east windows leads to dreamcore: calm, empty places that feel like a memory you never quite had. You arrive in a dim hallway where one doorway is full of daylight. Behind it is a huge lawn with a lone playground, a rainbow, a television that looks back at you, and a white door with a red question mark, which is the way back to the hallway. A second white door near the playground leads to a street where every house is the same and every house is number 7. Both ends of the street and the blue doors in the hallway are not finished yet. The portal in the hallway leads back to the lobby. Nothing in there can hurt you.

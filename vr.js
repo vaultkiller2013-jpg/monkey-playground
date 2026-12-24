@@ -6,20 +6,20 @@ import { bound, pushOut, between } from './world.js';
 import { swimVR } from './water.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp } = T.MathUtils, UP = v(0, 1, 0), ONE = v(1, 1, 1);
-const SCALE = 1, PALM = .035; // human reach to monkey reach, hand thickness
+const SCALE = 1, BASE = .035; // human reach to monkey reach, hand thickness. S.k makes both bigger while you are a giant
 // The torso touches nothing. Only a small bubble around the head stops you, so you sink until your hands hold you up.
-const BUBBLE = .12, FLOOR = [.18, .4], TALLER = [.38, .8], SINK = .32; // head size, how near the ground the eyes rest, how near they rest as the skull monster, and how far the computer is lowered to match
+const BUBBLE = .12, FLOOR = [.18, .4], TALLER = [.38, .8], GIANTS = [1.7, 3.5], SINK = .32; // head size, how near the ground the eyes rest, how near they rest as a monster whose body is yours, and as a giant, and how far the computer is lowered to match
 const DRAG = 9; // how quickly the ground stops you when you are resting on it
 const GRAVITY = 9.8 * SCALE, LAUNCH = { min: .4, boost: 1.25, max: 6.5, window: .1 }; // how fast a push must be to throw you, how hard, and over how many seconds it is measured
 
 // When a touching hand slides instead of gripping. On the ground only a hand swinging forward slides, a planted one stops you. Speeds are in meters a second.
-const CLING = .045; // how far a holding hand may drift off a surface before it lets go
+const HOLD = .045; // how far a holding hand may drift off a surface before it lets go
 const SLIDE = { fast: .9, side: 1.2, spare: .35, press: .3, free: .5, deep: .15, rub: 4 }; // slowest travel that slides on the ground and along sides, how far a push may lag behind it, a deliberate push into a wall, how fast a hand must pull away to let go at once, how deep a hand may be when it first grips, and how quickly sliding hands slow you
 
-export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio, mods, vent, shop, hammers, banmenu, punch, nova, slash, beast, onMic, onStart, onEnd }) {
-  const LOW = [...FLOOR]; // changes slowly when you become the skull monster or stop being it
+export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio, mods, vent, shop, hammers, banmenu, punch, nova, slash, beast, ride, onMic, onStart, onEnd }) {
+  const LOW = [...FLOOR]; // changes slowly when you become a monster or stop being it
   const rig = new T.Group(); scene.add(rig); rig.add(cam);
-  const S = { on: false, head: v(0, LOW[1], 0), eye: LOW[1], pace: v(), held: false, slid: false, lean: .1, reach: 1, fresh: true, turned: false, trail: [], safe: v() };
+  const S = { on: false, head: v(0, LOW[1], 0), eye: LOW[1], pace: v(), held: false, slid: false, lean: .1, reach: 1, k: 1, fresh: true,  turned: false, trail: [], safe: v() };
   const last = v(), local = v(), quat = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = v(), b = v(), m4 = new T.Matrix4(), m5 = new T.Matrix4(), scl = v();
   const hands = [0, 1].map(i => {
     const aim = renderer.xr.getController(i), joints = renderer.xr.getHand(i); rig.add(aim, joints);
@@ -39,6 +39,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   // A hand already holding on keeps its hold a little further out, so that a shaky hand does not lose its grip.
   const face = v(), solid = world.boxes.filter(b => !b.pc && !b.touch), blocks = world.boxes.filter(b => !b.plate); // face: which way the touched surface looks
   function surface(p, out, held, own) {
+    const PALM = BASE * S.k, CLING = HOLD * S.k; // a giant's hands are thicker
     if (own && p.x > own.x0 - .06 && p.x < own.x1 + .06 && p.z > own.z0 - .06 && p.z < own.z1 + .06 && p.y < own.y1 + PALM + (held ? CLING : 0)) { out.copy(p); out.y = Math.max(p.y, own.y1 + PALM); face.set(0, 1, 0); return true; } // the platform under this hand holds it even when it is above your head, so you can climb
     let hit = false; out.copy(p); const g = ground(p.x, p.z) + PALM; if (out.y < g + (held ? CLING / 3 : 0)) { out.y = g; hit = true; face.set(0, 1, 0); }
     for (const c of world.colliders) { const dx = out.x - c.x, dz = out.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + PALM, slack = held && c.top + PALM - out.y > R - d ? CLING : 0; if (d >= R + slack || out.y >= c.top + PALM) continue; hit = true; if (c.top + PALM - out.y < R - d) { out.y = c.top + PALM; face.set(0, 1, 0); } else if (face.set(dx / d, 0, dz / d), d < R) { out.x = c.x + dx / d * R; out.z = c.z + dz / d * R; } }
@@ -54,18 +55,24 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
       s.addEventListener('end', end); onStart(); lower(SINK); await renderer.xr.setSession(s); renderer.xr.setFoveation(1); S.on = S.fresh = mods.S.vr = true; S.eye = LOW[1]; S.trail.length = 0; rig.scale.setScalar(SCALE);
     }).catch(err => { renderer.xr.enabled = false; throw err; });
   }
-  function end() { S.on = false; mods.S.vr = mods.S.carry = mods.small.visible = false; S.reach = 1; for (const h of hands) { h.plat = h.pinch = false; mods.clear(h.i); } lower(-SINK); renderer.xr.enabled = false; for (const m of monkey.arms) { m.elbow = undefined; m.curls = null; m.stretch = false; } for (const h of hands) { drop(h); h.grip = h.touch = h.was = null; h.dot.visible = false; } rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1); cam.scale.setScalar(1); monkey.bones.head.scale.setScalar(1); onEnd(); }
-  const seat = () => { S.head.copy(P.pos); S.head.y += S.eye; rig.position.copy(S.head).sub(a.copy(local).multiplyScalar(SCALE).applyQuaternion(rig.quaternion)); rig.updateMatrixWorld(true); };
+  function end() { S.on = false; mods.S.vr = mods.S.carry = mods.small.visible = false; S.reach = 1; for (const h of hands) { h.plat = h.pinch = false; mods.clear(h.i); } lower(-SINK); renderer.xr.enabled = false; for (const m of monkey.arms) { m.elbow = undefined; m.curls = null; m.stretch = false; } for (const h of hands) { drop(h); h.grip = h.touch = h.was = null; h.dot.visible = false; } rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1); S.k = 1; S.sat = null; cam.scale.setScalar(1); monkey.bones.head.scale.setScalar(1); onEnd(); }
+  const seat = () => { S.head.copy(P.pos); S.head.y += S.eye; rig.position.copy(S.head).sub(a.copy(local).multiplyScalar(SCALE * S.k).applyQuaternion(rig.quaternion)); rig.updateMatrixWorld(true); };
   function spin(by) { rig.rotation.y += by; seat(); }
   function collide() {
     bound(P.pos); { // the head never passes through a wall, however fast it moves
       const eye = S.eye, to = v(P.pos.x, P.pos.y + eye, P.pos.z), n = S.fresh ? 1 : Math.min(40, Math.max(1, Math.ceil(to.distanceTo(S.safe) / .1))), step = S.fresh ? to.clone() : S.safe.clone(), d = to.clone().sub(step).divideScalar(n); if (S.fresh) d.set(0, 0, 0);
-      for (let i = 0; i < n; i++) { step.add(d); pushOut(blocks, step, BUBBLE, P.vel); world.shapes.push(step, BUBBLE, P.vel); } S.safe.copy(step); P.pos.set(step.x, step.y - eye, step.z);
+      for (let i = 0; i < n; i++) { step.add(d); pushOut(blocks, step, BUBBLE * S.k, P.vel); world.shapes.push(step, BUBBLE * S.k, P.vel); } S.safe.copy(step); P.pos.set(step.x, step.y - eye, step.z);
     }
-    const chin = P.pos.y + S.eye - BUBBLE;
-    for (const c of world.colliders) { const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + BUBBLE; if (d < R && chin < c.top - .02) { P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const n = (P.vel.x * dx + P.vel.z * dz) / d; if (n < 0) { P.vel.x -= n * dx / d; P.vel.z -= n * dz / d; } } }
+    const chin = P.pos.y + S.eye - BUBBLE * S.k;
+    for (const c of world.colliders) { const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + BUBBLE * S.k; if (d < R && chin < c.top - .02) { P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const n = (P.vel.x * dx + P.vel.z * dz) / d; if (n < 0) { P.vel.x -= n * dx / d; P.vel.z -= n * dz / d; } } }
     const f = floorAt(P.pos.x, P.pos.z, chin - .13), gap = f - P.pos.y; if (gap < 0) return false;
-    P.pos.y = gap > .12 ? P.pos.y + .04 : f; if (P.vel.y < 0) P.vel.y = 0; return true; // rise gently onto a stump instead of popping up
+    P.pos.y = gap > .12 * S.k ? P.pos.y + .04 * S.k : f; if (P.vel.y < 0) P.vel.y = 0; return true; // rise gently onto a stump instead of popping up
+  }
+  // In the truck, or in his claws: you do not go anywhere by yourself, but you can look and lean around. still: you stay turned as you are
+  const from = v(); function sit(q, dt) {
+    if (S.sat !== q || S.moved !== q.n) { S.sat = q; S.moved = q.n; from.copy(local); S.perch = q.still ? S.eye : .62; if (!q.still) { P.yaw = q.yaw; rig.rotation.set(0, q.yaw + Math.PI - e.y, 0); } }
+    S.fresh = false; last.copy(local); P.pos.copy(q.pos); P.vel.set(0, 0, 0); P.mode = 'ground'; S.held = S.slid = false; S.trail.length = 0; S.head.copy(q.pos); S.head.y += S.perch; S.head.add(a.copy(local).sub(from).multiplyScalar(S.k).applyQuaternion(rig.quaternion)); S.safe.copy(S.head); mods.small.visible = false;
+    rig.position.copy(S.head).sub(a.copy(local).multiplyScalar(S.k).applyQuaternion(rig.quaternion)); rig.updateMatrixWorld(true); for (const h of hands) { h.grip = h.touch = h.was = null; h.dot.visible = false; h.pulled = !!h.pinch; } readHands(); body(dt);
   }
   const joint = (h, n) => { const j = h.joints.joints?.[n]; return j?.visible ? j : null; }, place = (j, out) => out.setFromMatrixPosition(m4.multiplyMatrices(rig.matrixWorld, j.matrix));
   const FINGERS = [['pinky-finger', 'ring-finger'], ['middle-finger'], ['index-finger']], j1 = v(), j2 = v();
@@ -78,7 +85,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
         h.wrist.copy(h.pos); h.nor.set(0, -1, 0).applyQuaternion(h.q); const palm = joint(h, 'middle-finger-phalanx-proximal'), tip = joint(h, 'index-finger-tip'); if (palm) place(palm, h.pos); h.realTip = tip ? place(tip, h.realTip ?? v()) : null;
         FINGERS.forEach((f, i) => { let k = 0; for (const n of f) k += bent(h, [n + '-metacarpal', n + '-phalanx-proximal', n + '-phalanx-intermediate', n + '-tip'], .25, 2.6); h.curls[i] = k / f.length; }); h.curls[3] = bent(h, ['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'], .15, 1.1);
       } else { // controllers: trigger bends the pointer, grip bends the others, resting a thumb on top bends the thumb
-        h.wrist.copy(h.pos).addScaledVector(h.dir, -.13); h.nor.set(left, 0, 0).applyQuaternion(h.q); h.realTip = null; const g = h.src.gamepad?.buttons ?? [], squeeze = g[1]?.value ?? 0;
+        h.wrist.copy(h.pos).addScaledVector(h.dir, -.13 * S.k); h.nor.set(left, 0, 0).applyQuaternion(h.q); h.realTip = null; const g = h.src.gamepad?.buttons ?? [], squeeze = g[1]?.value ?? 0;
         h.curls[0] = Math.max(.12, squeeze); h.curls[1] = Math.max(.08, squeeze); h.curls[2] = Math.max(g[0]?.touched ? .06 : 0, g[0]?.value ?? 0); h.curls[3] = [3, 4, 5].some(i => g[i]?.touched || g[i]?.pressed) ? .9 : 0;
       }
       longer(h);
@@ -95,21 +102,23 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     for (const h of hands) { const down = h.live && !h.hold && !!h.pinch, pull = down && !h.pulled; h.pulled = down; if (!pull || pressing() || hammers.S.kind && h.side === 'right' || h.src.hand && mods.has('fly')) continue; if (nova.fire(h.side === 'left' ? 0 : 1)) { buzz(h, .5, 90); continue; } if (slash.ready()) { const to = slash.aim(h.pos, h.dir); a.crossVectors(h.dir, h.nor); b.crossVectors(h.dir, UP).normalize(); slash.fire(h.side === 'left' ? 0 : 1, h.pos, to, Math.atan2(a.y / Math.max(.2, Math.hypot(h.dir.x, h.dir.z)), a.dot(b))); buzz(h, .7, 40); continue; } const to = punch.aim(h.pos, h.dir); if (punch.fire(h.side === 'left' ? 0 : 1, h.pos, to, 0)) buzz(h, .9, 45); }
   }
   function platforms() { // squeeze to put a platform under a hand, let go to take it away
-    for (const h of hands) { const shut = h.live && !h.hold && !(hammers.S.kind && h.side === 'right') && mods.has('platforms') && h.curls[0] > (h.plat ? .35 : .65); if (shut === !!h.plat) continue; h.plat = shut; if (shut) { mods.place(h.i, h.pos.x, h.pos.y - PALM, h.pos.z, .18); buzz(h, .5, 25); } else mods.clear(h.i); }
+    for (const h of hands) { const shut = h.live && !h.hold && !(hammers.S.kind && h.side === 'right') && mods.has('platforms') && h.curls[0] > (h.plat ? .35 : .65); if (shut === !!h.plat) continue; h.plat = shut; if (shut) { mods.place(h.i, h.pos.x, h.pos.y - BASE * S.k, h.pos.z, .18); buzz(h, .5, 25); } else mods.clear(h.i); }
   }
   function update(dt) {
     const frame = renderer.xr.getFrame?.(), space = renderer.xr.getReferenceSpace(), pose = frame && space && frame.getViewerPose(space); if (!pose || dt <= 0) return; S.n = (S.n || 0) + 1;
     const t = pose.transform; local.set(t.position.x, t.position.y, t.position.z); quat.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w); e.setFromQuaternion(quat);
     if (S.fresh) { S.fresh = false; last.copy(local); rig.rotation.set(0, P.yaw + Math.PI - e.y, 0); P.vel.set(0, 0, 0); P.mode = 'ground'; }
+    if (ride.seat) { sit(ride.seat, dt); return; } S.sat = null;
     // moving your real head moves the monkey; small ups and downs only stretch or crouch
-    S.giant = (S.giant ?? 0) + ((beast.on && !pressing() ? 1 : 0) - (S.giant ?? 0)) * (1 - Math.exp(-dt * 3)); { const k = (S.eye - LOW[0]) / (LOW[1] - LOW[0]); FLOOR.forEach((n, i) => { LOW[i] = T.MathUtils.lerp(n, TALLER[i], S.giant); }); S.eye = LOW[0] + clamp(k, 0, 1) * (LOW[1] - LOW[0]); } beast.size = T.MathUtils.lerp(beast.size, beast.on && pressing() ? .5 : 1, 1 - Math.exp(-dt * 8));
-    a.copy(local).sub(last).multiplyScalar(SCALE).applyQuaternion(rig.quaternion); last.copy(local); P.pos.x += a.x; P.pos.z += a.z; const want = S.eye + a.y; S.eye = clamp(want, ...LOW); P.pos.y += want - S.eye;
+    { const to = beast.big; S.k = Math.abs(to - S.k) < .01 ? to : S.k + (to - S.k) * (1 - Math.exp(-dt * 5)); rig.scale.setScalar(SCALE * S.k); }
+    S.giant = (S.giant ?? 0) + ((beast.on && !pressing() ? 1 : 0) - (S.giant ?? 0)) * (1 - Math.exp(-dt * 3)); { const k = (S.eye - LOW[0]) / (LOW[1] - LOW[0]); FLOOR.forEach((n, i) => { LOW[i] = T.MathUtils.lerp(T.MathUtils.lerp(n, TALLER[i], S.giant), GIANTS[i], (S.k - 1) / 2.3); }); S.eye = LOW[0] + clamp(k, 0, 1) * (LOW[1] - LOW[0]); } beast.size = T.MathUtils.lerp(beast.size, beast.on && pressing() ? .5 : 1, 1 - Math.exp(-dt * 8));
+    a.copy(local).sub(last).multiplyScalar(SCALE * S.k).applyQuaternion(rig.quaternion); last.copy(local); P.pos.x += a.x; P.pos.z += a.z; const want = S.eye + a.y; S.eye = clamp(want, ...LOW); P.pos.y += want - S.eye;
     collide(); seat();
     { const h = hands.find(h => h.live && h.side === 'left' && !h.src.hand), down = !!h?.src.gamepad?.buttons[3]?.pressed; if (down && !S.micDown) { onMic(); buzz(h, .6, 40); } S.micDown = down; } // clicking the left thumbstick switches your microphone
     { const h = hands.find(h => h.live && h.side === 'left' && !h.src.hand), down = !!h?.src.gamepad?.buttons[5]?.pressed; if (down && !S.menuDown && mods.S.taken) { mods.S.carry = !mods.S.carry; buzz(h, .5, 25); } S.menuDown = down; } // Y on the left controller holds up the mod menu
     { const h = hands.find(h => h.live && h.side === 'right' && !h.src.hand), down = !!h?.src.gamepad?.buttons[3]?.pressed; if (down && !S.stickDown && (hammers.S.kind || S.hammered) && !h.hold) { S.hammered = true; hammers.toggle(); buzz(h, .5, 25); } S.stickDown = down; } // clicking the right thumbstick puts the hammer away and takes it out again // Y on the left controller holds up the mod menu
     { const h = hands.find(h => h.live && h.side === 'left' && !h.src.hand), down = !!h?.src.gamepad?.buttons[4]?.pressed; if (down && !S.roarDown && beast.any) { beast.roar(); buzz(h, .9, 200); } S.roarDown = down; } // X on the left controller roars while you are a monster
-    S.reach += ((pressing() ? 1 : (mods.has('arms') ? 1.9 : 1) * (beast.on ? 2 : 1)) - S.reach) * (1 - Math.exp(-dt * 6));
+    S.reach += ((pressing() ? 1 : (mods.has('arms') ? 1.9 : 1) * (beast.on ? 2 + .4 * (S.k - 1) / 2.3 : 1)) - S.reach) * (1 - Math.exp(-dt * 6));
     let turn = 0; for (const h of hands) { const g = h.src?.gamepad; if (g && !h.src.hand && h.side === 'right') turn = g.axes[2] ?? g.axes[0] ?? 0; }
     if (Math.abs(turn) > .7) { if (!S.turned) spin(-Math.sign(turn) * Math.PI / 6); S.turned = true; } else if (Math.abs(turn) < .4) S.turned = false;
     if (punch.S.down) { // knocked over: you stay where you are and your hands hold nothing, while the others see you go limp (punch.js)
@@ -122,30 +131,30 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     // then the hands: one that touches something stays put, and the body moves instead
     const push = v(), going = (S.held ? S.pace : v().copy(P.vel)).setY(0), flat = v(); let n = 0, holds = 0;
     for (const h of hands) { // how fast each hand moves by itself, apart from the body
-      if (!h.live) continue; a.copy(h.pos); rig.worldToLocal(a).sub(local); if (h.was) h.vel.lerp(b.copy(a).sub(h.was).divideScalar(dt).applyQuaternion(rig.quaternion), 1 - Math.exp(-dt * 60)); else h.vel.set(0, 0, 0); h.was = (h.was ?? v()).copy(a);
+      if (!h.live) continue; a.copy(h.pos); rig.worldToLocal(a).sub(local).multiplyScalar(S.k); if (h.was) h.vel.lerp(b.copy(a).sub(h.was).divideScalar(dt).applyQuaternion(rig.quaternion), 1 - Math.exp(-dt * 60)); else h.vel.set(0, 0, 0); h.was = (h.was ?? v()).copy(a);
     }
-    const touching = hands.filter(h => {
+    const K = S.k, touching = hands.filter(h => {
       if (!h.live || h.hold) { h.grip = h.touch = null; return false; }
-      const own = h.plat ? mods.box(h.i) : null; let hit = surface(h.pos, b, h.grip, own); if (hit && h.grip && face.dot(h.vel) > SLIDE.free) hit = surface(h.pos, b, null, own); // moving away lets go at once
+      const own = h.plat ? mods.box(h.i) : null; let hit = surface(h.pos, b, h.grip, own); if (hit && h.grip && face.dot(h.vel) > SLIDE.free * K) hit = surface(h.pos, b, null, own); // moving away lets go at once
       if (!hit) { h.grip = h.touch = null; return false; } h.face.copy(face); h.floor = face.y > .5; h.touch = (h.touch ?? v()).copy(b); return true;
     });
     const planted = touching.some(h => h.floor);
     for (const h of touching) {
-      const deep = h.touch.distanceTo(h.pos), into = -h.vel.dot(h.face), means = into > SLIDE.press || h.vel.y < -SLIDE.press && -h.vel.y > 1.5 * Math.hypot(h.vel.x, h.vel.z); // means: pushing off it, or pulling yourself up
-      flat.copy(going).addScaledVector(h.face, -going.dot(h.face)); const pace = flat.length(), drive = -h.vel.dot(flat) / (pace || 1), fast = pace > (h.floor ? SLIDE.fast : SLIDE.side), lags = fast && drive < pace - SLIDE.spare, against = fast && drive < -SLIDE.press; // you are already moving faster than this hand pushes
-      const above = h.floor && h.pos.y < ground(h.pos.x, h.pos.z) + PALM, reach = h.grip || above || deep < SLIDE.deep; // a hand that ends up far behind a wall or under a table must not drag you there
+      const deep = h.touch.distanceTo(h.pos), into = -h.vel.dot(h.face), means = into > SLIDE.press * K || h.vel.y < -SLIDE.press * K && -h.vel.y > 1.5 * Math.hypot(h.vel.x, h.vel.z); // means: pushing off it, or pulling yourself up
+      flat.copy(going).addScaledVector(h.face, -going.dot(h.face)); const pace = flat.length(), drive = -h.vel.dot(flat) / (pace || 1), fast = pace > (h.floor ? SLIDE.fast : SLIDE.side) * K, lags = fast && drive < pace - SLIDE.spare * K, against = fast && drive < -SLIDE.press * K; // you are already moving faster than this hand pushes
+      const above = h.floor && h.pos.y < ground(h.pos.x, h.pos.z) + BASE * S.k, reach = h.grip || above || deep < SLIDE.deep * K; // a hand that ends up far behind a wall or under a table must not drag you there
       const slide = !reach || (h.floor ? against : !means && (planted || (h.grip ? against : lags)));
       if (slide) { h.grip = null; if (h.floor && reach) { push.y += h.touch.y - h.pos.y; n++; } continue; } // it still holds you up, but never holds you back
-      if (!h.grip) { h.grip = h.touch.clone(); buzz(h, .35, 15); } else if (h.grip.distanceTo(h.touch) > .9) h.grip.copy(h.touch);
+      if (!h.grip) { h.grip = h.touch.clone(); buzz(h, .35, 15); } else if (h.grip.distanceTo(h.touch) > .9 * K) h.grip.copy(h.touch);
       push.add(b.copy(h.grip).sub(h.pos)); n++; holds++;
     }
     if (holds && S.slid) { S.trail.length = 0; from.copy(P.pos); } S.held = holds > 0; if (n) S.slid = !holds; if (n) { // a grip after a slide stops you, and only its own push counts from then on
-      push.y /= n; if (holds) { push.x /= holds; push.z /= holds; } { const most = .03 + dt * (P.vel.length() + Math.max(...touching.map(h => h.vel.length()))), side = Math.hypot(push.x, push.z); if (side > most) { push.x *= most / side; push.z *= most / side; } } push.clampLength(0, .5); a.copy(P.pos); // a hand that catches an edge draws you in over a few frames instead of yanking you
+      push.y /= n; if (holds) { push.x /= holds; push.z /= holds; } { const most = .03 * K + dt * (P.vel.length() + Math.max(...touching.map(h => h.vel.length()))), side = Math.hypot(push.x, push.z); if (side > most) { push.x *= most / side; push.z *= most / side; } } push.clampLength(0, .5 * K); a.copy(P.pos); // a hand that catches an edge draws you in over a few frames instead of yanking you
       P.pos.add(push); if (holds) P.vel.set(0, 0, 0); else { const k = Math.exp(-dt * SLIDE.rub); P.vel.set(P.vel.x * k, 0, P.vel.z * k); } down = collide(); const got = P.pos.clone().sub(a); if (got.distanceTo(push) > .02) for (const h of hands) if (h.grip) h.grip.add(got).sub(push);
       // the speed of the push carries on, so the moment your hands leave the ground you fly
       S.trail.push({ d: P.pos.clone().sub(from), dt }); let time = S.trail.reduce((t, s) => t + s.dt, 0); while (S.trail.length > 1 && time - S.trail[0].dt > LAUNCH.window) time -= S.trail.shift().dt;
       const speed = v(); for (const s of S.trail) speed.add(s.d); speed.divideScalar(Math.max(time, .06)); S.pace.copy(speed); S.air = 0; // short jolts are averaged out, only a real push throws you
-      if (holds) { if (speed.length() > LAUNCH.min) P.vel.copy(speed.multiplyScalar(LAUNCH.boost * mods.speed).clampLength(0, LAUNCH.max * mods.speed)); } else if (speed.y > LAUNCH.min) { P.vel.y = speed.y * LAUNCH.boost * mods.speed; P.vel.clampLength(0, LAUNCH.max * mods.speed); } // sliding hands can still shove you up
+      if (holds) { if (speed.length() > LAUNCH.min * K) P.vel.copy(speed.multiplyScalar(LAUNCH.boost * mods.speed).clampLength(0, LAUNCH.max * Math.sqrt(K) * mods.speed)); } else if (speed.y > LAUNCH.min) { P.vel.y = speed.y * LAUNCH.boost * mods.speed; P.vel.clampLength(0, LAUNCH.max * mods.speed); } // sliding hands can still shove you up
     } else if ((S.air = (S.air || 0) + dt) > .15) S.trail.length = 0;
     P.mode = down ? 'ground' : 'air'; seat(); readHands(); body(dt); use();
   }
@@ -153,11 +162,11 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   const kbAt = v(), face2 = new T.Matrix4();
   function use() {
     const close = S.head.distanceTo(pc.centre) < 2.2, tuning = radio.away(S.head) < 1.6, carry = mods.S.carry && hands.find(h => h.live && h.side === 'left'), keying = vent.away(S.head) < 1.6, buying = shop.near(S.head) < 1.7, banning = banmenu.near(S.head) < 1.6, modding = carry || mods.near(S.head) < 1.6;
-    mods.small.visible = !!carry; if (carry) { mods.small.position.copy(carry.pos); mods.small.position.y += .2; mods.small.quaternion.setFromRotationMatrix(face2.lookAt(S.head, mods.small.position, UP)); mods.small.updateMatrixWorld(true); } // it floats over your left hand and faces you
+    mods.small.visible = !!carry; if (carry) { mods.small.position.copy(carry.pos); mods.small.position.y += .2 * S.k; mods.small.scale.setScalar(.4 * S.k); mods.small.quaternion.setFromRotationMatrix(face2.lookAt(S.head, mods.small.position, UP)); mods.small.updateMatrixWorld(true); } // it floats over your left hand and faces you
     for (const h of hands) if (h.live && h.hold) { m4.compose(h.pos, h.q, ONE).multiply(h.hold); m5.copy(kb.root.parent.matrixWorld).invert().multiply(m4).decompose(kb.root.position, kb.root.quaternion, scl); kb.root.updateMatrixWorld(true); }
     const shove = kb.root.getWorldPosition(a).distanceTo(kbAt) > .008; kbAt.copy(a); if (shove) for (const h of hands) kb.lift(h.i); // a moving keyboard must not type by bumping into a finger
     let over = null; for (const h of hands) {
-      if (!h.live) continue; h.dot.visible = (close || tuning || keying || buying || banning || modding && h !== carry) && !h.hold; h.dot.position.copy(h.tip).addScaledVector(h.dir, .003); if (h.hold) { kb.lift(h.i); continue; }
+      if (!h.live) continue; h.dot.visible = (close || tuning || keying || buying || banning || modding && h !== carry) && !h.hold; h.dot.scale.setScalar(S.k); h.dot.position.copy(h.tip).addScaledVector(h.dir, .003 * S.k); if (h.hold) { kb.lift(h.i); continue; }
       if (close && kb.touch(h.i, h.tip) || tuning && radio.touch(h.i, h.tip) || keying && vent.touch(h.i, h.tip) || buying && shop.touch(h.i, h.tip) || banning && banmenu.touch(h.i, h.tip) || modding && mods.touch(h.i, h.tip, h === carry)) buzz(h, .8, 22);
       pc.screen.worldToLocal(a.copy(h.tip)); const on = Math.abs(a.x) < .32 && Math.abs(a.y) < .24, px = [(a.x / .64 + .5) * 640, (.5 - a.y / .48) * 480]; if (on && a.z < .15 && a.z > -.1) over = px;
       if (on && !h.poke && a.z < .02 && a.z > -.12 && h.ahead) { h.poke = true; h.ahead = false; os.down(...px); buzz(h, .8, 22); } else if (h.poke && (a.z > .032 || !on)) { h.poke = false; os.up(...(on ? px : [-9, -9])); } else if (h.poke) os.move(...px); if (a.z > .032) h.ahead = true; else if (!on) h.ahead = false;
@@ -169,12 +178,12 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   function body(dt) {
     const yaw = e.y + rig.rotation.y + Math.PI, d = Math.atan2(Math.sin(yaw - P.yaw), Math.cos(yaw - P.yaw)); P.yaw += d * (1 - Math.exp(-dt * (Math.abs(d) > .5 ? 10 : 3))); fwd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw));
     const r = monkey.root, B = monkey.bones, rest = Math.atan2(Math.sin(yaw - P.yaw), Math.cos(yaw - P.yaw)), high = S.head.y - floorAt(S.head.x, S.head.z, S.head.y - BUBBLE);
-    S.lean += (clamp(Math.acos(clamp((high - .02) / .74, 0, 1)), .08, 1.25) - S.lean) * (1 - Math.exp(-dt * 10)); // low to the ground the body tips onto all fours
+    S.lean += (clamp(Math.acos(clamp((high / S.k - .02) / .74, 0, 1)), .08, 1.25) - S.lean) * (1 - Math.exp(-dt * 10)); // low to the ground the body tips onto all fours
     r.rotation.set(0, P.yaw, 0); r.position.copy(S.head); B.hips.rotation.set(S.lean, 0, 0); B.chest.rotation.set(0, 0, 0); B.head.rotation.set(-e.x - S.lean, clamp(rest, -1.2, 1.2), -e.z); B.head.scale.setScalar(.001); monkey.lid = -.08; r.updateMatrixWorld(true);
     B.head.getWorldPosition(a).sub(S.head); r.position.sub(a).addScaledVector(fwd, -.13); r.position.y -= .722 - monkey.restPos.head.y; r.updateMatrixWorld(true); // hang the body from the eyes
     const mine = i => hands.find(h => h.live && h.side === (i ? 'right' : 'left'));
     // a touching hand lies flat, so its fingers never go through
-    monkey.arms.forEach((m, i) => { const h = mine(i); m.curls ??= [0, 0, 0, 0]; m.stretch = true; m.elbow = -1.1; if (h) { m.target.copy(h.wrist); m.dir.copy(h.dir); m.nor.copy(h.nor); if (h.touch) { const at = h.grip ?? h.touch; m.target.add(at).sub(h.pos); const into = m.dir.dot(h.face); if (into < 0) { m.dir.addScaledVector(h.face, -into * .97); if (m.dir.length() < .25) m.dir.copy(Math.abs(h.face.y) > .9 ? fwd : UP); m.dir.normalize(); m.nor.copy(h.face).negate(); m.target.copy(at).addScaledVector(m.dir, -.13); } } m.curls = h.curls; } else { m.target.copy(m.rest); r.localToWorld(m.target); m.dir.copy(m.along).applyQuaternion(r.quaternion); m.nor.copy(m.palm).applyQuaternion(r.quaternion); m.curls = [.2, .2, .2, .2]; } punch.reach(i, m); });
+    monkey.arms.forEach((m, i) => { const h = mine(i); m.curls ??= [0, 0, 0, 0]; m.stretch = true; m.elbow = -1.1; if (h) { m.target.copy(h.wrist); m.dir.copy(h.dir); m.nor.copy(h.nor); if (h.touch) { const at = h.grip ?? h.touch; m.target.add(at).sub(h.pos); const into = m.dir.dot(h.face); if (into < 0) { m.dir.addScaledVector(h.face, -into * .97); if (m.dir.length() < .25) m.dir.copy(Math.abs(h.face.y) > .9 ? fwd : UP); m.dir.normalize(); m.nor.copy(h.face).negate(); m.target.copy(at).addScaledVector(m.dir, -.13 * S.k); } } m.curls = h.curls; } else { m.target.copy(m.rest); r.localToWorld(m.target); m.dir.copy(m.along).applyQuaternion(r.quaternion); m.nor.copy(m.palm).applyQuaternion(r.quaternion); m.curls = [.2, .2, .2, .2]; } punch.reach(i, m); });
     monkey.solve(dt); let again = false; monkey.arms.forEach((m, i) => { const h = mine(i); if (h?.realTip && !h.touch && punch.S.fist?.arm !== i) { m.target.add(h.realTip).sub(beast.tip(i, m, monkey.pointer(i, a))); again = true; } }); if (again) monkey.solve(0); // line the pointer up with your real fingertip
     monkey.arms.forEach((m, i) => { const h = mine(i); if (h) { monkey.pointer(i, h.tip); beast.tip(i, m, h.tip); } }); monkey.face(dt);
   }
