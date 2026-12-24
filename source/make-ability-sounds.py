@@ -1,4 +1,4 @@
-# Makes the sounds of three abilities from tones and noise, without any recordings: the pistol (shot1, shot2, reload1), Endless Night (void1) and the bonk stick (bonk1, bonk2), and for sandbox mode a pop, a tear and a splat.
+# Makes the sounds of three abilities from tones and noise, without any recordings: the pistol (shot1, shot2, reload1), Endless Night (void1) and the bonk stick (bonk1, bonk2).
 # python3 source/make-ability-sounds.py sounds      needs numpy and ffmpeg
 import subprocess, sys
 import numpy as np
@@ -44,18 +44,4 @@ def bonk(f):  # a hollow piece of wood on a hard head
     t = clock(.45); fall = f * (1 + .35 * np.exp(-t * 45)); ph = 2 * np.pi * np.cumsum(fall) / SR
     return (np.sin(ph) * np.exp(-t * 15) + .55 * np.sin(2.31 * ph) * np.exp(-t * 28) + .3 * np.sin(4.17 * ph) * np.exp(-t * 55) + .5 * band(noise(t), 500, 3500) * np.exp(-t * 150)) * np.clip((.45 - t) / .1, 0, 1)
 
-def pop(f):  # a cork
-    t = clock(.22); ph = 2 * np.pi * np.cumsum(f * (1 + 1.6 * np.clip(t / .05, 0, 1))) / SR
-    return (np.sin(ph) * np.exp(-t * 34) + .35 * band(noise(t), 600, 4000) * np.exp(-t * 120)) * np.clip((.22 - t) / .05, 0, 1)
-
-def tear(sec):  # thread by thread, until a seam gives way
-    t = clock(sec); x = band(noise(t), 900, 6000) * (.25 + .75 * (np.sin(2 * np.pi * (28 * t + 40 * t ** 2)) > .1)) * np.clip(t / .02, 0, 1)
-    return x * np.clip((sec - t) / .06, 0, 1) * (.4 + .6 * t / sec)
-
-def splat(f):  # something wet and heavy hits the floor
-    t = clock(.5); x = 1.2 * band(noise(t), 180, 1500) * np.exp(-t * 17) + np.sin(2 * np.pi * np.cumsum(f * np.exp(-t * 9)) / SR) * np.exp(-t * 16)
-    for at in (.07, .12, .19, .27): x += .3 * band(noise(t), 700, 3200) * np.exp(-np.clip(t - at, 0, None) * 70) * (t >= at)
-    return x * np.clip((.5 - t) / .1, 0, 1)
-
 save('shot1', shot(.5, 95)); save('shot2', shot(.55, 82)); save('reload1', reload(), .5); save('void1', void(9.8), .8); save('bonk1', bonk(330)); save('bonk2', bonk(395))
-save('pop1', pop(260)); save('pop2', pop(330)); save('tear1', tear(.34)); save('tear2', tear(.42)); save('splat1', splat(170)); save('splat2', splat(130))

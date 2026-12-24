@@ -81,5 +81,5 @@ export function createPunch({ scene, sound, mods, world, ground, floorAt, muted 
     let dim = 0; if (S.down) { S.down.t += dt; if (S.down.air) tumble(S.down, ctx.P, dt); dim = smoothstep(S.down.t, 0, .15) * (1 - smoothstep(S.down.t, DOWN, DOWN + UP)); if (S.down.t > DOWN + UP || !ctx.ok) { S.down = null; S.safe = SAFE; ctx.onUp(); } } veil.visible = ctx.vr && dim > 0; veil.material.uniforms.k.value = dim * .6;
   }
   const share = () => S.fist || S.hit ? [S.rev, S.hit?.id ?? 0, ...(S.hit ? [S.hit.x, S.hit.z].map(n => Math.round(n * 100) / 100) : [])] : null;
-  return { S, quiet: muted, ready, fire, assist, solid, open, reach, knock, shove, flop, update, share, REACH };
+  return { S, ready, fire, assist, solid, open, reach, knock, shove, flop, update, share, REACH };
 }
