@@ -2,7 +2,8 @@
 // Three bells hang in the forest. Ringing all three opens the gate, but the monster comes to every bell it hears. Everyone in a room shares the bells and the gate.
 // The moon's shadows are drawn once when the game loads and then kept, and everything here works out its own light, so it runs light on a headset.
 import * as T from 'three';
-import { O, inHollow, height, CABIN, GATE, TOWER, RING, MINE, LAIR, DENS, DEN, BELLS, LANTERNS, DOORS, TREES, ROCKS, LOGS, STONES, EYES, ROUNDS, BLOCKS, offWay, safe, beyond, inCabin, solids } from './hollow-plan.js';
+import { inDream } from './dream-plan.js';
+import { O, inHollow, height, CORNERS, CABIN, GATE, TOWER, RING, MINE, LAIR, DENS, DEN, BELLS, LANTERNS, DOORS, TREES, ROCKS, LOGS, STONES, EYES, ROUNDS, BLOCKS, offWay, safe, beyond, inCabin, solids } from './hollow-plan.js';
 import { buildHunter, createHunter, dressSkull } from './hunter.js';
 import { between } from './world.js';
 
@@ -166,7 +167,7 @@ export async function buildHollow(scene, sector, { renderer, coarse }) {
 
   // ---- undergrowth: dead grass, ferns and a few pale mushrooms
   const tuft = (blades, w, h, lean) => { const P = [], N = [], C = []; for (let i = 0; i < blades; i++) { const a = i / blades * 6.283 + R(-.4, .4), c = Math.cos(a), s = Math.sin(a), hh = h * R(.6, 1.15), q = (t, e) => { const ww = w * (1 - t) * e, o = lean * t * t + .03; P.push(c * o - s * ww, hh * t * (1 - .25 * t * lean * 2), s * o + c * ww); N.push(c * .35, .9, s * .35); const b = .3 + .8 * t; C.push(b, b, b); }; q(0, -1); q(0, 1); q(.55, .8); q(0, -1); q(.55, .8); q(.55, -.8); q(.55, -.8); q(.55, .8); q(1, 0); } const g = new T.BufferGeometry(); [['position', P], ['normal', N], ['color', C]].forEach(([n, a]) => g.setAttribute(n, new T.Float32BufferAttribute(a, 3))); return g; };
-  const free = (x, z, m) => Math.hypot(x - O.x, z - O.z) < 22.3 && offWay(x, z) > .75 && !inCabin(x, z, .3) && !S0.boxes.some(b => b.y0 < .5 && x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m) && !S0.posts.some(p => Math.hypot(p.x - x, p.z - z) < p.r + m) && !(Math.abs(x - MINE.x) < 1.2 && z > MINE.z0 - 1 && z < MINE.z1 + 1) && !DENS.some(d => Math.hypot(d.x - x, d.z - z) < 1.4), grown = [];
+  const free = (x, z, m) => Math.hypot(x - O.x, z - O.z) < 22.3 && offWay(x, z) > .75 && !inCabin(x, z, .3) && !S0.boxes.some(b => b.y0 < .5 && x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m) && !S0.posts.some(p => Math.hypot(p.x - x, p.z - z) < p.r + m) && !(Math.abs(x - MINE.x) < 1.2 && z > MINE.z0 - 1 && z < MINE.z1 + 1) && !DENS.some(d => Math.hypot(d.x - x, d.z - z) < 1.4) && !(m > .3 && CORNERS.some(c => Math.hypot(c.x - x, c.z - z) < 1.5)), grown = [];
   function scatter(g, n, hue, s0, s1, m, mat = leafM) { const q = new T.Quaternion(), all = [[], [], [], []], c = new T.Color(); for (let i = 0, k = 0; i < n * 8 && k < n; i++) { const a = R(0, 6.283), d = Math.sqrt(R()) * 22.3, x = O.x + Math.cos(a) * d, z = O.z + Math.sin(a) * d; if (!free(x, z, m)) continue; const s = R(s0, s1); k++; all[(x < O.x ? 0 : 1) + (z < O.z ? 0 : 2)].push([M4.compose(v(x, height(x, z) - .02, z), q.setFromAxisAngle(UP, R(0, 6)), v(s, s * R(.8, 1.2), s)).clone(), hue(c).clone()]); } for (const l of all) { if (!l.length) continue; const mesh = new T.InstancedMesh(g, mat, l.length); l.forEach(([m, c], i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, c); }); mesh.computeBoundingSphere(); group.add(mesh); grown.push([mesh, l.length]); } }
   scatter(tuft(7, .012, .24, .12), coarse ? 2600 : 5200, c => c.setRGB(R(.10, .19), R(.115, .17), R(.05, .08)), .6, 1.5, .08); scatter(tuft(10, .06, .5, .55), 210, c => c.setRGB(R(.05, .08), R(.09, .13), R(.05, .07)), .7, 1.5, .4); scatter(tuft(6, .03, .13, .22), 700, c => c.setRGB(R(.16, .26), R(.10, .14), .05), .6, 1.2, .05);
   { const g = new T.LatheGeometry([[.012, 0], [.010, .07], [.045, .068], [.038, .09], [.0, .105]].map(([a, b]) => new T.Vector2(a, b)), 9), n = g.attributes.position.count; g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3)); scatter(g, 110, c => c.setRGB(.30, .62, .60), .8, 2.1, .06, lit(new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), { leaf: true, own: .22 })); }
@@ -192,8 +193,8 @@ export async function buildHollow(scene, sector, { renderer, coarse }) {
 }
 
 // ---- the game in it
-export function createHollow({ B, sector, sound, wallet, staff, calm, go, onward, loud, speaking }) { // onward: what comes behind the gate
-  const S = { in: false, bits: 0, rev: 0, lift: 0, goal: '', held: false, empty: 0, door: '', t: 0, flash: 0, fresh: false, paid: '' }, { U, H } = B, boxes = [...B.solids.boxes, B.gateBox], tmp = v(), at = v(), who = [], ghosts = [], others2 = new Map(), self = { id: '', pos: v(), vr: false, safe: false, lamp: false, voice: 0 }; let t = 0, eyeT = 12, eyeOn = 0, stare = 0, asked = 0, bellT = 5, hands2 = [];
+export function createHollow({ B, sector, sound, wallet, staff, calm, go, onward, movePortal, loud, speaking }) { // onward: what comes behind the gate. movePortal: puts the white portal in a corner
+  const S = { in: false, bits: 0, rev: 0, lift: 0, goal: '', held: false, empty: 0, door: '', t: 0, flash: 0, fresh: false, paid: '', corner: -1, picked: 0, dreamt: false, grace: 0 }, { U, H } = B, boxes = [...B.solids.boxes, B.gateBox], tmp = v(), at = v(), who = [], ghosts = [], others2 = new Map(), self = { id: '', pos: v(), vr: false, safe: false, lamp: false, voice: 0 }; let t = 0, eyeT = 12, eyeOn = 0, stare = 0, asked = 0, bellT = 5, hands2 = [];
   const OUT = .45, BACK = 1, ALL = (1 << BELLS.length) - 1, MOST = 1e6, count = n => BELLS.reduce((a, _, i) => a + (n >> i & 1), 0), tell = text => sector.tell(text, true), opened = () => { try { return localStorage.getItem('monkey-level2') === '1'; } catch { return S.been; } };
   // Trunks and rocks hide you as well as walls do
   const los = (a, b) => { if (between(boxes, a, b, 0)) return false; const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1e-6; for (const p of B.solids.posts) { const u = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / l2, 0, 1); if (u > .02 && u < .98 && lerp(a.y, b.y, u) < p.top && Math.hypot(a.x + dx * u - p.x, a.z + dz * u - p.z) < p.r) return false; } return true; };
@@ -211,6 +212,10 @@ export function createHollow({ B, sector, sound, wallet, staff, calm, go, onward
     asked -= dt; if (S.door) { const was = S.t; S.t += dt; if (was < OUT && S.t >= OUT) { const k = S.door, d = DOORS[k], e = DOORS[d.to], far = d.to === 'lobby' ? 0 : .75; if (k === 'vault') { S.been = true; try { localStorage.setItem('monkey-level2', '1'); } catch { /* private window */ } } if (k === 'gate') onward(); else go(v(e.x + e.dx * far, 0, e.z + e.dz * far), Math.atan2(e.dx, e.dz)); S.in = !d.inside; if (k === 'gate') prize(); } if (S.t > OUT + BACK) S.door = ''; }
     const k = !S.door ? 0 : S.t < OUT ? smoothstep(S.t, 0, OUT * .9) : 1 - smoothstep(S.t, OUT + .12, OUT + BACK); B.veil.visible = k > 0; B.veil.material.uniforms.k.value = k;
   }
+  // The white portal to dreamcore is in another corner each time. Whoever comes first picks one, and everyone in the room has it there
+  function hide(i) { S.corner = i; movePortal(i); } hide(Math.floor(Math.random() * CORNERS.length));
+  function arrive(others) { if (S.dreamt) { S.grace = 4; return; } for (const o of others.values()) if (o.monkey) { const p = o.monkey.root.position; if (inHollow(p.x, p.z) || inDream(p.x, p.z)) return; } S.picked = S.picked % MOST + 1; hide(Math.floor(Math.random() * CORNERS.length)); }
+
   // Something looks at you from between the trees, and is gone when you come close or stare back
   function watch(dt, eye, way) {
     if (hunter.S.fear > .3 || sector.skins.S.on) { B.eyes.visible = false; eyeOn = 0; eyeT = Math.max(eyeT, 8); return; }
@@ -219,17 +224,17 @@ export function createHollow({ B, sector, sound, wallet, staff, calm, go, onward
   }
 
   // eye, way: your lamp. Called right after sector.update, which knows who is a monster
-  function update(dt, { P, eye, way, hands, vr, others, me, ear }) {
-    t += dt; const was = S.in; S.in = inHollow(P.pos.x, P.pos.z); doors(dt, P); S.in = inHollow(P.pos.x, P.pos.z); sector.S.wild = S.in;  sector.S.foe = S.in ? hunter : null; hands2 = vr ? hands : []; const beast = !!sector.skins.S.on;
-    who.length = ghosts.length = 0; const mates = []; if (S.in && !beast) { self.id = hunter.S.me; self.pos.copy(P.pos); self.vr = vr; self.voice = loud(); self.safe = safe(P.pos.x, P.pos.z) && !!(inCabin(P.pos.x, P.pos.z, .12) || P.pos.y < 1 || P.pos.z < GATE.z); tmp.copy(hunter.pos).setY(1.2).sub(eye).normalize(); self.lamp = tmp.dot(way) > .9; who.push(self); }
-    for (const [id, o] of others) if (o.monkey && !o.hidden && !o.stoker) { const p = o.monkey.root.position; if (!inHollow(p.x, p.z)) continue; mates.push(o.monkey); let q = others2.get(id); if (!q) others2.set(id, q = { id, pos: v() }); q.pos.copy(p); q.vr = !!o.monkey.arms[0].curls; q.safe = safe(p.x, p.z); q.lamp = false; const n = o.last?.vl; q.voice = Number.isFinite(n) ? clamp(n / 100, 0, 1) : 0; who.push(q); }
+  function update(dt, { P, eye, way, hands, vr, others, me, ear, leaving }) { // leaving: on your way through the white portal
+    t += dt; const was = S.in; S.in = inHollow(P.pos.x, P.pos.z); doors(dt, P); S.in = inHollow(P.pos.x, P.pos.z); if (S.in && !was) arrive(others); S.dreamt = inDream(P.pos.x, P.pos.z); S.grace = Math.max(0, S.grace - dt); let dreamers = S.dreamt; sector.S.wild = S.in;  sector.S.foe = S.in ? hunter : null; hands2 = vr ? hands : []; const beast = !!sector.skins.S.on;
+    who.length = ghosts.length = 0; const mates = []; if (S.in && !beast) { self.id = hunter.S.me; self.pos.copy(P.pos); self.vr = vr; self.voice = loud(); self.safe = safe(P.pos.x, P.pos.z) && !!(inCabin(P.pos.x, P.pos.z, .12) || P.pos.y < 1 || P.pos.z < GATE.z) || leaving || S.grace > 0; tmp.copy(hunter.pos).setY(1.2).sub(eye).normalize(); self.lamp = tmp.dot(way) > .9; who.push(self); }
+    for (const [id, o] of others) if (o.monkey && !o.hidden && !o.stoker) { const p = o.monkey.root.position; if (inDream(p.x, p.z)) dreamers = true; if (!inHollow(p.x, p.z)) continue; mates.push(o.monkey); let q = others2.get(id); if (!q) others2.set(id, q = { id, pos: v() }); q.pos.copy(p); q.vr = !!o.monkey.arms[0].curls; q.safe = safe(p.x, p.z); q.lamp = false; const n = o.last?.vl; q.voice = Number.isFinite(n) ? clamp(n / 100, 0, 1) : 0; who.push(q); }
     for (const g of sector.beasts) if (inHollow(g.pos.x, g.pos.z)) ghosts.push(g);
     if (S.in && speaking() && !S.warned && !beast) { S.warned = true; tell('Your microphone is on. It can hear you!'); }
     hunter.update(dt, { inside: S.in, visible: S.in, who, ear: eye, vr, me: S.in && !beast ? self : null, players: ghosts }); S.held = hunter.S.caught > 0 && !hunter.S.out; if (S.held) sector.S.held = true; if (S.in) sound.S.fear = beast ? 0 : hunter.S.fear;
     if (hunter.S.out && !S.thrown) { S.thrown = true; if (S.in) { go(v(CABIN.x, 0, CABIN.z - .2), Math.PI); sound.play('land', { vol: .4 }); } } if (!hunter.S.caught && S.thrown) { S.thrown = false; if (S.in) tell('It caught you! You are back at the cabin'); }
 
     // ---- the bells and the gate
-    const anyone = S.in || mates.length || ghosts.length; if ((S.bits || S.lift) && !anyone) { S.empty += dt; if (S.empty > 12) { put(0); S.empty = 0; } } else S.empty = 0; // the next visit starts over
+    const anyone = S.in || mates.length || ghosts.length || dreamers; if ((S.bits || S.lift) && !anyone) { S.empty += dt; if (S.empty > 12) { put(0); S.empty = 0; } } else S.empty = 0; // the next visit starts over. Those in dreamcore are still on this one
     if (S.in && !beast) BELLS.forEach((b, i) => { if (S.bits >> i & 1) return; tmp.set(b.x, b.y, b.z); if (vr ? hands.some(h => h.live && h.pos.distanceTo(tmp) < .32) : Math.hypot(P.pos.x - b.x, P.pos.z - b.z) < .95 && Math.abs(P.pos.y + .5 - b.y) < 1.1) { put(S.bits | 1 << i); pulse(.9, 140); } });
     const lift = S.bits === ALL ? GATE.h - .25 : 0; if (S.lift !== lift) S.lift = lift > S.lift ? Math.min(lift, S.lift + dt * .9) : Math.max(lift, S.lift - dt * 2.5); B.gate.position.y = S.lift; B.gateBox.y0 = S.lift; B.gateBox.y1 = GATE.h + S.lift; B.dawn.visible = S.lift > 0;
     const goal = S.in ? goals() : ''; if (goal !== S.goal) { const first = !S.goal; S.goal = goal; if (goal && first && !S.thrown) tell(goal); else sector.say(); }
@@ -246,7 +251,7 @@ export function createHollow({ B, sector, sound, wallet, staff, calm, go, onward
   }
   // The light on the monkeys, and the color of the air
   function light({ soft, sun, fill, scene }) { soft.color.setHex(0x7f9cc8); soft.groundColor.setHex(0x202634); soft.intensity = .5; sun.intensity = 0; fill.intensity = .55; const f = scene.fog; f.color.copy(AIR); f.near = 2; f.far = 27; }
-  function share() { return { hs: [S.rev, S.bits], ...hunter.share() }; }
-  function hear(peers, me) { hunter.hear(peers, me); for (const [, p] of peers) { const q = p.hs; if (!Array.isArray(q) || q.length !== 2 || !q.every(Number.isInteger) || q[0] < 0 || q[0] > MOST || q[1] < 0 || q[1] > ALL) continue; if (q[0] > S.rev || q[0] === S.rev && (q[1] | S.bits) !== S.bits) { const was = S.bits; S.bits = q[0] > S.rev ? q[1] : S.bits | q[1]; S.rev = q[0]; news(was); } } }
-  return { S, hunter, update, light, share, hear, put, join() { S.rev = 0; S.bits = 0; }, leave() { hunter.leave(); }, thin() { for (const [m, n] of B.grown) m.count = Math.floor(n * .5); }, test: { eyes(sec) { eyeT = 0; eyeOn = sec ?? 0; }, los } };
+  function share() { return { hs: [S.rev, S.bits], dc: [S.picked, S.corner], ...hunter.share() }; }
+  function hear(peers, me) { hunter.hear(peers, me); for (const [, p] of peers) { const c = p.dc; if (Array.isArray(c) && c.length === 2 && c.every(Number.isInteger) && c[0] >= 0 && c[0] <= MOST && CORNERS[c[1]] && (c[0] > S.picked || c[0] === S.picked && c[1] > S.corner)) { S.picked = c[0]; hide(c[1]); } const q = p.hs; if (!Array.isArray(q) || q.length !== 2 || !q.every(Number.isInteger) || q[0] < 0 || q[0] > MOST || q[1] < 0 || q[1] > ALL) continue; if (q[0] > S.rev || q[0] === S.rev && (q[1] | S.bits) !== S.bits) { const was = S.bits; S.bits = q[0] > S.rev ? q[1] : S.bits | q[1]; S.rev = q[0]; news(was); } } }
+  return { S, hunter, update, light, share, hear, put, join() { S.rev = 0; S.bits = 0; S.picked = 0; }, leave() { hunter.leave(); }, thin() { for (const [m, n] of B.grown) m.count = Math.floor(n * .5); }, test: { eyes(sec) { eyeT = 0; eyeOn = sec ?? 0; }, los } };
 }

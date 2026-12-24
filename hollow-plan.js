@@ -26,8 +26,11 @@ export const DOORS = {
 export const PATHS = [[[0, 16], [.4, 10], [-.6, 3], [.5, -4], [-.4, -10], [0, -18.4]], [[-.6, 3], [6, 1.4], [9.6, -2.6]], [[.5, -4], [-2.6, -6.6], [-5, -7]], [[.4, 10], [-6, 13.4], [-12.4, 14.4], [-15.4, 13]], [[-15.4, 1.6], [-12, .2], [-6, 1], [-.6, 3]], [[.4, 10], [4, 12.2], [11, 12.4], [15, 9.5]], [[-.4, -10], [6.5, -11.4], [12, -8]]].map(p => p.map(([u, w]) => [X(u), Z(w)]));
 export const offWay = (x, z) => { let m = 1e9; for (const p of PATHS) for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], dx = p[i][0] - a, dz = p[i][1] - b, t = clamp(((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz), 0, 1); m = Math.min(m, Math.hypot(x - a - dx * t, z - b - dz * t)); } return m; };
 
+// The white portal to dreamcore is hidden in one of these four corners, another one each time (hollow.js picks it). dx, dz: the way out of it
+export const CORNERS = [[16.83, -11.35, -.559, -.829], [-11.35, -16.83, -.656, .755], [12.5, 16, .375, -.927], [-9.39, 17.66, -.035, -.999]].map(([u, w, dx, dz]) => ({ x: X(u), z: Z(w), dx, dz })); // north-east, north-west, south-east, south-west
+
 // ---- the ground: gentle bumps, level where something is built
-const FLAT = [[CABIN.x, CABIN.z, 3], [GATE.x, GATE.z, 3.2], [TOWER.x, TOWER.z, 2.2], [TOWER.foot, TOWER.z, 1], [(TOWER.x + TOWER.foot) / 2, TOWER.z, 2], [RING.x, RING.z, 2], [MINE.x, MINE.z0, 1.6], [MINE.x, (MINE.z0 + MINE.z1) / 2, 3], [MINE.x, MINE.z1, 1.6], ...DENS.map(d => [d.x, d.z, 1.6])];
+const FLAT = [[CABIN.x, CABIN.z, 3], [GATE.x, GATE.z, 3.2], [TOWER.x, TOWER.z, 2.2], [TOWER.foot, TOWER.z, 1], [(TOWER.x + TOWER.foot) / 2, TOWER.z, 2], [RING.x, RING.z, 2], [MINE.x, MINE.z0, 1.6], [MINE.x, (MINE.z0 + MINE.z1) / 2, 3], [MINE.x, MINE.z1, 1.6], ...DENS.map(d => [d.x, d.z, 1.6]), ...CORNERS.map(c => [c.x, c.z, 2.2])];
 export function height(x, z) {
   const u = x - O.x, w = z - O.z; let k = 1; for (const [a, b, r] of FLAT) k = Math.min(k, clamp((Math.hypot(x - a, z - b) - r) / 2.2, 0, 1)); if (!k) return 0;
   return k * k * (3 - 2 * k) * (.15 * Math.sin(u * .37 + 1) * Math.cos(w * .31) + .08 * Math.sin(u * .83 + w * .52) + .04 * Math.sin(u * 1.7 - w * 1.3));
@@ -68,4 +71,4 @@ export function solids() {
   return { boxes, posts, planks, rods };
 }
 // For the monster's own map (hunter.js): what else it has to walk around, as round spots
-export const BLOCKS = [...LOGS.flatMap(l => l.ends.map(([x, z]) => ({ x, z, r: l.r }))), ...Array.from({ length: 10 }, (_, i) => ({ x: TOWER.foot - i * .7 + .1, z: TOWER.z, r: .6 }))];
+export const BLOCKS = [...LOGS.flatMap(l => l.ends.map(([x, z]) => ({ x, z, r: l.r }))), ...Array.from({ length: 10 }, (_, i) => ({ x: TOWER.foot - i * .7 + .1, z: TOWER.z, r: .6 })), ...CORNERS.map(({ x, z }) => ({ x, z, r: .8 }))];

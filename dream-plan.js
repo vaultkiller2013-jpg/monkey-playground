@@ -1,7 +1,8 @@
 // Dreamcore, as plain data: its three places, the doors between them, the shape of the ground, and everything solid.
-// It is hidden east of the jungle, out of reach on foot. The white portal in the lobby leads there (dream.js).
+// It is hidden east of the jungle, out of reach on foot. The white portal leads there, which is hidden in the dark forest of Level 2 (dream.js).
 // The places lie on top of each other, far enough apart never to meet: the hill, a hallway above it, and a street above that.
 import * as T from 'three';
+import { CORNERS } from './hollow-plan.js';
 export const D = { x: 62, z: 14, r: 23, edge: 26 };              // their middle, how far you can walk, and how far they reach
 export const inDream = (x, z, m = 0) => Math.hypot(x - D.x, z - D.z) < D.edge + m;
 export const FLOOR = { hill: 0, hall: 20, street: 40 }, LID = { hill: 12, hall: 22.9, street: 52 }; // LID: nobody flies higher than this
@@ -31,13 +32,20 @@ export const HALL = { x0: 54.6, x1: 71.4, z0: 30.2, z1: 33.8, h: 3, door: 62 };
 const home = { x: 49, z: 14, dx: 1, dz: 0 }, [hx, hz] = fromHouse(home, HOUSE.door, HOUSE.main + .1);
 export const PORTAL = { half: .85, h: 2.2, side: 1.35 }, DOOR = { half: .55, h: 2.1 };
 export const GATES = {
-  lobby: { x: 7.95, z: 29.5, dx: -1, dz: 0, place: '', to: 'white', out: 2.5, half: .75 },
-  white: { x: HALL.x0 + .32, z: 32, dx: 1, dz: 0, place: 'hall', to: 'lobby', out: 2.4, half: .75 },
+  forest: { ...CORNERS[0], place: '', to: 'white', out: 1.7, half: .75 }, // it moves: see moveDoor
+  white: { x: HALL.x0 + .32, z: 32, dx: 1, dz: 0, place: 'hall', to: 'forest', out: 2.4, half: .75 },
   exit: { x: HALL.door, z: 30, dx: 0, dz: 1, place: 'hall', to: 'mystery', out: 1.7, half: .5 },
   mystery: { x: HALL.door, z: 30, dx: 0, dz: -1, place: 'hill', to: 'exit', out: 2, half: .5 },
   lawn: { x: 72, z: 6.5, dx: 0, dz: 1, place: 'hill', to: 'house', out: 2, half: .5 },
   house: { x: hx, z: hz, dx: 1, dz: 0, place: 'street', to: 'lawn', out: 2.2, half: .5 },
 };
+// The portal in the forest and what is solid about it, in whichever corner it is now. The ground is level there
+export const ARCH = Array.from({ length: 5 }, () => ({ x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0, sound: 'wall' }));
+export function moveDoor(i) {
+  const q = Object.assign(GATES.forest, CORNERS[i]), put = (b, s, y0, y1, r) => { const x = q.x + q.dz * s, z = q.z - q.dx * s; Object.assign(b, { x0: x - r, x1: x + r, y0, y1, z0: z - r, z1: z + r }); };
+  [-1, 1].forEach((s, k) => put(ARCH[k], s * PORTAL.half, -.1, PORTAL.side, .12)); [-.34, 0, .34].forEach((s, k) => put(ARCH[k + 2], s, PORTAL.h - .12, PORTAL.h + .1, .17));
+}
+moveDoor(0);
 export const floorOf = (place, x, z) => place === 'hill' ? hills(x, z) : FLOOR[place] ?? 0;
 export const dreamGround = (x, z) => floorOf(HERE.place, x, z);
 export function keepIn(p) {
@@ -64,7 +72,7 @@ export const ARMCHAIR = { x: 65.6, z: 30.85 };
 // Boxes, sloped planks and round rods that players can touch
 export function dreamSolids() {
   const boxes = [], planks = [], rods = [], box = (x, y0, z, w, y1, d, sound = 'wood') => boxes.push({ x0: x - w / 2, x1: x + w / 2, y0, y1, z0: z - d / 2, z1: z + d / 2, sound });
-  const arch = (q, y) => { for (const s of [-1, 1]) box(q.x + q.dz * s * PORTAL.half, y - .1, q.z + q.dx * s * PORTAL.half, .24, y + PORTAL.side, .24, 'wall'); box(q.x, y + PORTAL.h - .12, q.z, q.dz ? 1 : .22, y + PORTAL.h + .1, q.dz ? .22 : 1, 'wall'); }; arch(GATES.lobby, 0); arch(GATES.white, FLOOR.hall);
+  const arch = (q, y) => { for (const s of [-1, 1]) box(q.x + q.dz * s * PORTAL.half, y - .1, q.z + q.dx * s * PORTAL.half, .24, y + PORTAL.side, .24, 'wall'); box(q.x, y + PORTAL.h - .12, q.z, q.dz ? 1 : .22, y + PORTAL.h + .1, q.dz ? .22 : 1, 'wall'); }; arch(GATES.white, FLOOR.hall); boxes.push(...ARCH);
   { // the hallway: walls with one doorway in them, and a shut door at the end
     const { x0, x1, z0, z1, h, door } = HALL, y = FLOOR.hall, m = (x0 + x1) / 2, w = x1 - x0; box(m, y - .4, 31, w + 1, y, 7, 'tile'); box(m, y + h, 32, w + 1, y + h + .3, 5, 'wall'); box(m, y, z1 + .15, w + 1, y + h, .3, 'wall'); for (const [x, s] of [[x0, -1], [x1, 1]]) box(x + s * .15, y, 32, .3, y + h, 4.4, 'wall');
     for (const [a, b] of [[x0, door - DOOR.half], [door + DOOR.half, x1]]) box((a + b) / 2, y, z0 - .1, b - a, y + h, .2, 'wall'); box(door, y + DOOR.h, z0 - .1, 1.2, y + h, .2, 'wall'); const { x, z } = ARMCHAIR; box(x, y, z + .05, .95, y + .44, .8, 'rug'); box(x, y, z - .32, 1, y + .84, .2, 'rug'); for (const s of [-1, 1]) box(x + s * .46, y, z + .02, .16, y + .64, .8, 'rug');
