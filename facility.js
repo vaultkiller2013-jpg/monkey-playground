@@ -3,6 +3,7 @@ import * as T from 'three';
 import { plan, mesh, ART, LIGHT, CLOCK, REELS, SKY, F, inFacility } from './facility-plan.js';
 import light from './facility-light.js';
 import { inSector } from './sector-plan.js';
+import { inShop } from './shop-plan.js';
 import { inDream } from './dream-plan.js';
 export { inFacility };
 
@@ -58,13 +59,13 @@ export async function buildFacility(scene) {
   const P = plan(), M = mesh(P.patches), img = new Image(); img.src = light; await img.decode();
   await Promise.race([Promise.all([document.fonts?.load('40px "Lilita One"'), document.fonts?.load('800 40px Nunito')]).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
   const glow = new T.Texture(img); glow.colorSpace = T.SRGBColorSpace; glow.flipY = false; glow.generateMipmaps = false; glow.minFilter = T.LinearFilter; glow.channel = 1; glow.needsUpdate = true;
-  const tex = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }, group = new T.Group(), col = new T.Color();
+  const tex = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }, group = new T.Group(), col = new T.Color(), maps = {}; // maps: the surface textures, which the coin shop uses too
   const art = tex(sheet(ART.size, ART.size, pictures));
   for (const m in M) {
     const o = M[m], g = new T.BufferGeometry(), k = LOOK[m]?.[0] || 1; g.setAttribute('position', new T.Float32BufferAttribute(o.pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(m === 'art' ? o.uv : o.uv.map(v => v / k), 2)); g.setAttribute('uv1', new T.Float32BufferAttribute(o.luv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(o.col.flatMap(c => m === 'art' ? [1, 1, 1] : col.set(c).toArray()), 3)); g.setIndex(o.idx);
     const mat = new T.MeshBasicMaterial({ vertexColors: true, side: m === 'leaf' ? T.DoubleSide : T.FrontSide });
     if (m === 'glow') mat.color.setScalar(3.2); else { mat.lightMap = glow; mat.lightMapIntensity = LIGHT.range * Math.PI; }
-    if (m === 'art') mat.map = art; else if (LOOK[m]?.[1]) { mat.map = tex(LOOK[m][1]()); mat.map.wrapS = mat.map.wrapT = T.RepeatWrapping; } group.add(new T.Mesh(g, mat));
+    if (m === 'art') mat.map = art; else if (LOOK[m]?.[1]) { mat.map = tex(LOOK[m][1]()); mat.map.wrapS = mat.map.wrapT = T.RepeatWrapping; maps[m] = [k, mat.map]; } group.add(new T.Mesh(g, mat));
   }
   { const pos = [], idx = []; for (const [o, U, V] of P.glass) { const b = pos.length / 3; for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) pos.push(...o.map((q, i) => q + U[i] * u + V[i] * v)); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xfff0d2, transparent: true, opacity: .1, side: T.DoubleSide, depthWrite: false })); m.renderOrder = 2; group.add(m); }
   { // the building blocks real sunlight for the monkeys and the computer, but is never drawn by this mesh
@@ -83,8 +84,8 @@ export async function buildFacility(scene) {
   const blob = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, color: 0x24140a, map: tex(sheet(64, 64, g => { const k = g.createRadialGradient(32, 32, 0, 32, 32, 32); k.addColorStop(0, '#ffffffa8'); k.addColorStop(.5, '#ffffff58'); k.addColorStop(1, '#ffffff00'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); })), polygonOffset: true, polygonOffsetFactor: -2 }), 40); blob.frustumCulled = false; blob.renderOrder = 1; scene.add(group); scene.add(blob);
   const X = new T.Matrix4(), q = new T.Vector3(); let n = 0;
   return {
-    boxes: P.boxes, posts: P.posts, group, blob,
+    boxes: P.boxes, posts: P.posts, group, blob, maps,
     update(t) { clock(); reels.forEach((m, i) => { m.rotation.z = -t * (i % 2 ? .9 : 1.15); }); home.forEach(([x, y, z, a], i) => { dust[i * 3] = x + Math.sin(t * .13 + a) * .35; dust[i * 3 + 1] = .1 + (y + t * .03) % 3.2; dust[i * 3 + 2] = z + Math.cos(t * .11 + a * 2) * .35; }); dg.attributes.position.needsUpdate = true; },
-    shadows(monkeys, floorAt) { n = 0; const put = (p, size, reach) => { if (n >= 40 || !inFacility(p.x, p.z) && !inSector(p.x, p.z) && !inDream(p.x, p.z)) return; const f = floorAt(p.x, p.z, p.y), k = 1 - (p.y - f) / reach; if (k <= .02) return; const s = size * (.45 + .55 * k); blob.setMatrixAt(n++, X.makeScale(s, 1, s).setPosition(p.x, f + .034, p.z)); }; for (const m of monkeys) { const k = m.root.scale.x; put(m.root.position, .95 * k, 1.6); for (const a of m.arms) put(q.copy(a.target), .3 * k, .5); } blob.count = n; blob.instanceMatrix.needsUpdate = true; },
+    shadows(monkeys, floorAt) { n = 0; const put = (p, size, reach) => { if (n >= 40 || !inFacility(p.x, p.z) && !inSector(p.x, p.z) && !inShop(p.x, p.z) && !inDream(p.x, p.z)) return; const f = floorAt(p.x, p.z, p.y), k = 1 - (p.y - f) / reach; if (k <= .02) return; const s = size * (.45 + .55 * k); blob.setMatrixAt(n++, X.makeScale(s, 1, s).setPosition(p.x, f + .034, p.z)); }; for (const m of monkeys) { const k = m.root.scale.x; put(m.root.position, .95 * k, 1.6); for (const a of m.arms) put(q.copy(a.target), .3 * k, .5); } blob.count = n; blob.instanceMatrix.needsUpdate = true; },
   };
 }

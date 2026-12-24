@@ -9,7 +9,7 @@ import { inFacility } from './facility-plan.js';
 import { inSector, S as SECTOR } from './sector-plan.js';
 import { inDream, dreamGround, keepIn, dreamSolids } from './dream-plan.js';
 import { radioBox } from './radio.js';
-import { SHOP, inShop, level } from './shop-plan.js';
+import { inShop, level } from './shop-plan.js';
 import { plank, rod, createShapes } from './shapes.js';
 import { buildCourse } from './forest.js';
 export const EDGE = 36, MID = -8; // how far you can go, measured from the point x 0, z MID
@@ -129,7 +129,6 @@ export function buildWorld(scene, facility, sector) {
   // the far forest over the river, and a few more trees on this side
   tree(17, -31.5, .55, 7.6); tree(22.5, -25.5, .5, 6.8); tree(-20, -28, .6, 8.2); tree(3.4, -38, .6, 8.4); tree(-9.4, -37.4, .55, 7.4); tree(12.4, -37, .5, 7); tree(20.5, -4, .5, 6.4); tree(19, 7.5, .55, 6.8); tree(-23, -6.5, .5, 6.6);
   rock(-15.5, -33, 1.3, 1.1); rock(-1.5, -28.3, .9, .8); rock(21, -31, 1.4, 1.7); rock(-24.5, 6, 1.4, 2); stump(-6, -24.2, .6, 1); stump(12.6, -30.4, .65, 1.6);
-  shapes.push(plank(new T.Vector3((SHOP.x0 + SHOP.x1) / 2, SHOP.y + SHOP.h + .145, SHOP.z1 + .1), new T.Vector3((SHOP.x0 + SHOP.x1) / 2, SHOP.y + SHOP.h - .275, SHOP.z1 + 1.045), SHOP.x1 - SHOP.x0 + .5, .05)); // the coin shop's awning
   const course = buildCourse({ scene, tree, rock, solid, shapes, boxes, colliders, paint, R });
   for (let i = 0; i < 120; i++) { const a = i * 2.39996, r = 39.5 + i * .3 + R(-1, 1), x = Math.cos(a) * r, z = MID + Math.sin(a) * r, y = land(x, z) - .3, h = R(5, 9); if (Math.abs(x) < 14.5 && z > 17 && z < 42 || inSector(x, z, 4.5) || Math.abs(z - riverZ(x)) < 6.5) continue; solid.push(at(paint(new T.CylinderGeometry(.42, R(.45, .6), h, 9, 2).translate(0, h / 2, 0), bark), x, y, z)); const hue = R(.7, 1.4); leaves.push(leafy(R(2.8, 4), x, y + h, z, hue), leafy(R(2, 3), x + R(-2, 2), y + h - R(.8, 2), z + R(-2, 2), hue)); }
   // Split into pieces of the map, so a headset only draws the ones in view. Far trees cast no shadows.
@@ -140,7 +139,7 @@ export function buildWorld(scene, facility, sector) {
   { // canopy leaves
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, .07, .11, .02, 0, .26, -.03, 0, 0, 0, 0, .26, -.03, -.07, .11, .02], 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
     const mat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .7 }), M = new T.Matrix4(), q = new T.Quaternion(), q2 = new T.Quaternion(), Z = new T.Vector3(0, 0, 1), n = new T.Vector3(), c = new T.Color();
-    for (const list of sort(leafAt, l => [l[0], l[2]]).values()) { const m = new T.InstancedMesh(g, mat, list.length); list.forEach(([x, y, z, a, b, d, hue, big], i) => { n.set(a + R(-.5, .5), b + R(-.4, .4), d + R(-.5, .5)).normalize(); q.setFromUnitVectors(Z, n).multiply(q2.setFromAxisAngle(Z, R(0, 6.283))); const s = R(.8, 1.7) * big; M.compose(new T.Vector3(x, y, z), q, new T.Vector3(s, s, s)); m.setMatrixAt(i, M); const t = R(.7, 1.25); m.setColorAt(i, c.setRGB(.13 * hue * t, .33 * t, .04)); });
+    for (const list of sort(leafAt.filter(l => !(l[1] < 3 && inShop(l[0], l[2], .3))), l => [l[0], l[2]]).values()) { const m = new T.InstancedMesh(g, mat, list.length); list.forEach(([x, y, z, a, b, d, hue, big], i) => { n.set(a + R(-.5, .5), b + R(-.4, .4), d + R(-.5, .5)).normalize(); q.setFromUnitVectors(Z, n).multiply(q2.setFromAxisAngle(Z, R(0, 6.283))); const s = R(.8, 1.7) * big; M.compose(new T.Vector3(x, y, z), q, new T.Vector3(s, s, s)); m.setMatrixAt(i, M); const t = R(.7, 1.25); m.setColorAt(i, c.setRGB(.13 * hue * t, .33 * t, .04)); });
     m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); }
   }
   // grass, ferns and flowers, swaying
@@ -151,7 +150,7 @@ export function buildWorld(scene, facility, sector) {
   const tuft = (blades, w, h, lean) => { const P = [], N = [], C = []; for (let i = 0; i < blades; i++) { const a = i / blades * 6.283 + R(-.4, .4), c = Math.cos(a), s = Math.sin(a), hh = h * R(.7, 1.1), ox = c * .05, oz = s * .05, q = (t, e) => { const ww = w * (1 - t) * e, o = lean * t * t; P.push(ox + c * o - s * ww, hh * t, oz + s * o + c * ww); N.push(0, 1, 0); const b = .5 + .7 * t; C.push(b, b, b); }; q(0, -1); q(0, 1); q(.55, 1); q(0, -1); q(.55, 1); q(.55, -1); q(.55, -1); q(.55, 1); q(1, 0); } const g = new T.BufferGeometry(); [['position', P], ['normal', N], ['color', C]].forEach(([n, a]) => g.setAttribute(n, new T.Float32BufferAttribute(a, 3))); return g; };
   const scatter = (geo, count, hue, s0, s1, dMax, room = .14, wet = false, split = false) => { // room: how far to stay from trunks, rocks and walls. wet: along the river's edge
     const mat = sway(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 })), M = new T.Matrix4(), q = new T.Quaternion(), c = new T.Color(), all = [];
-    while (all.length < count) { const a = R(0, 6.283), r = Math.sqrt(R()) * dMax, x = Math.cos(a) * r, z = MID + Math.sin(a) * r; if (wet && Math.abs(z - riverZ(x)) > 5) continue; const y = ground(x, z); if (offPath(x, z) < 1 || inFacility(x, z, room + .1) || inShop(x, z, room + .2) || (wet ? y > WATER + .12 || y < WATER - .3 : byRiver(x, z) && y < WATER + .16) || colliders.some(o => Math.abs(o.x - x) < o.r + room && Math.hypot(o.x - x, o.z - z) < o.r + room)) continue; const s = R(s0, s1); M.compose(new T.Vector3(x, y - .02, z), q.setFromAxisAngle(new T.Vector3(0, 1, 0), R(0, 6)), new T.Vector3(s, s * R(.8, 1.2), s)); hue(c); all.push([x, z, M.clone(), c.clone()]); }
+    while (all.length < count) { const a = R(0, 6.283), r = Math.sqrt(R()) * dMax, x = Math.cos(a) * r, z = MID + Math.sin(a) * r; if (wet && Math.abs(z - riverZ(x)) > 5) continue; const y = ground(x, z); if (offPath(x, z) < 1 || inFacility(x, z, room + .1) || inShop(x, z, room + .2) || inShop(x, z - 1.3, room * .5) || (wet ? y > WATER + .12 || y < WATER - .3 : byRiver(x, z) && y < WATER + .16) || colliders.some(o => Math.abs(o.x - x) < o.r + room && Math.hypot(o.x - x, o.z - z) < o.r + room)) continue; const s = R(s0, s1); M.compose(new T.Vector3(x, y - .02, z), q.setFromAxisAngle(new T.Vector3(0, 1, 0), R(0, 6)), new T.Vector3(s, s * R(.8, 1.2), s)); hue(c); all.push([x, z, M.clone(), c.clone()]); }
     const parts = (split ? [...sort(all, o => o).values()] : [all]).map(list => { const m = new T.InstancedMesh(geo, mat, list.length); list.forEach((o, i) => { m.setMatrixAt(i, o[2]); m.setColorAt(i, o[3]); }); m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); return m; }), full = parts.map(m => m.count); let now = count;
     return { get count() { return now; }, set count(n) { now = Math.min(n, count); parts.forEach((m, i) => m.count = Math.round(full[i] * now / count)); } }; // fewer everywhere at once
   };

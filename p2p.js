@@ -1,10 +1,16 @@
 // Join codes for when the game runs on its own web page. It offers the same calls as the live rooms on Claude.
 // The first player in a room becomes its host. Everyone else connects straight to the host, who passes poses along.
 // The PeerJS service only introduces the browsers to each other. If the host leaves, another player takes over.
-const MAX = 12, QUIET = 12000, BIG = 2000, LONGEST = 14000;
+// What a player shares is sent whole every now and then (p). In between only what changed since then is sent (f), because
+// the host passes everything on to everyone and the upload of a home connection is soon full.
+// k says which whole one the changes belong to, and q counts up, so that a message that comes late is not mistaken for news.
+const MAX = 12, QUIET = 7000, WHOLE = 1500, BIG = 4000, CROWDED = 6000, LONGEST = 14000;
 const small = p => !!p && typeof p === 'object' && !Array.isArray(p) && JSON.stringify(p).length <= BIG;
 const order = m => typeof m?.o === 'string' && typeof m.s === 'string' && m.o.length + m.s.length <= LONGEST ? { o: m.o, s: m.s } : null; // a signed ban list, see bans.js
 const fail = code => Object.assign(new Error(code), { code });
+const count = n => Number.isInteger(n) && n >= 0;
+const changes = (from, to) => { const f = {}; for (const k in to) if (to[k] !== from[k] && JSON.stringify(to[k]) !== JSON.stringify(from[k])) f[k] = to[k]; for (const k in from) if (!(k in to)) f[k] = null; return f; };
+const merge = (from, f) => { const p = { ...from, ...f }; for (const k in f) if (f[k] === null) delete p[k]; return p; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let library; const load = () => library ??= new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = 'lib/peerjs.min.js'; s.onload = ok; s.onerror = () => { library = null; no(fail('upstream_error')); }; document.head.append(s); });
 
@@ -12,16 +18,26 @@ export function createP2P(options = {}) {
   let live = null; // the room this page is in
   async function join(name) {
     await load(); live?.leave(); const id = 'monkey-playground-' + name, me = crypto.randomUUID().slice(0, 13), table = new Map(), links = new Map(), errors = new Set();
-    let mine = {}, peer = null, host = null, on = false, gone = false, busy = false, wasIn = false, seen = 0, list = [];
-    const rebuild = () => { list = [{ peer: me, sameTab: true, isMe: true, kind: 'viewer', presence: mine }, ...[...table].map(([k, p]) => ({ peer: k, sameTab: false, isMe: false, kind: 'viewer', presence: p }))]; };
-    const send = (c, m) => { try { if (c?.open && !(c.dataChannel?.bufferedAmount > 65536)) c.send(m); } catch { /* closing */ } };
+    let mine = {}, base = {}, baseAt = -1e9, k = 0, q = 0, peer = null, host = null, on = false, gone = false, busy = false, wasIn = false, seen = 0, list = [];
+    const rebuild = () => { list = [{ peer: me, sameTab: true, isMe: true, kind: 'viewer', presence: mine }, ...[...table].map(([id, e]) => ({ peer: id, sameTab: false, isMe: false, kind: 'viewer', presence: e.p }))]; };
+    const send = (c, m) => { try { if (c?.open && !(c.dataChannel?.bufferedAmount > (m.f ? CROWDED : 65536))) c.send(m); } catch { /* closing */ } }; // when a connection cannot keep up, poses are skipped, because old ones waiting in line would put everyone further and further behind
     const all = (m, but) => { for (const c of links.values()) if (c !== but) send(c, m); };
+    // Someone's news, for one player or for everyone. A game from before version 30 only understands whole ones
+    const tell = (c, m) => send(c, m.f && !c.fast ? { i: m.i, p: m.i === me ? mine : table.get(m.i).p } : m), tellAll = (m, but) => { for (const c of links.values()) if (c !== but) tell(c, m); };
+    function mineNow(whole) { const now = Date.now(); q++; if (!whole && now - baseAt < WHOLE) return { i: me, f: changes(base, mine), k, q }; base = mine; baseAt = now; k++; return { i: me, p: mine, k, q, d: 1 }; }
+    const share = whole => { const m = mineNow(whole); host ? tell(host, m) : tellAll(m); };
+    // Takes in what arrived about a player. False when it is broken, late, or about a whole one that we do not have
+    function learn(m) {
+      const e = table.get(m.i); if (m.k !== undefined && !count(m.k)) return false; if (m.f) { if (!e?.base || !small(m.f) || m.k !== e.k || !count(m.q) || m.q <= e.q) return false; const p = merge(e.base, m.f); if (!small(p)) return false; e.p = p; e.q = m.q; return true; }
+      if (!small(m.p) || count(m.q) && e && m.q <= e.q) return false; if (!count(m.k) || !count(m.q)) { table.set(m.i, { base: null, q: -1, ...e, p: m.p }); return true; } // from an older game, or meant for one
+      table.set(m.i, { p: m.p, base: m.p, k: m.k, q: m.q }); return true;
+    }
     const shut = () => { host = null; links.clear(); table.clear(); const p = peer; peer = null; on = false; p?.destroy(); rebuild(); };
 
     function serve(c) { // we are the host and someone knocked
       const k = c.peer; let key = null;
-      c.on('open', () => { if (links.size >= MAX - 1) { send(c, { full: 1 }); setTimeout(() => c.close(), 400); return; } links.set(k, c); c.at = Date.now(); send(c, { hi: 1, all: [[me, mine], ...table] }); });
-      c.on('data', m => { if (links.get(k) === c && m?.o) { const o = order(m.o), now = Date.now(); if (o && now - (c.said || 0) > 250) { c.said = now; all({ o }, c); room.onOrder?.(o); } return; } if (links.get(k) !== c || !m || typeof m.i !== 'string' || m.i.length > 40 || m.i === me || !small(m.p)) return; if (key && key !== m.i || !key && table.has(m.i)) return; key = c.who = m.i; c.at = Date.now(); table.set(key, m.p); rebuild(); all({ i: key, p: m.p }, c); });
+      c.on('open', () => { if (links.size >= MAX - 1) { send(c, { full: 1 }); setTimeout(() => c.close(), 400); return; } links.set(k, c); c.at = Date.now(); send(c, { hi: 1, d: 1, all: [[me, mine, { base, k, q }], ...[...table].map(([id, e]) => [id, e.p, { base: e.base, k: e.k, q: e.q }])] }); });
+      c.on('data', m => { if (links.get(k) === c && m?.o) { const o = order(m.o), now = Date.now(); if (o && now - (c.said || 0) > 250) { c.said = now; all({ o }, c); room.onOrder?.(o); } return; } if (links.get(k) !== c || !m || typeof m.i !== 'string' || m.i.length > 40 || m.i === me) return; if (key && key !== m.i || !key && table.has(m.i)) return; if (m.d === 1) c.fast = true; c.at = Date.now(); if (!learn(m)) return; key = c.who = m.i; rebuild(); tellAll(m.f ? { i: key, f: m.f, k: m.k, q: m.q } : { i: key, p: m.p, k: m.k, q: m.q }, c); });
       const bye = () => { if (links.get(k) !== c) return; links.delete(k); if (key && table.delete(key)) { rebuild(); all({ x: key }); } }; c.on('close', bye); c.on('error', bye); c.bye = bye;
     }
     const settle = p => { peer = p; mine = { ...mine, v: p.id }; on = true; p.on('call', c => room.onCall ? room.onCall(c) : c.close()); rebuild(); }; // v tells the others where to send voice calls
@@ -38,20 +54,20 @@ export function createP2P(options = {}) {
         p.on('error', e => { if (!good) stop(e.type === 'peer-unavailable' ? 'no-host' : 'upstream_error'); }); c.on('close', () => stop('no-host')); c.on('error', () => stop('no-host'));
         c.on('data', m => {
           if (!m || typeof m !== 'object') return; seen = Date.now(); if (m.o) { const o = order(m.o); if (o) room.onOrder?.(o); return; } if (m.full) { stop('full'); return; }
-          if (m.hi && Array.isArray(m.all) && !good) { good = true; clearTimeout(t); host = c; for (const q of m.all.slice(0, MAX)) if (Array.isArray(q) && typeof q[0] === 'string' && q[0] !== me && small(q[1])) table.set(q[0], q[1]); settle(p); send(c, { i: me, p: mine }); ok(); return; }
-          if (typeof m.x === 'string') { if (table.delete(m.x)) rebuild(); } else if (typeof m.i === 'string' && m.i !== me && small(m.p) && (table.has(m.i) || table.size < MAX)) { table.set(m.i, m.p); rebuild(); }
+          if (m.hi && Array.isArray(m.all) && !good) { good = true; clearTimeout(t); host = c; c.fast = m.d === 1; for (const [id, p, e] of m.all.slice(0, MAX).filter(Array.isArray)) if (typeof id === 'string' && id !== me && small(p)) table.set(id, small(e?.base) && count(e.q) ? { p, base: e.base, k: e.k, q: e.q } : { p, base: null, q: -1 }); settle(p); share(true); ok(); return; }
+          if (typeof m.x === 'string') { if (table.delete(m.x)) rebuild(); } else if (typeof m.i === 'string' && m.i !== me && (table.has(m.i) || table.size < MAX) && learn(m)) rebuild();
         });
       });
     }
     async function connect(tries) { let last; for (let i = 0; i < tries && !gone; i++) { try { await attempt(); return; } catch (e) { last = e; if (e.code === 'full') throw e; await wait(300 + Math.random() * 900 + i * 300); } } if (!gone) throw last; }
     async function again() { if (busy || gone || !wasIn) return; busy = true; await wait(Math.random() * 700); try { await connect(12); } catch (e) { if (!gone) { end(); for (const f of errors) f({ code: e.code === 'full' ? 'full' : 'upstream_error', message: '' }); } } busy = false; }
-    const beat = setInterval(() => { if (!on) return; const now = Date.now(); if (host) { send(host, { i: me, p: mine }); if (now - seen > QUIET) { shut(); again(); } } else { all({ i: me, p: mine }); for (const c of [...links.values()]) if (now - c.at > QUIET) { c.bye(); c.close(); } } }, 2000); // also runs while the tab is in the background
+    const beat = setInterval(() => { if (!on) return; const now = Date.now(); share(true); if (host) { if (now - seen > QUIET) { shut(); again(); } } else { for (const c of [...links.values()]) if (now - c.at > QUIET) { c.bye(); c.close(); } } }, 2000); // also runs while the tab is in the background
     const end = () => { gone = true; clearInterval(beat); removeEventListener('pagehide', end); shut(); if (live === room) live = null; };
     const room = {
-      name, me, onCall: null, get peer() { return on ? peer : null; }, peers: () => list, connected: () => on, onPeers(fn, bad) { if (bad) errors.add(bad); return () => errors.delete(bad); }, leave: async () => end(),
+      name, me, quick: true, onCall: null, get peer() { return on ? peer : null; }, peers: () => list, connected: () => on, onPeers(fn, bad) { if (bad) errors.add(bad); return () => errors.delete(bad); }, leave: async () => end(),
       onOrder: null, order(o) { host ? send(host, { o }) : all({ o }); }, // pass a signed ban list on to everyone
       drop(who) { for (const c of [...links.values()]) if (c.who === who) { c.bye(); c.close(); } }, // the host can close someone's connection
-      async presence(patch) { mine = { ...mine, ...patch }; for (const k in mine) if (mine[k] === null) delete mine[k]; rebuild(); if (on) host ? send(host, { i: me, p: mine }) : all({ i: me, p: mine }); },
+      async presence(patch) { mine = { ...mine, ...patch }; for (const k in mine) if (mine[k] === null) delete mine[k]; rebuild(); if (on) share(); },
     };
     rebuild(); addEventListener('pagehide', end); live = room; try { await connect(5); } catch (e) { end(); throw e; } wasIn = true; return room;
   }

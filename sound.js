@@ -19,7 +19,7 @@ const CLIPS = {
   horn: 1, buzz: 1, boing: 2, toot: 3, trombone: 1, laser: 2, rimshot: 1, siren: 1, // the soundboard
 };
 // Loops: how many seconds until they come round.
-const LOOPS = { stream: 14, rush: 10, room: 14, cooler: 10, fan: 10, wind: 20, bugs: 24, steam: 1.7, dread: 24, heart: 4.6196, hunt: 24 };
+const LOOPS = { stream: 14, rush: 10, room: 14, cooler: 10, fan: 10, wind: 20, bugs: 24, steam: 1.7, gloom: 30, howl: 27, heart: 4.6196, hunt: 24 };
 // Sector B and its monster: these load last, as nobody starts there.
 const DARK = { slide: 2, grind: 1, unlock: 1, thunk: 2, zap: 3, jingle: 3, groan: 3, creak: 4, bang: 3, scurry: 3, whisper: 3, monster_step: 3, monster_breath: 3, monster_growl: 3, monster_sniff: 2, monster_roar: 2, monster_catch: 2, monster_scrape: 3 };
 const PACK = 1; // raise this when a file in sounds/ changes, so browsers fetch the new one
@@ -143,7 +143,7 @@ export function createSound({ me, world, water }) {
       const loud = me.sound ? loudness(me.volume) : 0; if (heard !== loud) { heard = loud; ease(N.master.gain, loud, .06); }
       bed('room', 'room', .2, N.lobby); bed('wind', 'wind', .2, N.jungle); bed('bugs', 'bugs', .22, N.jungle); if (!N.beds.rush && !bed('rush', 'rush', 0, N.master)) return;
       for (const [k, at, vol] of MACHINES) if (!N.beds[k] && bank[k]) bed(k, k, vol, place(at, N.lobby, .9, 1.6));
-      if (mix.sector) { bed('dread', 'dread', .34, N.sector); STEAM.forEach((p, i) => { if (!N.beds['steam' + i] && bank.steam) bed('steam' + i, 'steam', .1, place([p[0], .4, p[2]], N.sector, .8, 1.8)); }); } ease(N.sector.gain, mix.sector, .4); ease(N.lobby.gain, mix.lobby); ease(N.jungle.gain, mix.jungle); ease(N.muffle.frequency, water?.S.under ? 420 : 650 * 26 ** mix.clear, water?.S.under ? .05 : .25);
+      if (mix.sector) { bed('gloom', 'gloom', .45, N.sector); bed('howl', 'howl', .3, N.sector); /* always there; the two loops differ in length, so the mix keeps changing */ STEAM.forEach((p, i) => { if (!N.beds['steam' + i] && bank.steam) bed('steam' + i, 'steam', .1, place([p[0], .4, p[2]], N.sector, .8, 1.8)); }); } ease(N.sector.gain, mix.sector, .4); ease(N.lobby.gain, mix.lobby); ease(N.jungle.gain, mix.jungle); ease(N.muffle.frequency, water?.S.under ? 420 : 650 * 26 ** mix.clear, water?.S.under ? .05 : .25);
       { const at = [clamp(P.pos.x, -40, 40), RIVER, riverZ(P.pos.x)]; if (!N.beds.stream) { if (bank.stream) { N.river = place(at, N.jungle, 2.6, 1.7); bed('stream', 'stream', .5, N.river); } } else move(N.river, at); } // the river is heard from its nearest point
       ease(N.wet.gain, .32 * smooth(mix.lobby, .5, 1)); fright(mix.sector);
       // your ears: at the monkey, facing the way you look

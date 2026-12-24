@@ -48,7 +48,9 @@ The board in the room behind the vent picks the tag you wear: your own title, on
 
 The mod menu is in the same room: fly, platforms, long arms, speed boost, moon gravity, rainbow fur and a soundboard that everyone in your room hears. Once you have used it there it comes with you: press G or the **Mods** button, or Y on the left controller in VR. On a computer, 1 to 8 play the sounds.
 
-The menu has three pages: mods, sounds and abilities. The one ability is the **slingshot punch** in `punch.js`: an arm stretches up to 7 metres and snaps back when the fist hits the ground, a wall or its full length. A player it hits goes limp for about two seconds and gets up again. On a computer, F, a click or the Punch button throws it, and it helps you aim at a player who is nearly in line. In VR, point a hand and pull its trigger, or pinch. A knocked player in VR keeps a still, dimmed view, because being thrown about in a headset makes people sick. Players at the computer, players who muted you, and anyone who just got up cannot be knocked over.
+The menu has three pages: mods, sounds and abilities. Abilities are switched on one at a time. The **slingshot punch** is in `punch.js`: an arm stretches up to 7 metres and snaps back when the fist hits the ground, a wall or its full length. A player it hits goes limp for about two seconds and gets up again. On a computer, F, a click or the Punch button throws it, and it helps you aim at a player who is nearly in line. In VR, point a hand and pull its trigger, or pinch. A knocked player in VR keeps a still, dimmed view, because being thrown about in a headset makes people sick. Players at the computer, players who muted you, and anyone who just got up cannot be knocked over.
+
+**Purple Nova** is in `nova.js`, and is thrown the same way. A blue and a red ball grow in your hands, merge, and fly up to 24 metres as one big purple ball that knocks over every player it rolls through, by the same rules as the punch. In VR you hold up both hands, and it goes where the hand that pulled the trigger points. Its light only ever fades in and out, and it turns see-through close to your eyes.
 
 The owner also has a **ban menu** in that room, and in the mod menu's panel. It lists the players in your room, the ones you met before and everyone who is banned, with a name search. A kicked player may join again. A banned one is kept out of rooms until you lift it. The menu also hands you the **kick hammer** and the **ban hammer**: press F or click to swing on a computer, or hold the right trigger and swing in VR, where clicking the right stick puts the hammer away.
 
@@ -58,15 +60,15 @@ Kicks and bans are signed with a key that only the owner's passcode opens, and e
 
 ## Coins and the coin shop
 
-You get 100 coins the first time you open the game each day. The coin shop is straight across the bridge. It sells hats, glasses, wings and more for 100 to 2,000 coins. Pick something and the monkey on the turntable tries it on. The equip station next to it puts on what you own, one thing in each place. Everyone in your room sees what you wear. On a computer or phone, press E or the button on the page, or click the screens.
+You get 100 coins the first time you open the game each day. The coin shop is straight across the bridge. It is built like the facility, with its light worked out ahead of time. It sells hats, glasses, wings and more for 100 to 2,000 coins. Pick something and the monkey on the turntable tries it on. The equip station next to it puts on what you own, one thing in each place. Everyone in your room sees what you wear. On a computer or phone, press E or the button on the page, or click the screens.
 
 In the room behind the vent, owners and admins have a **+1000 coins** button, and the owner has a button that unlocks every cosmetic.
 
-**The VIP and OG bundles cannot be bought.** They show a price in dollars, but the game has no accounts and no server, so it cannot take or check a payment. Selling them would need a payment account set up by an adult and a server that remembers who paid.
+**The bundles cannot be bought: VIP ($5.99), OG ($2.99), the galaxy skin ($1.99) and the see-through glass skin ($1.99).** They show a price in dollars, but the game has no accounts and no server, so it cannot take or check a payment. Selling them would need a payment account set up by an adult and a server that remembers who paid.
 
 Coins and cosmetics are saved in your browser only. Another device starts from nothing, and someone who knows how can change their own numbers, so coins should never be worth real money.
 
-To add a cosmetic, add a line to `ITEMS` in `cosmetics.js`. `wallet.js` keeps the coins, `shop.js` builds the shop and its screens, `shop-page.js` is the panel on the page, and `shop-plan.js` says where everything stands.
+To add a cosmetic, add a line to `ITEMS` in `cosmetics.js`. `wallet.js` keeps the coins, `shop.js` builds the shop and its screens, `shop-page.js` is the panel on the page, and `shop-plan.js` says where everything stands. After changing `shop-plan.js`, run `node source/bake-facility.mjs shop` to work out the light in `shop-light.js` again. The galaxy and glass skins are drawn in `rig.js`.
 
 ## The baby monkey
 
@@ -74,7 +76,7 @@ A little baby monkey wanders the facility, waves when you come close and gets ou
 
 ## Sound
 
-The lobby hums, ticks and gurgles, and the jungle has wind, birds, bugs and frogs that you can hear through the open door. Hands sound different on tile, rug, wood, metal, grass, dirt, bark and rock. Sector B has groaning metal, creaks, whispers and a heartbeat that quickens when the monster is near. These are real recordings, all in the public domain, and `sounds/CREDITS.md` lists who made them. `sound.js` plays them. If you change a file in `sounds/`, raise `PACK` in `sound.js`.
+The lobby hums, ticks and gurgles, and the jungle has wind, birds, bugs and frogs that you can hear through the open door. Hands sound different on tile, rug, wood, metal, grass, dirt, bark and rock. Sector B always has a hollow, windy drone, with groaning metal, creaks, whispers and a heartbeat that quickens when the monster is near. These are real recordings, all in the public domain, and `sounds/CREDITS.md` lists who made them. `sound.js` plays them. If you change a file in `sounds/`, raise `PACK` in `sound.js`.
 
 The radio on the lounge table has an on/off button and three channels with original music, which `music.js` plays from notes. In a room, everyone hears the same channel. **Settings** on the computer sets the volume of game sounds, the radio and players' voices.
 
@@ -87,6 +89,8 @@ In a room, players hear each other from where their monkeys stand, and each monk
 ## Playing online
 
 Up to 12 players can share a code. Browsers connect directly to each other for voice, and to the player who opened the room for everything else, so everyone in a room can see each other's internet (IP) address. The public [PeerJS](https://peerjs.com) service introduces them. Share codes only with people you trust. Nothing is stored.
+
+Poses go out about 20 times a second, 12 in a room of more than seven. `motion.js` plays them back smoothly and copes with a shaky connection, and `p2p.js` sends only what changed. Other players' monkeys get a simpler model and less fur the further away they are (`FULL` in `net.js`). If the player who opened the room leaves, someone else takes over and nobody disappears meanwhile.
 
 ## Run it yourself
 

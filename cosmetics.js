@@ -2,6 +2,7 @@
 // model file (feet at 0, eyes at .72, top of the head at .88, facing +z) and then hung on one of its bones.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { spawnMonkey } from './rig.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = v(0, 1, 0), PI = Math.PI, TAU = PI * 2;
 // matte, shiny, and glowing
@@ -84,6 +85,8 @@ export const ITEMS = {
   // ---- the bundles. Real money, so they cannot be bought: see the README
   vip: { name: 'VIP bundle', gives: 'VIP title', slot: 'title', usd: 5.99 },
   og: { name: 'OG bundle', gives: 'OG badge', slot: 'badge', usd: 2.99 },
+  galaxy: { name: 'Galaxy bundle', gives: 'Galaxy skin', slot: 'skin', usd: 1.99, look: 1 }, // look: how rig.js draws the body
+  glass: { name: 'Glass bundle', gives: 'Glass skin', slot: 'skin', usd: 1.99, look: 2 },
 };
 export const slotOf = id => ITEMS[id].slot, tabOf = id => ITEMS[id].usd ? 'bundle' : ITEMS[id].slot;
 export const TABS = [['hat', 'Hats'], ['face', 'Face'], ['neck', 'Neck'], ['back', 'Back'], ['wrist', 'Wrists'], ['bundle', 'Bundles']];
@@ -99,7 +102,7 @@ export function build(id) {
 // Put a list of things on a monkey, instead of what it has on.
 export function dress(monkey, ids) {
   const key = ids.join(); if (monkey.worn?.key === key) return; for (const m of monkey.worn?.list ?? []) m.removeFromParent(); const list = [];
-  for (const id of ids) build(id).forEach((parts, i) => { const bone = BONES[ITEMS[id].slot]?.[i]; for (const [g, mat] of parts) { const m = new T.Mesh(g, mat); m.position.copy(monkey.restPos[bone]).negate(); m.castShadow = m.receiveShadow = mat !== MATS.g; monkey.bones[bone].add(m); list.push(m); } }); monkey.worn = { key, list };
+  monkey.setLook(ITEMS[ids.find(id => ITEMS[id].look)]?.look ?? 0); for (const id of ids) build(id).forEach((parts, i) => { const bone = BONES[ITEMS[id].slot]?.[i]; for (const [g, mat] of parts) { const m = new T.Mesh(g, mat); m.position.copy(monkey.restPos[bone]).negate(); m.castShadow = m.receiveShadow = mat !== MATS.g; monkey.bones[bone].add(m); list.push(m); } }); monkey.worn = { key, list };
 }
 
 // ---- the two bundle rewards, drawn on name tags
@@ -116,10 +119,12 @@ export function reward(id, g) { g.fillStyle = '#f3e4c0'; g.fillRect(0, 0, 160, 1
 // Small pictures for the shop, drawn once off the game's own canvas.
 export function pictures(renderer) {
   const out = {}, scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, .01, 20), sun = new T.DirectionalLight(0xfff4e0, 2.8), src = renderer.domElement, q = renderer.getPixelRatio(), n = Math.min(160, src.width, src.height); sun.position.set(1, 2, 2.5); scene.add(new T.HemisphereLight(0xffffff, 0xb0a890, 2.2), sun); scene.background = new T.Color(0xf3e4c0);
+  const shoot = g => { renderer.setViewport(0, 0, n / q, n / q); renderer.setScissor(0, 0, n / q, n / q); renderer.setScissorTest(true); renderer.render(scene, cam); g.drawImage(src, 0, src.height - n, n, n, 0, 0, 160, 160); };
   for (const id in ITEMS) {
-    const c = out[id] = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); if (ITEMS[id].usd) { reward(id, g); continue; } if (!n) continue;
+    const c = out[id] = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); if (ITEMS[id].usd && !ITEMS[id].look) { reward(id, g); continue; } if (!n) continue;
+    if (ITEMS[id].look) { const m = spawnMonkey(4); m.setLook(ITEMS[id].look); scene.add(m.root); m.root.updateMatrixWorld(true); m.face(0); cam.position.set(.5, .82, 1.75); cam.lookAt(0, .69, 0); sun.position.set(1, 2, 2.5); scene.background.set(ITEMS[id].look > 1 ? 0x17596b : 0x1d1450); shoot(g); scene.remove(m.root); m.dispose(); scene.background.set(0xf3e4c0); continue; } // on a dark card, so that both stand out
     const group = new T.Group(), only = ITEMS[id].slot === 'wrist' ? build(id).slice(0, 1) : build(id); for (const parts of only) for (const p of parts) group.add(new T.Mesh(...p)); scene.add(group); const s = new T.Box3().setFromObject(group).getBoundingSphere(new T.Sphere()), a = ITEMS[id].slot === 'back' ? PI - .45 : .38, d = s.radius / Math.sin(12 * PI / 180) * .92;
-    cam.position.set(s.center.x + Math.sin(a) * d * .95, s.center.y + d * .3, s.center.z + Math.cos(a) * d * .95); cam.lookAt(s.center); sun.position.set(Math.sin(a + .5), 1.2, Math.cos(a + .5)); renderer.setViewport(0, 0, n / q, n / q); renderer.setScissor(0, 0, n / q, n / q); renderer.setScissorTest(true); renderer.render(scene, cam); g.drawImage(src, 0, src.height - n, n, n, 0, 0, 160, 160); scene.remove(group);
+    cam.position.set(s.center.x + Math.sin(a) * d * .95, s.center.y + d * .3, s.center.z + Math.cos(a) * d * .95); cam.lookAt(s.center); sun.position.set(Math.sin(a + .5), 1.2, Math.cos(a + .5)); shoot(g); scene.remove(group);
   }
   renderer.setScissorTest(false); renderer.setViewport(0, 0, src.width / q, src.height / q); return out;
 }

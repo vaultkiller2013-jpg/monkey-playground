@@ -60,10 +60,9 @@ export function buildWater(scene, world) {
   }
 
   // ---- looking around under water
-  const clear = { color: scene.fog.color.clone(), near: scene.fog.near, far: scene.fog.far }; mat.uniforms.uFog.value = clear.color; const S = { under: false, swim: false };
+  const clear = scene.fog.color.clone(); mat.uniforms.uFog.value = clear; const S = { under: false, swim: false };
   function look(eye) {
-    const now = inWater(eye); if (now === S.under) return; S.under = now; under.value = now ? 1 : 0; world.sky.visible = !now; scene.background = now ? DEEP : null;
-    scene.fog.color.copy(now ? DEEP : clear.color); scene.fog.near = now ? 0 : clear.near; scene.fog.far = now ? 13 : clear.far;
+    const now = inWater(eye); if (now) { scene.fog.color.copy(DEEP); scene.fog.near = 0; scene.fog.far = 13; } /* every frame, because follow() in game.js sets the fog for dry land every frame */ if (now === S.under) return; S.under = now; under.value = now ? 1 : 0; world.sky.visible = !now; scene.background = now ? DEEP : null;
   }
 
   // ---- watching the player for splashes

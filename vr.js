@@ -16,7 +16,7 @@ const GRAVITY = 9.8 * SCALE, LAUNCH = { min: .4, boost: 1.25, max: 6.5, window: 
 const CLING = .045; // how far a holding hand may drift off a surface before it lets go
 const SLIDE = { fast: .9, side: 1.2, spare: .35, press: .3, free: .5, deep: .15, rub: 4 }; // slowest travel that slides on the ground and along sides, how far a push may lag behind it, a deliberate push into a wall, how fast a hand must pull away to let go at once, how deep a hand may be when it first grips, and how quickly sliding hands slow you
 
-export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio, mods, vent, shop, hammers, banmenu, punch, onMic, onStart, onEnd }) {
+export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, radio, mods, vent, shop, hammers, banmenu, punch, nova, onMic, onStart, onEnd }) {
   const rig = new T.Group(); scene.add(rig); rig.add(cam);
   const S = { on: false, head: v(0, LOW[1], 0), eye: LOW[1], pace: v(), held: false, slid: false, lean: .1, reach: 1, fresh: true, turned: false, trail: [], safe: v() };
   const last = v(), local = v(), quat = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), a = v(), b = v(), m4 = new T.Matrix4(), m5 = new T.Matrix4(), scl = v();
@@ -90,8 +90,8 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     if (!mods.has('fly') || !hands.some(h => h.live && !h.hold && (h.src.hand ? h.pinch && !pressing() : h.side === 'right' && h.src.gamepad?.buttons[4]?.pressed))) return false;
     a.set(0, 0, -1).applyQuaternion(quat).applyQuaternion(rig.quaternion).multiplyScalar(7 * mods.speed); P.vel.lerp(a, 1 - Math.exp(-dt * 5)); P.pos.addScaledVector(P.vel, dt); P.pos.y = Math.min(P.pos.y, 30); collide(); P.mode = 'air'; S.held = S.slid = false; S.trail.length = 0; for (const h of hands) h.grip = h.touch = h.was = null; seat(); readHands(); return true;
   }
-  function punching() { // the punch: pull the trigger, or pinch, and that hand's fist flies where it points
-    for (const h of hands) { const down = h.live && !h.hold && !!h.pinch, pull = down && !h.pulled; h.pulled = down; if (!pull || pressing() || hammers.S.kind && h.side === 'right' || h.src.hand && mods.has('fly')) continue; const to = punch.aim(h.pos, h.dir); if (punch.fire(h.side === 'left' ? 0 : 1, h.pos, to, 0)) buzz(h, .9, 45); }
+  function punching() { // abilities: pull the trigger, or pinch. The punch and the nova go where that hand points
+    for (const h of hands) { const down = h.live && !h.hold && !!h.pinch, pull = down && !h.pulled; h.pulled = down; if (!pull || pressing() || hammers.S.kind && h.side === 'right' || h.src.hand && mods.has('fly')) continue; if (nova.fire(h.side === 'left' ? 0 : 1)) { buzz(h, .5, 90); continue; } const to = punch.aim(h.pos, h.dir); if (punch.fire(h.side === 'left' ? 0 : 1, h.pos, to, 0)) buzz(h, .9, 45); }
   }
   function platforms() { // squeeze to put a platform under a hand, let go to take it away
     for (const h of hands) { const shut = h.live && !h.hold && !(hammers.S.kind && h.side === 'right') && mods.has('platforms') && h.curls[0] > (h.plat ? .35 : .65); if (shut === !!h.plat) continue; h.plat = shut; if (shut) { mods.place(h.i, h.pos.x, h.pos.y - PALM, h.pos.z, .18); buzz(h, .5, 25); } else mods.clear(h.i); }

@@ -15,8 +15,9 @@ export const MODS = [
   ['rainbow', 'Rainbow fur', ['Everyone sees your colors change', 'Everyone sees your colors change']],
   ['stoker', 'Be the Stoker', ['You are the monster. R roars. Catch monkeys in Sector B', 'You are the monster. Touch monkeys in Sector B']],
 ];
-// Abilities are switched on like mods, on a page of their own. What they do is in a file each.
-export const ABILITIES = [['punch', 'Slingshot punch', ['F or a click throws a fist that stretches up to 7 metres', 'Point a hand and pull its trigger, or pinch']]], PAGES = ['Mods', 'Sounds', 'Abilities'];
+// Abilities are switched on like mods, one at a time, on a page of their own. What they do is in a file each.
+export const ABILITIES = [['punch', 'Slingshot punch', ['F or a click throws a fist that stretches up to 7 metres', 'Point a hand and pull its trigger, or pinch']],
+  ['nova', 'Purple Nova', ['F or a click pulls red and blue together into a big blast', 'Hold up both hands and pull a trigger, or pinch']]], PAGES = ['Mods', 'Sounds', 'Abilities'];
 export const SOUNDS = [['horn', 'Air horn'], ['boing', 'Boing'], ['toot', 'Fart'], ['trombone', 'Sad trombone'], ['laser', 'Laser'], ['rimshot', 'Ba dum tss'], ['siren', 'Siren'], ['hoot', 'Monkey']];
 const SWITCHES = [...MODS, ...ABILITIES], W = 980, H = 700, SMALL = .4, PLATE = .04, REST = 350; // screen pixels, the size of the copy you carry, how thick a platform is, and the least time between two sounds
 const BUTTONS = [...MODS.map((m, i) => ({ mod: m[0], label: m[1], page: 0, x: 24 + i % 3 * 316, y: 84 + (i / 3 | 0) * 164, w: 300, h: 148 })), ...SOUNDS.map((s, i) => ({ sound: i, label: s[1], page: 1, x: 24 + i % 4 * 237, y: 84 + (i / 4 | 0) * 246, w: 221, h: 230 })), ...ABILITIES.map((m, i) => ({ mod: m[0], label: m[1], page: 2, x: 24, y: 84 + i * 164, w: 932, h: 148 })), ...PAGES.map((name, i) => ({ to: i, label: name, x: 24 + i * 316, y: 588, w: 300, h: 92 }))]; // the mods come first and the sounds next: the number keys count on it
@@ -50,7 +51,7 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
   function press(i) {
     const b = BUTTONS[i]; if (!b || !staff.S.in) return false; S.taken = true; S.lit = i; S.litT = .25; dirty = true; api.onChange?.();
     if (b.to != null) { turn(b.to); sound.play('tick', { vol: .5 }); api.onChange?.(); return true; }
-    if (b.mod) { on[b.mod] = !on[b.mod]; const m = SWITCHES.find(m => m[0] === b.mod); S.hint = on[b.mod] ? S.vr ? m[2][1] : coarse && b.mod === 'fly' ? 'Hold Jump to go up, let go to float down' : m[2][0] : m[1] + ' is off'; sound.play('tick', { vol: .5 }); if (b.mod === 'platforms') plates.forEach((_, i) => clear(i)); if (b.mod === 'rainbow' && !on.rainbow) { S.fur = null; onPaint(); } api.onChange?.(); return true; }
+    if (b.mod) { on[b.mod] = !on[b.mod]; if (b.page === 2) for (const [k] of ABILITIES) if (k !== b.mod) on[k] = false; const m = SWITCHES.find(m => m[0] === b.mod); S.hint = on[b.mod] ? S.vr ? m[2][1] : coarse && b.mod === 'fly' ? 'Hold Jump to go up, let go to float down' : m[2][0] : m[1] + ' is off'; sound.play('tick', { vol: .5 }); if (b.mod === 'platforms') plates.forEach((_, i) => clear(i)); if (b.mod === 'rainbow' && !on.rainbow) { S.fur = null; onPaint(); } api.onChange?.(); return true; }
     const now = performance.now(); if (now - S.at < REST) return true; S.at = now; S.rev = S.rev % 1e6 + 1; S.last = b.sound; sound.play(SOUNDS[b.sound][0], { vol: .8 }); return true;
   }
   // the screen on the wall and the one you carry. skip: the hand that carries it
