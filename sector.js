@@ -119,7 +119,7 @@ export async function buildSector(scene) {
 
 // The game in it. outdoors: everything that cannot be seen from inside while the door is shut.
 // H: the Stoker. skull: the monster of Level 2, for players who are it. beast: which monster you are, or ''
-export function createSector({ B, H, skull, scene, sound, wallet, calm, los, onGoal, outdoors, siren, onCaught, beast, colors, loud, speaking, floor, flesh }) {
+export function createSector({ B, H, skull, scene, sound, wallet, calm, los, onGoal, outdoors, siren, onCaught, beast, colors, loud, speaking, floor, flesh, barker }) {
   const n = KEYS.length, S = { in: false, dark: 0, k: 0, lift: 0, stage: 0, spot: Math.floor(Math.random() * n), rev: 0, mine: false, holder: '', empty: 0, lost: 0, vault: false, shut: false, note: 0, goal: '' }, { U } = B, tmp = v(), at = v();
   const MOST = 1e6, NEAR = 2.9, FAR = 3.8; let t = 0, black = 0, blackT = 40 + Math.random() * 40, eyeT = 14, eyeOn = 0, stare = 0, jingle = 1, wasNear = false; const dips = [0, 0, 0], waits = [2, 5, 8];
   const put = (stage, spot = S.spot) => { S.rev = S.rev % MOST + 1; S.stage = stage; S.spot = spot; S.lost = 0; if (stage !== 1) S.mine = false; };
@@ -135,7 +135,7 @@ export function createSector({ B, H, skull, scene, sound, wallet, calm, los, onG
   const pulse = (k, ms) => { for (const h of hands2) try { h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {}); } catch { /* no rumble */ } }; hunter.S.thump = (k, ms = 40) => pulse(k, ms);
   const lampOn = (from, way) => tmp.copy(hunter.pos).setY(hunter.pos.y + 1.4).sub(from).normalize().dot(way) > .9; // it sees light
   // Players who are the Stoker themselves (skin.js)
-  const skins = createSkins({ kinds: { stoker: H, skull, siren, flesh }, scene, sound, los, calm, floor }), beasts = [], seen = new Set(), ghosts = [], prey = [], far = v(); let peak = 0;
+  const skins = createSkins({ kinds: { stoker: H, skull, siren, flesh, ...(barker ? { barker } : {}) }, scene, sound, los, calm, floor }), beasts = [], seen = new Set(), ghosts = [], prey = [], far = v(); let peak = 0;
   const worn = m => !!m.arms[0].curls; // someone in a headset
   function dressed(dt, { P, eye, way, vr, others, me, ear }) {
     seen.clear(); ghosts.length = prey.length = 0; const K = skins.S, on = beast(); beasts.length = 0; if (on !== K.on) { K.on = on; me.setColor(...(on ? skins.fur(on) : colors())); if (on) tell(`You are ${NAMES[on]}. Touch monkeys in the levels to catch them`, true); } K.roar = Math.max(0, K.roar - dt);
