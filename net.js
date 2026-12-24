@@ -22,7 +22,7 @@ export function drawTag(sprite, { name, title, wear }) {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; sprite.material.map?.dispose(); sprite.material.map = t; sprite.material.needsUpdate = true;
 }
 
-export function createNet({ scene, me, getPose, onChange, shells, baby, radio, sector, mods, hidden, title, wear, bans, hammer, punch }) {
+export function createNet({ scene, me, getPose, onChange, shells, baby, radio, sector, mods, hidden, title, wear, bans, hammer, punch, nova }) {
   const state = { status: 'connecting', code: '', error: '', players: [], lost: false, open: !!window.claude?.use || PUBLIC_ON_WEB }, others = new Map();
   let lobby = null, room = null, shared = false, sent = 0, offAt = 0, joinedAt = 0, turn = 0, proof = null, proofFor = '', order = null, told2 = 0, trial = 0; const kicked = new Map(), proofs = new Map();
   const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: mods.S.fur ?? me.fur, s: me.skin, id: proof, bv: bans.S.at || null, or: order && order.until > performance.now() ? order.signed : null }), quiet = p => p?.catch?.(() => {});
@@ -42,9 +42,9 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
   }
   const make = () => { const r = crypto.getRandomValues(new Uint32Array(4)); return join([...r].map(n => LETTERS[n % LETTERS.length]).join('')); };
   function clear() { for (const o of others.values()) drop(o); others.clear(); mods.leave(); kicked.clear(); proofs.clear(); proof = order = null; proofFor = ''; trial = 0; }
-  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, hm: null, pn: null, sk: null, mo: null, mg: null, mb: null, mk: null, vl: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
-  function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, pn: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
-    const p = getPose().map(n => Math.round(n * 1000) / 1000); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, pn: punch(), hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
+  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, hm: null, pn: null, nv: null, sk: null, mo: null, mg: null, mb: null, mk: null, vl: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
+  function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, pn: null, nv: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
+    const p = getPose().map(n => Math.round(n * 1000) / 1000); quiet(room.presence({ ...mine(), ...baby.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, pn: punch(), nv: nova(), hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
 
   // ---- other players
   function tag(o) { if (!o.tag) { o.tag = new T.Sprite(new T.SpriteMaterial({ depthWrite: false, toneMapped: false })); o.tag.scale.set(.96, .3, 1); o.tag.center.set(.5, .3); scene.add(o.tag); } drawTag(o.tag, o); }

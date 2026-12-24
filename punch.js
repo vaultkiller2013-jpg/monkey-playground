@@ -17,12 +17,12 @@ export function createPunch({ scene, sound, mods, world, ground, floorAt, muted 
   // ---- the punch. arm: 0 left, 1 right. way: where it goes
   function fire(arm, from, way, wind = WIND) { if (!ready()) return false; S.fist = { arm, way: way.clone().normalize(), pos: from.clone(), far: 0, wind, stop: 0, back: false }; sound.play('jump', { vol: .5 }); return true; }
   // The nearest player close to where you aim, so that you do not have to be exact. Returns where to aim, or null.
-  function assist(from, way, others, spread) {
-    let best = null, most = Math.cos(spread); for (const o of others.values()) { if (!o.monkey || o.hidden || o.stoker) continue; a.copy(o.monkey.root.position); a.y += .35; a.sub(from); const d = a.length(); if (d > REACH + .5) continue; const k = a.dot(way) / d; if (k > most) { most = k; best = a.clone(); } } return best;
+  function assist(from, way, others, spread, reach = REACH) {
+    let best = null, most = Math.cos(spread); for (const o of others.values()) { if (!o.monkey || o.hidden || o.stoker) continue; a.copy(o.monkey.root.position); a.y += .35; a.sub(from); const d = a.length(); if (d > reach + .5) continue; const k = a.dot(way) / d; if (k > most) { most = k; best = a.clone(); } } return best;
   }
-  function solid(from, to) { // what the fist ran into, or null. Stops `to` there
-    const w = between(world.boxes, from, to, .05); if (w) { to.lerpVectors(from, to.clone(), clamp(w.t, 0, 1)); return 'wall'; } const g = ground(to.x, to.z) + .07; if (to.y < g) { to.y = g; return 'ground'; }
-    for (const c of world.colliders) if (to.y < c.top && Math.hypot(to.x - c.x, to.z - c.z) < c.r + .06) return 'wall'; return world.shapes.near(to, .07) ? 'wall' : null;
+  function solid(from, to, r = .06) { // what a fist, or a ball of size r, ran into, or null. Stops `to` there
+    const w = between(world.boxes, from, to, r - .01); if (w) { to.lerpVectors(from, to.clone(), clamp(w.t, 0, 1)); return 'wall'; } const g = ground(to.x, to.z) + r + .01; if (to.y < g) { to.y = g; return 'ground'; }
+    for (const c of world.colliders) if (to.y < c.top && Math.hypot(to.x - c.x, to.z - c.z) < c.r + r) return 'wall'; return world.shapes.near(to, r + .01) ? 'wall' : null;
   }
   function land(f, kind) { f.back = true; f.stop = .07; if (kind) sound.play(kind, { at: f.pos.toArray(), vol: .6 }); }
   function fly(dt, home, { others, sector, P }) {
@@ -40,12 +40,13 @@ export function createPunch({ scene, sound, mods, world, ground, floorAt, muted 
   function reach(i, m) { const f = S.fist; if (f?.arm !== i) { m.most = undefined; return false; } m.stretch = true; m.most = 40; m.target.copy(f.pos).addScaledVector(f.way, -.11); m.dir.copy(f.way); if (Math.abs(f.way.y) < .95) m.nor.set(0, -1, 0); m.curl = 1.7; if (m.curls) m.curls = [1, 1, 1, .6]; return true; }
 
   // ---- being hit
+  const open = id => !S.down && S.safe <= 0 && !mods.has('stoker') && !muted(id); // whether this player can knock you over now
   const seen = new Map();
   function listen(others, me, ok, P) {
     for (const [id, o] of others) {
       const pn = o.last?.pn, was = seen.get(id); if (!Array.isArray(pn) || !Number.isInteger(pn[0])) { if (!seen.has(id)) seen.set(id, 0); continue; } if (pn[0] === was) continue; seen.set(id, pn[0]); if (was === undefined || typeof pn[1] !== 'string') continue;
       const p = o.monkey?.root.position; if (!p) continue; if (pn[1] !== me) { const q = others.get(pn[1])?.monkey?.root.position; if (q) sound.play('land', { at: [q.x, q.y + .4, q.z], vol: .5 }); continue; }
-      if (ok && !S.down && S.safe <= 0 && !mods.has('stoker') && !muted(id) && p.distanceTo(P.pos) < REACH + 4 && Number.isFinite(pn[2]) && Number.isFinite(pn[3])) knock(pn[2], pn[3], P);
+      if (ok && open(id) && p.distanceTo(P.pos) < REACH + 4 && Number.isFinite(pn[2]) && Number.isFinite(pn[3])) knock(pn[2], pn[3], P);
     }
     for (const id of seen.keys()) if (!others.has(id)) seen.delete(id);
   }
@@ -75,5 +76,5 @@ export function createPunch({ scene, sound, mods, world, ground, floorAt, muted 
     let dim = 0; if (S.down) { S.down.t += dt; dim = smoothstep(S.down.t, 0, .15) * (1 - smoothstep(S.down.t, DOWN, DOWN + UP)); if (S.down.t > DOWN + UP || !ctx.ok) { S.down = null; S.safe = SAFE; ctx.onUp(); } } veil.visible = ctx.vr && dim > 0; veil.material.uniforms.k.value = dim * .6;
   }
   const share = () => S.fist || S.hit ? [S.rev, S.hit?.id ?? 0, ...(S.hit ? [S.hit.x, S.hit.z].map(n => Math.round(n * 100) / 100) : [])] : null;
-  return { S, ready, fire, assist, reach, knock, shove, flop, update, share, REACH };
+  return { S, ready, fire, assist, solid, open, reach, knock, shove, flop, update, share, REACH };
 }
