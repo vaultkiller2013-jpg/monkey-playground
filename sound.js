@@ -10,6 +10,7 @@ import { inPines, inRanger, inCamp, offRoad, offPath as offTrail, height as pine
 import { inCarnival } from './carnival-plan.js';
 import { inPortals } from './portals-plan.js';
 import { ARENAS, inArenas, arenaAt } from './arena-plan.js';
+import { inHub } from './hub-plan.js';
 import { inDream, dreamSurface } from './dream-plan.js';
 
 const SR = 32000, TAU = Math.PI * 2, { sin, cos, exp, random, min, max, hypot, floor } = Math;
@@ -45,7 +46,7 @@ export function surface(p, world) {
     for (const b of world.boxes) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'wood'; const q = world.shapes.near(p, .16); if (q) return q.rod ? 'bark' : 'wood'; return world.colliders.some(c => c.top < 50 && hypot(p.x - c.x, p.z - c.z) < c.r + .13) ? 'rock' : 'bark';
   }
   if (inPortals(p.x, p.z)) { if (p.y < .1) return 'tile'; const q = world.shapes.near(p, .16); return q ? q.sound || 'wood' : 'wall'; }
-  if (inArenas(p.x, p.z)) { for (const b of world.boxes) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'wood'; const q = world.shapes.near(p, .16); if (q) return q.sound || 'bark'; if (p.y > .16 && world.colliders.some(c => hypot(p.x - c.x, p.z - c.z) < c.r + .13)) return arenaAt(p.x, p.z) === 1 ? 'bark' : 'metal'; return ARENAS[arenaAt(p.x, p.z)]?.floorSound ?? 'wood'; }
+  if (inArenas(p.x, p.z)) { for (const b of world.boxes) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'wood'; const q = world.shapes.near(p, .16); if (q) return q.sound || 'bark'; if (p.y > .16 && world.colliders.some(c => hypot(p.x - c.x, p.z - c.z) < c.r + .13)) return arenaAt(p.x, p.z) === 1 ? 'bark' : 'metal'; return ARENAS[arenaAt(p.x, p.z)]?.floorSound ?? (inHub(p.x, p.z) ? 'tile' : 'wood'); }
   if (inCarnival(p.x, p.z)) { if (p.y < .1) return 'rock'; for (const b of world.boxes) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'wood'; return 'rock'; }
   if (inSector(p.x, p.z)) { for (const b of world.boxes) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .14) return b.sound || 'metal'; if (world.shapes.near(p, .16)) return 'metal'; if (p.y > .1) return 'metal'; return p.z < 31.4 && p.x < ROOMS.office.x0 && p.x > ROOMS.boiler.x1 ? 'tile' : 'rock'; }
   const s = p.y > ground(p.x, p.z) + .08 && world.shapes.near(p, .16); if (s) return s.rod ? 'bark' : 'wood';

@@ -1,6 +1,7 @@
 // Become the Monster, as plain data: the theatre where everyone waits and votes, and the three maps. arena.js draws all of it and rounds.js runs the game in it.
 // Every wall, crate and boardwalk is written down once, here, and both what you see and what stops you are made from it.
 // All of it lies far away from the rest of the world, each place on its own. To add a map, write a function like yard() and add a line to ARENAS.
+import { inHub, keepInHub, hubSolids } from './hub-plan.js';
 export const OPEN = false; // whether players can get in. While this is false the door in the lobby is boarded up; make it true to open the mode again
 export const STAGE = { x: -300, z: 0, hx: 10.5, hz: 8, h: 5.2 };                                       // the theatre: its middle, half its size, and its height
 export const HALF = 28;                                                                               // half of how wide a map is
@@ -131,12 +132,12 @@ export const CLOCK = { x: STAGE.x, y: 3.35, z: STAGE.z - 7.84, w: 6.2, h: 2.5 };
 export const WAIT = { x: STAGE.x, z: STAGE.z + 4.4, yaw: PI };                                         // where you stand when you come in
 const round = { half: 1.15, h: 2.6, side: 2.6 }, small = { half: .78, h: 2.05, side: 2.05 };
 export const BACK = { x: STAGE.x, z: STAGE.z + 7.66, dx: 0, dz: -1, ...round, square: true, frame: 'carnival', a: 0x35b26a, b: 0xf4ffd8 };   // the way back to the lobby
-export const DOOR = { x: 8.7, z: 26.3, dx: -1, dz: 0, ...small, square: true, frame: 'carnival', a: 0xc4182c, b: 0xffb36a };                 // the way in, in the lobby's east wall
+export const DOOR = { x: 8.7, z: 26.3, dx: -1, dz: 0, ...small, square: true, frame: 'carnival', a: 0x5b2bd8, b: 0xb79bff };                 // the gamemode portal, in the lobby's east wall. It leads to the game modes room (hub-plan.js)
 export const FACADE = { w: 3.7, h: 2.86 };                                                               // the red theatre front round it. It covers the window behind the door, from edge to edge
 export const inStage = (x, z, m = 0) => abs(x - STAGE.x) < STAGE.hx + 1 + m && abs(z - STAGE.z) < STAGE.hz + 1 + m;
 export const arenaAt = (x, z) => x > -330 ? -1 : ARENAS.findIndex(a => a.in(x, z));
-export const inArenas = (x, z, m = 0) => x < -280 && (inStage(x, z, m) || arenaAt(x, z) >= 0);
-export const spotName = (x, z) => inStage(x, z) ? 'show' : 'show' + arenaAt(x, z);                      // which of these places it is
+export const inArenas = (x, z, m = 0) => x < -280 && (inStage(x, z, m) || inHub(x, z, m) || arenaAt(x, z) >= 0); // the game modes room (hub-plan.js) belongs to them too
+export const spotName = (x, z) => inStage(x, z) ? 'show' : inHub(x, z) ? 'showhub' : 'show' + arenaAt(x, z);                      // which of these places it is
 
 export function solids() {
   const boxes = [], posts = [], planks = [], rods = [], S = STAGE, b = (x0, x1, y0, y1, z0, z1, sound, more) => boxes.push({ x0: S.x + x0, x1: S.x + x1, y0, y1, z0: S.z + z0, z1: S.z + z1, sound, ...more });
@@ -145,13 +146,13 @@ export function solids() {
   for (const q of BENCHES) b(q.x - q.w / 2, q.x + q.w / 2, 0, .46, q.z - .27, q.z + .27, 'wood');
   for (const o of [BACK, DOOR]) for (const s of [-1, 1]) posts.push({ x: o.x + o.dz * s * (o.half + .2), z: o.z - o.dx * s * (o.half + .2), r: o === DOOR ? .13 : .22, top: o.h + .25, climbTo: 0 });
   for (const a of ARENAS) { for (const q of a.boxes) if (!q.air) { const { tex, tint, k, ghost, under, crate, ...o } = q; boxes.push(o); } for (const { tex, tint, ghost, ...o } of a.posts) posts.push(o); planks.push(...a.planks.map(([p, q, w, { tex, tint, ...o }]) => [p, q, w, o])); rods.push(...a.rods); }
-  return { boxes, posts, planks, rods };
+  const hub = hubSolids(); boxes.push(...hub.boxes); posts.push(...hub.posts); return { boxes, posts, planks, rods };
 }
 export const BENCHES = [{ x: -3.4, z: 7.3, w: 2.2 }, { x: 3.4, z: 7.3, w: 2.2 }, { x: -7.6, z: 7.3, w: 2.2 }, { x: 7.6, z: 7.3, w: 2.2 }];
 // Nobody gets out, whatever pushes them
 export function keepIn(p) {
   if (inStage(p.x, p.z, 2)) { p.x = min(STAGE.x + STAGE.hx - .2, max(STAGE.x - STAGE.hx + .2, p.x)); p.z = min(STAGE.z + STAGE.hz - .2, max(STAGE.z - STAGE.hz + .2, p.z)); p.y = min(p.y, STAGE.h - .6); return; }
-  const a = ARENAS[arenaAt(p.x, p.z)]; if (!a) return; if (a.round) { const d = hypot(p.x - a.x, p.z - a.z), R = HALF - .6; if (d > R) { p.x = a.x + (p.x - a.x) * R / d; p.z = a.z + (p.z - a.z) * R / d; } return; } p.x = min(a.x + a.wx - .2, max(a.x - a.wx + .2, p.x)); p.z = min(a.z + HALF - .2, max(a.z - HALF + .2, p.z));
+  if (inHub(p.x, p.z, 2)) { keepInHub(p); return; } const a = ARENAS[arenaAt(p.x, p.z)]; if (!a) return; if (a.round) { const d = hypot(p.x - a.x, p.z - a.z), R = HALF - .6; if (d > R) { p.x = a.x + (p.x - a.x) * R / d; p.z = a.z + (p.z - a.z) * R / d; } return; } p.x = min(a.x + a.wx - .2, max(a.x - a.wx + .2, p.x)); p.z = min(a.z + HALF - .2, max(a.z - HALF + .2, p.z));
 }
 
 // ---- where you can walk on the ground of a map, in squares of half a metre. Jobs and the practice monkeys use it

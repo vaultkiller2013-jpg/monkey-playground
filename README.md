@@ -78,11 +78,26 @@ Once you have finished Level 3, by driving away in the truck, its portal in the 
 
 `source/make-carnival.py` sculpts him and makes `carnival-model.js` on the shared monster skeleton, `hunter.js` thinks for him and `dressBarker` lights his eyes and grin. `window.__game.carnival` has the test hooks. The whole level is loaded lazily and fails safe: if anything in it cannot build, the carnival is simply absent and the rest of the game is untouched.
 
+## The gamemode portal and Night Shift
+
+The violet **GAME MODES** portal beside the Christmas tree leads to the game modes room (`hub-plan.js` is the plan of it, `night-room.js` draws it). Night Shift starts there. The boarded door to Become the Monster is on its right-hand wall, and there is room on the walls for the doors of later modes.
+
+**Night Shift** is a game for one to twelve players. Stand in the green ring: the night starts after 20 seconds, or after 5 as soon as everybody in the room stands in it. Every night draws a map, a monster, a twist and two or three jobs by chance, and it does not repeat itself while there is something you have not had lately. Do every job (pillars of light show where), take the loot on the way, and run to the way out with the green light. The monster sleeps for the first 9 seconds. When the time is up it knows where you are, and a minute later the night is lost. Standing in a door for 3 seconds before the jobs are done gives up.
+
+What the crew made is multiplied by the night and the twist and goes into your pot. Then you cash out in the gold ring, or risk the pot for one more night, which pays more. If the monster catches you, you keep a quarter of it. The first time you cash out each day pays 50 coins extra. Closing the game or walking back to the lobby with a pot pays it out, except in the middle of a night.
+
+- **Maps**: the three of Become the Monster, the Rust Yard, Blackwater and the Night Mall, with their upper floors. The monster can climb the ramps and escalators.
+- **Monsters**: the Stoker, the Skull, the Barker, the Lifeguard and the Flesh One. They hunt as they do in the levels (`hunter.js`), and hear you talk.
+- **Twists**: quiet night, lights out (only your lamp shines), low gravity, sugar rush, thick fog, hungry monster, sleepy monster, payday and rush job. Your very first night is always a quiet one.
+- **Jobs**: pick up trash, light lanterns in order, scrub slime, close valves (loud!), bring a fuse to its box and deliver pizza.
+
+In a headset the time, the loot and the jobs float over your left hand, and touching a thing with a hand is enough. `night-plan.js` has every number and decides what a night is made of from one number (the seed), so that everyone in a room gets the same night. `night.js` runs it. Nobody is in charge: the newest night wins, and what is done stays done. To add a job, a twist or a kind of loot, add a line to its list in `night-plan.js` (a new job also needs its model in `night-room.js`).
+
 ## Become the Monster
 
-**Closed for now.** The door in the lobby is boarded up. Set `OPEN` to `true` at the top of `arena-plan.js` to open it again.
+**Closed for now.** Its door is boarded up. It is in the game modes room, behind the gamemode portal. Set `OPEN` to `true` at the top of `arena-plan.js` to open it again.
 
-The door by the lobby's east side leads to a red theatre (`arena-plan.js` is the plan of it and of the maps, `arena.js` draws them, `rounds-plan.js` has the numbers and `rounds.js` runs the game). Stand in front of a poster to vote for a map and a game mode. The clock on the wall runs for 30 seconds, and drops to 8 once everybody has voted. The only mode so far is **1 Monster**: one player, never the same one twice in a row, becomes the monster and the others get 12 seconds to hide. The monkeys win by doing all their jobs or by lasting until the time is up. The monster wins by pulling off every head.
+The door leads to a red theatre (`arena-plan.js` is the plan of it and of the maps, `arena.js` draws them, `rounds-plan.js` has the numbers and `rounds.js` runs the game). Stand in front of a poster to vote for a map and a game mode. The clock on the wall runs for 30 seconds, and drops to 8 once everybody has voted. The only mode so far is **1 Monster**: one player, never the same one twice in a row, becomes the monster and the others get 12 seconds to hide. The monkeys win by doing all their jobs or by lasting until the time is up. The monster wins by pulling off every head.
 
 A monkey that loses its head goes back to the theatre with no head and no arms, and gets both back when the round ends. This is the only place where somebody who isn't an owner or admin can pull off a head, and only the round's monster can (`allow` and `may` in `plush.js`). In a headset the monster's hands follow yours and you walk with the joysticks.
 
