@@ -68,9 +68,9 @@ export async function buildFacility(scene) {
     if (m === 'art') mat.map = art; else if (LOOK[m]?.[1]) { mat.map = tex(LOOK[m][1]()); mat.map.wrapS = mat.map.wrapT = T.RepeatWrapping; maps[m] = [k, mat.map]; } group.add(new T.Mesh(g, mat));
   }
   { const pos = [], idx = []; for (const [o, U, V] of P.glass) { const b = pos.length / 3; for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) pos.push(...o.map((q, i) => q + U[i] * u + V[i] * v)); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xfff0d2, transparent: true, opacity: .1, side: T.DoubleSide, depthWrite: false })); m.renderOrder = 2; group.add(m); }
-  { // a mount and short cord so each drum lamp hangs from the ceiling instead of floating
-    const rodM = new T.MeshBasicMaterial({ color: C.dark }), capM = new T.MeshBasicMaterial({ color: C.brass });
-    const mount = (x, z, ceil) => { const top = ceil - .11, rod = new T.Mesh(new T.CylinderGeometry(.016, .016, ceil - top, 6).translate(0, (top + ceil) / 2, 0), rodM), cap = new T.Mesh(new T.CylinderGeometry(.052, .07, .05, 12).translate(0, ceil - .025, 0), capM); rod.position.set(x, 0, z); cap.position.set(x, 0, z); group.add(rod, cap); };
+  { // a solid drum shade from each lamp up to the ceiling, so the lights read as mounted fixtures instead of floating discs
+    const shadeM = new T.MeshBasicMaterial({ color: 0xf3e4c6, side: T.DoubleSide }), rimM = new T.MeshBasicMaterial({ color: C.brass });
+    const mount = (x, z, ceil) => { const bot = ceil - .15, wall = new T.Mesh(new T.CylinderGeometry(.315, .315, ceil - bot, 20, 1, true).translate(0, (bot + ceil) / 2, 0), shadeM), rim = new T.Mesh(new T.TorusGeometry(.315, .024, 7, 24).rotateX(Math.PI / 2).translate(0, bot + .008, 0), rimM); wall.position.set(x, 0, z); rim.position.set(x, 0, z); group.add(wall, rim); };
     for (const x of [-6.5, .8, 7.3]) for (const z of [24.8, 29.5, 34.2]) if (!(x === .8 && z === 29.5)) mount(x, z, F.h); // the lobby drums
     mount(-6.55, 39.7, 2.5); // the staff den drum, behind the vent
   }
