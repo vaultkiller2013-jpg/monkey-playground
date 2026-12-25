@@ -78,6 +78,16 @@ Once you have finished Level 3, a third dark door opens in Sector B's entry wall
 
 `source/make-carnival.py` sculpts him and makes `carnival-model.js` on the shared monster skeleton, `hunter.js` thinks for him and `dressBarker` lights his eyes and grin. `window.__game.carnival` has the test hooks. The whole level is loaded lazily and fails safe: if anything in it cannot build, the carnival is simply absent and the rest of the game is untouched.
 
+## Become the Monster
+
+The door by the lobby's east side leads to a red theatre (`arena-plan.js` is the plan of it and of the maps, `arena.js` draws them, `rounds-plan.js` has the numbers and `rounds.js` runs the game). Stand in front of a poster to vote for a map and a game mode. The clock on the wall runs for 30 seconds, and drops to 8 once everybody has voted. The only mode so far is **1 Monster**: one player, never the same one twice in a row, becomes the monster and the others get 12 seconds to hide. The monkeys win by doing all their jobs or by lasting until the time is up. The monster wins by pulling off every head.
+
+A monkey that loses its head goes back to the theatre with no head and no arms, and gets both back when the round ends. This is the only place where somebody who isn't an owner or admin can pull off a head, and only the round's monster can (`allow` and `may` in `plush.js`). In a headset the monster's hands follow yours and you walk with the joysticks.
+
+Rounds give points and coins. Points raise your level (kept in this browser), and levels unlock monsters: the Stoker at 1, the Skull at 3, the Barker at 5, the guard at 8, and two more at 11 and 15. Alone, you practice as the monster against three plush monkeys, for less.
+
+The maps are the Rust Yard, Blackwater and the Night Mall. The jobs, where they are and a twist for the round are drawn from a shared number, so every round is different and everybody sees the same one. `window.__game.rounds` has the test hooks.
+
 ## Dreamcore (work in progress)
 
 A white portal in the dark forest of Level 2 leads to dreamcore. It is hidden in one of the forest's four corners (`CORNERS` in `hollow-plan.js`), and nearly dark until you come close. Whoever enters the empty forest first picks a corner at random, and everyone in the room finds it there; the bells you rang stay rung while someone is in dreamcore. Dreamcore is a few empty places that feel like a memory you never quite had.
