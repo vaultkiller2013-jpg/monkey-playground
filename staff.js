@@ -22,7 +22,8 @@ export async function makeSeal(key) { // a new key pair for a new owner passcode
   return { sign: pack(await crypto.subtle.exportKey('raw', pair.publicKey)), box: pack(iv) + '.' + pack(shut) };
 }
 export async function openSeal(key) {
-  const [iv, shut] = SEAL.box.split('.').map(unpack); return { sign: await crypto.subtle.importKey('pkcs8', await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await lock(key, 'decrypt'), shut), SIGN, false, ['sign']) };
+  const [iv, shut] = SEAL.box.split('.').map(unpack); const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await lock(key, 'decrypt'), shut);
+  return { sign: await crypto.subtle.importKey('pkcs8', raw, SIGN, false, ['sign']), open: await crypto.subtle.importKey('pkcs8', raw, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']).catch(() => null) }; // open: for reading reports (reports.js)
 }
 
 export function createStaff({ onChange }) {

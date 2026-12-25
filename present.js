@@ -15,6 +15,9 @@ export function createPresent({ scene, cam, shop }) {
       label(g, 'A GIFT FOR YOU!', 420, 78, `400 46px ${F1}`, '#c4613a', 380); label(g, it.gives ?? it.name, 420, 144, `400 42px ${F1}`, '#4a2f1e', 380); label(g, 'From the owner', 420, 196, `800 28px ${F2}`, '#4a2f1e', 380); label(g, 'Wear it at the equip station', 420, 236, `800 25px ${F2}`, '#4a2f1e', 380);
       tex.needsUpdate = true; aim(); card.position.copy(to); card.visible = true; left = 7;
     },
+    note(title, text) { // news without a present
+      g.clearRect(0, 0, 640, 300); g.fillStyle = '#c4613a'; g.beginPath(); g.roundRect(4, 60, 632, 180, 34); g.fill(); g.fillStyle = '#f7ecd4'; g.beginPath(); g.roundRect(18, 74, 604, 152, 24); g.fill(); label(g, title, 320, 122, `400 46px ${F1}`, '#c4613a', 570); label(g, text, 320, 180, `800 30px ${F2}`, '#4a2f1e', 570); tex.needsUpdate = true; aim(); card.position.copy(to); card.visible = true; left = 5;
+    },
     update(dt, on) { if (!card.visible) return; if (!on || (left -= dt) < 0) { card.visible = false; return; } aim(); card.position.lerp(to, 1 - Math.exp(-dt * 4)); }, // it drifts along with your view
   };
 }

@@ -12,6 +12,10 @@ const sdpTransform = sdp => sdp.replace(/useinbandfec=1/g, 'useinbandfec=1;usedt
 export function createVoice({ me, net, sound, monkey, onChange }) {
   const S = { mic: 'off', level: 0, local: false, alone: false, get supported() { return !!navigator.mediaDevices?.getUserMedia && !window.claude?.use; } }; // mic: off, asking, on, blocked or missing
   const links = new Map(), waiting = new Map(), retry = new Map(), muted = new Set();
+  const LIST = 'monkey-muted', met = new Set(), kept = new Set(); try { for (const d of JSON.parse(localStorage.getItem(LIST)) ?? []) if (typeof d === 'string') kept.add(d); } catch { /* nobody yet */ } // the browsers you muted (bans.js has their ids), so that they are still muted when you meet again
+  const keep = (device, yes) => { if (!device || kept.has(device) === yes) return; kept.delete(device); if (yes) kept.add(device); while (kept.size > 200) kept.delete(kept.values().next().value); try { localStorage.setItem(LIST, JSON.stringify([...kept])); } catch { /* until the page closes */ } };
+  const recall = () => { for (const p of net.state.players) if (p.device && !met.has(p.id)) { met.add(p.id); if (kept.has(p.device)) muted.add(p.id); else if (muted.has(p.id)) keep(p.device, true); } };
+  const mute = id => { if (!muted.delete(id)) muted.add(id); keep(net.state.players.find(p => p.id === id)?.device, muted.has(id)); };
   let ac = null, out = null, bus = null, room = null, mic = null, turn = 0, tick = 0;
 
   function setup() { // one shared outgoing track; without a microphone it carries silence, so it can be switched on later without calling again
@@ -56,7 +60,7 @@ export function createVoice({ me, net, sound, monkey, onChange }) {
     });
   }
   const ring = call => { if (waiting.size > 24) { call.close(); return; } waiting.get(call.peer)?.call.close(); waiting.set(call.peer, { call, at: now() }); };
-  function reset() { for (const id of [...links.keys()]) close(id); for (const w of waiting.values()) w.call.close(); waiting.clear(); retry.clear(); muted.clear(); }
+  function reset() { for (const id of [...links.keys()]) close(id); for (const w of waiting.values()) w.call.close(); waiting.clear(); retry.clear(); muted.clear(); met.clear(); }
   function connect() {
     const peer = room.peer, t = now(); for (const id of [...links.keys()]) { const l = links.get(id), o = net.others.get(id); if (!o || o.last?.v !== l.pid || l.peer !== peer) close(id); else if (!l.src && t - l.at > TRY) l.lost(); }
     for (const [pid, w] of waiting) if (t - w.at > KNOCK) { w.call.close(); waiting.delete(pid); }
@@ -72,7 +76,7 @@ export function createVoice({ me, net, sound, monkey, onChange }) {
   function update(dt) {
     const r = net.room; if (r !== room) { reset(); if (room) room.onCall = null; room = r; if (r) { if ('peer' in r) r.onCall = ring; if (mic) hush(); if (me.mic) listen(); } else hush(); S.alone = false; }
     if (!room && S.alone && !S.local) { S.alone = false; hush(); }
-    if (dt <= 0) return; S.level = mic ? open(mic.m, S.level, dt) : 0; monkey.mouth = S.level;
+    if (room) recall(); if (dt <= 0) return; S.level = mic ? open(mic.m, S.level, dt) : 0; monkey.mouth = S.level;
     if (!room || !('peer' in room)) return; if (!ac) { if (!setup()) return; }
     if ((tick -= dt) <= 0) { tick = .25; connect(); bus.gain.setTargetAtTime(loudness(me.voices), ac.currentTime, .05); }
     for (const [id, o] of net.others) {
@@ -80,5 +84,5 @@ export function createVoice({ me, net, sound, monkey, onChange }) {
       if (o.monkey) o.monkey.mouth = l?.src && !muted.has(id) ? l.level : 0;
     }
   }
-  return { S, asks, update, toggle, prime, links, muted, get output() { return bus; }, level: id => links.get(id)?.level ?? 0, mute: id => { if (!muted.delete(id)) muted.add(id); } };
+  return { S, asks, update, toggle, prime, links, muted, get output() { return bus; }, level: id => links.get(id)?.level ?? 0, mute };
 }

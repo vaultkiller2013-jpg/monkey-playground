@@ -181,9 +181,17 @@ The radio on the lounge table has an on/off button and three channels with origi
 
 Press M, the speaker button or **Sound on** on the computer to mute.
 
+## The leaderboard and reports
+
+A board in the lobby, under the safe zone sign, lists everyone in your room, with a **Mute** and a **Report** button for each. Press P or the **Players** button for the same list anywhere on a computer or phone. In VR, Y on the left controller holds up a small copy (staff and beta testers get their mod menu first, and the leaderboard on the second press). Muting is only for you, and your browser remembers it for the next time you meet. Someone who left can still be reported for five minutes.
+
+A report has one of three reasons: hate speech, hacking or toxicity. It goes to the owner's **ban menu**, which has a page for reports with Kick, Ban and Remove. With it come the reporter's name and three facts about the last minute: how many seconds the player talked, their top speed and the tag they wore. These come from the reporter's browser, so treat them as a hint and not as proof. No voice, picture or video is recorded.
+
+There is no server, so a report waits in the reporter's browser until the reporter is in a room with the owner, and is sent then. It is locked with the owner's public key, so the other players cannot read it, and the owner's game answers with a signed receipt. The reports are kept in the owner's browser, 100 at most and 12 from one player. `roster.js` is the board, `reports.js` the reports.
+
 ## Voice chat
 
-In a room, players hear each other from where their monkeys stand, and each monkey's mouth opens as wide as its player is loud. The browser asks for the microphone when you join. Press V, the microphone button, the left thumbstick in VR, or **Microphone** in **Settings** on the computer to switch yours on or off. Settings also turns everyone's voices up or down, and pressing a name in the room window mutes that player for you. The code is in `voice.js`. Voices go straight between players and are never recorded.
+In a room, players hear each other from where their monkeys stand, and each monkey's mouth opens as wide as its player is loud. The browser asks for the microphone when you join. Press V, the microphone button, the left thumbstick in VR, or **Microphone** in **Settings** on the computer to switch yours on or off. Settings also turns everyone's voices up or down, and pressing a name in the room window or **Mute** on the leaderboard mutes that player for you. The code is in `voice.js`. Voices go straight between players and are never recorded.
 
 ## Playing online
 
