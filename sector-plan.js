@@ -98,8 +98,8 @@ export function plan() {
 
   // ---- entry: the last warm lamp, then the dark
   lamp(-11.6, 2.85, 29.4, .34, WARM, 0xffd9a0, 3); lamp(-16.2, 2.85, 29.4, .2, RED, 0xff5a3a, 3);
-  sign('goal', 'n', -15.4, 1.1, 27.6, 1.7, 1.7); sign('enter', 's', -10.6, 1.75, 31.2, 1.7, .85); sign('scratch', 'e', -18, 1.05, 30.6, .8, .8); pic('hazard', 'r', -11.2, .012, 29.4, 2.6, .32);
-  run(2.72, 27.8, -18, -9.32, .07, C.rust); run(2.55, 27.76, -18, -9.32, .04, C.green); drum(-10, 31.0 - .15, C.green); drum(-17.6, 28.05, C.rust); crate(-13.9, 0, 27.75, .6);
+  sign('goal', 's', -14.05, 1.62, 31.2, 1.25, 1.25); sign('enter', 's', -10.6, 1.75, 31.2, 1.7, .85); sign('scratch', 'e', -18, 1.05, 30.6, .8, .8); pic('hazard', 'r', -11.2, .012, 29.4, 2.6, .32);
+  run(2.72, 27.8, -18, -9.32, .07, C.rust); run(2.55, 27.76, -18, -9.32, .04, C.green); drum(-10, 31.0 - .15, C.green); drum(-17.6, 28.05, C.rust); crate(-14.35, 0, 30.55, .6);
   // ---- security office
   lamp(-24, 2.8, 29.4, .16, SICK, 0xb8e8b0, 3); box(-26.6, .62, 27.6, -22.6, .7, 28.5, { m: 'steel', c: C.green }); for (const x of [-26.5, -24.65, -22.75]) box(x, 0, 27.7, x + .08, .62, 28.4, { c: C.dark, skip: 'tb' });
   for (let i = 0; i < 4; i++) { const x = -26.35 + i * .95; box(x, .7, 27.7, x + .75, 1.28, 28.2, { m: 'conc', c: 0x9a9172, skip: 'b', d: 4 }); pic('screen', 'n', x + .33, 1.01, 28.212, .56, .42, i === 2 ? 0x445544 : 0xffffff, 'lume'); } for (let i = 0; i < 3; i++) box(-26 + i * 1.05, 1.28, 27.68, -25.2 + i * 1.05, 1.8, 28.1, { m: 'conc', c: 0x857d64, d: 4 }), i === 1 || pic('screen', 'n', -25.6 + i * 1.05, 1.54, 28.112, .54, .38, 0xffffff, 'lume');

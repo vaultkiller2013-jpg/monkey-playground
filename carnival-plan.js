@@ -26,7 +26,7 @@ export const BOOTHS = [
   { x: X(-9), z: Z(16), turn: Math.PI, kind: 'ring' }, { x: X(9), z: Z(16), turn: Math.PI, kind: 'hoop' },
   { x: X(-11), z: Z(8), turn: Math.PI / 2, kind: 'dart' }, { x: X(10.5), z: Z(9), turn: -Math.PI / 2, kind: 'duck' },
   { x: X(-8), z: Z(-8), turn: Math.PI / 2, kind: 'striker' }, { x: X(8), z: Z(-10), turn: -Math.PI / 2, kind: 'bottle' },
-  { x: X(-4), z: Z(-20), turn: 0, kind: 'cotton' }, { x: X(5), z: Z(-20), turn: 0, kind: 'popcorn' },
+  { x: X(-7.4), z: Z(-17), turn: 0, kind: 'cotton' }, { x: X(7.4), z: Z(-17), turn: 0, kind: 'popcorn' },
 ];
 
 // The four switches to throw. Light all four and the exit gate opens. Each sits on a thing you have to walk up to
@@ -46,14 +46,14 @@ export const LAMPS = [
   [TICKET.x, TICKET.h + .2, TICKET.z, 1.3, WARM, 0, [0, .3, 0]],
   [CAROUSEL.x, CAROUSEL.h - .3, CAROUSEL.z, 3.0, GOLD, 1], [CAROUSEL.x, 1.2, CAROUSEL.z, 1.4, PINK, 2],
   [WHEEL.x, WHEEL.h * .5, WHEEL.z, 3.4, BLUE, 3], [WHEEL.x, 2.4, WHEEL.z + WHEEL.r, 1.6, WHITE, 0, [0, .4, 0]],
-  [FUNHOUSE.x, FUNHOUSE.h + .3, FUNHOUSE.z + FUNHOUSE.d + .2, 2.2, GREEN, 2, [0, -.3, -.3]], [FUNHOUSE.x - FUNHOUSE.w + .4, FUNHOUSE.h - .4, FUNHOUSE.z, 1.2, PINK, 1],
+  [FUNHOUSE.x, FUNHOUSE.h + .3, FUNHOUSE.z + FUNHOUSE.d + .2, 2.2, GREEN, 2, [0, -.3, -.3]], [FUNHOUSE.x, FUNHOUSE.h - .45, FUNHOUSE.z, 2.2, PINK, 1, [0, -.4, 0]],
   [GEN.x, GEN.h + .2, GEN.z, 1.0, WARM, 2, [0, .3, 0]], [EXIT.x, EXIT.h, EXIT.z, 1.8, GREEN, 3, [0, -.3, 0]],
   [O.x, 3.0, Z(10), 1.3, GOLD, 2], [O.x, 3.0, Z(-2), 1.3, WARM, 2], [O.x, 3.0, Z(-14), 1.2, RED, 2],
-  ...BOOTHS.map((b, i) => [b.x, 2.5, b.z, 1.1, [WARM, PINK, GOLD, GREEN, RED, BLUE][i % 6], 2]),
+  ...BOOTHS.map((b, i) => [b.x, 2.3, b.z, 1.1, [WARM, PINK, GOLD, GREEN, RED, BLUE][i % 6], 2, [0, -.35, 0]]),
 ];
 
 // Poles that carry the string lights down the midway, each side
-export const POLES = []; for (let w = 28; w >= -30; w -= 7.5) { POLES.push({ x: X(-5.2), z: Z(w), h: 4.4 }); POLES.push({ x: X(5.2), z: Z(w), h: 4.4 }); }
+export const POLES = []; for (let w = 28; w >= -18; w -= 7.5) { POLES.push({ x: X(-5.2), z: Z(w), h: 4.4 }); POLES.push({ x: X(5.2), z: Z(w), h: 4.4 }); }
 // The strings of bulbs between the tops of the poles, as [from, to]
 export const STRINGS = []; for (let i = 2; i < POLES.length; i += 2) { STRINGS.push([POLES[i - 2], POLES[i]]); STRINGS.push([POLES[i - 1], POLES[i + 1] || POLES[i - 1]]); }
 
@@ -114,7 +114,7 @@ export const BLOCKS = [
 // Where the Barker walks his rounds, up and down the midway and around the rides
 export const ROUNDS = [
   [0, 28], [-5, 20], [5, 18], [-9, 14], [9, 14], [0, 10], [-13, 4], [13, 2], [-18, 2], [0, 0], [19, -4], [0, -8],
-  [-6, -12], [6, -12], [0, -16], [-4, -22], [4, -22], [0, -30], [-14, -18], [14, -14], [11, 10], [-11, 18],
+  [-6, -12], [6, -12], [0, -16], [-10, -20], [10, -20], [10, -31], [-14, -18], [14, -14], [11, 10], [-11, 18],
 ].map(([u, w]) => ({ x: X(u), z: Z(w), y: 0 }));
 
 // Where his eyes shine from the dark between the stalls
