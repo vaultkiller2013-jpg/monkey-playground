@@ -6,7 +6,7 @@ import { O, A, SIDE, WALLS, LEVELS, HOME, LOBBY, ARRIVE, BOARD, BENCHES, NOTICE,
 import { frame, texture, lay, edge } from './frames.js';
 import { NOISE, soft as cushion } from './dream.js';
 import { F1, F2 } from './panel.js';
-import { DOOR, BACK, OUTS } from './arena-plan.js';
+import { OPEN, DOOR, BACK, OUTS } from './arena-plan.js';
 import { XMAS } from './xmas-plan.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils, TAU = Math.PI * 2, TOP = 4.7, MID = 1.485; // the ceiling you see, and where the padlock hangs
@@ -128,7 +128,7 @@ export function createPortals({ B, sound, staff, tell, go, ways, here }) {
     if (!B.calm) B.uT.value += dt; const t = B.uT.value, was = S.in; S.in = inPortals(P.pos.x, P.pos.z); B.uSee.value = vr ? 0 : 1; B.group.visible = S.in; asked -= dt; const at = here(); if (at) reach(at);
     if (news && (newsT -= dt) <= 0) { const l = LEVELS.find(l => l.key === news); news = ''; sound.play('unlock', { vol: .5 }); tell(`${l.name[0] + l.name.slice(1).toLowerCase()} is unlocked in the portal room!`); }
     if (!S.gate && !held) for (const d of S.in ? [...LEVELS, HOME] : [LOBBY, DOOR, BACK, ...OUTS]) { // DOOR: into the theatre of Become the Monster. BACK and OUTS: from there, or from one of its maps, to the lobby again
-      if (!into(d, P.pos)) continue; if (d.key && !may(d.key)) { if (asked <= 0) { asked = 3; sound.play('jingle', { vol: .6 }); sound.play('buzz', { vol: .25 }); tell(`Locked. ${d.how.join(' ')}`); const D = B.doors.find(D => D.l === d); D.shake = 1; } continue; }
+      if (!into(d, P.pos)) continue; if (d === DOOR && !OPEN) { if (asked <= 0) { asked = 5; sound.play('buzz', { vol: .25 }); tell('Become the Monster is closed for now'); } continue; } if (d.key && !may(d.key)) { if (asked <= 0) { asked = 3; sound.play('jingle', { vol: .6 }); sound.play('buzz', { vol: .25 }); tell(`Locked. ${d.how.join(' ')}`); const D = B.doors.find(D => D.l === d); D.shake = 1; } continue; }
       if (d.key === 'dream') { ways.dream(); break; } // it has a fade of its own
       S.gate = d; S.t = 0; B.veil.material.uniforms.c.value.set(d.b).multiplyScalar(d.key ? .25 : .8); sound.play('chime', { vol: .3, rate: d.key ? .5 : .7 }); break;
     }

@@ -80,6 +80,8 @@ Once you have finished Level 3, by driving away in the truck, its portal in the 
 
 ## Become the Monster
 
+**Closed for now.** The door in the lobby is boarded up. Set `OPEN` to `true` at the top of `arena-plan.js` to open it again.
+
 The door by the lobby's east side leads to a red theatre (`arena-plan.js` is the plan of it and of the maps, `arena.js` draws them, `rounds-plan.js` has the numbers and `rounds.js` runs the game). Stand in front of a poster to vote for a map and a game mode. The clock on the wall runs for 30 seconds, and drops to 8 once everybody has voted. The only mode so far is **1 Monster**: one player, never the same one twice in a row, becomes the monster and the others get 12 seconds to hide. The monkeys win by doing all their jobs or by lasting until the time is up. The monster wins by pulling off every head.
 
 A monkey that loses its head goes back to the theatre with no head and no arms, and gets both back when the round ends. This is the only place where somebody who isn't an owner or admin can pull off a head, and only the round's monster can (`allow` and `may` in `plush.js`). In a headset the monster's hands follow yours and you walk with the joysticks.

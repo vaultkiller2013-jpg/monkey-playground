@@ -1,6 +1,7 @@
 // Become the Monster, as plain data: the theatre where everyone waits and votes, and the three maps. arena.js draws all of it and rounds.js runs the game in it.
 // Every wall, crate and boardwalk is written down once, here, and both what you see and what stops you are made from it.
 // All of it lies far away from the rest of the world, each place on its own. To add a map, write a function like yard() and add a line to ARENAS.
+export const OPEN = false; // whether players can get in. While this is false the door in the lobby is boarded up; make it true to open the mode again
 export const STAGE = { x: -300, z: 0, hx: 10.5, hz: 8, h: 5.2 };                                       // the theatre: its middle, half its size, and its height
 export const HALF = 28;                                                                               // half of how wide a map is
 const { min, max, abs, hypot, floor, PI, sin, cos } = Math;
