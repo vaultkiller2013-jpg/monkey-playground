@@ -43,6 +43,7 @@ const BUTTONS = [...MODS.map(m => { const i = PLAIN.indexOf(m), j = WILD.indexOf
 export const TAG_BUTTONS = [...Object.keys(TITLES), ''].map((tag, i) => ({ tag, label: TITLES[tag]?.[0] ?? 'NO TAG', x: 30, y: 116 + i * 144, w: 740, h: 126 })); // the tag board
 
 export function createMods({ scene, staff, me, monkey, sound, world, calm, coarse, onPaint, muted, wallet }) {
+  const ROUND = { speed: 1, gravity: 1 }; // the twist of the round you play in (rounds.js)
   const on = Object.fromEntries(SWITCHES.map(m => [m[0], false])), S = { page: 0, taken: false, carry: false, hint: '', vr: false, long: 0, fur: null, rev: 0, last: 0, at: -1e9, lit: -1, litT: 0 }; let t = 0, dirty = true;
   const able = new Set(ABILITIES.map(m => m[0])), has = k => on[k] && (staff.S.in || staff.able && able.has(k)), him = () => has('flesh'), beast = () => { const k = BEASTS.find(has) ?? ''; return k === 'flesh' && !S.shifted ? '' : k; }; // the shifter is a monkey until you press B
 
@@ -105,6 +106,6 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
     if (has('rainbow')) { step += dt; hue = (hue + dt * (calm ? .04 : .14)) % 1; if (step > .2) { step = 0; S.fur = '#' + tint.setHSL(hue, .85, .52).getHexString(); monkey.setColor(S.fur, me.skin); } }
     if (dirty && (near(p) < 9 || small.visible)) { draw(); drawTags(); }
   }
-  const api = { S, on, has, beast, him, shift() { if (him()) S.shifted = !S.shifted; return S.shifted; }, press, touch, near, place, clear, share, hear, update, small, wall, board, byBoard, wear, redraw() { rights(); dirty = true; }, BUTTONS, clickTag: uv => { const b = TAG_BUTTONS[Q.hit(uv)]; return !!b && wear(b.tag); }, box: i => plates[i].box, click: uv => press(P.hit(uv)), leave() { hear([], new Map()); }, get speed() { return (has('speed') ? 1.7 : 1) * (1 + .2 * S.long); }, get gravity() { return has('moon') ? .3 : 1; }, };
+  const api = { S, on, has, beast, him, shift() { if (him()) S.shifted = !S.shifted; return S.shifted; }, press, touch, near, place, clear, share, hear, update, small, wall, board, byBoard, wear, redraw() { rights(); dirty = true; }, BUTTONS, clickTag: uv => { const b = TAG_BUTTONS[Q.hit(uv)]; return !!b && wear(b.tag); }, box: i => plates[i].box, click: uv => press(P.hit(uv)), leave() { hear([], new Map()); }, round: ROUND, get speed() { return (has('speed') ? 1.7 : 1) * (1 + .2 * S.long) * ROUND.speed; }, get gravity() { return (has('moon') ? .3 : 1) * ROUND.gravity; }, };
   return api;
 }

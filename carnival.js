@@ -306,7 +306,7 @@ export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud
     if (B.gate.bar) B.gate.bar.visible = S.lift < EXIT.h - .3; B.sky.position.copy(ear);
   }
   function light({ soft, sun, fill, scene }) { soft.color.setHex(0x9a7fc8); soft.groundColor.setHex(0x241a30); soft.intensity = .55; sun.intensity = 0; fill.intensity = .5; const f = scene.fog; f.color.copy(AIR); f.near = 3; f.far = 58; }
-  function share() { return { cs: [S.rev, S.bits], ...hunter.share() }; }
-  function hear(peers, me) { hunter.hear(peers, me); for (const [, p] of peers) { const q = p.cs; if (!Array.isArray(q) || q.length !== 2 || !q.every(Number.isInteger) || q[0] < 0 || q[0] > MOST || q[1] < 0 || q[1] > ALL) continue; if (q[0] > S.rev || q[0] === S.rev && (q[1] | S.bits) !== S.bits) { const was = S.bits; S.bits = q[0] > S.rev ? q[1] : S.bits | q[1]; S.rev = q[0]; news(was); } } }
+  function share() { return { cy: [S.rev, S.bits], ...hunter.share() }; }
+  function hear(peers, me) { hunter.hear(peers, me); for (const [, p] of peers) { const q = p.cy; /* not cs, which is what someone wears */ if (!Array.isArray(q) || q.length !== 2 || !q.every(Number.isInteger) || q[0] < 0 || q[0] > MOST || q[1] < 0 || q[1] > ALL) continue; if (q[0] > S.rev || q[0] === S.rev && (q[1] | S.bits) !== S.bits) { const was = S.bits; S.bits = q[0] > S.rev ? q[1] : S.bits | q[1]; S.rev = q[0]; news(was); } } }
   return { S, hunter, update, light, share, hear, put, arrive, join() { S.rev = 0; S.bits = 0; }, leave() { hunter.leave(); }, thin() {}, test: { los, throwAll() { put(ALL); } } };
 }
