@@ -152,9 +152,10 @@ export function createSound({ me, world, water }) {
   }
 
   if (water) water.onSplash = (kind, p, k) => { const drip = kind === 'drips'; play(drip ? 'drip' : kind, { at: [p.x, p.y, p.z], vol: drip ? .1 : kind === 'splash' ? .2 + .6 * k : .1 + .7 * k, rate: kind === 'splash' ? 1.25 - .4 * k : 1 }); };
-  let mood = null;
+  let mood = null, cheer = 0;
   function little(dt, baby, floorAt) { // he only makes a sound where he is close enough to be seen
-    const B = baby.B; if (!baby.monkey.root.visible) { mood = B.actId; return; } other(dt, baby.monkey, floorAt, .4);
+    const B = baby.B; if (!baby.monkey.root.visible) { mood = B.actId; return; } if (!B.hang) other(dt, baby.monkey, floorAt, .4);
+    if (B.cheer !== cheer) { cheer = B.cheer; const p = baby.monkey.root.position; play('giggle', { at: [p.x, p.y + .2, p.z], vol: .24 }); } // picked up
     if (B.actId !== mood) { if (mood !== null && B.act) play([, 'hello', 'giggle', 'sigh', 'giggle'][B.act], { at: [B.pos.x, .35, B.pos.z], vol: B.act === 3 ? .12 : .22 }); mood = B.actId; }
   }
 

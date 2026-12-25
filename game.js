@@ -112,6 +112,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF' && armed() && !vr.S.on) { if (!e.repeat) ability(); return; }
   if ((e.code === 'KeyE' && nearMenu() || e.code === 'KeyG' && (mods.S.taken || nearMenu()) || e.code === 'Escape' && mods.S.carry) && !e.repeat) { setMenu(!mods.S.carry); return; }
   if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
+  if (e.code === 'KeyE' && !e.repeat && cuddle()) return;
   if (!e.repeat && nearRadio()) { const i = e.code === 'KeyE' ? 0 : ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code) + 1; if (i || e.code === 'KeyE') { radio.press(i); return; } }
   if (mods.S.taken && !e.repeat && /^Digit[1-8]$/.test(e.code) && !vr.S.on) { mods.press(MODS.length + +e.code[5] - 1); return; }
   if (e.code === 'KeyT' && !vr.S.on && mods.beast()) { if (!e.repeat && plush.use() && look) setLook(false); return; }
@@ -150,7 +151,7 @@ const me = { name: cleanName(kept.name) || 'MONKEY ' + (100 + Math.floor(Math.ra
 for (const k in LOUD) me[k] = cleanLoud(kept[k], LOUD[k]); // volumes from the Settings window
 const paint = () => { monkey.setColor(me.fur, me.skin); if (twin) twin.setColor(me.fur, me.skin); net.refresh(); }, clothe = () => { const ids = wallet.wear; dress(monkey, ids); if (twin) dress(twin, ids); }, save = () => { store.set(me); net.refresh(); $('snd').textContent = me.sound ? '🔊' : '🔇'; $('snd').setAttribute('aria-pressed', me.sound); };
 let twin = null, using = false, useMix = 0, osT = 0, prevT = 0, colorT = 0;
-const baby = createBaby({ scene, world, me, onSave: () => store.set(me), shells: light ? 2 : 4, calm }); baby.onNamed = () => baby.come(P.pos);
+const baby = createBaby({ scene, world, me, onSave: () => store.set(me), shells: light ? 2 : 4, calm }); baby.onNamed = () => baby.come(P.pos); baby.floor = (x, z, y) => floorAt(x, z, y);
 const noel = world.noel, carols = noel && noelKit.createCarols({ sound: { get graph() { return sound.graph; }, get context() { return sound.context; }, get running() { return sound.running; }, get S() { return sound.S; } }, me }); if (noel) { dress(baby.monkey, ['santa']); noelKit.sadTree(sectorB.group); for (const o of sectorB.outside.children) o.material.color.setRGB(.42, .46, .72); }
 const lizard = baby.friend = createLizard({ scene, baby, calm });
 const sound = createSound({ me, world, water }), radio = buildRadio({ scene, me, sound, calm, click: () => os.sfx('click') });
@@ -291,7 +292,7 @@ function setUse(on) {
   if (on) { if (os.S.phase === 'desk') os.open(net.state.code ? 'online' : 'welcome'); const d = tmp.copy(pc.centre).sub(P.pos); P.yaw = Math.atan2(d.x, d.z); C.yaw = P.yaw + Math.PI; C.pitch = .22; }
 }
 const nearPC = () => P.mode === 'ground' && Math.hypot(P.pos.x - pc.front.x, P.pos.z - pc.front.z) < 1.25;
-$('use').onclick = () => nearShop() ? setShop(nearShop()) : nearMenu() ? setMenu(true) : nearPad() ? setCode(true) : nearRoster() ? setList(true) : setUse(true); $('exit').onclick = () => setUse(false);
+$('use').onclick = () => nearShop() ? setShop(nearShop()) : nearMenu() ? setMenu(true) : nearPad() ? setCode(true) : nearRoster() ? setList(true) : nearPC() ? setUse(true) : cuddle(); $('exit').onclick = () => setUse(false);
 const ray = new T.Raycaster(), mouse = new T.Vector2();
 const spot = e => { mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(mouse, cam); const h = ray.intersectObject(pc.screen)[0]; return h ? [h.uv.x * 640, (1 - h.uv.y) * 480] : null; };
 let lastSpot = [-9, -9];
@@ -314,7 +315,7 @@ function computer(dt) {
   kb.update(dt); if (vr.S.on) os.S.preview = null;
   if (using && os.S.phase === 'desk' && os.S.win === 'color' && prevT > .05) { preview(prevT); prevT = 0; }
   if (osT >= every) { os.draw(osT); pc.tex.needsUpdate = true; osT = 0; }
-  document.body.classList.toggle('radio', nearRadio()); { const s = nearShop(), w = nearBans() && $('bans').hidden, l = nearRoster() && $('players').hidden, m = !w && nearMenu() && !mods.S.carry, k = nearPad() && $('code').hidden; $('use').hidden = using || vr.S.on || !(s && !page.mode || w || m || k || l || nearPC()); $('use').textContent = s ? s === 'shop' ? 'Open the coin shop' : 'Equip cosmetics' : w ? 'Open ban menu' : m ? mods.byBoard(P.pos) < 1.5 ? 'Pick your tag' : 'Open mod menu' : k ? 'Enter passcode' : l ? 'Open leaderboard' : 'Use computer'; if (!$('code').hidden && !nearPad()) setCode(false); if (page.mode && s !== page.mode) setShop(s); } useMix += ((using ? 1 : 0) - useMix) * (calm ? 1 : 1 - Math.exp(-dt * 5)); if (useMix < .002) useMix = 0;
+  document.body.classList.toggle('radio', nearRadio() && baby.mine === null && !nearBaby()); { const s = nearShop(), w = nearBans() && $('bans').hidden, l = nearRoster() && $('players').hidden, m = !w && nearMenu() && !mods.S.carry, k = nearPad() && $('code').hidden, d = nearPC(); $('use').hidden = using || vr.S.on || !(s && !page.mode || w || m || k || l || d || baby.mine !== null || nearBaby()); $('use').textContent = s ? s === 'shop' ? 'Open the coin shop' : 'Equip cosmetics' : w ? 'Open ban menu' : m ? mods.byBoard(P.pos) < 1.5 ? 'Pick your tag' : 'Open mod menu' : k ? 'Enter passcode' : l ? 'Open leaderboard' : d ? 'Use computer' : `${baby.mine !== null ? 'Put down' : 'Pick up'} ${baby.name || 'the baby'} (E)`; if (!$('code').hidden && !nearPad()) setCode(false); if (page.mode && s !== page.mode) setShop(s); } useMix += ((using ? 1 : 0) - useMix) * (calm ? 1 : 1 - Math.exp(-dt * 5)); if (useMix < .002) useMix = 0;
   monkey.root.visible = vr.S.on ? !punch.S.down : useMix < .35 && (look || useMix || !(C.d < .6)); if (net.state.code) hud(); if (!useMix) return;
   const f = Math.tan(cam.fov * Math.PI / 360), d = Math.max(.29 / f, .36 / f / cam.aspect), k = useMix * useMix * (3 - 2 * useMix); // the whole screen stays in view on any window shape
   camTo.position.copy(pc.centre).addScaledVector(pc.normal, d); camTo.lookAt(pc.centre); cam.position.lerp(camTo.position, k); cam.quaternion.slerp(camTo.quaternion, k);
@@ -440,7 +441,7 @@ function animate(dt) {
   monkey.lid += ((air ? -.42 : sp > 4 ? -.3 : -.08) - monkey.lid) * k(10);
   root.updateMatrixWorld(true);
   for (const h of hands) { // blend into the open-armed reference pose when being looked at
-    const a = h.a; a.target.copy(h.pos); if (!climb) keepOut(a.target); a.dir.copy(h.dir); a.nor.copy(h.nor); if (hammers.S.kind && h === hands[1] && !climb && !swim) hammers.pose(a, P, fwd, side, h.sx); punch.reach(1 - (h.sx > 0), a); nova.pose(a, P, fwd, side); slash.pose(a, P, fwd, side); if (!hammers.S.kind && h === hands[1] && !climb && !swim && !domain.still()) { pistol.pose(a, P, fwd, side); stickAt.pose(a, P, fwd, side); } domain.pose(a, P, fwd, side); if (!climb && !swim || powers.S.ice > 0) powers.pose(a, P, fwd, side);
+    const a = h.a; a.target.copy(h.pos); if (!climb) keepOut(a.target); a.dir.copy(h.dir); a.nor.copy(h.nor); if (hammers.S.kind && h === hands[1] && !climb && !swim) hammers.pose(a, P, fwd, side, h.sx); punch.reach(1 - (h.sx > 0), a); nova.pose(a, P, fwd, side); slash.pose(a, P, fwd, side); if (!hammers.S.kind && h === hands[1] && !climb && !swim && !domain.still()) { pistol.pose(a, P, fwd, side); stickAt.pose(a, P, fwd, side); } domain.pose(a, P, fwd, side); if (!climb && !swim || powers.S.ice > 0) powers.pose(a, P, fwd, side); perch(a, h, dt);
     if (m > .002) { Q.copy(a.rest); if (!calm) Q.y += Math.sin(P.t * 1.9 + h.sx) * .012; root.localToWorld(Q); a.target.lerp(Q, m); a.dir.lerp(tmp.copy(a.along).applyQuaternion(root.quaternion), m).normalize(); a.nor.lerp(tmp.copy(a.palm).applyQuaternion(root.quaternion), m).normalize(); a.curl = lerp(a.curl, .12, m); }
   }
   monkey.solve(dt); monkey.face(dt);
@@ -493,8 +494,27 @@ let vrSlow = 0, vrLevel = 0; const vrTune = dt => { // a headset that cannot kee
   const s = renderer.xr.getSession(), hz = s?.frameRate || 72; vrSlow = clamp(vrSlow + (dt > 1.3 / hz ? 2 : -1), 0, 240); if (vrSlow < 240 || vrLevel > 2) return; vrSlow = 0; if (++vrLevel === 1) { if (hz > 73 && s.updateTargetFrameRate && s.supportedFrameRates?.includes(72)) { s.updateTargetFrameRate(72).catch(() => {}); return; } vrLevel = 2; }
   if (vrLevel === 2) world.grass.count = Math.min(world.grass.count, 3000); else monkey.shells.forEach(s => s.visible = false); };
 
+// Picking up the baby (baby.js). In VR squeeze next to him, or pinch with a bare hand, and let go to put him down. Otherwise E or the button.
+const nearBaby = () => P.mode === 'ground' && !ride.S.on && mayHold() && baby.near(P.pos), mayHold = () => !(using || punch.S.down || sector.S.held || pines.S.seat || monkey.armless); let perchAt = 0;
+function cuddle() { if (baby.mine !== null) { baby.drop(); return true; } if (vr.S.on || !nearBaby()) return false; const busy = hammers.S.kind || mods.has('pistol') || mods.has('stick'); if (look) setLook(false); perchAt = 0; return baby.pick(busy ? 0 : 1); } // in the hand that has nothing else to do
+function perch(a, h, dt) { // your arm goes out in front, with the pointer finger straight for him to hang on
+  const mine = baby.mine !== null && hands[baby.mine] === h; if (baby.mine === null) { a.curls = null; return; } if (!mine) { const c = a.curl; a.curls = [c * .6, c * .6, c * .6, c * .45]; return; }
+  perchAt = Math.min(1, perchAt + dt * 5); const e = perchAt * perchAt * (3 - 2 * perchAt), r = monkey.root, bob = calm ? 0 : Math.sin(P.t * 1.9) * .008; tmp.set(h.sx * .46, 0, .32).applyAxisAngle(UPWARD, P.yaw).add(r.position); tmp.y = P.pos.y + Math.max(.88, r.position.y - P.pos.y + .74) + bob;
+  if (P.mode !== 'climb') keepOut(tmp); a.target.lerp(tmp, e); tmp.set(h.sx * .15, .1, 1).applyAxisAngle(UPWARD, P.yaw); a.dir.lerp(tmp, e).normalize(); a.nor.lerp(tmp.set(0, -1, 0), e).normalize(); a.curls = [.75, .7, .1, .3];
+}
+const UPWARD = v(0, 1, 0), palmAt = v(); baby.body = id => { if (id === null) return monkey; const o = net.others.get(id); return o?.monkey && !o.hidden ? o.monkey : null; }; baby.claw = (arm, a, out) => { if (sector.skins.S.on) sector.skins.tip(arm, a, out); };
+baby.onHome = () => { if (P.pos.distanceTo(baby.monkey.root.position) < 6) page.toast(`${baby.name || 'The baby'} went back home to the lobby`); };
+function nursery(dt) {
+  if (baby.mine !== null && !mayHold()) baby.drop(); if (!vr.S.on) { for (const h of vr.hands) h.baby = false; return; }
+  for (const h of vr.hands) {
+    const arm = h.side === 'left' ? 0 : 1, holds = baby.mine === arm, bare = !!h.src?.hand, shut = h.live && !h.hold && (bare ? !!h.pinch : h.curls[0] > (holds ? .35 : .65)), fresh = shut && !h.babyShut; h.babyShut = shut;
+    if (holds) { h.baby = true; if (!shut) { baby.drop(); h.baby = false; } continue; }
+    const close = h.live && mayHold() && !baby.held && !(hammers.S.kind && arm) && baby.near(h.pos, .6) && baby.middle(palmAt).distanceTo(h.pos) < .27 * Math.max(1, vr.S.k * .6); h.baby = close && (!shut || fresh); // the squeeze is meant for him, not for an ability
+    if (close && fresh && baby.pick(arm)) vr.feel(arm);
+  }
+}
 const crowd = []; // everyone the baby notices
-function minder(dt) { crowd.length = 0; crowd.push({ x: P.pos.x, z: P.pos.z, eye: vr.S.on ? vr.S.head.y : P.pos.y + .9 }); for (const o of net.others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; crowd.push({ x: p.x, z: p.z, eye: p.y + .8 }); } const eye = vr.S.on ? vr.S.head : cam.position; baby.update(dt, crowd, eye, using); lizard.update(dt, crowd, eye); }
+function minder(dt) { nursery(dt); crowd.length = 0; crowd.push({ x: P.pos.x, z: P.pos.z, eye: vr.S.on ? vr.S.head.y : P.pos.y + .9 }); for (const o of net.others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; crowd.push({ x: p.x, z: p.z, eye: p.y + .8 }); } const eye = vr.S.on ? vr.S.head : cam.position; baby.update(dt, crowd, eye, using); lizard.update(dt, crowd, eye); }
 function thrownOut() { // the Stoker had you: you are back in the lobby, facing away from its door
   ride.off();
   P.pos.set(-4.6, 0, 29.5); P.vel.set(0, 0, 0); P.fly = false; P.mode = 'ground'; P.tree = null; P.yaw = Math.PI / 2; C.yaw = -Math.PI / 2; vr.S.cap = 1e9; vr.S.safe.set(P.pos.x, P.pos.y + Math.min(vr.S.eye, .6), P.pos.z); vr.S.trail.length = 0; vr.S.fresh = true; for (const h of vr.hands) h.grip = null; sound.play('land', { vol: .4 });

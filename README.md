@@ -192,6 +192,8 @@ To add an admin cosmetic, give a line in `ITEMS` `admin: true` instead of a pric
 
 A little baby monkey wanders the facility, waves when you come close and gets out of your way. Pick **Name the baby** on the computer to name him. Your browser remembers the name. In a room, everyone sees the same baby, and anyone can rename him. His code is in `baby.js`.
 
+**Picking him up:** press E next to him, or the button on a phone, and again to put him down. In VR squeeze the grip next to him, or pinch with a bare hand, and let go to put him down. He hangs from your pointer finger, swings when you move, and copies you like a mirror: his free arm, his head and his mouth do what yours do. Everyone in a room sees who holds him. If you let go of him outside the facility, he waves and goes back home to the lobby.
+
 **Zyvex's Lizard** roams the facility too. When the two get close, the lizard holds still and the baby walks up and pets him, then they leave each other alone for a little while. Everyone in a room sees the same lizard. His looks are at the top of `lizard.js`.
 
 ## Christmas
