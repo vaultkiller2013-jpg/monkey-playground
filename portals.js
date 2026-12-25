@@ -6,6 +6,7 @@ import { O, A, SIDE, WALLS, LEVELS, HOME, LOBBY, ARRIVE, BOARD, BENCHES, inPorta
 import { frame, texture, lay, edge } from './frames.js';
 import { NOISE, soft as cushion } from './dream.js';
 import { F1, F2 } from './panel.js';
+import { DOOR, BACK } from './arena-plan.js';
 import { XMAS } from './xmas-plan.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils, TAU = Math.PI * 2, TOP = 4.7, MID = 1.485; // the ceiling you see, and where the padlock hangs
@@ -40,7 +41,7 @@ function floorPicture(S) { // seen from above: polished stone chips, brass lines
 
 // The light in an opening. open: 0 while it is locked, 1 when you can go through. pic: a look at the place behind it
 const VERT = 'varying vec2 p;varying vec3 e;void main(){p=position.xy;vec4 w=modelMatrix*vec4(position,1.);e=(vec4(cameraPosition-w.xyz,0.)*modelMatrix).xyz;gl_Position=projectionMatrix*viewMatrix*w;}';
-function swirl(o, uT, uSee, pic) {
+export function swirl(o, uT, uSee, pic) {
   const s = new T.Shape(edge(o, .01).map(q => new T.Vector2(q.x, q.y))), u = { uT, uSee, uOpen: { value: 1 }, uFlash: { value: 0 }, uA: { value: new T.Color(o.a) }, uB: { value: new T.Color(o.b) }, uBox: { value: new T.Vector2(o.half, o.h) }, uPic: { value: null }, uHas: { value: 0 } };
   if (pic) new T.TextureLoader().load(new URL(`portals/${pic}.jpg?v=1`, import.meta.url).href, t => { t.colorSpace = T.SRGBColorSpace; u.uPic.value = t; u.uHas.value = 1; }, undefined, () => {}); // without it there is only the swirl
   const m = new T.Mesh(new T.ShapeGeometry(s), new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthWrite: false, uniforms: u, vertexShader: VERT, fragmentShader: `varying vec2 p;varying vec3 e;uniform float uT,uSee,uOpen,uFlash,uHas;uniform vec3 uA,uB;uniform vec2 uBox;uniform sampler2D uPic;${NOISE}
@@ -123,12 +124,12 @@ export function createPortals({ B, sound, staff, tell, go, ways, here }) {
   function update(dt, { P, vr, held }) {
     if (!B.calm) B.uT.value += dt; const t = B.uT.value, was = S.in; S.in = inPortals(P.pos.x, P.pos.z); B.uSee.value = vr ? 0 : 1; B.group.visible = S.in; asked -= dt; const at = here(); if (at) reach(at);
     if (news && at && (newsT -= dt) <= 0) { const l = LEVELS.find(l => l.key === news); news = ''; sound.play('unlock', { vol: .5 }); tell(`${l.name[0] + l.name.slice(1).toLowerCase()} is unlocked in the portal room!`); }
-    if (!S.gate && !held) for (const d of S.in ? [...LEVELS, HOME] : [LOBBY]) {
+    if (!S.gate && !held) for (const d of S.in ? [...LEVELS, HOME] : [LOBBY, DOOR, BACK]) { // DOOR and BACK: into the theatre of Become the Monster, and out again
       if (!into(d, P.pos)) continue; if (d.key && !may(d.key)) { if (asked <= 0) { asked = 3; sound.play('jingle', { vol: .6 }); sound.play('buzz', { vol: .25 }); tell(`Locked. ${d.how.join(' ')}`); const D = B.doors.find(D => D.l === d); D.shake = 1; } continue; }
       if (d.key === 'dream') { ways.dream(); break; } // it has a fade of its own
       S.gate = d; S.t = 0; B.veil.material.uniforms.c.value.set(d.b).multiplyScalar(d.key ? .25 : .8); sound.play('chime', { vol: .3, rate: d.key ? .5 : .7 }); break;
     }
-    if (S.gate) { const past = S.t, d = S.gate; S.t += dt; if (past < OUT && S.t >= OUT) { S.t = OUT; if (d === LOBBY) go(v(ARRIVE.x, 0, ARRIVE.z), ARRIVE.yaw); else if (d === HOME) go(v(LOBBY.x + LOBBY.dx * 1.3, 0, LOBBY.z), turnOf(LOBBY)); else ways[d.key](); S.in = inPortals(P.pos.x, P.pos.z); B.group.visible = S.in; } else if (S.t >= OUT + BACK) S.gate = null; }
+    if (S.gate) { const past = S.t, d = S.gate; S.t += dt; if (past < OUT && S.t >= OUT) { S.t = OUT; if (d === LOBBY) go(v(ARRIVE.x, 0, ARRIVE.z), ARRIVE.yaw); else if (d === DOOR) ways.show(); else if (d === BACK) ways.door(); else if (d === HOME) go(v(LOBBY.x + LOBBY.dx * 1.3, 0, LOBBY.z), turnOf(LOBBY)); else ways[d.key](); S.in = inPortals(P.pos.x, P.pos.z); B.group.visible = S.in; } else if (S.t >= OUT + BACK) S.gate = null; }
     const k = !S.gate ? 0 : S.t < OUT ? smoothstep(S.t, 0, OUT * .9) : 1 - smoothstep(S.t, OUT + .12, OUT + BACK); B.veil.visible = k > 0; B.veil.material.uniforms.k.value = k;
     if (!S.in) { first = 0; if (was) for (const D of B.doors) if (D.fall >= 0) D.fall = 9; return; }
 

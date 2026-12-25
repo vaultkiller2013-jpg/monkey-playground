@@ -1,91 +1,131 @@
-// Runs rounds: starting one, sending everyone to the map, the jobs, the clock, the result and the coins. What a round is made of is in rounds-plan.js.
-// Nobody is in charge. Each player tells the others which round it is, how long it has been going and which places are done. The newest round wins,
-// the clock that is furthest ahead counts, and a place that is done stays done. So someone can leave, or come later, and nothing stops.
+// Runs Become the Monster: the vote, who the monster is, the clock, the jobs, the heads that come off, the result and your level. What a round is made of is in rounds-plan.js.
+// Nobody is in charge. Each player tells the others which round it is, how long it has been going and which jobs are done. The newest round wins, the clock that is
+// furthest ahead counts, and a job that is done stays done. So someone can leave, or come later, and nothing stops. Every player's own game says whether their head is still on.
 import * as T from 'three';
-import { MAPS, JOBS, TWISTS, PLAIN, GATHER, SHOW, MOST, FIRST, choose, lay, pay } from './rounds-plan.js';
+import { MAPS, JOBS, TWISTS, PLAIN, BEASTS, HEAD, SHOW, VOTE, HURRY, BOTS, MOST, FIRST, fresh, lay, earn, levelOf } from './rounds-plan.js';
+import { MODES, PADS, PAD, WAIT, inStage, inArenas, arenaAt, walkable } from './arena-plan.js';
+import { spawnMonkey } from './rig.js';
+import { F1, F2 } from './panel.js';
 
-const NEAR = 1.15, HIGH = 2.4, AWAY = 8, LAST = 1e6, SETTLE = 1.5; // how close you must be to a place, how long you can be off the map, and how long the result waits for news from the others
-const load = () => { try { const o = JSON.parse(localStorage.getItem('monkey-rounds')) ?? {}, list = (a, n) => Array.isArray(a) ? a.filter(i => Number.isInteger(i) && i >= 0 && i < n).slice(-8) : []; return { maps: list(o.maps, MAPS.length), twists: list(o.twists, TWISTS.length), day: typeof o.day === 'string' ? o.day : '', streak: Number.isInteger(o.streak) && o.streak > 0 ? Math.min(99, o.streak) : 0, paid: typeof o.paid === 'string' ? o.paid : '' }; } catch { return { maps: [], twists: [], day: '', streak: 0, paid: '' }; } };
-const count = n => { let c = 0; for (; n; n &= n - 1) c++; return c; }, clock = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const NEAR = 1.15, HIGH = 1.3, LAST = 1e6, LATE = 4, FALL = 2.6; // how close you must be to a job, the highest round number, how old a round may be when you hear of it and still play, and how long you see your own head roll before you are sent back
+const SNIFF = [14, 2.6], KEY = 'monkey-beast';                    // every how many seconds the monster smells where the monkeys are, and for how long
+const { max, min, hypot, floor, ceil, random } = Math, clock = s => { s = max(0, ceil(s)); return `${floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, count = n => { let c = 0; for (; n; n &= n - 1) c++; return c; }, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const load = () => { let o = {}; try { o = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { /* start over */ } const whole = (n, m) => Number.isInteger(n) && n >= 0 && n <= m ? n : 0, list = (a, n) => Array.isArray(a) ? a.filter(i => Number.isInteger(i) && i >= 0 && i < n).slice(-8) : []; return { xp: whole(o.xp, 1e7), pick: whole(o.pick, BEASTS.length - 1), maps: list(o.maps, MAPS.length), twists: list(o.twists, TWISTS.length), day: typeof o.day === 'string' ? o.day : '', streak: whole(o.streak, 99), paid: typeof o.paid === 'string' ? o.paid : '' }; };
 
-// go: puts you somewhere. home: puts you back in the lobby. ground: the walkable spot next to a place, or null. can: whether a map is there. tell: a message for this player. onText: the line at the top
-export function createRounds({ scene, wallet, sound, calm, go, home, ground, can = () => true, tell, onText = () => {} }) {
-  const S = { phase: 'idle', rev: 0, map: 0, twist: 0, seed: 0, t: 0, done: 0, in: false, players: 0, mine: 0, caught: 0, carry: -1, stay: 0, came: 0, off: 0, end: 0, won: false, coins: 0, text: '' }, past = load(), mates = new Map();
-  let L = null, over = '', wasHeld = false, bob = 0, empty = 0; const save = () => { try { localStorage.setItem('monkey-rounds', JSON.stringify(past)); } catch { /* until the page closes */ } }, on = () => S.phase !== 'idle', playing = () => S.phase === 'play' && S.in, key = () => `${S.seed}:${S.map}:${S.twist}`;
+// B: what arena.js made. role: what the round changes about you (mods.js). go: puts you somewhere. can: whether a monster is there. tell: a message for this player. onText: the line at the top
+export function createRounds({ scene, B, wallet, sound, calm, go, role, plush, monkey, lite, can = () => true, tell, onText = () => {}, floorAt, solid }) {
+  const S = { phase: 'idle', rev: 0, map: 0, twist: 0, seed: 0, t: 0, done: 0, mon: '', end: 0, in: false, out: false, here: false, stage: false, wait: VOTE, vote: { map: -1, mode: 0 }, rips: 0, mine: 0, carry: -1, stay: 0, text: '', fear: 0, gain: null }, me = load(), mates = new Map(), bots = [];
+  let L = null, id = 'me', over = '', bob = 0, empty = 0, seen = false, lone = 0, gone = 0, fall = 0, solo = false, shown = 0, crowd = 0, came = 0, hint = '', padWas = -1, lastMon = ''; const on = () => S.phase !== 'idle', monster = () => S.in && S.mon === id, playing = () => S.phase === 'play' && S.in, key = () => `${S.seed}:${S.map}:${S.twist}`;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch { /* until the page closes */ } }, level = () => levelOf(me.xp).level, free = i => level() >= BEASTS[i].at && can(BEASTS[i].id); if (!free(me.pick)) me.pick = 0;
 
-  // ---- what marks a place: a ring on the floor, a tall light and a dot that can be seen through walls
+  // ---- what marks a job: a ring on the floor, a tall light and a dot that can be seen through walls. The monster gets dots too, where monkeys are
   const dotT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), k = g.createRadialGradient(32, 32, 4, 32, 32, 32); k.addColorStop(0, '#fff'); k.addColorStop(.45, '#ffffffd0'); k.addColorStop(.6, '#ffffff40'); k.addColorStop(1, '#ffffff00'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
-  const ringG = new T.RingGeometry(.82, 1, 40).rotateX(-Math.PI / 2), beamG = new T.CylinderGeometry(.09, .16, 5, 10, 1, true).translate(0, 2.5, 0), GOLD = new T.Color(0xffc800), marks = [];
-  function mark(i) {
-    if (marks[i]) return marks[i]; const g = new T.Group(), mat = (o, M = T.MeshBasicMaterial) => new M({ transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: T.AdditiveBlending, ...o });
-    const ring = new T.Mesh(ringG, mat({ opacity: .8, side: T.DoubleSide })), beam = new T.Mesh(beamG, mat({ opacity: .28, side: T.DoubleSide })), dot = new T.Sprite(mat({ map: dotT, depthTest: false, opacity: .9 }, T.SpriteMaterial)); dot.renderOrder = 40; ring.position.y = .06; dot.position.y = 1.1; g.add(ring, beam, dot); g.visible = false; scene.add(g); return marks[i] = { g, ring, beam, dot };
+  const ringG = new T.RingGeometry(.82, 1, 40).rotateX(-Math.PI / 2), beamG = new T.CylinderGeometry(.09, .16, 5, 10, 1, true).translate(0, 2.5, 0), GOLDEN = new T.Color(0xffc800), marks = [], dots = [], mat = (o, M = T.MeshBasicMaterial) => new M({ transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: T.AdditiveBlending, ...o });
+  function mark(i) { if (marks[i]) return marks[i]; const g = new T.Group(), ring = new T.Mesh(ringG, mat({ opacity: .8, side: T.DoubleSide })), beam = new T.Mesh(beamG, mat({ opacity: .28, side: T.DoubleSide })), dot = new T.Sprite(mat({ map: dotT, depthTest: false, opacity: .9 }, T.SpriteMaterial)); dot.renderOrder = 40; ring.position.y = .06; dot.position.y = 1.1; g.add(ring, beam, dot); g.visible = false; scene.add(g); return marks[i] = { g, ring, beam, dot }; }
+  const nose = i => dots[i] ??= (() => { const d = new T.Sprite(mat({ map: dotT, depthTest: false, color: 0xff3a2a }, T.SpriteMaterial)); d.renderOrder = 41; d.visible = false; scene.add(d); return d; })(), hide = () => { for (const m of marks) if (m) m.g.visible = false; for (const d of dots) if (d) d.visible = false; };
+
+  // ---- in a headset there is no line at the top of the screen, so the same words float over your left hand
+  const slate = (() => { const c = document.createElement('canvas'); c.width = 640; c.height = 150; const g = c.getContext('2d'), tex = new T.CanvasTexture(c), m = new T.Mesh(new T.PlaneGeometry(.30, .07), new T.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false })); tex.colorSpace = T.SRGBColorSpace; m.renderOrder = 45; m.visible = false; m.frustumCulled = false; scene.add(m); let was = ''; return { m, write(s) { if (s === was) return; was = s; g.clearRect(0, 0, 640, 150); g.fillStyle = '#1c090de0'; g.beginPath(); g.roundRect(6, 6, 628, 138, 36); g.fill(); g.fillStyle = '#ffd27a'; g.textAlign = 'center'; g.textBaseline = 'middle'; let px = 58; do g.font = `400 ${px}px ${F1}`; while (g.measureText(s).width > 590 && (px -= 3) > 26); g.fillText(s, 320, 78, 600); tex.needsUpdate = true; } }; })();
+
+  // ---- the plush monkeys you chase when you play alone. They look for jobs, and run when they see you
+  const NAMES = ['PATCH', 'BUTTON', 'NOODLE', 'FUZZ'], FURS = [['#d8a23a', '#f1dcae'], ['#5a86c9', '#dfe6ee'], ['#c65a7a', '#f3d3cf'], ['#7a5cc0', '#e6daf2']];
+  function release() { for (const [i, b] of bots.entries()) { b.monkey.root.visible = false; plush.extras.delete('bot' + i); } bots.length = 0; }
+  const spare = []; function recruit() { release(); const G = walkable(L.M.a), n = BOTS; for (let i = 0; i < n; i++) { const m = spare[i] ??= (() => { const m = spawnMonkey(lite ? 1 : 3); m.lighten(lite ? .03 : .014); scene.add(m.root); return m; })(); m.setColor(...FURS[i]); m.armless = false; m.root.visible = true; const a = L.M.at, o = { monkey: m, bot: true, dummy: true, name: NAMES[i], fur: FURS[i][0], skin: FURS[i][1], wear: [], hidden: false, off: false, p: v(a.x + (i - 1) * 1.3, 0, a.z - .5), yaw: a.yaw, t: random(), vy: 0, D: null, think: 0, work: 0, job: -1, scared: 0, lie: 0, rip() { o.off = true; o.lie = 2.4; ripped(); } }; bots.push(o); plush.extras.set('bot' + i, o); void G; } }
+  function gallop(e, run, dt) { const { monkey: m, p } = e, r = m.root; e.t += dt * (run ? 1.2 + run * .3 : .5); const u = e.t * 6.283, bobs = run ? Math.abs(Math.sin(u / 2)) * .09 : 0; r.position.set(p.x, p.y + .02 + bobs, p.z); r.rotation.set(0, e.yaw, 0); m.bones.hips.rotation.set(e.off ? -.2 : .32 + .1 * Math.sin(u), 0, e.off ? Math.min(1.35, (2.4 - e.lie) * 2.2) : 0); m.bones.chest.rotation.set(.1 * Math.sin(u + .6), 0, 0); m.bones.head.rotation.set(-.38, run ? 0 : .4 * Math.sin(u * .4), 0); r.updateMatrixWorld(true);
+    m.arms.forEach((s, i) => { const w = u + i * 1.1, z = Math.sin(w) * .34 + .16, y = max(0, Math.cos(w)) * .22 + .04; r.localToWorld(s.target.set(s.sx * .3, y - bobs, run ? z : .2)); s.target.y = max(s.target.y, p.y + .04); s.dir.set(s.sx * .2, -.1, 1).normalize().applyQuaternion(r.quaternion); s.nor.set(0, -1, 0); s.curl = y > .06 ? .7 : .05; s.stretch = false; }); m.mouth = e.scared > 0 ? .6 : 0; m.solve(dt); m.face(dt); }
+  const A = v(), Q = v(); function runs(dt, P) {
+    const G = walkable(L.M.a); for (const e of bots) {
+      if (e.off) { if (e.lie > 0 && (e.lie -= dt) <= 0) e.monkey.root.visible = false; if (e.lie > 0) gallop(e, 0, dt); continue; }
+      const { p } = e, d = hypot(p.x - P.pos.x, p.z - P.pos.z), sees = S.t > HEAD && d < 9.5 && (d < 3 || !solid(A.copy(p).setY(p.y + .6), Q.copy(P.pos).setY(P.pos.y + 1)));
+      if (sees) { if (e.scared <= 0) { e.D = null; if (d < 7) sound.play('hoot', { at: [p.x, p.y + .6, p.z], vol: .5 }); } e.scared = 2.6; } else e.scared -= dt;
+      if ((e.think -= dt) <= 0 && (!e.D || e.scared > 0)) { e.think = 1.1 + random() * .5; e.work = 0; e.job = -1; const s = G.spots; let to = null; if (e.scared > 0) { let best = -1e9; for (let i = 0; i < 14; i++) { const q = s[floor(random() * s.length)]; if (q.y) continue; const away = hypot(q.x - P.pos.x, q.z - P.pos.z), way = hypot(q.x - p.x, q.z - p.z), turn = ((q.x - p.x) * (P.pos.x - p.x) + (q.z - p.z) * (P.pos.z - p.z)) / max(.1, way * d), k = away - way * .35 - turn * 9; if (k > best) { best = k; to = q; } } } else { const jobs = L.tasks.map((q, i) => i).filter(i => open(i) && !JOBS[L.tasks[i].kind].pairs && !L.tasks[i].at.y && !bots.some(o => o !== e && o.job === i)); if (jobs.length && random() < .62) { e.job = jobs[floor(random() * jobs.length)]; to = L.tasks[e.job].at; } else to = s[floor(random() * s.length)]; if (to.y) to = null; } if (to) { e.D = G.steps(to.x, to.z); e.to = to; } }
+      let run = 0; if (e.D) { const n = G.next(e.D, p.x, p.z); if (n.left <= 1) { e.D = null; if (e.job >= 0 && open(e.job)) { e.work = 3.5; e.think = 3.6; } else e.think = e.scared > 0 ? .1 : 1 + random() * 3; } else { run = (plush.S.pull && plush.extras.get(plush.S.pull.id) === e ? .35 : 1) * (e.scared > 0 ? 4.35 : 2.7) * (S.t < HEAD ? 1.35 : 1) * L.twist.speed; const yaw = Math.atan2(n.x - p.x, n.z - p.z), l = hypot(n.x - p.x, n.z - p.z) || 1; e.yaw += Math.atan2(Math.sin(yaw - e.yaw), Math.cos(yaw - e.yaw)) * min(1, dt * 9); p.x += (n.x - p.x) / l * min(l, run * dt); p.z += (n.z - p.z) / l * min(l, run * dt); } }
+      if (e.work > 0 && (e.work -= dt) <= 0 && e.job >= 0 && open(e.job)) { finished(e.job, false, true); e.job = -1; }
+      e.vy -= 9.8 * dt; p.y += e.vy * dt; const f = floorAt(p.x, p.z, p.y + .35); if (p.y <= f) { p.y = f; e.vy = 0; } gallop(e, run, dt);
+    }
   }
-  const hideAll = () => { for (const m of marks) m.g.visible = false; };
 
   // ---- a round begins, goes on and ends
-  function set(r) { Object.assign(S, { rev: r.rev, map: r.map, twist: r.twist, seed: r.seed, t: r.t ?? 0, done: r.done ?? 0, phase: 'gather', in: false, mine: 0, caught: 0, carry: -1, stay: 0, came: 0, off: 0, end: 0, won: false, coins: 0 }); L = lay(S); for (const q of L.tasks) for (const p of [q.at, q.to]) if (p) { const s = ground(L.id, p); if (s) { p.x = s.x; p.z = s.z; } p.y = L.y(p.x, p.z); } empty = 0; hideAll(); }
-  // Starts a round for the room. want: { map, twist, seed } to choose them yourself. False when one is already going
-  function start(want = {}) {
-    if (on()) return false; const c = { ...choose(past, Math.random, can), ...want }; set({ ...c, rev: S.rev % LAST + 1 }); S.in = true; tell(`${L.name}! ${L.twist.name}: ${L.twist.say}`); sound.play('chime', { vol: .5 }); return true;
+  function set(r) { Object.assign(S, { rev: r.rev, map: r.map, twist: r.twist, seed: r.seed, t: r.t ?? 0, done: r.done ?? 0, mon: r.mon, end: r.end ?? 0, phase: 'play', in: false, out: false, rips: 0, mine: 0, carry: -1, stay: 0, gain: null }); L = lay(S); lastMon = r.mon; empty = lone = gone = fall = shown = crowd = 0; seen = solo = false; hide(); }
+  function begin() { // the votes are counted, and the monster is drawn. Nobody is it twice in a row while there are others
+    const crew = [id, ...[...mates].filter(([, m]) => m.waits).map(([k]) => k)], votes = MAPS.map((_, i) => tally(i)), most = max(...votes), best = most ? votes.flatMap((n, i) => n === most ? [i] : []) : [], map = best.length ? best[floor(random() * best.length)] : fresh(MAPS.length, me.maps), who = crew.length > 1 ? crew.filter(k => k !== lastMon) : crew;
+    set({ rev: S.rev % LAST + 1, map, twist: fresh(TWISTS.length, me.twists), seed: 1 + floor(random() * 2147483646), mon: who[floor(random() * who.length)] }); solo = crew.length === 1; enter();
   }
-  function join() { if (!on() || S.in || S.phase === 'result' || S.t > GATHER + L.limit * .7 || past.paid === key()) return false; S.in = true; if (S.phase === 'play') enter(); return true; }
-  function quit() { if (!S.in) return; const was = S.phase; S.in = false; drop(); hideAll(); if (was === 'play') home(); }
-  function enter() { S.came = S.t; S.off = 0; if (!past.maps.length || past.maps.at(-1) !== S.map) past.maps = [...past.maps, S.map].slice(-8); past.twists = [...past.twists, S.twist].slice(-8); save(); go({ x: L.at.x, y: L.y(L.at.x, L.at.z), z: L.at.z }, L.at.yaw); }
-  function drop() { S.carry = -1; S.stay = 0; }
-  function stop() { if (L) over = key(); S.phase = 'idle'; S.in = false; L = null; drop(); hideAll(); }
-  function finish(won) { S.phase = 'result'; S.end = S.t; S.won = won; drop(); hideAll(); S.settled = false; S.shown = 0; }
-  function settle() { // the coins, once for each round
-    S.settled = true; S.won = S.done === L.all; if (!S.in) return; const total = L.tasks.length, here = (S.end - S.came) / Math.max(1, S.end - GATHER), left = 1 - (S.end - GATHER) / L.limit, day = new Date().toDateString();
-    if (past.paid !== key()) { S.coins = pay({ mine: S.mine, done: count(S.done), total, won: S.won, left, here, streak: past.streak, twist: L.twist }); past.paid = key(); if (S.won) { past.streak++; if (past.day !== day && S.coins) { past.day = day; S.coins += FIRST; } } else past.streak = 0; save(); if (S.coins) wallet.add(S.coins); }
-    sound.play(S.won ? 'coin' : 'buzz', { vol: .6 }); tell(`${S.won ? 'Round won!' : 'Out of time!'} ${count(S.done)} of ${total} done. +${S.coins} coins`);
+  const tally = i => (S.stage && S.vote.map === i ? 1 : 0) + [...mates.values()].filter(m => m.stage && m.map === i).length;
+  function enter() { // you are put on the map
+    S.in = true; came = S.t; me.maps = [...me.maps, S.map].slice(-8); me.twists = [...me.twists, S.twist].slice(-8); save(); const M = L.M, mine = S.mon === id; role.on = true; role.beast = mine ? BEASTS[me.pick].id : ''; if (mine) go(v(M.den.x, .02, M.den.z), M.den.yaw); else { const n = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7) % 7 - 3; go(v(M.at.x + n * .55, .02, M.at.z + (n % 2) * .5), M.at.yaw); } if (solo) recruit();
+    sound.play(mine ? 'monster_growl' : 'chime', { vol: .6 }); S.vote.map = -1; tell(mine ? `You are ${BEASTS[me.pick].name}! Pull off every head` : `${L.twist.name}: ${L.twist.say}. Do the jobs and hide!`);
   }
-  function finished(i, gold) { S.done |= 1 << i; S.mine += gold ? 3 : 1; sound.play('chime', { vol: .5, rate: gold ? 1.5 : 1.1 }); }
+  function whole() { plush.stay(false); monkey.armless = false; S.out = false; fall = 0; } // your head and arms are back
+  function stop() { const was = S.in; if (L) over = key(); S.phase = 'idle'; S.in = false; S.wait = VOTE; S.fear = 0; L = null; S.carry = -1; S.stay = 0; role.on = false; role.beast = ''; role.speed = role.gravity = 1; hide(); release(); whole(); return was; }
+  const back = () => go(v(WAIT.x + (random() - .5) * 3, .02, WAIT.z - random()), WAIT.yaw);
+  function ripped() { S.rips++; sound.play('coin', { vol: .4 }); const left = alive(); tell(left ? `Got one! ${left} to go` : 'That was the last one!'); }
+  function lost() { if (!playing() || monster() || S.out) return; S.out = true; S.carry = -1; fall = FALL; plush.stay(true); hide(); } // your own head came off
+  function finish(how) { if (S.phase !== 'play') return; S.phase = 'result'; S.end = how; shown = 0; S.carry = -1; hide(); } // 1: the jobs are done, 2: the monster got them all, 3: the monster is gone, 4: the time is up
+  const wonBy = () => S.end === 2 ? 'monster' : 'monkeys';
+  function settle() { // points and coins, once for each round
+    S.settled = true; if (!S.in) return; const mon = monster(), won = mon === (wonBy() === 'monster'), day = new Date().toDateString(), was = level(), g = earn({ monster: mon, won, mine: S.mine, out: S.out, rips: S.rips, crowd: solo ? BOTS : crowd, here: (S.t - came) / max(1, S.t), solo, twist: L.twist, streak: me.streak }); S.gain = g; if (me.paid === key()) return; me.paid = key(); me.xp += g.xp; me.streak = won ? min(99, me.streak + 1) : 0; if (won && !solo && me.day !== day) { me.day = day; g.coins += FIRST; } save(); if (g.coins) wallet.add(g.coins);
+    const now = level(), news = BEASTS.find(b => b.at > was && b.at <= now); sound.play(won ? 'coin' : 'buzz', { vol: .6 }); tell(`${words2()} +${g.xp} points, +${g.coins} coins`); if (now > was) hint = news ? `LEVEL ${now}! New monster: ${news.name}` : `LEVEL ${now}!`;
+  }
+  const words2 = () => ({ 1: 'All jobs done, the monkeys win!', 2: 'The monster got everyone!', 3: 'The monster ran away!', 4: 'Time is up, the monkeys win!' })[S.end] ?? '';
+  function finished(i, gold, other) { S.done |= 1 << i; if (!other) S.mine += gold ? 3 : 1; const p = L.tasks[i].to ?? L.tasks[i].at; sound.play('chime', other ? { at: [p.x, 1, p.z], vol: .5 } : { vol: .5, rate: gold ? 1.5 : 1.1 }); }
+  const open = i => { const q = L.tasks[i]; if (S.done >> i & 1) return false; return !JOBS[q.kind].ordered || L.jobs[q.job].tasks.every(k => k >= i || S.done >> k & 1); }, at = (p, s) => hypot(p.x - s.x, p.z - s.z) < NEAR && Math.abs(p.y - s.y) < HIGH; // which jobs can be done now: in an ordered one only the next place
+  const alive = () => solo ? bots.filter(b => !b.off).length : (S.in && !S.out && S.mon !== id ? 1 : 0) + [...mates].filter(([k, m]) => m.rev === S.rev && m.alive && k !== S.mon).length;
 
-  // Which places can be done now: in an ordered job only the next one
-  const open = i => { const q = L.tasks[i]; if (S.done >> i & 1) return false; return !JOBS[q.kind].ordered || L.jobs[q.job].tasks.every(k => k >= i || S.done >> k & 1); };
-  const at = (p, s) => Math.hypot(p.x - s.x, p.z - s.z) < NEAR && Math.abs(p.y - s.y) < HIGH;
-
-  // P: you. held: a monster has you. beast: you are a monster. eye: where you look from
-  function update(dt, { P, held, beast, eye }) {
-    bob += dt; if (!on()) { S.players = 0; wasHeld = held; line(''); return; } S.t += dt; S.players = (S.in ? 1 : 0) + [...mates.values()].filter(Boolean).length;
-    if (!S.players) { empty += dt; if (empty > 3) { stop(); line(''); return; } } else empty = 0; // everybody who played has gone
-    if (S.phase === 'gather' && S.t >= GATHER) { S.phase = 'play'; if (S.in) enter(); }
-    if (S.phase === 'play' && S.done === L.all) finish(true); else if (S.phase === 'play' && S.t >= GATHER + L.limit) finish(false);
-    if (S.phase === 'result') { S.shown += dt; if (!S.settled && S.shown > SETTLE) settle(); if (S.shown > SHOW) { const back = S.in && L.in(P.pos.x, P.pos.z) && !held; if (S.in && held) { S.shown = SHOW; } else { stop(); if (back) home(); } } }
-    if (playing()) {
-      if (held && !wasHeld) { S.caught++; if (S.carry >= 0) tell('You dropped the crate'); drop(); }
-      if (L.in(P.pos.x, P.pos.z)) S.off = 0; else if ((S.off += dt) > AWAY) { S.in = false; drop(); hideAll(); tell('You left the round'); }
-    }
-    if (playing() && !held && !beast) { let stood = false; L.tasks.forEach((q, i) => {
-      if (!open(i)) { if (S.carry === i) drop(); return; } const J = JOBS[q.kind];
-      if (J.pairs) { if (S.carry === i) { if (at(P.pos, q.to)) { drop(); finished(i, q.gold); } } else if (S.carry < 0 && at(P.pos, q.at)) { S.carry = i; sound.play('clank', { vol: .4 }); } }
-      else if (at(P.pos, q.at)) { if (!J.stay) finished(i, q.gold); else { stood = true; if ((S.stay += dt) >= J.stay) { S.stay = 0; finished(i, q.gold); } } }
-    }); if (!stood) S.stay = 0; }
-    wasHeld = held; draw(eye); line(words());
+  // P: you. vr: { head, hands } in a headset. others: everyone in the room (net.js). eye: where you look from
+  function update(dt, { P, eye, vr, others }) {
+    bob += dt; S.stage = inStage(P.pos.x, P.pos.z); S.here = inArenas(P.pos.x, P.pos.z, 2); for (const [k, o] of others) if (o.monkey) o.monkey.armless = !!mates.get(k)?.out;
+    if (on()) S.t += S.phase === 'play' ? dt : 0; if (S.stage) pads(P); else padWas = -1;
+    if (!on()) { if (!S.stage) S.wait = VOTE; else { S.wait -= dt; if (S.vote.map >= 0 && [...mates.values()].every(m => !m.waits || m.map >= 0)) S.wait = min(S.wait, HURRY); if (S.wait <= 0) { const first = [id, ...[...mates].filter(([, m]) => m.waits).map(([k]) => k)].sort()[0]; if (first === id || S.wait < -2.5) begin(); } } }
+    else if (S.phase === 'play') play(dt, P);
+    else { shown += dt; if (!S.settled && shown > 1.2) settle(); if (shown > SHOW) { S.settled = false; if (stop() && !S.stage) back(); if (hint) { tell(hint); sound.play('unlock', { vol: .7 }); hint = ''; } } }
+    if (on() && !S.in && ![...mates.values()].some(m => m.rev === S.rev)) { empty += dt; if (empty > 4) stop(); } else empty = 0; // everybody who played has gone
+    if (S.in && S.phase === 'play' && !S.here) { tell('You left the round'); stop(); } // through some other door
+    draw(eye, P, others); say(words()); wrist(vr); board(dt);
   }
-  function draw(eye) {
-    if (!playing()) { hideAll(); return; } for (let i = 0; i < Math.max(marks.length, L.tasks.length); i++) {
-      const q = L.tasks[i]; if (!q || !open(i)) { if (marks[i]) marks[i].g.visible = false; continue; } const m = mark(i), p = S.carry === i ? q.to : q.at, J = JOBS[q.kind], far = Math.hypot(p.x - eye.x, p.z - eye.z), beat = calm ? 1 : 1 + .06 * Math.sin(bob * 3 + i);
-      m.g.visible = true; m.g.position.set(p.x, p.y, p.z); for (const k of [m.ring, m.beam, m.dot]) { k.material.color.setHex(J.color); if (q.gold) k.material.color.copy(GOLD); } const full = J.stay && S.stay > 0 && far < 2.5 ? S.stay / J.stay : 0; m.ring.scale.setScalar(beat * (1 - .8 * full)); m.dot.scale.setScalar((q.gold ? 1.5 : 1) * Math.max(.3, far * .028) * beat); m.dot.material.opacity = far < 2 ? .35 : .9;
-    }
+  function play(dt, P) {
+    const W = L.twist, mon = monster(), limit = HEAD + L.limit; role.gravity = S.in ? W.gravity : 1; role.speed = !S.in ? 1 : mon ? W.beast * BEASTS[me.pick].speed : W.speed * (plush.view('me').k > .02 && !S.out ? .5 : 1); /* it is hard to run while someone pulls at your head */ if (mon) { plush.set(BEASTS[me.pick].tug, BEASTS[me.pick].far); if (S.t < HEAD) { const d = L.M.den, x = P.pos.x - d.x, z = P.pos.z - d.z, r = hypot(x, z); if (r > 1.75) { P.pos.x = d.x + x * 1.75 / r; P.pos.z = d.z + z * 1.75 / r; } } }
+    if (solo) runs(dt, P); if (fall > 0 && (fall -= dt) <= 0) { monkey.armless = true; back(); tell('You are out. Your head and arms come back next round'); }
+    if (S.in && !mon && !S.out) jobs(dt, P); crowd = max(crowd, solo ? BOTS : [...mates].filter(([k, m]) => m.rev === S.rev && k !== S.mon).length + (S.in && !mon ? 1 : 0)); if (mon && !solo) { const n = crowd - alive(); if (n > S.rips && S.t > 3) { S.rips = n - 1; ripped(); } }
+    if (alive()) { seen = true; lone = 0; } else if (seen && S.t > 3) lone += dt; const there = mon || mates.get(S.mon)?.rev === S.rev; if (there || S.t < 5) gone = 0; else gone += dt;
+    if (S.done === L.all) finish(1); else if (lone > 1.2) finish(2); else if (gone > 5) finish(3); else if (S.t >= limit) finish(4);
+  }
+  function jobs(dt, P) { let stood = false; L.tasks.forEach((q, i) => { if (!open(i)) { if (S.carry === i) S.carry = -1; return; } const J = JOBS[q.kind]; if (J.pairs) { if (S.carry === i) { if (at(P.pos, q.to)) { S.carry = -1; finished(i, q.gold); } } else if (S.carry < 0 && at(P.pos, q.at)) { S.carry = i; sound.play('clank', { vol: .4 }); } } else if (at(P.pos, q.at)) { if (!J.stay) finished(i, q.gold); else { stood = true; if ((S.stay += dt) >= J.stay) { S.stay = 0; finished(i, q.gold); } } } }); if (!stood) S.stay = 0; }
+  // Standing on a spot in front of a poster picks what it shows
+  function pads(P) {
+    const i = PADS.findIndex(p => hypot(P.pos.x - p.px, P.pos.z - p.pz) < PAD); if (i === padWas) return; padWas = i; if (i < 0) return; const p = PADS[i]; if (p.kind === 'map') { S.vote.map = p.i; sound.play('tick', { vol: .5 }); } else if (p.kind === 'mode') { S.vote.mode = p.i; sound.play('tick', { vol: .5 }); }
+    else if (free(p.i)) { me.pick = p.i; save(); sound.play('monster_growl', { vol: .35 }); } else { sound.play('buzz', { vol: .4 }); tell(can(BEASTS[p.i].id) ? `${BEASTS[p.i].name} unlocks at level ${BEASTS[p.i].at}. You are level ${level()}` : 'This monster is not here today'); }
+  }
+  function draw(eye, P, others) {
+    const work = playing() && !S.out && !monster(); for (let i = 0; i < max(marks.length, L?.tasks.length ?? 0); i++) { const q = L?.tasks[i]; if (!work || !q || !open(i)) { if (marks[i]) marks[i].g.visible = false; continue; } const m = mark(i), p = S.carry === i ? q.to : q.at, J = JOBS[q.kind], far = hypot(p.x - eye.x, p.z - eye.z), beat = calm ? 1 : 1 + .06 * Math.sin(bob * 3 + i);
+      m.g.visible = true; m.g.position.set(p.x, p.y + .1, p.z); for (const k of [m.ring, m.beam, m.dot]) { k.material.color.setHex(J.color); if (q.gold) k.material.color.copy(GOLDEN); } const full = J.stay && S.stay > 0 && far < 2.5 ? S.stay / J.stay : 0; m.ring.scale.setScalar(beat * (1 - .8 * full)); m.dot.scale.setScalar((q.gold ? 1.5 : 1) * max(.3, far * .028) * beat); m.dot.material.opacity = far < 2 ? .35 : .9; }
+    const t = S.t - HEAD, smell = playing() && monster() && t > 0 && t % SNIFF[0] < SNIFF[1] ? Math.sin(t % SNIFF[0] / SNIFF[1] * Math.PI) : 0; let n = 0; if (smell) for (const p of solo ? bots.filter(b => !b.off).map(b => b.p) : [...others].filter(([k, o]) => o.monkey && mates.get(k)?.rev === S.rev && mates.get(k).alive).map(([, o]) => o.monkey.root.position)) { const d = nose(n++); d.visible = true; d.position.set(p.x, p.y + .6, p.z); d.scale.setScalar(max(.35, hypot(p.x - eye.x, p.z - eye.z) * .035)); d.material.opacity = .85 * smell; } for (; n < dots.length; n++) dots[n].visible = false;
+    S.fear = 0; if (work && S.t > HEAD) { const o = others.get(S.mon); if (o?.monkey) S.fear = max(0, 1 - o.monkey.root.position.distanceTo(P.pos) / 15); } // your heart beats faster when it is close
   }
   function words() {
-    if (S.phase === 'gather') return S.in ? `${L.name}, ${L.twist.name}. Starts in ${Math.max(1, Math.ceil(GATHER - S.t))}` : `A round is starting: ${L.name}`; if (!S.in) return '';
-    if (S.phase === 'result') return S.settled ? `${S.won ? 'You won!' : 'Out of time'} +${S.coins} coins` : S.won ? 'All jobs done!' : 'Time is up'; if (S.off > 0) return `Go back! ${Math.ceil(AWAY - S.off)}`; if (S.carry >= 0) return `${clock(GATHER + L.limit - S.t)}  Carry the crate to the light`;
-    return `${clock(GATHER + L.limit - S.t)}  ` + L.jobs.map(j => `${JOBS[j.kind].short} ${j.tasks.filter(i => S.done >> i & 1).length}/${j.tasks.length}`).join(', ');
+    if (!on()) return S.stage ? `${S.vote.map < 0 ? 'Stand in front of a map to vote' : 'You voted for ' + MAPS[S.vote.map].name}  ${clock(S.wait)}` : ''; if (S.phase === 'result') return S.in || S.stage ? words2() + (S.gain ? `  +${S.gain.xp} points` : '') : ''; if (!S.in || S.out) return S.stage ? `${S.out ? 'You are out. ' : ''}Next round in about ${clock(HEAD + L.limit - S.t + SHOW)}` : S.out ? 'It got your head!' : '';
+    if (S.t < HEAD) return monster() ? `They are hiding. You start in ${ceil(HEAD - S.t)}` : `Hide! The monster starts in ${ceil(HEAD - S.t)}`; const left = clock(HEAD + L.limit - S.t); if (monster()) return `${left}  ${alive()} ${alive() === 1 ? 'monkey' : 'monkeys'} left`; if (S.carry >= 0) return `${left}  Carry the crate to the light`;
+    return `${left}  ` + L.jobs.map(j => `${JOBS[j.kind].short} ${j.tasks.filter(i => S.done >> i & 1).length}/${j.tasks.length}`).join(', ');
   }
-  function line(text) { if (text !== S.text) { S.text = text; onText(text); } }
+  function say(text) { if (text !== S.text) { S.text = text; onText(text); } }
+  const up = v(0, 1, 0), m4 = new T.Matrix4(); function wrist(vr) { const h = vr && S.text && vr.hands.find(h => h.live && h.side === 'left'); slate.m.visible = !!h && !vr.busy; if (!slate.m.visible) return; slate.write(S.text); const k = vr.k; slate.m.position.copy(h.pos).addScaledVector(up, .12 * k); slate.m.scale.setScalar(k); slate.m.quaternion.setFromRotationMatrix(m4.lookAt(vr.head, slate.m.position, up)); if (S.out && monkey.armless) slate.m.position.copy(vr.head).add(A.set(0, -.12, -.6).applyQuaternion(vr.turn)); }
+  let boardT = 0; function board(dt) {
+    if (S.stage && (boardT -= dt) < 0) { boardT = .1; const l = levelOf(me.xp), next = BEASTS.find(b => b.at > l.level), n = 1 + [...mates.values()].filter(m => m.stage).length, lines = [next ? `Next monster at level ${next.at}: ${next.name}` : 'You unlocked every monster'];
+      B.clock({ level: l.level, bar: l.left / l.need, ...(on() ? S.phase === 'result' ? { title: L.name.toUpperCase(), big: wonBy() === 'monster' ? 'MONSTER WINS' : 'MONKEYS WIN', lines } : { title: `ROUND ON: ${L.name.toUpperCase()}`, big: clock(HEAD + L.limit - S.t), lines: [`${alive()} ${alive() === 1 ? 'monkey' : 'monkeys'} still have a head`, ...lines] } : { title: 'NEXT ROUND IN', big: clock(S.wait), lines: [n > 1 ? `${n} players are here. One of you becomes the monster` : 'Only you are here: a practice round as the monster', ...lines] }) });
+      B.posters({ votes: MAPS.map((_, i) => tally(i)), mine: { map: S.vote.map, mode: S.vote.mode, beast: me.pick }, level: l.level, beasts: BEASTS }); }
+  }
 
-  // ---- what travels between players. rn: the round. rj: that you are playing in it
-  function share() { return { rn: on() ? [S.rev, S.map, S.twist, S.seed, Math.round(S.t * 10), S.done] : null, rj: on() && S.in ? S.rev : null }; }
-  const okay = q => Array.isArray(q) && q.length === 6 && q.every(n => Number.isInteger(n) && n >= 0) && q[0] > 0 && q[0] <= LAST && q[1] < MAPS.length && q[2] < TWISTS.length && q[3] > 0 && q[3] < 2147483648 && q[4] < 1e4 && q[5] < 1 << MOST;
-  function hear(peers) {
-    mates.clear(); for (const [id, p] of peers) {
-      const q = p.rn; if (!okay(q)) continue; const [rev, map, twist, seed, t, done] = q, same = rev === S.rev && seed === S.seed; if (!can(MAPS[map])) continue;
-      if (!on() ? `${seed}:${map}:${twist}` !== over : !same && (rev > S.rev || rev === S.rev && seed > S.seed)) { // someone new does not know how many rounds there have been, so while nothing goes on any round is news, but not the one that just ended
-        if (S.phase === 'play' && S.in || S.phase === 'result') continue; /* yours is not over yet */ const mine = S.in && S.phase === 'gather'; set({ rev, map, twist, seed, t: t / 10 }); S.in = mine; /* two pressed Start at once: both play in the same one */ if (!mine && S.t < GATHER) tell(`A round is starting in ${L.name}`); }
-      if (!L || rev !== S.rev || seed !== S.seed) continue; if (S.phase !== 'result') S.t = Math.max(S.t, t / 10); if (S.phase !== 'result' || !S.settled) S.done |= done & L.all; mates.set(id, p.rj === rev);
+  // ---- what travels between players. rn: the round. rj: [round, 1 while your head is on]. rv: [where you are, 1 while you wait, your vote and one more, the seconds left to vote]
+  function share() { return S.here || S.in ? { rn: on() ? [S.rev, S.map, S.twist, S.seed, Math.round(S.t * 10), S.done, S.mon, S.end] : null, rj: on() && S.in ? [S.rev, S.out ? 0 : 1] : null, rv: S.stage ? [on() ? 0 : 1, S.vote.map + 1, S.vote.mode, Math.round(max(0, S.wait) * 10)] : null } : { rn: null, rj: null, rv: null }; }
+  const whole2 = (n, a, b) => Number.isInteger(n) && n >= a && n <= b, okay = q => Array.isArray(q) && q.length === 8 && whole2(q[0], 1, LAST) && whole2(q[1], 0, MAPS.length - 1) && whole2(q[2], 0, TWISTS.length - 1) && whole2(q[3], 1, 2147483646) && whole2(q[4], 0, 9999) && whole2(q[5], 0, (1 << MOST) - 1) && typeof q[6] === 'string' && q[6].length > 0 && q[6].length < 80 && whole2(q[7], 0, 4);
+  function hear(peers, mine) {
+    if (mine && mine !== id) { if (S.mon === id) S.mon = mine; id = mine; } mates.clear(); for (const [k, p] of peers) {
+      const j = Array.isArray(p.rj) && whole2(p.rj[0], 1, LAST) ? p.rj : null, w = Array.isArray(p.rv) && p.rv.length === 4 && p.rv.every(n => whole2(n, 0, 9999)) ? p.rv : null, m = { rev: j ? j[0] : 0, alive: j?.[1] === 1, out: j?.[1] === 0, stage: !!w, waits: w?.[0] === 1, map: w && w[1] <= MAPS.length ? w[1] - 1 : -1 }; mates.set(k, m); if (m.waits && !on() && S.stage && w[3] < S.wait * 10) S.wait = max(S.wait > .5 ? .05 : S.wait, w[3] / 10); // whoever has waited longest is right about the time
+      const q = p.rn; if (!okay(q)) continue; const [rev, map, twist, seed, t, done, mon, end] = q, same = rev === S.rev && seed === S.seed;
+      if (!on() ? `${seed}:${map}:${twist}` !== over : !same && !solo && (rev > S.rev || rev === S.rev && seed > S.seed) && S.phase === 'play') { // someone new does not know how many rounds there have been, so while nothing goes on any round is news, but not the one that just ended
+        const was = S.in, late = t / 10 > LATE || end > 0; if (was && S.t > LATE) continue; /* yours is well on its way */ if (was) stop(); set({ rev, map, twist, seed, t: t / 10, mon, end: 0 }); if ((S.stage || was) && !late) enter(); }
+      if (!on() || rev !== S.rev || seed !== S.seed || solo) continue; if (S.phase === 'play') { S.t = max(S.t, t / 10); S.done |= done & L.all; if (end) finish(end); }
     }
   }
-  return { S, start, join, quit, update, share, hear, get on() { return on(); }, get playing() { return playing(); }, get plan() { return L; }, get twist() { return playing() ? L.twist : PLAIN; }, get past() { return past; }, enter() { S.rev = 0; stop(); mates.clear(); }, leave() { mates.clear(); if (S.in && S.phase === 'play') home(); stop(); S.rev = 0; } };
+  return { S, me, marks, bots, begin, share, hear, update, lost, get on() { return on(); }, get playing() { return playing(); }, get monster() { return monster(); }, get plan() { return L; }, get twist() { return S.in && S.phase === 'play' ? L.twist : PLAIN; }, get den() { return S.phase === 'play' && S.t < HEAD; }, get lit() { return PADS.map(p => p.kind === 'map' ? S.vote.map === p.i : p.kind === 'mode' ? S.vote.mode === p.i : me.pick === p.i); }, isMonster: k => S.phase !== 'idle' && (k === 'me' ? monster() : k === S.mon && mates.get(k)?.rev === S.rev), may: k => !S.in || S.phase === 'play' && S.t >= HEAD && k === S.mon, get level() { return levelOf(me.xp); }, enter() { if (S.in) { stop(); back(); } else stop(); mates.clear(); S.rev = 0; lastMon = ''; }, leave() { mates.clear(); if (S.in && !solo) { stop(); back(); } else if (!solo) stop(); id = 'me'; S.rev = 0; } };
 }

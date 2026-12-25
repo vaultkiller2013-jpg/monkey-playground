@@ -8,6 +8,7 @@ import { S as AREA, ROOMS, GATE, inSector } from './sector-plan.js';
 import { inHollow } from './hollow-plan.js';
 import { inPines } from './pines-plan.js';
 import { inTown } from './town-plan.js';
+import { inArenas } from './arena-plan.js';
 import { inCarnival } from './carnival-plan.js';
 
 const { clamp, lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), ease = (dt, r) => 1 - Math.exp(-dt * r), turn = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -90,7 +91,7 @@ export async function buildHunter(scene, B, { kind = 'stoker', map = SECTOR, dre
 const at1 = v(), at2 = v();
 // moon, night: what shines on it in the forests of Level 2 and Level 3, which hollow.js and pines.js work out
 function shone(H, b, dt, los) {
-  const { M } = b, pos = M.pos; if (inHollow(pos.x, pos.z) && H.moon) { H.moon(b, dt); return; } if (inPines(pos.x, pos.z) && H.night) { H.night(b, dt); return; } if (inTown(pos.x, pos.z) && H.town) { H.town(b, dt); return; } if (inCarnival(pos.x, pos.z) && H.carny) { H.carny(b, dt); return; }
+  const { M } = b, pos = M.pos; if (H.show && inArenas(pos.x, pos.z)) { H.show(b, dt, los); return; } if (inHollow(pos.x, pos.z) && H.moon) { H.moon(b, dt); return; } if (inPines(pos.x, pos.z) && H.night) { H.night(b, dt); return; } if (inTown(pos.x, pos.z) && H.town) { H.town(b, dt); return; } if (inCarnival(pos.x, pos.z) && H.carny) { H.carny(b, dt); return; }
   // The baked light only knows the walls, so the two lamps that reach it best shine on it from where they hang. Outside Sector B it is simply day
   b.sunT -= dt; if (b.sunT < 0) { b.sunT = .15; const mid = at1.copy(pos).setY(pos.y + 1.4), dark = inSector(pos.x, pos.z), top = dark ? H.lamps.map(l => ({ l, k: l.power / (1 + ((l.x - mid.x) ** 2 + (l.y - mid.y) ** 2 + (l.z - mid.z) ** 2) * .16) })).sort((a, b) => b.k - a.k).filter((q, i) => i < 6 && los(mid, at2.set(q.l.x, q.l.y - .25, q.l.z))) : []; b.suns.forEach((s, i) => { const q = top[i]; if (!dark) { s.c.setRGB(...(i ? [.55, .6, .65] : [1.9, 1.8, 1.6])); s.way.set(...(i ? [-.4, .5, -.7] : [.5, .75, .4])).normalize(); return; } s.c.setRGB(...(q ? q.l.c : [0, 0, 0])).multiplyScalar(q ? q.k * .22 : 0); if (q) s.way.set(q.l.x, q.l.y, q.l.z).sub(mid).normalize(); }); }
   b.suns.forEach((s, i) => { M.look.uSun.value[i].lerp(s.way, ease(dt, 5)); M.look.uSunC.value[i].lerp(s.c, ease(dt, 5)); });

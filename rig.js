@@ -43,6 +43,7 @@ export function spawnMonkey(shells) {
   return new Monkey(s, shells);
 }
 
+const WOOL = new T.MeshLambertMaterial({ color: 0xf4eddd }), TUFT = (() => { const g = new T.IcosahedronGeometry(.062, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .16 * Math.sin(x * 110) * Math.cos(z * 95) + .1 * Math.sin(y * 150 + x * 60); p.setXYZ(i, x * k * .75, y * k, z * k); } g.computeVertexNormals(); return g; })(); // what an arm leaves behind
 class Monkey {
   constructor(scene, shells) {
     this.root = new T.Group(); this.root.add(scene);
@@ -164,6 +165,7 @@ class Monkey {
     this.root.updateMatrixWorld(true);
     const S = v(), to = v(), pole = v(), E = v(), n = v(), W = v(), q = new T.Quaternion(), pq = new T.Quaternion(), rq = this.root.quaternion;
     for (const a of this.arms) {
+      if (this.armless || a.off) { a.off = !!this.armless; a.upper.scale.setScalar(a.off ? .001 : 1); if (a.off && !this.tufts) { this.tufts = this.arms.map(o => { const m = new T.Mesh(TUFT, WOOL); m.position.copy(this.restPos[o.sx > 0 ? 'upperArmL' : 'upperArmR']).sub(this.restPos.chest); m.position.x -= o.sx * .015; m.castShadow = true; this.bones.chest.add(m); return m; }); } for (const m of this.tufts ?? []) m.visible = a.off; } // armless: the arms are gone, and cotton sticks out where they were (rounds.js)
       a.upper.getWorldPosition(S); to.copy(a.target).sub(S);
       const grow = a.stretch ? T.MathUtils.clamp(to.length() / ((a.l1 + a.l2) * .997), 1, a.most ?? 2.6) : 1, l1 = a.l1 * grow, l2 = a.l2 * grow; a.fore.position.copy(a.foreAt).multiplyScalar(grow); a.hand.position.copy(a.handAt).multiplyScalar(grow); a.hand.scale.setScalar(1 + 1.4 * T.MathUtils.clamp((grow - 2) / 3, 0, 1)); // a rubber arm (punch.js) ends in a bigger fist
       // VR arms may stretch to where the real hand is

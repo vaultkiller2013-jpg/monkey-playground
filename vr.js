@@ -118,10 +118,14 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     const k = beast.big; let h = 1e9; for (const d of [0, .3, .62]) h = Math.min(h, beast.roof(P.pos.x + pace.x * d * k, P.pos.z + pace.z * d * k, P.pos.y) - P.pos.y); const to = Math.max(.6, h - MAYDAY.crown * k); if (!(S.cap < 50)) S.cap = to; S.cap += (Math.min(to, S.stand + .3) - S.cap) * (1 - Math.exp(-dt * (to < S.cap ? 16 : 4))); S.eye = Math.min(S.stand, S.cap);
   }
   function walk(dt) {
-    const k = beast.big, fast = (4 + 1.3 * (k - 1)) * mods.speed, down = !!hands.find(h => h.live && h.side === 'right' && !h.src.hand)?.src.gamepad?.buttons[4]?.pressed, e = 1 - Math.exp(-dt * 8);
+    const k = beast.big, fast = (beast.pace + 1.3 * (k - 1)) * mods.speed, down = !!hands.find(h => h.live && h.side === 'right' && !h.src.hand)?.src.gamepad?.buttons[4]?.pressed, e = 1 - Math.exp(-dt * 8);
     P.vel.x += (pace.x * fast - P.vel.x) * e; P.vel.z += (pace.z * fast - P.vel.z) * e; if (down && !S.jumpDown && P.mode === 'ground' && !mods.has('fly')) P.vel.y = 4.4 + .8 * (k - 1); S.jumpDown = down;
     P.vel.y -= GRAVITY * mods.gravity * dt; P.pos.addScaledVector(P.vel, dt); P.mode = collide() ? 'ground' : 'air'; S.held = S.slid = false; S.trail.length = 0; seat(); readHands();
     for (const h of hands) { h.grip = null; const was = !!h.touch; if (h.live && !h.hold && surface(h.pos, b, false, null)) { if (!was) buzz(h, .3, 15); h.face.copy(face); h.touch = (h.touch ?? v()).copy(b); } else h.touch = null; }
+  }
+  // Without arms (rounds.js) there is nothing to push with, so the left thumbstick rolls you along until you have them back
+  function roll(dt) {
+    stride(); const e = 1 - Math.exp(-dt * 7); P.vel.x += (pace.x * 3.2 - P.vel.x) * e; P.vel.z += (pace.z * 3.2 - P.vel.z) * e; P.vel.y -= GRAVITY * mods.gravity * dt; P.pos.addScaledVector(P.vel, dt); P.mode = collide() ? 'ground' : 'air'; S.held = S.slid = false; S.trail.length = 0; for (const h of hands) h.grip = h.touch = h.was = null; seat(); readHands();
   }
   function flying(dt) { // the fly mod: hold A, or pinch with a bare hand, to go where you look. Hands hold on to nothing meanwhile
     if (!mods.has('fly') || !hands.some(h => h.live && !h.hold && (h.src.hand ? h.pinch && !pressing() : h.side === 'right' && h.src.gamepad?.buttons[4]?.pressed))) return false;
@@ -134,6 +138,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     for (const h of hands) { const shut = h.live && !h.hold && !(hammers.S.kind && h.side === 'right') && mods.has('platforms') && !h.tug && plush.S.held?.arm !== (h.side === 'left' ? 0 : 1) && h.curls[0] > (h.plat ? .35 : .65); if (shut === !!h.plat) continue; h.plat = shut; if (shut) { mods.place(h.i, h.pos.x, h.pos.y - BASE * S.k, h.pos.z, .18); buzz(h, .5, 25); } else mods.clear(h.i); }
   }
   const gaze = v(); // the way you look
+  const facing = new T.Quaternion();
   function update(dt) {
     const frame = renderer.xr.getFrame?.(), space = renderer.xr.getReferenceSpace(), pose = frame && space && frame.getViewerPose(space); if (!pose || dt <= 0) return; S.n = (S.n || 0) + 1;
     const t = pose.transform; local.set(t.position.x, t.position.y, t.position.z); quat.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w); e.setFromQuaternion(quat);
@@ -162,6 +167,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
     } punching();
     if (flying(dt)) { platforms(); body(dt); use(); return; }
     if (S.tall) { walk(dt); platforms(); body(dt); use(); return; }
+    if (beast.armless) { roll(dt); body(dt); use(); return; }
     // fall and glide first
     const from = P.pos.clone(); P.vel.y -= GRAVITY * mods.gravity * dt; P.pos.addScaledVector(P.vel, dt); let down = collide(); if (down) { const k = Math.exp(-dt * DRAG); P.vel.x *= k; P.vel.z *= k; } seat(); readHands();
     platforms(); swimVR(S, P, hands, dt, GRAVITY * mods.gravity, gaze.set(0, 0, -1).applyEuler(e).applyAxisAngle(UP, rig.rotation.y));
@@ -227,5 +233,5 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   }
   // for the hammer: whether the right hand means it, and a rumble when it lands
   const right = () => hands.find(h => h.live && h.side === 'right');
-  return { S, rig, hands, start, update, feel(arm) { const h = hands.find(h => h.live && h.side === (arm ? 'right' : 'left')); if (h) buzz(h, 1, 70); }, hammer: { get armed() { const h = right(); return !!h && !h.hold && !!h.pinch; }, buzz() { const h = right(); if (h) buzz(h, 1, 80); } }, stick: { get busy() { const h = right(); return !h || !!h.hold || pressing(); }, buzz() { const h = right(); if (h) buzz(h, 1, 110); } } };
+  return { S, rig, hands, start, update, get turn() { return facing.copy(rig.quaternion).multiply(quat); }, get busy() { return mods.S.carry || roster.S.carry; }, feel(arm) { const h = hands.find(h => h.live && h.side === (arm ? 'right' : 'left')); if (h) buzz(h, 1, 70); }, hammer: { get armed() { const h = right(); return !!h && !h.hold && !!h.pinch; }, buzz() { const h = right(); if (h) buzz(h, 1, 80); } }, stick: { get busy() { const h = right(); return !h || !!h.hold || pressing(); }, buzz() { const h = right(); if (h) buzz(h, 1, 110); } } };
 }

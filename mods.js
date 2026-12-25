@@ -43,9 +43,9 @@ const BUTTONS = [...MODS.map(m => { const i = PLAIN.indexOf(m), j = WILD.indexOf
 export const TAG_BUTTONS = [...Object.keys(TITLES), ''].map((tag, i) => ({ tag, label: TITLES[tag]?.[0] ?? 'NO TAG', x: 30, y: 116 + i * 144, w: 740, h: 126 })); // the tag board
 
 export function createMods({ scene, staff, me, monkey, sound, world, calm, coarse, onPaint, muted, wallet }) {
-  const ROUND = { speed: 1, gravity: 1 }; // the twist of the round you play in (rounds.js)
+  const ROUND = { on: false, beast: '', speed: 1, gravity: 1 }; // while you play Become the Monster (rounds.js): your own mods wait, and beast is the monster you are in it
   const on = Object.fromEntries(SWITCHES.map(m => [m[0], false])), S = { page: 0, taken: false, carry: false, hint: '', vr: false, long: 0, fur: null, rev: 0, last: 0, at: -1e9, lit: -1, litT: 0 }; let t = 0, dirty = true;
-  const able = new Set(ABILITIES.map(m => m[0])), has = k => on[k] && (staff.S.in || staff.able && able.has(k)), him = () => has('flesh'), beast = () => { const k = BEASTS.find(has) ?? ''; return k === 'flesh' && !S.shifted ? '' : k; }; // the shifter is a monkey until you press B
+  const able = new Set(ABILITIES.map(m => m[0])), has = k => !ROUND.on && on[k] && (staff.S.in || staff.able && able.has(k)), him = () => has('flesh'), beast = () => { if (ROUND.on) return ROUND.beast; const k = BEASTS.find(has) ?? ''; return k === 'flesh' && !S.shifted ? '' : k; }; // the shifter is a monkey until you press B
 
   // ---- the screen
   const P = screen(W, H, MENU.w, MENU.h, BUTTONS), wall = P.mesh(), small = new T.Group(); wall.position.set(MENU.x, MENU.y, MENU.z); wall.rotation.y = Math.PI; scene.add(wall, small);
