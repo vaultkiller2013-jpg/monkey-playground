@@ -15,12 +15,14 @@ export const LEVELS = [
   { key: 'level1', wall: 6, frame: 'factory', name: 'LEVEL 1', what: 'Sector B', how: ['Go through the striped door', 'in the lobby'], a: 0xff7a1c, b: 0xffd08a },
   { key: 'level2', wall: 5, frame: 'forest', name: 'LEVEL 2', what: 'The dark forest', how: ['Open the vault in Level 1 and', 'go through the wooden door'], a: 0x1fae8e, b: 0xa6ffdc },
   { key: 'level3', wall: 3, frame: 'pines', name: 'LEVEL 3', what: 'The long road', how: ['Ring the three bells in Level 2', 'and leave through the gate'], a: 0xe09a1e, b: 0xfff0a8 },
-  { key: 'dream', wall: 2, frame: 'dream', name: 'DREAMCORE', what: 'Work in progress', how: ['Find the white portal hidden', 'in the forest of Level 2'], a: 0x9cc4f2, b: 0xffffff },
-].map(l => ({ ...l, ...onWall(l.wall), ...OPEN, square: l.frame === 'pines' }));
+  { key: 'level4', wall: 2, frame: 'carnival', name: 'LEVEL 4', what: 'Hollowmire Carnival', how: ['Finish Level 3: fill the truck', 'with gas and drive away'], a: 0xb01838, b: 0xffd27a },
+  { key: 'dream', wall: 1, frame: 'dream', name: 'DREAMCORE', what: 'Work in progress', how: ['Find the white portal hidden', 'in the forest of Level 2'], a: 0x9cc4f2, b: 0xffffff },
+].map(l => ({ ...l, ...onWall(l.wall), ...OPEN, square: l.frame === 'pines' || l.frame === 'carnival' }));
 export const HOME = { ...onWall(0), ...OPEN, frame: 'home', a: 0x35b26a, b: 0xf4ffd8 };             // back to the lobby
+export const NOTICE = { x: -14, y: 1.65, z: 27.62, w: 2.2, h: .55 };                                // a sign in Sector B's entry, where the doors to the other levels used to be
 export const LOBBY = { x: -8.7, z: 27.0, dx: 1, dz: 0, ...SMALL, frame: 'home', a: 0x8a5cf0, b: 0xe6d4ff }; // the portal in the lobby, in the west wall between the snack machine and Sector B
 export const ARRIVE = { x: O.x, z: O.z + A - 2.1, yaw: Math.PI };                                  // where you stand when you come in
-export const BENCHES = [1, 7].map(i => ({ ...WALLS[i], x: WALLS[i].x + WALLS[i].dx * .42, z: WALLS[i].z + WALLS[i].dz * .42, w: 2.1 }));
+export const BENCHES = [7].map(i => ({ ...WALLS[i], x: WALLS[i].x + WALLS[i].dx * .42, z: WALLS[i].z + WALLS[i].dz * .42, w: 2.1 }));
 
 // What stops you. Walls are upright planks, because they stand at an angle. Portal frames are round posts
 export function solids() {

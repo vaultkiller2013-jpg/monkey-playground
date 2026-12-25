@@ -42,7 +42,7 @@ It is spooky, not gory. Lamps fail slowly instead of flashing, and with reduced 
 
 ## Level 2: Sector 2, the dark forest
 
-Behind the huge door of Sector B, in the vault, a wooden door leads to **Sector 2**: a dark, scary forest at night (`hollow-plan.js` is the map, `hollow.js` draws it and runs the game in it). Once you have been there, the wooden door in Sector B's entry takes you straight back. Owners and admins can always use that one.
+Behind the huge door of Sector B, in the vault, a wooden door leads to **Sector 2**: a dark, scary forest at night (`hollow-plan.js` is the map, `hollow.js` draws it and runs the game in it). Once you have been there, the portal room takes you straight back.
 
 Three bells hang in the forest: on the red watchtower, in the stone circle and in the old mine. Ring all three and the gate in the north opens, which leads back to the lobby and pays 300 coins once a day. Everyone in a room shares the bells and the gate. The next visit starts over once nobody has been in there for a while.
 
@@ -54,7 +54,7 @@ The moon's shadows are drawn once while the game loads and then kept. `window.__
 
 ## Level 3: the long road
 
-The gate of Level 2 leads to a truck stop beside a road through a big forest of tall pines at night, by far the biggest map in the game (`pines-plan.js` is the map, `pines.js` draws it and runs the game in it). Once you have been there, a second dark door in Sector B's entry takes you straight back. Owners and admins can always use that one.
+The gate of Level 2 leads to a truck stop beside a road through a big forest of tall pines at night, by far the biggest map in the game (`pines-plan.js` is the map, `pines.js` draws it and runs the game in it). Once you have been there, the portal room takes you straight back.
 
 **The ride.** Step into the bubble at the truck stop. The number above it says how many of you are in it, 1/4 to 4/4, and it counts down, faster when it is full. Fewer than four can go, also one alone. Everyone in it rides in the old red truck to the gas station, where the level begins. On a computer the camera follows the truck, in a headset you sit in it and can look around. The truck really stands still at the gas station the whole time and the forest is moved past it, so that nobody's place is out of step and a headset stays comfortable.
 
@@ -68,7 +68,7 @@ The gate of Level 2 leads to a truck stop beside a road through a big forest of 
 
 ## Level 4: the carnival
 
-Once you have finished Level 3, a third dark door opens in Sector B's entry wall, between the hollow door and the pines door, and takes you to an abandoned carnival on a lot at night (`carnival-plan.js` is the map, `carnival.js` draws it and runs the game in it). Owners and admins can always use it. A carousel, a tall wheel, a funhouse, a ring of game booths and a string of dead bulbs stand dark on a round midway inside a chain-link fence, with a locked exit gate on the far side and a staff trailer off in the corner.
+Once you have finished Level 3, by driving away in the truck, its portal in the portal room opens and takes you to an abandoned carnival on a lot at night (`carnival-plan.js` is the map, `carnival.js` draws it and runs the game in it). Owners and admins can always use the portal. A carousel, a tall wheel, a funhouse, a ring of game booths and a string of dead bulbs stand dark on a round midway inside a chain-link fence, with a locked exit gate on the far side and a staff trailer off in the corner.
 
 **The goal.** The power is out. Four breaker switches are hidden around the lot: one on the midway's main pole, and one each by the carousel, the wheel and the funhouse. Throw all four and the lights come up in waves as each zone powers on, the exit gate lifts, and you run out through it: 600 coins once a day, and you are back in the lobby. Everyone in a room shares the switches and the gate. When everyone has left, the breakers trip again.
 
@@ -106,9 +106,9 @@ The quiet places lie out of reach under the hills east of the jungle, and the to
 
 ## The portal room
 
-The purple portal in the lobby, between the snack machine and Sector B, leads to a hall with a portal to Level 1, Level 2, Level 3 and Dreamcore. Each one is chained up until you have got to that level by yourself, and the note on it says how. The first time you come back after that, its chains break. What you unlocked is saved in your browser. Owners and admins can go through all of them, like the other doors.
+The purple portal in the lobby, between the snack machine and Sector B, leads to a hall with a portal to Level 1, Level 2, Level 3, Level 4 and Dreamcore. It is the only shortcut: Sector B's entry has just a sign that points to it. Each one is chained up until you have got to that level by yourself, and the one to Level 4 until you have finished Level 3, and the note on it says how. The first time you come back after that, its chains break. What you unlocked is saved in your browser. Owners and admins can go through all of them, like the other doors.
 
-`portals-plan.js` says where everything is, `portals.js` draws the room and runs the locks, and `portals/` holds the pictures you see in the portals. `frames.js` makes the textured frames, also those of the white portals and of the level doors in Sector B. To add a portal, add a line to `LEVELS` with a free wall, a frame and a picture. `window.__game.portals` has the test hooks.
+`portals-plan.js` says where everything is, `portals.js` draws the room and runs the locks, and `portals/` holds the pictures you see in the portals. `frames.js` makes the textured frames, also those of the white portals and of the doors between the levels. To add a portal, add a line to `LEVELS` with a free wall, a frame and a picture. `window.__game.portals` has the test hooks.
 
 ## The vent, titles and the mod menu
 

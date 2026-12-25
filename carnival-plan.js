@@ -63,8 +63,7 @@ export const STRINGS = []; for (let i = 2; i < POLES.length; i += 2) { STRINGS.p
 // Doors between here and the rest of the game, like those of Level 2 and Level 3. to: where you come out. inside: this side is in the carnival
 export const GATE = 2.3; // how high the two doors to the lobby are
 export const DOORS = {
-  // the lobby-side door, on the south wall of Sector B's entry (between the Level 2 door at x -16.6 and the Level 3 door at x -11.4). Opens once you have finished Level 3
-  short: { x: -14, z: 27.68, dx: 0, dz: 1, half: .7, to: 'entry' },
+  // you come in through the portal room (portals.js), once you have finished Level 3
   // the entrance arch, the plain way back to the lobby
   home: { x: ARCH.x, z: ARCH.z + 1.0, dx: 0, dz: 1, half: .9, to: 'lobby', inside: true },
   // the exit gate at the north, which only opens when the carnival is lit, and pays the prize
