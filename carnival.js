@@ -2,7 +2,6 @@
 // You come in under the arch. The power is out. Throw the four switches — the generator, the merry-go-round, the Ferris wheel and the funhouse — to light the carnival,
 // and the exit gate at the north opens. Everyone in a room shares the switches and the gate. The ticket booth and the funhouse are safe. This file draws it all and runs the game in it.
 import * as T from 'three';
-import { frame } from './frames.js';
 import { O, inCarnival, inLot, height, keepIn, ARCH, TICKET, CAROUSEL, WHEEL, FUNHOUSE, GEN, TRAILER, EXIT, LAIR, BOOTHS, SWITCHES, ALL, PRIZE, LAMPS, POLES, STRINGS, DOORS, LAND, inTicket, inFunhouse, safe, beyond, solids, BLOCKS, ROUNDS, EYES } from './carnival-plan.js';
 import { Pile, n3, sheet, block, beam, boulder, rough } from './hollow.js';
 import { buildHunter, createHunter, dressBarker } from './hunter.js';
@@ -213,9 +212,7 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
   const signM = new T.MeshBasicMaterial({ map: artT, fog: false }), sign = (k, x, y, z, ry, w, h, to = group) => { const m = new T.Mesh(face(k, w, h), signM); m.position.set(x, y, z); m.rotation.y = ry; to.add(m); return m; };
   const board = sign('goal', TICKET.x - 1.4, 1.3, TICKET.z - TICKET.d - .1, 0, 1.6, 1.6); sign('name', ARCH.x, ARCH.h + .75, ARCH.z + .05, 0, 3.8, 1.26); sign('name', ARCH.x, ARCH.h + .75, ARCH.z - .05, Math.PI, 3.8, 1.26);
   sign('ticket', TICKET.x, TICKET.h + .5, TICKET.z + TICKET.d + .2, 0, 1.3, .56); sign('funhouse', FUNHOUSE.x, FUNHOUSE.h - .1, FUNHOUSE.z + FUNHOUSE.d + .25, 0, 2.2, .94); sign('exit', EXIT.x, EXIT.h + .55, EXIT.z - .05, Math.PI, 1.6, .8);
-  // the doors in Sector B's entry, and the staff trailer sign
-  const doorway = (d, to, pic) => { const g = new T.Group(), w = d.half * 2, h = 2.05; g.position.set(d.x, 0, d.z); g.rotation.y = Math.atan2(d.dx, d.dz); frame('carnival', { half: d.half, h, square: true }, g, { tone: .8, fog: true }); const m = new T.Mesh(face(pic, w, h), new T.MeshBasicMaterial({ map: artT, color: 0x9a8a70 })); m.position.set(0, h / 2, -.03); g.add(m); to.add(g); return g; };
-  doorway(DOORS.short, sector.group, 'night'); sign('name', DOORS.short.x + DOORS.short.dx * .26, 2.5, DOORS.short.z + DOORS.short.dz * .26, Math.atan2(DOORS.short.dx, DOORS.short.dz), 1.5, .5, sector.group);
+  // the staff trailer sign
   sign('back', TRAILER.x + Math.sin(TRAILER.turn) * (TRAILER.l + .05), TRAILER.h - .3, TRAILER.z + Math.cos(TRAILER.turn) * (TRAILER.l + .05), TRAILER.turn, 1.0, .44);
 
   // ---- decoration: strings of pennants over the midway, a tall flag pole, and props scattered at the edges
@@ -269,12 +266,12 @@ export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud
   function news(was) { SWITCHES.forEach((_, i) => { if (S.bits >> i & 1 && !(was >> i & 1)) throwIt(i); }); if (S.in && S.bits !== was) { if (S.bits === ALL) { sound.play('horn', { at: [EXIT.x, 2, EXIT.z], vol: .7, rate: .9, to: 'sector', ref: 10 }); tell('The carnival is lit! The EXIT gate is open. RUN!'); } else if (S.bits) tell(`${count(S.bits)} of ${SWITCHES.length} switches. The Barker heard that!`); } }
   function prize() { const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-carnival') === d; if (!had) localStorage.setItem('monkey-carnival', d); } catch { had = S.paid === d; } if (had || S.paid === d) { tell('You got out of the carnival!'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You got out of the carnival! +${PRIZE} coins`); }
 
-  // ---- the doors. short: the lobby-side door in Sector B's entry (needs Level 3 done). home: the arch, the plain way back. exit: the lit gate, pays the prize. back: the staff trailer
-  const may = (k, d) => { if (d.staff) return done3() || staff.S.in; if (k === 'short') return done3() || staff.S.in; if (d.locked) return S.bits === ALL; return true; };
+  // ---- the doors. The way in is the portal room. home: the arch, the plain way back. exit: the lit gate, pays the prize. back: the staff trailer
+  const may = (k, d) => { if (d.staff) return done3() || staff.S.in; if (d.locked) return S.bits === ALL; return true; };
   const into = (d, p) => Math.abs((p.x - d.x) * d.dx + (p.z - d.z) * d.dz) < .34 && Math.abs((p.x - d.x) * d.dz - (p.z - d.z) * d.dx) < d.half && p.y < 1.6;
   function doors(dt, P) {
     if (!S.door && !S.held) for (const [k, d] of Object.entries(DOORS)) { if (!d.half || !!d.inside !== S.in || !into(d, P.pos)) continue; if (!may(k, d)) { if (asked <= 0) { asked = 5; sound.play('buzz', { vol: .4 }); tell(d.locked ? 'The gate is locked. Light the carnival first!' : 'Finish Level 3 first to reach the carnival'); } continue; } S.door = k; S.t = 0; sound.play('creak', { vol: .5 }); break; }
-    asked -= dt; if (S.door) { const was = S.t; S.t += dt; if (was < OUT && S.t >= OUT) { const k = S.door, d = DOORS[k], e = DOORS[d.to], far = d.to === 'lobby' ? 0 : .75; if (k === 'short') { S.been = true; } go(v(e.x + e.dx * far, 0, e.z + e.dz * far), Math.atan2(e.dx, e.dz)); S.in = !d.inside; if (k === 'exit') prize(); } if (S.t > OUT + BACK) S.door = ''; }
+    asked -= dt; if (S.door) { const was = S.t; S.t += dt; if (was < OUT && S.t >= OUT) { const k = S.door, d = DOORS[k], e = DOORS[d.to], far = d.to === 'lobby' ? 0 : .75; go(v(e.x + e.dx * far, 0, e.z + e.dz * far), Math.atan2(e.dx, e.dz)); S.in = !d.inside; if (k === 'exit') prize(); } if (S.t > OUT + BACK) S.door = ''; }
     const k = !S.door ? 0 : S.t < OUT ? smoothstep(S.t, 0, OUT * .9) : 1 - smoothstep(S.t, OUT + .12, OUT + BACK); B.veil.visible = k > 0; B.veil.material.uniforms.k.value = k;
   }
   function arrive() { /* placeholder to match the others' API; the carnival has no per-visit corner */ }

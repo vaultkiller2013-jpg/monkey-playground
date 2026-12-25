@@ -55,7 +55,7 @@ export const LAMPS = [
 export const POLES = []; for (let i = 14; i < ROAD.length - 20; i += 27) { const p = ROAD[i], y = p.yaw; POLES.push({ x: p.x + Math.cos(y) * 4.7, z: p.z - Math.sin(y) * 4.7, yaw: y, h: 7.4 }); } // power poles beside the road. In the dark he looks just like one of them
 // Doors between here and the rest of the game, like those of Level 2. to: where you come out
 export const DOORS = {
-  short: { x: -11.4, z: 27.68, dx: 0, dz: 1, half: .7, to: 'stop' }, home: { x: STOP.x, z: STOP.z + 9.4, dx: 0, dz: -1, half: .75, to: 'lobby', inside: true }, back: { x: GAS.shop.x0 - .02, z: Z(43.2), dx: -1, dz: 0, half: .7, to: 'stop', inside: true },
+  home: { x: STOP.x, z: STOP.z + 9.4, dx: 0, dz: -1, half: .75, to: 'lobby', inside: true }, back: { x: GAS.shop.x0 - .02, z: Z(43.2), dx: -1, dz: 0, half: .7, to: 'stop', inside: true },
   stop: { x: STOP.x + .4, z: STOP.z + 6.2, dx: 0, dz: -1, half: 0 }, lobby: { x: -4.9, z: 29.5, dx: 1, dz: 0, half: 0 },
 };
 export const LAND = { x: PARK.x + 2.2, z: PARK.z + 1.2 }; // where you stand after the ride, and when he has eaten you

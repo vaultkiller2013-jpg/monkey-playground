@@ -19,8 +19,8 @@ export const BELLS = [{ x: TOWER.x, y: TOWER.y + 1.1, z: TOWER.z, name: 'watchto
 export const LANTERNS = [[CABIN.x, 2.0, CABIN.z - .2, 1.5], [CABIN.x + 1.15, 1.9, CABIN.z - CABIN.d - .35, 1], [MINE.x + .8, 1.9, MINE.z0 - .25, .75], [MINE.x + .8, 1.9, MINE.z1 + .25, .6]]; // warm lights: where and how strong
 // The doors between here and the rest of the game. to: where you come out. dx, dz: the way out of each. half: how wide
 export const DOORS = {
-  vault: { x: -50.86, z: 56.9, dx: 1, dz: 0, half: .75, to: 'cabin' }, short: { x: -16.6, z: 27.68, dx: 0, dz: 1, half: .7, to: 'cabin' },
-  cabin: { x: CABIN.x, z: CABIN.z + CABIN.d - .22, dx: 0, dz: -1, half: .7, to: 'short', inside: true }, gate: { x: GATE.x, z: GATE.z - 1.9, dx: 0, dz: 1, half: 1.6, to: 'lobby', inside: true },
+  vault: { x: -50.86, z: 56.9, dx: 1, dz: 0, half: .75, to: 'cabin' },
+  cabin: { x: CABIN.x, z: CABIN.z + CABIN.d - .22, dx: 0, dz: -1, half: .7, to: 'lobby', inside: true }, gate: { x: GATE.x, z: GATE.z - 1.9, dx: 0, dz: 1, half: 1.6, to: 'lobby', inside: true },
   lobby: { x: -4.9, z: 29.5, dx: 1, dz: 0, half: 0 },
 };
 export const PATHS = [[[0, 16], [.4, 10], [-.6, 3], [.5, -4], [-.4, -10], [0, -18.4]], [[-.6, 3], [6, 1.4], [9.6, -2.6]], [[.5, -4], [-2.6, -6.6], [-5, -7]], [[.4, 10], [-6, 13.4], [-12.4, 14.4], [-15.4, 13]], [[-15.4, 1.6], [-12, .2], [-6, 1], [-.6, 3]], [[.4, 10], [4, 12.2], [11, 12.4], [15, 9.5]], [[-.4, -10], [6.5, -11.4], [12, -8]]].map(p => p.map(([u, w]) => [X(u), Z(w)]));
