@@ -5,7 +5,7 @@ import * as T from 'three';
 import { spawnMonkey } from './rig.js';
 import { cleanCode, cleanName, DEFAULT } from './os.js';
 import { TITLES } from './staff.js';
-import { onTag, dress, drawVip, drawOG, drawCreator } from './cosmetics.js';
+import { onTag, RIDES, dress, drawVip, drawOG, drawCreator } from './cosmetics.js';
 import { cleanRide } from './tractor.js';
 import { cleanWear } from './wallet.js';
 import { createP2P } from './p2p.js';
@@ -112,7 +112,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, radio, s
     for (const p of room.peers()) {
       if (p.isMe) mineId = p.peer; if (p.sameTab || p.kind === 'agent') continue; const pr = p.presence || {}; if (shared ? pr.r !== state.code : !pr.n) continue; if (vet(p.peer, pr, now)) continue; seen.add(p.peer); told.push([p.peer, pr]);
       let o = others.get(p.peer); if (!o) { others.set(p.peer, o = { motion: createMotion(), name: '', fur: '', skin: '', title: '', wear: [] }); changed = true; if (now - joinedAt > 2500) onChange('join'); }
-      if (o.last !== pr) { o.last = pr; o.long = pr.la === 1; { const rd = o.wear.includes('tractor') ? cleanRide(pr.rd) : null; if (rd && o.ride && rd[2] !== o.ride[2] && o.monkey) onHorn(o.monkey.root.position); o.ride = rd; } o.hammer = pr.hm === 1 || pr.hm === 2 ? pr.hm : 0; o.hidden = pr.hi === 1; if (o.hidden) { o.motion.clear(); if (o.monkey) o.monkey.root.visible = o.tag.visible = false; } hear(o, pr, now); }
+      if (o.last !== pr) { o.last = pr; o.long = pr.la === 1; { const rd = o.wear.some(id => RIDES.includes(id)) ? cleanRide(pr.rd) : null; if (rd && o.ride && rd[2] !== o.ride[2] && o.monkey) onHorn(o.monkey.root.position); o.ride = rd; } o.hammer = pr.hm === 1 || pr.hm === 2 ? pr.hm : 0; o.hidden = pr.hi === 1; if (o.hidden) { o.motion.clear(); if (o.monkey) o.monkey.root.visible = o.tag.visible = false; } hear(o, pr, now); }
     }
     for (const [id, o] of others) if (!seen.has(id) && waiting && !kicked.has(id)) { if (o.last) told.push([id, o.last]); show(o, now, dt, cam); } else if (!seen.has(id)) { drop(o); others.delete(id); changed = true; onChange('leave'); } else show(o, now, dt, cam);
     gossip(told, now); if (!bans.out) trial = 0; else if (!trial) trial = now + 1500; else if (now > trial) { sendOff(BANNED); return; } // someone who was banned waits a moment, in case the owner has lifted it

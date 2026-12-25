@@ -1,5 +1,5 @@
 // Titles. Whoever types a passcode on the keypad by the vent gets its title, and this browser then remembers it for good.
-// Owners and admins may also use the vent. Beta testers may use the abilities, once they equip that menu in the coin shop. A title without a fingerprint cannot be had yet.
+// Owners and admins may also use the vent. Beta testers may use the abilities and be two of the monsters, once they equip their menu in the coin shop. A title without a fingerprint cannot be had yet.
 // The passcodes are not in here: this page is public, so it only holds fingerprints that cannot be turned back into them.
 // To set or change one, run source/set-passcode.mjs. Everyone who used the old one then has to type the new one.
 // This works in the game itself. It cannot stop someone who rewrites the game in their own browser.
@@ -35,7 +35,7 @@ export function createStaff({ onChange }) {
   try { const key = localStorage.getItem(KEY), tag = localStorage.getItem(TAG); if (key) check(key).then(ok => { if (ok && tag !== null && may(tag)) S.tag = tag; if (ok) { S.menu = localStorage.getItem(MENU) === '1'; onChange(); } }).catch(() => {}); } catch { /* private window */ }
   return {
     S, may, get keys() { return keys; }, // the owner's signing key, once the owner has signed in
-    get tester() { return S.rank === 'tester'; }, get able() { return S.in || S.rank === 'tester' && S.menu; }, // able: may use the abilities
+    get tester() { return S.rank === 'tester'; }, get able() { return S.in || S.rank === 'tester' && S.menu; }, // able: may use the abilities and the menu they are in
     equip(on = !S.menu) { if (S.rank !== 'tester') return false; S.menu = on; try { localStorage.setItem(MENU, on ? '1' : ''); } catch { /* until the page closes */ } onChange(); return true; },
     wear(tag) { if (!S.rank || !may(tag)) return false; S.tag = tag; try { localStorage.setItem(TAG, tag); } catch { /* until the page closes */ } onChange(); return true; },
     async signIn(raw) {

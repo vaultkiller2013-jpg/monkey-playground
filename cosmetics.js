@@ -93,6 +93,7 @@ export const ITEMS = {
   } },
   zyvex: { name: "Zyvex's Lizard", slot: 'pet', admin: true, model: createPet },
   tractor: { name: 'Tractor', slot: 'ride', admin: true, model: createTractor, how: 'Press T to ride, or X on the left controller in VR' },
+  beta: { name: 'Beta tractor', slot: 'ride', admin: true, beta: true, model: () => createTractor('beta'), how: 'Press T to ride, or X on the left controller in VR' }, // beta: beta testers have this one too
   creator: { name: 'Creator tag', gives: 'Content Creator tag', slot: 'creator', admin: true, tag: true, owner: true }, // owner: admins do not get this one by themselves
   // ---- the bundles. Real money, so they cannot be bought: see the README
   vip: { name: 'VIP bundle', gives: 'VIP title', slot: 'title', usd: 5.99 },
@@ -101,7 +102,7 @@ export const ITEMS = {
   glass: { name: 'Glass bundle', gives: 'Glass skin', slot: 'skin', usd: 1.99, look: 2 },
 };
 export const slotOf = id => ITEMS[id].slot, tabOf = id => ITEMS[id].admin ? 'admin' : ITEMS[id].usd ? 'bundle' : ITEMS[id].slot;
-export const onTag = id => ['title', 'badge', 'creator'].includes(ITEMS[id].slot), STAFFED = Object.keys(ITEMS).filter(id => ITEMS[id].admin && !ITEMS[id].owner); // drawn on the name tag, and what every owner and admin has
+export const onTag = id => ['title', 'badge', 'creator'].includes(ITEMS[id].slot), STAFFED = Object.keys(ITEMS).filter(id => ITEMS[id].admin && !ITEMS[id].owner), TESTERS = STAFFED.filter(id => ITEMS[id].beta), RIDES = Object.keys(ITEMS).filter(id => ITEMS[id].slot === 'ride'); // drawn on the name tag, what every owner and admin has, what every beta tester has, and what you can drive
 export const TABS = [['hat', 'Hats'], ['face', 'Face'], ['neck', 'Neck'], ['back', 'Back'], ['wrist', 'Wrists'], ['bundle', 'Bundles'], ['admin', 'Admin']];
 export const inTab = tab => Object.keys(ITEMS).filter(id => tabOf(id) === tab).sort((a, b) => (ITEMS[a].price ?? 0) - (ITEMS[b].price ?? 0));
 
@@ -145,7 +146,7 @@ export function pictures(renderer) {
     const c = out[id] = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); if (!ITEMS[id].make && !ITEMS[id].model && !ITEMS[id].look) { reward(id, g); continue; } if (!n) continue;
     if (ITEMS[id].look) { const m = spawnMonkey(4); m.setLook(ITEMS[id].look); scene.add(m.root); m.root.updateMatrixWorld(true); m.face(0); cam.position.set(.5, .82, 1.75); cam.lookAt(0, .69, 0); sun.position.set(1, 2, 2.5); scene.background.set(ITEMS[id].look > 1 ? 0x17596b : 0x1d1450); shoot(g); scene.remove(m.root); m.dispose(); scene.background.set(0xf3e4c0); continue; } // on a dark card, so that both stand out
     if (ITEMS[id].admin && ITEMS[id].slot !== 'ride') { const m = spawnMonkey(4); dress(m, [id]); scene.add(m.root); m.root.updateMatrixWorld(true); m.face(0); if (ITEMS[id].slot === 'pet') { cam.position.set(1.25, 1.0, 1.05); cam.lookAt(.16, .6, 0); } else { cam.position.set(.32, .78, 1.45); cam.lookAt(0, .69, .05); } sun.position.set(1, 2, 2.5); shoot(g); scene.remove(m.root); dress(m, []); m.dispose(); continue; } // worn by a monkey, so that you see what it is
-    const group = new T.Group(), only = ITEMS[id].slot === 'wrist' ? build(id).slice(0, 1) : build(id); for (const parts of only) for (const p of parts) group.add(new T.Mesh(...p)); const live = ITEMS[id].model?.(); if (live) { live.root.visible = true; group.add(live.root); } scene.add(group); group.updateMatrixWorld(true); const s = new T.Box3().setFromObject(group).getBoundingSphere(new T.Sphere()), a = ITEMS[id].slot === 'back' ? PI - .45 : ITEMS[id].model ? .8 : .38, d = s.radius / Math.sin(12 * PI / 180) * (live ? .53 : .92); if (live) s.center.y -= s.radius * .24; // its smoke counts in the size, above it
+    const group = new T.Group(), only = ITEMS[id].slot === 'wrist' ? build(id).slice(0, 1) : build(id); for (const parts of only) for (const p of parts) group.add(new T.Mesh(...p)); const live = ITEMS[id].model?.(); if (live) { live.root.visible = true; group.add(live.root); } scene.add(group); group.updateMatrixWorld(true); const s = new T.Box3().setFromObject(group).getBoundingSphere(new T.Sphere()), a = ITEMS[id].slot === 'back' ? PI - .45 : ITEMS[id].model ? .8 : .38, d = s.radius / Math.sin(12 * PI / 180) * (!live ? .92 : ITEMS[id].beta ? .64 : .53); if (live) s.center.y -= s.radius * (ITEMS[id].beta ? .06 : .24); // its smoke counts in the size, above it
     cam.position.set(s.center.x + Math.sin(a) * d * .95, s.center.y + d * .3, s.center.z + Math.cos(a) * d * .95); cam.lookAt(s.center); sun.position.set(Math.sin(a + .5), 1.2, Math.cos(a + .5)); shoot(g); scene.remove(group); live?.free();
   }
   renderer.setScissorTest(false); renderer.setViewport(0, 0, src.width / q, src.height / q); return out;

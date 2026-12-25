@@ -18,7 +18,7 @@ export function createWallet({ onChange, now = () => new Date() }) {
   function change(f) { load(); const ok = f(S); if (ok === false) return false; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { kept = false; /* private window: until the page closes */ } onChange(); return true; }
   addEventListener('storage', e => { if (e.key === KEY) { load(); onChange(); } });
   return {
-    get coins() { return S.coins; }, get wear() { return Object.values(S.wear); }, owns: id => S.owned.includes(id), wears: id => S.wear[slotOf(id)] === id, get count() { return S.owned.length; },
+    get coins() { return S.coins; }, get wear() { return Object.values(S.wear); }, owns: id => S.owned.includes(id), wears: id => S.wear[slotOf(id)] === id, get ride() { return S.wear.ride ?? ''; } /* the tractor you have on */, get count() { return S.owned.length; },
     // Coins for the first visit of each day. Returns how many you got.
     daily() { const d = today(now()); if (S.day === d) return 0; let got = 0; change(s => { if (s.day === d) return false; if (s.day < d) { got = Math.min(DAILY, MOST - s.coins); s.coins += got; } s.day = d; }); return got; }, // a day in the future means the clock was wrong: no coins, but tomorrow counts again
     add(n) { return change(s => { s.coins = Math.min(MOST, s.coins + n); }); },

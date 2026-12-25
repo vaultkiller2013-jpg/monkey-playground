@@ -129,7 +129,7 @@ The purple portal in the lobby, between the snack machine and Sector B, leads to
 
 ## The vent, titles and the mod menu
 
-A vent in the back wall of the lobby opens for owners and admins. Type a passcode on the keypad beside it once, and that browser is remembered. The passcode also gives you a title above your name: OWNER, ADMIN or BETA TEST. Beta testers cannot open the vent or use the mods. They equip their abilities menu, and put their tag on or off, at the equip station in the coin shop. After that G, the **Abilities** button, or Y on the left controller in VR opens a menu with only the abilities. While you are near the keypad, other players are not told where you are, so nobody can watch you type.
+A vent in the back wall of the lobby opens for owners and admins. Type a passcode on the keypad beside it once, and that browser is remembered. The passcode also gives you a title above your name: OWNER, ADMIN or BETA TEST. Beta testers cannot open the vent or use the mods. They equip their beta menu, and put their tag on or off, at the equip station in the coin shop. After that G, the **Beta menu** button, or Y on the left controller in VR opens a menu with the abilities, two monsters (the Stoker and the skull monster, see `TESTED` in `mods.js`) and the beta cosmetics. A beta tester who is a monster catches monkeys like anyone else, but only owners and admins can pull off heads. While you are near the keypad, other players are not told where you are, so nobody can watch you type.
 
 The board in the room behind the vent picks the tag you wear: your own title, one below it, or none.
 
@@ -184,7 +184,9 @@ The owner gives away the **Content Creator tag** the same way. It goes on by its
 
 **Driving:** wear the tractor, then press T or the button at the top, or X on the left controller in VR. W and S drive, A and D steer, Shift is faster and Space is the horn. In VR the left thumbstick drives and steers, the right one turns you and the tractor, and A is the horn. It cannot swim, fit in the vent or be driven by a monster, and in the horror levels it is no faster than a sprinting monkey.
 
-To add an admin cosmetic, give a line in `ITEMS` `admin: true` instead of a price.
+The **beta tractor** is green, with a striped roof and a BETA sign, and drives the same. Beta testers have it as soon as their passcode is known, and so do owners and admins.
+
+To add an admin cosmetic, give a line in `ITEMS` `admin: true` instead of a price. Add `beta: true` too, and beta testers get it.
 
 ## The baby monkey
 
