@@ -9,7 +9,7 @@ export const STAND = { x: -6.3, y: .65, z: 23.74, w: 1.44, h: 1.08 }; // the mid
 const W = 1200, H = 900, ROWS = 12, TOP = 104, STEP = 62, SMALL = .36, LEFT = 5 * 60e3, FULL = 12; // LEFT: how long someone who left can still be reported
 const BUTTONS = [...Array.from({ length: ROWS }, (_, i) => [{ do: 'mute', i, x: 742, y: TOP + i * STEP + 4, w: 206, h: 54 }, { do: 'report', i, x: 962, y: TOP + i * STEP + 4, w: 216, h: 54 }]).flat(), ...WHY.map((_, i) => ({ do: 'why', i, x: 200, y: 250 + i * 140, w: 800, h: 116 })), { do: 'back', x: 400, y: 700, w: 400, h: 90 }];
 
-export function createRoster({ scene, world, net, staff, voice, reports, me, sound, say }) {
+export function createRoster({ scene, world, net, staff, voice, reports, wallet, me, sound, say }) {
   const S = { list: [], carry: false, ask: null, note: '', noteT: 0, busy: false }, P = screen(W, H, STAND.w, STAND.h, BUTTONS), wall = P.mesh(), small = new T.Group(); wall.position.set(STAND.x, STAND.y, STAND.z); scene.add(wall, small);
   const wood = new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 }), oak = new T.MeshStandardMaterial({ color: 0xa8743f, roughness: .7 }), part = (w, h, d, x, y, z, m) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(STAND.x + x, y, STAND.z + z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
   part(STAND.w + .07, STAND.h + .07, .04, 0, STAND.y, -.023, wood); for (const s of [-1, 1]) { part(.08, 1.25, .08, s * (STAND.w / 2 + .07), .625, -.03, oak); part(.1, .05, .34, s * (STAND.w / 2 + .07), .025, -.03, oak); } part(STAND.w + .3, .06, .12, 0, 1.255, -.03, oak);
@@ -34,7 +34,7 @@ export function createRoster({ scene, world, net, staff, voice, reports, me, sou
   function mute(p) { if (!p || p.me || !p.here) return; voice().mute(p.id); note(p.name + (voice().muted.has(p.id) ? ' is muted. Only you stop hearing them' : ' is not muted any more')); }
   function ask(p) { S.ask = p && !p.me ? { ...p } : null; S.note = ''; draw(); api.onChange?.(); }
   async function report(p, why) {
-    if (!p || S.busy) return ''; S.busy = true; const how = await reports.send({ why, name: p.name, device: p.device, room: net.state.code, by: me.name, f: p.f ?? reports.facts(p.id, p.title) }); S.busy = false; S.ask = null;
+    if (!p || S.busy) return ''; S.busy = true; const how = await reports.send({ why, name: p.name, device: p.device, room: net.state.code, by: me.name, f: p.f ?? reports.facts(p.id, p.title), star: wallet.owns('creator') }); S.busy = false; S.ask = null;
     note({ sent: `${p.name} is on your report list`, saved: `Reported ${p.name} for ${NAMED[why]}. Sending it to the owner…`, again: `You already reported ${p.name} for ${NAMED[why]}` }[how] ?? 'That did not work. Try again', how !== 'sent' && how !== 'saved'); if (how === 'saved') { clearTimeout(S.wait); S.wait = setTimeout(() => { if (reports.waiting) note('The owner is not here now. They get your report when you next play together'); }, 12000); } return how;
   }
   function sent() { clearTimeout(S.wait); note('The owner got your report. Thank you!'); sound.play('chime', { vol: .35 }); }

@@ -27,10 +27,11 @@ async function unlock(text, key) {
 export function createReports({ bans, staff, onNew, onSent }) {
   const S = { rev: 0 }, told = new Map(), busy = new Set(); // told: when you last reported someone for something
   let out = load('monkey-reports-out').filter(q => OWN.test(q?.id) && typeof q.x === 'string' && q.x.length <= LONGEST).slice(-WAITING), box = load('monkey-reports').map(clean).filter(Boolean), until = 0, receipt = null, got = [];
+  const rank = () => box.sort((a, b) => b.star - a.star || b.at - a.at); rank(); // star: from a content creator. Those are above all others, and are the last to go when the list is full
   const saveOut = () => store('monkey-reports-out', out), save = () => { S.rev++; store('monkey-reports', box); };
   function clean(r) { // a report is something another browser wrote, so every part of it is checked
     if (!r || typeof r !== 'object' || !OWN.test(r.id) || !WHY[r.why]) return null; const now = Date.now(), f = Array.isArray(r.f) ? r.f : [];
-    return { id: r.id, at: Number.isFinite(r.at) ? Math.min(now, Math.max(0, r.at)) : now, why: r.why, name: cleanName(r.name) || 'MONKEY', device: ID.test(r.device) ? r.device : '', room: cleanCode(r.room), by: cleanName(r.by) || 'MONKEY', from: ID.test(r.from) ? r.from : '', f: [whole(f[0], 60), whole(f[1], 99), Object.hasOwn(TITLES, f[2] ?? '') ? f[2] : ''], n: whole(r.n, 999) || 1, seen: r.seen === true };
+    return { id: r.id, at: Number.isFinite(r.at) ? Math.min(now, Math.max(0, r.at)) : now, why: r.why, name: cleanName(r.name) || 'MONKEY', device: ID.test(r.device) ? r.device : '', room: cleanCode(r.room), by: cleanName(r.by) || 'MONKEY', from: ID.test(r.from) ? r.from : '', f: [whole(f[0], 60), whole(f[1], 99), Object.hasOwn(TITLES, f[2] ?? '') ? f[2] : ''], n: whole(r.n, 999) || 1, star: r.star === true, seen: r.seen === true };
   }
 
   // ---- the last minute of everyone in the room, one second at a time: whether they talked, and how fast they moved. Only numbers
@@ -44,10 +45,10 @@ export function createReports({ bans, staff, onNew, onSent }) {
   const say = r => [r.f[0] ? `Talked ${r.f[0]}s of the last minute` : 'Did not talk in the last minute', `Top speed ${r.f[1]} m/s (sprinting is 5)`, r.f[2] ? `Wore the ${TITLES[r.f[2]][0]} tag` : ''].filter(Boolean).join(' · '); // what the owner reads
 
   // ---- sending. Returns 'sent' when the owner reports someone, 'saved', 'again' or ''
-  async function send({ why, name, device, room, by, f }) {
+  async function send({ why, name, device, room, by, f, star }) {
     const key = [device || name, why].join(), now = Date.now(); if (!WHY[why] || busy.has(key)) return ''; if (now - (told.get(key) ?? -1e12) < AGAIN) return 'again'; busy.add(key);
     try {
-      await bans.ready; const r = { id: pack(crypto.getRandomValues(new Uint8Array(9))), at: now, why, name, device, room, by, f };
+      await bans.ready; const r = { id: pack(crypto.getRandomValues(new Uint8Array(9))), at: now, why, name, device, room, by, f, star };
       if (bans.isOwner()) { file(clean({ ...r, from: bans.S.id })); told.set(key, now); return 'sent'; }
       if (!subtle) return ''; const x = await lock(r); if (x.length > LONGEST) return ''; out.push({ id: r.id, x }); while (out.length > WAITING) out.shift(); saveOut(); told.set(key, now); wake(); return 'saved';
     } catch { return ''; } finally { busy.delete(key); }
@@ -61,9 +62,9 @@ export function createReports({ bans, staff, onNew, onSent }) {
   // ---- the owner's side
   function file(r) {
     if (!r || box.some(q => q.id === r.id)) return false; const old = box.find(q => q.from === r.from && q.why === r.why && (q.device || q.name) === (r.device || r.name) && Math.abs(r.at - q.at) < SAME);
-    if (old) { Object.assign(old, { id: r.id, at: Math.max(old.at, r.at), f: r.f, n: old.n + 1 }); save(); return true; } // the same again: counted, not listed twice
+    if (old) { Object.assign(old, { id: r.id, at: Math.max(old.at, r.at), f: r.f, n: old.n + 1, star: old.star || r.star }); rank(); save(); return true; } // the same again: counted, not listed twice
     if (box.filter(q => q.from === r.from).length >= EACH) return false; // nobody can fill the list by themselves
-    box.unshift(r); box.sort((a, b) => b.at - a.at); box.length = Math.min(box.length, KEPT); save(); onNew?.(r); return true;
+    box.unshift(r); rank(); box.length = Math.min(box.length, KEPT); save(); onNew?.(r); return true;
   }
   async function take(text, from) { // from: the id that the sender has proved to be theirs
     const key = staff.keys?.open; if (!key || typeof text !== 'string' || text.length > LONGEST) return; let r; try { r = clean({ ...await unlock(text, key), from, n: 1, seen: false }); } catch { return; } if (!r) return;

@@ -5,6 +5,7 @@ import { BANS } from './facility-plan.js';
 import { screen, label, slab, F1, F2 } from './panel.js';
 import { cleanName } from './os.js';
 import { KINDS, NAMES } from './hammers.js';
+import { drawCreator } from './cosmetics.js';
 import { WHY, ago } from './reports.js';
 
 const W = 1000, H = 860, ROWS = 5, CARDS = 4, KEYS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM', '1234567890'].flatMap((r, j) => [...r].map((c, i) => ({ do: 'key', k: c, x: 20 + i * 96, y: 556 + j * 74, w: 88, h: 66 })));
@@ -49,7 +50,7 @@ export function createBanMenu({ scene, world, bans, reports, net, hammers, sound
     const { g } = P, list = reports.list, pages = Math.max(1, Math.ceil(list.length / CARDS)); S.page = Math.min(S.page, pages - 1); S.rows = list.slice(S.page * CARDS, (S.page + 1) * CARDS); hammerKeys(); const left = (s, x, y, font, c, max) => { label(g, '', 0, 0, font, c); g.textAlign = 'left'; g.fillText(s, x, y, max); return Math.min(max, g.measureText(s).width); };
     S.rows.forEach((r, i) => {
       const y = 104 + i * 162, p = accused(r); g.fillStyle = r.seen ? '#432020' : '#5c2a22'; g.beginPath(); g.roundRect(14, y, 972, 154, 16); g.fill(); let x = 34 + left(r.name, 34, y + 30, `800 36px ${F2}`, '#fff', 300) + 12; if (r.n > 1) x += left('×' + r.n, x, y + 31, `800 28px ${F2}`, '#ffd21f', 80) + 12; if (p.banned) left('Banned', x, y + 31, `800 24px ${F2}`, '#ff9a8a', 120);
-      const [why, c] = WHY[r.why]; label(g, '', 0, 0, `400 27px ${F1}`, '#fff'); const w = g.measureText(why).width + 26; g.fillStyle = c; g.beginPath(); g.roundRect(34, y + 52, w, 36, 10); g.fill(); label(g, why, 34 + w / 2, y + 71, `400 27px ${F1}`, '#fff'); left(ago(r.at), 34 + w + 14, y + 71, `800 24px ${F2}`, '#f7ecd4', 200);
+      const [why, c] = WHY[r.why]; label(g, '', 0, 0, `400 27px ${F1}`, '#fff'); const w = g.measureText(why).width + 26; g.fillStyle = c; g.beginPath(); g.roundRect(34, y + 52, w, 36, 10); g.fill(); label(g, why, 34 + w / 2, y + 71, `400 27px ${F1}`, '#fff'); x = 48 + w + left(ago(r.at) + (r.star ? ', from' : ''), 48 + w, y + 71, `800 24px ${F2}`, '#f7ecd4', 200) + 10; if (r.star) drawCreator(g, x, y + 55, 30);
       const [a, ...rest] = reports.say(r).split(' · '); left(`By ${r.by}${r.room ? ' in room ' + r.room : ''} · ${a}`, 34, y + 108, `800 21px ${F2}`, '#dccbb8', 590); left(rest.join(' · '), 34, y + 134, `800 21px ${F2}`, '#dccbb8', 590);
     });
     for (const b of REPORTS) { const r = S.rows[b.i], p = r && accused(r); if (b.do === 'page') { if (b.off = b.k < 0 ? S.page < 1 : S.page >= pages - 1) continue; slab(g, b, '#5d8a3c', 12); label(g, b.k < 0 ? 'BACK' : 'MORE', b.x + 75, b.y + 33, `400 32px ${F1}`, '#fff8e6'); continue; } if (b.off = !r || b.do === 'kick' && !p.here || b.do === 'ban' && !r.device) continue; const [text, c] = { kick: ['KICK', '#2f7fd6'], ban: p.banned ? ['UNBAN', '#5d8a3c'] : ['BAN', '#d02f2f'], done: ['DONE, REMOVE IT', '#f7ecd4'] }[b.do]; slab(g, b, c, 12); label(g, text, b.x + b.w / 2, b.y + b.h / 2 + 2, `400 ${b.do === 'done' ? 28 : 34}px ${F1}`, b.do === 'done' ? '#4a2f1e' : '#fff'); }
