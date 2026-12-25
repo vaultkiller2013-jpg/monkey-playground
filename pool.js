@@ -194,7 +194,7 @@ export function createPool({ B, sector, sound, wallet, calm, go, him, loud, spea
     let doing = -1; if (S.in && !beast && !S.held && !S.won) PLUGS.forEach((q, i) => { if (S.pulled >> i & 1) return; const pl = B.plugs[i]; const near = Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < 1.5 && P.pos.y < pl.y + 1.0 || vr && grips.some(h => h.live && h.pos.distanceTo(pl.whole.position) < .6); if (near) { doing = i; if (!pl.k) { tell('A plug! Stay down and pull it'); sound.play('creak', { at: [q.x, pl.y, q.z], vol: .4, to: 'sector', ref: 4 }); } pl.k = (pl.k || 0) + dt / 2.6; if (Math.floor((pl.k - dt / 2.6) * 4) !== Math.floor(pl.k * 4)) pulse(.4, 60); if (pl.k >= 1) set(S.pulled | 1 << i); } else pl.k = Math.max(0, (pl.k || 0) - dt * .5); }); S.turning = doing;
 
     const goal = S.in ? goals() : ''; if (goal !== S.goal) { const first = !S.goal; S.goal = goal; if (goal && first) tell(goal); else sector.say(); }
-    music(P, ear, vr, dt); B.group.visible = S.in;
+    music(P, ear, vr, dt); B.group.visible = B.sea.visible = S.in;
     if (!S.in) return;
 
     // the lifeguard cannot climb onto the dry tiles; a beast player standing dry is nudged back toward the water edge handled by hunter.safe

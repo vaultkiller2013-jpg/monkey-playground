@@ -12,7 +12,7 @@ export const height = () => 0;
 
 // ---- the midway runs south (where you come in) to north (the exit gate). The places along it
 export const ARCH = { x: O.x, z: Z(34), w: 4.2, h: 4.6 };                           // the entrance arch, at the south edge
-export const TICKET = { x: X(-6.2), z: Z(26), w: 1.5, d: 1.3, h: 2.6 };             // the ticket booth by the entrance. Safe inside
+export const TICKET = { x: X(-7.7), z: Z(26), w: 1.5, d: 1.3, h: 2.6 };             // the ticket booth by the entrance. Safe inside
 export const CAROUSEL = { x: X(-18), z: Z(2), r: 6.2, h: 5.4, horses: 8 };          // the merry-go-round, on the west
 export const WHEEL = { x: X(19), z: Z(-4), r: 11.5, h: 25, cars: 10 };              // the Ferris wheel, on the east. The tall landmark
 export const FUNHOUSE = { x: O.x, z: Z(-26), w: 7, d: 5.5, h: 5.2, door: 1.1 };     // the funhouse, at the north end. Safe inside
@@ -23,7 +23,7 @@ export const LAIR = { x: X(2), z: Z(-14) };                                     
 
 // The booths that line the midway: ring toss, hoops, darts, striker, duck pond. a,b: where; turn: which way it faces
 export const BOOTHS = [
-  { x: X(-9), z: Z(16), turn: Math.PI, kind: 'ring' }, { x: X(9), z: Z(16), turn: Math.PI, kind: 'hoop' },
+  { x: X(-9), z: Z(16), turn: Math.PI / 2, kind: 'ring' }, { x: X(9), z: Z(16), turn: -Math.PI / 2, kind: 'hoop' },
   { x: X(-11), z: Z(8), turn: Math.PI / 2, kind: 'dart' }, { x: X(10.5), z: Z(9), turn: -Math.PI / 2, kind: 'duck' },
   { x: X(-8), z: Z(-8), turn: Math.PI / 2, kind: 'striker' }, { x: X(8), z: Z(-10), turn: -Math.PI / 2, kind: 'bottle' },
   { x: X(-7.4), z: Z(-17), turn: 0, kind: 'cotton' }, { x: X(7.4), z: Z(-17), turn: 0, kind: 'popcorn' },
@@ -32,8 +32,8 @@ export const BOOTHS = [
 // The four switches to throw. Light all four and the exit gate opens. Each sits on a thing you have to walk up to
 export const SWITCHES = [
   { x: GEN.x, y: 1.2, z: GEN.z - GEN.d - 0.1, name: 'main breaker', at: 'the generator shed' },
-  { x: CAROUSEL.x + CAROUSEL.r - 0.4, y: 1.1, z: CAROUSEL.z, name: 'carousel', at: 'the merry-go-round' },
-  { x: WHEEL.x - 2.0, y: 1.1, z: WHEEL.z + 2.2, name: 'ferris wheel', at: 'the wheel' },
+  { x: CAROUSEL.x + Math.cos(.262) * (CAROUSEL.r - .45), y: 1.13, z: CAROUSEL.z + Math.sin(.262) * (CAROUSEL.r - .45), name: 'carousel', at: 'the merry-go-round' },
+  { x: WHEEL.x - 2.0, y: 1.1, z: WHEEL.z + 2.2, name: 'ferris wheel', foot: true, at: 'the wheel' },
   { x: FUNHOUSE.x - FUNHOUSE.w - 0.3, y: 1.2, z: FUNHOUSE.z, name: 'funhouse', at: 'the funhouse' },
 ];
 export const ALL = (1 << SWITCHES.length) - 1;
@@ -41,23 +41,27 @@ export const PRIZE = 600; // coins for lighting the carnival and reaching the ex
 
 // Lamps: where, how strong, their color and how they burn. 0 steady, 1 like a fire, 2 failing/flicker, 3 slowly on and off
 const WARM = [1, .62, .26], WHITE = [.92, .95, 1], RED = [1, .18, .10], PINK = [1, .32, .62], GREEN = [.3, 1, .4], GOLD = [1, .72, .2], BLUE = [.3, .6, 1];
+export const HANG = [13, -2, -17]; // where a lamp hangs over the midway, on a wire from one pole to the other
 export const LAMPS = [
-  [ARCH.x - ARCH.w, ARCH.h, ARCH.z, 2.0, GOLD, 2, [0, -.3, 0]], [ARCH.x + ARCH.w, ARCH.h, ARCH.z, 2.0, GOLD, 2, [0, -.3, 0]], [ARCH.x, ARCH.h + .7, ARCH.z, 2.2, RED, 3, [0, .3, 0]],
+  [ARCH.x - ARCH.w, ARCH.h, ARCH.z, 2.0, GOLD, 2, [0, -.3, -.5]], [ARCH.x + ARCH.w, ARCH.h, ARCH.z, 2.0, GOLD, 2, [0, -.3, -.5]], [ARCH.x, ARCH.h + .7, ARCH.z, 2.2, RED, 3, [0, .3, 0]],
   [TICKET.x, TICKET.h + .2, TICKET.z, 1.3, WARM, 0, [0, .3, 0]],
   [CAROUSEL.x, CAROUSEL.h - .3, CAROUSEL.z, 3.0, GOLD, 1], [CAROUSEL.x, 1.2, CAROUSEL.z, 1.4, PINK, 2],
-  [WHEEL.x, WHEEL.h * .5, WHEEL.z, 3.4, BLUE, 3], [WHEEL.x, 2.4, WHEEL.z + WHEEL.r, 1.6, WHITE, 0, [0, .4, 0]],
+  [WHEEL.x, WHEEL.r + 1.6, WHEEL.z, 3.4, BLUE, 3, [0, -.3, 0]], [WHEEL.x, 2.4, WHEEL.z + WHEEL.r, 1.6, WHITE, 0],
   [FUNHOUSE.x, FUNHOUSE.h + .3, FUNHOUSE.z + FUNHOUSE.d + .2, 2.2, GREEN, 2, [0, -.3, -.3]], [FUNHOUSE.x, FUNHOUSE.h - .45, FUNHOUSE.z, 2.2, PINK, 1, [0, -.4, 0]],
-  [GEN.x, GEN.h + .2, GEN.z, 1.0, WARM, 2, [0, .3, 0]], [EXIT.x, EXIT.h, EXIT.z, 1.8, GREEN, 3, [0, -.3, 0]],
-  [O.x, 3.0, Z(10), 1.3, GOLD, 2], [O.x, 3.0, Z(-2), 1.3, WARM, 2], [O.x, 3.0, Z(-14), 1.2, RED, 2],
+  [GEN.x, GEN.h + .2, GEN.z, 1.0, WARM, 2, [0, .3, 0]], [EXIT.x, EXIT.h + .1, EXIT.z, 1.8, GREEN, 3, [0, -.2, .55]],
+  ...HANG.map((w, i) => [O.x, 3.6, Z(w), 1.4, [GOLD, WARM, RED][i], 2, [0, -.25, 0]]),
   ...BOOTHS.map((b, i) => [b.x, 2.3, b.z, 1.1, [WARM, PINK, GOLD, GREEN, RED, BLUE][i % 6], 2, [0, -.35, 0]]),
 ];
 
 // Poles that carry the string lights down the midway, each side
 export const POLES = []; for (let w = 28; w >= -18; w -= 7.5) { POLES.push({ x: X(-5.2), z: Z(w), h: 4.4 }); POLES.push({ x: X(5.2), z: Z(w), h: 4.4 }); }
+export const FLAG = { x: X(-10.6), z: Z(30.5), h: 7 };                                // the tall flag pole by the entrance
+export const BOARD = { x: X(3.1), z: Z(28.4), turn: -.18, y: 1.5, size: 1.7 };        // the notice board with the map, right of the path as you come in
 // The strings of bulbs between the tops of the poles, as [from, to]
 export const STRINGS = []; for (let i = 2; i < POLES.length; i += 2) { STRINGS.push([POLES[i - 2], POLES[i]]); STRINGS.push([POLES[i - 1], POLES[i + 1] || POLES[i - 1]]); }
 
 // Doors between here and the rest of the game, like those of Level 2 and Level 3. to: where you come out. inside: this side is in the carnival
+export const GATE = 2.3; // how high the two doors to the lobby are
 export const DOORS = {
   // the lobby-side door, on the south wall of Sector B's entry (between the Level 2 door at x -16.6 and the Level 3 door at x -11.4). Opens once you have finished Level 3
   short: { x: -14, z: 27.68, dx: 0, dz: 1, half: .7, to: 'entry' },
@@ -79,41 +83,68 @@ export const inFunhouse = (x, z, m = 0) => Math.abs(x - FUNHOUSE.x) < FUNHOUSE.w
 export const safe = (x, z) => inTicket(x, z, .1) || inFunhouse(x, z, -.2) || !inLot(x, z);
 export const beyond = (x, z) => Math.hypot(x - O.x, z - O.z) > O.r - 1.5;
 
-// ---- everything solid, in the shapes world.js uses (boxes, posts that you can climb, planks, rods)
+// Things that stand about at the edges. c: a crate (s is half its size), b: a barrel, h: a bale of hay. turn: which way it lies
+export const PROPS = [
+  ['c', -30, 20, .3], ['b', 30, 18], ['h', -32, -6, 1.1], ['c', 31, -10, .8], ['c', 32.1, -9.2, 2.1, .45], ['h', -20, 30, .5], ['b', 22, 28], ['c', -31, -20, 1.3], ['c', -30, -21.2, .2, .45], ['h', 28.6, -23, 2.4], ['b', -15.2, 32.2],
+  ['c', 14, 33, .5], ['h', 34, 4, 1.7], ['b', -33, 8], ['c', -24.6, -28.4, 2], ['h', 24.6, -28.4, .8], ['b', -36, 2], ['c', 34.6, -15.4, 1.2], ['c', 34.9, -14, .4, .45], ['h', -13, 32, .15], ['b', 12, 31],
+].map(([kind, u, w, turn = 0, s = .6]) => ({ kind, x: X(u), z: Z(w), turn, s }));
+// The horses of the merry-go-round. up: how high it is in its gallop
+export const HORSES = Array.from({ length: CAROUSEL.horses }, (_, i) => { const a = i / CAROUSEL.horses * 6.2832; return { x: CAROUSEL.x + Math.cos(a) * (CAROUSEL.r - 1.4), z: CAROUSEL.z + Math.sin(a) * (CAROUSEL.r - 1.4), turn: a + Math.PI / 2, up: i % 2 ? .35 : 0 }; });
+export const STEP = .52, onRide = (x, z) => Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) < CAROUSEL.r; // the floor of the merry-go-round
+
+// ---- everything solid, in the shapes world.js uses (boxes, posts that you can climb, planks, rods). Each one follows what carnival.js draws, so when you change one, change the other:
+// whatever is only here is an invisible thing to bump into, and whatever is only there can be walked through
 export function solids() {
-  const boxes = [], posts = [], planks = [], rods = [], box = (x0, y0, z0, x1, y1, z1, sound = 'wood', more) => boxes.push({ x0, x1, y0, y1, z0, z1, sound, ...more });
-  // the fence all round the lot, higher than you can climb, with a gap at the arch and the exit
-  { const n = 72; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, c = Math.cos(a), s = Math.sin(a), x = O.x + c * (O.r + .4), z = O.z + s * (O.r + .4); if (Math.abs(x - ARCH.x) < ARCH.w && z > O.z || Math.abs(x - EXIT.x) < EXIT.w && z < O.z) continue; posts.push({ x, z, r: .12, top: 2.6, climbTo: 0 }); } }
-  // the entrance arch
-  { const { x, z, w, h } = ARCH; for (const s of [-1, 1]) box(x + s * w - .25, 0, z - .25, x + s * w + .25, h, z + .25, 'metal'); box(x - w - .3, h, z - .3, x + w + .3, h + .6, z + .3, 'metal'); }
+  const boxes = [], posts = [], planks = [], rods = [], box = (x0, y0, z0, x1, y1, z1, sound = 'wood') => boxes.push({ x0, x1, y0, y1, z0, z1, sound }), post = (x, z, r, top) => posts.push({ x, z, r, top, climbTo: 0 }), rod = (a, b, r) => rods.push([a, b, r]), ball = (x, y, z, r) => rod([x - .01, y, z], [x + .01, y, z], r);
+  // a box that belongs to something standing at o and turned by o.turn. A quarter turn is still a plain box, anything else becomes a thick plank
+  const on = (o, x, y, z) => { const c = Math.cos(o.turn), s = Math.sin(o.turn); return [o.x + x * c + z * s, y, o.z - x * s + z * c]; };
+  const part = (o, x0, y0, z0, x1, y1, z1, sound = 'wood') => { if (Math.abs(Math.sin(o.turn * 2)) < 1e-6) { const a = on(o, x0, y0, z0), b = on(o, x1, y1, z1); box(Math.min(a[0], b[0]), y0, Math.min(a[2], b[2]), Math.max(a[0], b[0]), y1, Math.max(a[2], b[2]), sound); } else planks.push([on(o, (x0 + x1) / 2, y1, z0 + .03), on(o, (x0 + x1) / 2, y1, z1 - .03), x1 - x0, { t: y1 - y0, sound }]); };
+  // the fence all round the lot, higher than you can climb
+  for (let i = 0; i < 72; i++) { const a = i / 72 * 6.2832; post(O.x + Math.cos(a) * (O.r + .4), O.z + Math.sin(a) * (O.r + .4), .12, 2.4); }
+  // the entrance arch, and the frames of the two doors to the lobby
+  { const { x, z, w, h } = ARCH; for (const s of [-1, 1]) box(x + s * w - .22, 0, z - .22, x + s * w + .22, h, z + .22, 'metal'); box(x - w - .3, h, z - .3, x + w + .3, h + .6, z + .3, 'metal'); }
+  for (const d of [DOORS.home, DOORS.exit]) { for (const s of [-1, 1]) post(d.x + s * (d.half + .15), d.z, .13, GATE + .2); box(d.x - d.half, GATE, d.z - .1, d.x + d.half, GATE + .2, d.z + .1); }
   // the ticket booth: a small hut you can duck into
-  { const { x, z, w, d, h } = TICKET, t = .12; box(x - w - t, 0, z - d - t, x - w, h, z + d + t); box(x + w, 0, z - d - t, x + w + t, h, z + d + t); box(x - w, 0, z - d - t, x + w, h, z - d); box(x - w, 1.5, z + d, x + w, h, z + d + t); box(x - w - .4, h, z - d - .4, x + w + .4, h + .25, z + d + .4, 'metal'); }
+  { const { x, z, w, d, h } = TICKET, t = .12; box(x - w - t, 0, z - d - t, x - w, h, z + d + t); box(x + w, 0, z - d - t, x + w + t, h, z + d + t); box(x - w, 0, z - d - t, x + w, h, z - d); box(x - w, 1.5, z + d, x + w, h, z + d + t); box(x - w + .1, 1.12, z + d - .02, x + w - .1, 1.5, z + d + .05); box(x - w - .4, h, z - d - .4, x + w + .4, h + .25, z + d + .4, 'metal'); }
+  { const { y, size } = BOARD, k = size / 2; part(BOARD, -k, y - k, -.07, k, y + k, .01); for (const s of [-1, 1]) part(BOARD, s * (k - .1) - .05, 0, -.13, s * (k - .1) + .05, y + k, -.05); }
   // the funhouse: a big box with one door in the south face. Safe inside
-  { const { x, z, w, d, h, door } = FUNHOUSE, t = .2; box(x - w - t, 0, z - d - t, x - w, h, z + d + t); box(x + w, 0, z - d - t, x + w + t, h, z + d + t); box(x - w, 0, z - d - t, x + w, h, z - d); box(x - w, 0, z + d, x - door, h, z + d + t); box(x + door, 0, z + d, x + w, h, z + d + t); box(x - door, 2.3, z + d, x + door, h, z + d + t); box(x - w - t, h, z - d - t, x + w + t, h + .25, z + d + t, 'metal'); }
-  // the generator shed and the staff trailer
-  { const { x, z, w, d, h } = GEN; box(x - w, 0, z - d, x + w, h, z + d, 'metal'); box(x - w - .1, h, z - d - .1, x + w + .1, h + .12, z + d + .1, 'metal'); }
-  { const { x, z, turn, w, l, h } = TRAILER, c = Math.cos(turn), s = Math.sin(turn); planks.push([[x - s * l, h, z - c * l], [x + s * l, h, z + c * l], w * 2, { t: h - .15 }]); box(x - w, 0, z - l, x + w, .5, z + l, 'metal'); }
-  // the carousel: a round platform on a thick centre post, under a tented roof. You can stand on the platform
-  { const { x, z, r, h } = CAROUSEL; posts.push({ x, z, r: .5, top: h, climbTo: 0 }); box(x - r, .35, z - r, x + r, .5, z + r, 'metal'); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; posts.push({ x: x + Math.cos(a) * (r - .3), z: z + Math.sin(a) * (r - .3), r: .08, top: h - .6, climbTo: 0 }); } }
-  // the Ferris wheel: two legs up to a hub, and the hub itself as a post. You cannot climb it
-  { const { x, z, r, h } = WHEEL; for (const s of [-1, 1]) rods.push([[x + s * r * .55, 0, z], [x, h * .5, z], .18]); posts.push({ x, z, r: .4, top: h, climbTo: 0 }); }
-  // the booths: each a stall roughly a metre and a half square, with a roof you cannot stand on, treated square for bumping into
-  for (const b of BOOTHS) { const R = 1.3, H = 2.4; box(b.x - R, 0, b.z - R, b.x + R, H, b.z + R, 'wood'); box(b.x - R - .3, H, b.z - R - .3, b.x + R + .3, H + .18, b.z + R + .3, 'metal'); }
-  // the exit gate posts
+  { const { x, z, w, d, h, door } = FUNHOUSE, t = .2, f = z + d + t; box(x - w - t, 0, z - d - t, x - w, h, f); box(x + w, 0, z - d - t, x + w + t, h, f); box(x - w, 0, z - d - t, x + w, h, z - d); box(x - w, 0, z + d, x - door, h, f); box(x + door, 0, z + d, x + w, h, f); box(x - door, 2.6, z + d, x + door, h, f); box(x - w - t, h, z - d - t, x + w + t, h + .28, f, 'metal');
+    // the clown's face round its door: lips, teeth, eyes, nose and hair
+    for (const s of [-1, 1]) { box(Math.min(x + s * door, x + s * (door + .34)), 0, f, Math.max(x + s * door, x + s * (door + .34)), 2.72, f + .14); ball(x + s * 1.35, 3.7, f + .1, .5); for (let i = 0; i < 4; i++) ball(x + s * (w * .5 + i * .34), h + .12 + .26 * (i % 2), f - .22 - i * .12, .42 - i * .05); }
+    { const R = door + .34, at = i => [x + Math.cos(i / 6 * Math.PI) * R, 2.6 + Math.sin(i / 6 * Math.PI) * R, f + .06]; for (let i = 0; i < 6; i++) rod(at(i), at(i + 1), .2); } ball(x, 3.02, f + .35, .42); box(x - door + .11, 2, f + .04, x + door - .11, 2.45, f + .16);
+    // inside it: two benches and the jack-in-the-box
+    for (const e of [-1, 1]) { const u = x + e * (w - .45); box(u - .3, .38, z - 2, u + .3, .46, z + 2); for (const o of [-1.7, 1.7]) box(u - .24, 0, z + o - .06, u + .24, .38, z + o + .06); } { const u = x + 4.6, o = z - 3.2; box(u - .63, 0, o - .63, u + .63, 1.12, o + .63); rod([u, 1.1, o], [u, 1.8, o], .22); ball(u, 2.1, o, .36); rod([u, 2.4, o], [u, 2.8, o], .12); } }
+  // the generator shed with its chimney, and the staff trailer with its step and hitch
+  { const { x, z, w, d, h } = GEN; box(x - w, 0, z - d, x + w, h, z + d, 'metal'); box(x - w - .1, h, z - d - .1, x + w + .1, h + .12, z + d + .1, 'metal'); rod([x + w - .3, h, z], [x + w - .3, h + 1.1, z], .12); }
+  { const { w, l, h } = TRAILER; part(TRAILER, -w, .18, -l, w, h + .06, l, 'metal'); part(TRAILER, -.45, .02, l + .02, .45, .2, l + .4); part(TRAILER, -.07, .2, -l - 1, .07, .3, -l, 'metal'); for (const q of [-1, 0, 1]) { const p = on(TRAILER, 0, 0, q * 1.9); post(p[0], p[2], w - .1, h); } /* these stand inside it, so that the Barker cannot see through it */ }
+  // the merry-go-round: a round floor, a thick middle post, thin poles, the horses, and a roof of slanted boards
+  { const { x, z, r, h } = CAROUSEL; post(x, z, r, STEP); post(x, z, .47, 1.2); post(x, z, .42, 2.8); post(x, z, .34, h + .4); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; post(x + Math.cos(a) * (r - .3), z + Math.sin(a) * (r - .3), .06, h - .4); }
+    for (const o of HORSES) { const u = o.up; post(o.x, o.z, .05, h - .5); part(o, -.6, u + .5, -.19, .5, u + 1.62, .19); part(o, .3, u + 1.5, -.14, .98, u + 2.2, .14); }
+    for (let i = 0; i < 20; i++) { const a = (i + .5) / 20 * 6.2832, R = (r + .3) * Math.cos(Math.PI / 20), at = k => [x + Math.cos(a) * R * k, h + 1.3 - 1.6 * k, z + Math.sin(a) * R * k]; planks.push([at(.45), at(1), 2 * (r + .3) * Math.sin(Math.PI / 20), { t: .06 }], [at(.04), at(.45), (r + .3) * Math.sin(Math.PI / 20), { t: .06 }]); } }
+  // the Ferris wheel: four legs and two braces up to the hub, two rims, the spokes, and the cars
+  { const { x, z, r, cars } = WHEEL, c = r + 2.2, rim = (i, f) => { const a = i / cars * 6.2832; return [x + Math.cos(a) * r, c + Math.sin(a) * r, z + f]; }; for (const f of [-1, 1]) { for (const s of [-1, 1]) rod([x + s * r * .6, 0, z + f * 2.4], [x, c, z + f * .35], .19); rod([x - r * .34, c * .52, z + f * 1.45], [x + r * .34, c * .52, z + f * 1.45], .08); } rod([x, c, z - .3], [x, c, z + .3], .5);
+    for (let i = 0; i < cars; i++) { for (const f of [-.6, .6]) { rod(rim(i, f), rim(i + 1, f), .085); rod([x, c, z + f * .4], rim(i, f), .05); } const [u, v] = rim(i, 0), o = { x: u, z, turn: 0 }, e = v - 1.45, bit = (x0, y0, z0, x1, y1, z1) => { const m = (x0 + x1) / 2; planks.push([[o.x + m, y1, z + z0 + .03], [o.x + m, y1, z + z1 - .03], x1 - x0, { t: y1 - y0, sound: 'metal' }]); }; bit(-.5, e, -.55, .5, e + .12, .55); bit(-.5, e, -.55, .5, v - .4, -.45); bit(-.5, e, -.55, -.4, v - .75, .55); bit(.4, e, -.55, .5, v - .75, .55); } }
+  // the booths: three walls, a counter, a shelf, a board over the front, and an awning
+  for (const b of BOOTHS) { const R = 1.1, H = 2.4; part(b, -R, 0, -R, R, H, -R + .16); part(b, -R, 0, -R, -R + .16, H, R); part(b, R - .16, 0, -R, R, H, R); part(b, -R, 1.98, R - .22, R, H, R); part(b, -R + .08, 0, R - .42, R - .08, 1, R - .05); part(b, -R + .16, 1.42, -R, R - .16, 1.54, -R + .62); part(b, -R - .3, H + .22, -R - .3, R + .3, H + .36, -R - .12); planks.push([on(b, 0, H + .27, -R - .3), on(b, 0, H - .3, R + .7), 2 * R + .68, { t: .05 }]); }
+  // the exit gate's posts. Its bars are in carnival.js, because they move
   { const { x, z, w, h } = EXIT; for (const s of [-1, 1]) box(x + s * w - .22, 0, z - .22, x + s * w + .22, h, z + .22, 'metal'); box(x - w - .3, h, z - .3, x + w + .3, h + .5, z + .3, 'metal'); }
+  // the switches, the poles along the midway, the lamps on poles of their own, and the flag pole
+  for (const s of SWITCHES) box(s.x - .22, s.foot ? 0 : s.y - .62, s.z - .16, s.x + .22, s.y + .1, s.z + .16, 'metal'); for (const p of POLES) post(p.x, p.z, .08, p.h); for (const [x, y, z, , , , arm] of LAMPS) if (!arm && Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) > 1) post(x, z, .05, y); post(FLAG.x, FLAG.z, .12, FLAG.h);
+  // crates, barrels and hay
+  for (const p of PROPS) if (p.kind === 'c') part(p, -p.s, 0, -p.s, p.s, p.s * 2, p.s); else if (p.kind === 'b') post(p.x, p.z, .42, 1.3); else part(p, -.75, 0, -.5, .75, .9, .5);
   return { boxes, posts, planks, rods };
 }
 
 // For the Barker's own map (hunter.js): what else he has to walk around, as round spots
 export const BLOCKS = [
-  { x: CAROUSEL.x, z: CAROUSEL.z, r: CAROUSEL.r - .5 }, { x: WHEEL.x, z: WHEEL.z, r: 1.2 }, { x: GEN.x, z: GEN.z, r: 1.6 },
-  { x: TICKET.x, z: TICKET.z, r: 1.6 }, { x: TRAILER.x, z: TRAILER.z, r: 1.8 },
+  ...HORSES.map(h => ({ x: h.x, z: h.z, r: .5 })), ...[-1, 1].flatMap(s => [...[-1, 1].map(f => ({ x: WHEEL.x + s * (WHEEL.r * .6 - .4), z: WHEEL.z + f * 2.3, r: .6 })), { x: WHEEL.x + s * 3.55, z: WHEEL.z, r: .9 }]), { x: GEN.x, z: GEN.z, r: 1.6 },
+  { x: TICKET.x, z: TICKET.z, r: 1.6 }, { x: BOARD.x, z: BOARD.z, r: .9 }, ...PROPS.map(p => ({ x: p.x, z: p.z, r: p.kind === 'h' ? .8 : .7 })),
   ...BOOTHS.map(b => ({ x: b.x, z: b.z, r: 1.7 })),
 ];
 
 // Where the Barker walks his rounds, up and down the midway and around the rides
 export const ROUNDS = [
-  [0, 28], [-5, 20], [5, 18], [-9, 14], [9, 14], [0, 10], [-13, 4], [13, 2], [-18, 2], [0, 0], [19, -4], [0, -8],
+  [0, 28], [-5, 20], [5, 18], [-9, 14], [9, 14], [0, 10], [-10.6, 3.6], [13, 2], [-18, 10.4], [0, 0], [19, -1.6], [0, -8],
   [-6, -12], [6, -12], [0, -16], [-10, -20], [10, -20], [10, -31], [-14, -18], [14, -14], [11, 10], [-11, 18],
 ].map(([u, w]) => ({ x: X(u), z: Z(w), y: 0 }));
 

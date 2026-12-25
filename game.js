@@ -114,6 +114,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyT' && !vr.S.on && mods.beast()) { if (!e.repeat && plush.use() && look) setLook(false); return; }
   if (e.code === 'KeyT' && !e.repeat && !vr.S.on && wallet.wears('tractor')) { ride.toggle(); return; }
   if (e.code === 'KeyM' && !e.repeat) { toggleSound(); return; }
+  if (e.code === 'KeyL' && !e.repeat && rounds.S.here) { goHome(); return; }
   if (e.code === 'KeyB' && !e.repeat && !vr.S.on && mods.him()) { shift(); return; }
   if (e.code === 'KeyR' && !e.repeat && sector.skins.S.on) { sector.skins.roar(); return; }
   if (e.code === 'KeyV' && !e.repeat && (net.state.code || below())) { voice.toggle(); return; }
@@ -210,6 +211,9 @@ $('punch').onclick = () => { ability(); $('punch').blur(); };
 // the tractor. You get off by yourself wherever it cannot go
 const noRide = () => !wallet.wears('tractor') || inVent(P.pos.x, P.pos.z) || roofAt(P.pos.x, P.pos.z, P.pos.y) < P.pos.y + HIGH - .05 || using || vent.S.hidden || punch.S.down || domain.still() || powers.still() || sector.S.held || pines.S.seat || town.S.fall || town.S.seat || sector.skins.S.on || P.mode === 'swim', ride = createRide({ P, monkey, sound, may: () => !noRide(), why() { page.toast(sector.skins.S.on ? 'Monsters can\'t drive. Switch the monster off first' : 'You can\'t ride the tractor here'); sound.play('buzz', { vol: .4 }); }, inLevel: () => below(), onChange: () => rideButton() });
 function rideButton() { $('ride').hidden = !wallet.wears('tractor') || vr.S.on; $('ride').textContent = ride.S.on ? 'Get off (T)' : 'Ride tractor (T)'; $('ride').setAttribute('aria-pressed', ride.S.on); $('jump').textContent = ride.S.on ? 'Horn' : 'Jump'; }
+// Out of Become the Monster. In the middle of a round it asks once, because you cannot come back into it
+let sureT = 0; function goHome() { $('home').blur(); if (!rounds.S.here) return; if (rounds.playing && !rounds.S.out && performance.now() - sureT > 4000) { sureT = performance.now(); page.toast(coarse ? 'Tap again to leave the round' : 'Press again to leave the round'); return; } sureT = 0; portals.leave(); }
+$('home').onclick = goHome;
 $('ride').onclick = () => { ride.toggle(); $('ride').blur(); };
 function rides(dt) { // the engine you hear: your own, or the nearest one in the room
   if (ride.S.on && noRide()) { const wet = P.mode === 'swim'; ride.off(); if (wet) { page.toast('Tractors can\'t swim!'); sound.play('splash', { vol: .5 }); } }
@@ -513,7 +517,7 @@ const portals = createPortals({ B: portalsB, sound, staff, tell: text => sector.
 // Become the Monster: the vote, the rounds and your level
 const rounds = createRounds({ scene, B: arenaB, wallet, sound, calm, go, role: mods.round, plush, monkey, lite: LITE, can: k => k !== 'barker' || !!carnivalB, floorAt, solid: (a, b) => !!between(world.boxes, a, b, 0, true), tell: text => { page.toast(text); if (vr.S.on) present.note('BECOME THE MONSTER', text); }, onText: text => { $('goal').hidden = !text; $('goal').textContent = text; if (!text) sector.say(); } }); plush.allow = id => rounds.may(id); plush.onLost = () => rounds.lost(); sector.skins.S.embody = id => rounds.isMonster(id);
 const vrInfo = { hands: vr.hands, head: vr.S.head, get k() { return vr.S.k; }, get turn() { return vr.turn; }, get busy() { return vr.busy; } };
-function roundabout(dt) { rounds.update(dt, { P, eye: vr.S.on ? vr.S.head : cam.position, vr: vr.S.on ? vrInfo : null, others: net.others }); arenaB.update(dt, P.pos, { on: rounds.lit, den: rounds.den }); if (rounds.S.fear) sound.S.fear = Math.max(sound.S.fear, rounds.S.fear); }
+function roundabout(dt) { if ($('home').hidden === rounds.S.here) $('home').hidden = !rounds.S.here; rounds.update(dt, { P, eye: vr.S.on ? vr.S.head : cam.position, vr: vr.S.on ? vrInfo : null, others: net.others }); arenaB.update(dt, P.pos, { on: rounds.lit, den: rounds.den }); if (rounds.S.fear) sound.S.fear = Math.max(sound.S.fear, rounds.S.fear); }
 const lampAt = v(), lampWay = v(), lampQ = new T.Quaternion();
 function factory(dt) { // Sector B. Your headlamp shines where you look
   if (vr.S.on) { cam.getWorldQuaternion(lampQ); lampAt.copy(vr.S.head); lampWay.set(0, 0, -1).applyQuaternion(lampQ); lampAt.y += .06; } else { cam.getWorldDirection(lampWay); lampWay.y += .16; lampWay.normalize(); lampAt.copy(P.pos).addScaledVector(lampWay, .1); lampAt.y += .95 + 4.6 * huge; }

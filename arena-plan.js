@@ -110,7 +110,12 @@ export const ARENAS = [
   { id: 'yard', name: 'The Rust Yard', what: 'Containers, a dead train and a warehouse', x: -430, z: -160, make: yard },
   { id: 'swamp', name: 'Blackwater', what: 'Boardwalks and huts in thick fog', x: -430, z: 0, make: swamp },
   { id: 'mall', name: 'The Night Mall', what: 'Two floors of shops that never closed', x: -430, z: 160, make: mall },
-].map(a => { const K = a.make(a.x, a.z), wx = K.wx ?? HALF; return { ...a, ...K, wx, in: (x, z) => abs(x - a.x) < wx + 3 && abs(z - a.z) < HALF + 3 }; });
+].map(a => {
+  const K = a.make(a.x, a.z), wx = K.wx ?? HALF, far = K.round ? HALF - 1.1 : HALF - .34; K.outs = [K.start, K.den].map((p, i) => ({ x: p.x, z: a.z + (i ? -far : far), dx: 0, dz: i ? 1 : -1, half: .78, h: 2.05, side: 2.05, square: true, frame: 'carnival', a: 0x35b26a, b: 0xf4ffd8 })); // the ways back to the lobby, one behind the monkeys and one behind the monster
+  for (const o of K.outs) for (const s of [-1, 1]) K.posts.push({ x: o.x + s * (o.half + .2), z: o.z, r: .13, top: o.h + .25, climbTo: 0, ghost: true });
+  return { ...a, ...K, wx, in: (x, z) => abs(x - a.x) < wx + 3 && abs(z - a.z) < HALF + 3 };
+});
+export const OUTS = ARENAS.flatMap(a => a.outs);
 
 // ---- the theatre. pads: spots on the floor. Standing on one picks what its poster shows
 export const MODES = [{ id: 'one', name: '1 MONSTER', what: 'One player is the monster' }]; // the game modes you can vote for. Only one so far
