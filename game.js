@@ -535,9 +535,22 @@ function play(dt) { if (vr.S.on) { vrStep(dt); return; } for (let n = Math.max(1
 // Slow computer: drop sharpness first, then fur layers and grass.
 let slow = 0, frames = 0, level = 0;
 function tune(dt) { if (++frames < 60 || document.hidden) return; slow += (dt > .024 ? 1 : -1); slow = clamp(slow, -60, 60); if (slow > 45 && level < 4) { slow = 0; level++; frames = 20; if (level === 1) { ratio = Math.min(ratio, 1); size(); } else if (level === 2) monkey.shells.forEach((s, i) => s.visible = i % 2 === 0); else if (level === 3) { world.grass.count = 8000; ratio = Math.min(ratio, .75); size(); } else monkey.shells.forEach(s => s.visible = false); } }
+// Fill the graphics card before play, so the first frame of a place — above all the first frame in VR on a headset — never has to stop and upload every texture and model at once, which froze the view.
+async function prewarm() {
+  try {
+    await renderer.compileAsync(scene, cam);
+    const warmTex = new Set(), addTex = t => { if (t?.isTexture && !t.isRenderTargetTexture && !t.isCubeTexture && t.image) warmTex.add(t); };
+    scene.traverse(o => { for (const m of [o.material ?? []].flat()) { for (const k in m) addTex(m[k]); for (const k in m.uniforms) addTex(m.uniforms[k].value); } });
+    for (const t of warmTex) try { renderer.initTexture(t); } catch { /* a texture with no image yet */ }
+    const vis = []; scene.traverse(o => { vis.push(o.visible); o.visible = true; }); // every place at once, so each model's buffers go to the card now
+    const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.render(scene, cam); renderer.shadowMap.autoUpdate = au;
+    let vi = 0; scene.traverse(o => { o.visible = vis[vi++]; });
+    renderer.render(scene, cam); // once more as the player first sees the lobby, which also warms its shadows
+  } catch (e) { console.warn('prewarm', e); }
+}
 // The game opens on the computer, switched off. After a live update, players carry on where they were.
 shop.ready(renderer); clothe(); payday(); setInterval(payday, 60000); // coins for a new day, also when the game stays open past midnight
-paint(); save(); if (Array.isArray(saved.pos)) { os.skip(); window.title?.skip(); if (saved.code) net.join(saved.code); } else { setUse(true); useMix = 1; window.title?.ready(() => { canvas.focus({ preventScroll: true }); os.down(-9, -9); os.up(-9, -9); }); } // Play also switches the computer on
+paint(); save(); await window.title?.step(.98, 'Warming up the graphics…'); await prewarm(); if (Array.isArray(saved.pos)) { os.skip(); window.title?.skip(); if (saved.code) net.join(saved.code); } else { setUse(true); useMix = 1; window.title?.ready(() => { canvas.focus({ preventScroll: true }); os.down(-9, -9); os.up(-9, -9); }); } // Play also switches the computer on
 // The mirror by the door, drawn only while someone is standing at it.
 const inMirror = [], mirror = buildMirror({ bare: () => !sector.skins.S.on || vr.S.on && !sector.skins.real('me', sector.skins.S.on), whole(on) { const M = sector.skins.bodies.get('me')?.M; if (M?.worn) { M.hide(!on); M.mesh.skeleton.update(); } }, renderer, scene, monkey, fill, calm, lite: LITE, keep() { inMirror.length = 0; inMirror.push(...[...sector.skins.bodies.values()].flatMap(b => [b.M.root, b.group]), facility.group, facility.blob, world.sky, scene.getObjectByName('ground'), monkey.root, baby.monkey.root, lizard.root, pc.root, radio.root, ...(noel ? [noel.lobby] : [])); for (const o of net.others.values()) if (o.monkey) inMirror.push(o.monkey.root); return inMirror; } });
 const cull = LITE ? createCull(world.outside, [scene.getObjectByName('shop')]) : null, eyesAt = [v(), v()]; function paintScene() { // an older headset leaves out what the walls hide
