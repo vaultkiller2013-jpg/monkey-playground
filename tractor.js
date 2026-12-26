@@ -51,6 +51,17 @@ function make(paint) {
   });
   return shapes[paint] = all;
 }
+// The wings of the owner's tractor, made for the left side (x is outwards) and mirrored for the other. Feathers lie in rows on an
+// arm of two bones: in is the part on the fender, out hinges at its end.
+const JOINT = .62; function feathers() {
+  if (shapes.wings) return shapes.wings; const { PAINT, DARK } = PAINTS.red, all = {}, piece = (name, f) => { const k = kit(); f(k); all[name] = k.done(); };
+  const feather = (k, x, y, z, a, l, w, c) => { const s = Math.sin(a), q = Math.cos(a); k.ball(w / 2, .008, l / 2, x + s * l / 2, y, z - q * l / 2, c, 'm', [.05, -a, 0], 10); k.bar([x, y + .007, z], [x + s * l * .9, y + .004, z - q * l * .9], .0035, 0xd8c9a0, 's', 4); };
+  const row = (k, n, from, to, a0, a1, l0, l1, w, y, c) => { for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0; feather(k, lerp(from[0], to[0], u), y - i * .0012, lerp(from[1], to[1], u), lerp(a0, a1, u), lerp(l0, l1, u), w, typeof c === 'function' ? c(i) : c); } };
+  piece('in', k => { k.ball(.05, .05, .05, 0, 0, 0, RIM, 's'); k.bar([0, -.09, 0], [0, 0, 0], .022, CHROME, 's', 12); k.bar([0, 0, 0], [JOINT, 0, .1], .026, 0xfff8ec, 's', 12); row(k, 7, [.05, .02], [JOINT, .1], -.04, .1, .56, .64, .125, -.014, WHITE); row(k, 7, [.04, .02], [JOINT, .1], 0, .1, .34, .38, .115, .004, PAINT); row(k, 7, [.03, .03], [JOINT, .11], 0, .1, .17, .19, .1, .02, RIM); });
+  piece('out', k => { k.ball(.036, .036, .036, 0, 0, 0, RIM, 's'); k.bar([0, 0, 0], [.52, 0, -.03], .021, 0xfff8ec, 's', 12); k.bar([.52, 0, -.03], [.74, 0, -.12], .014, 0xfff8ec, 's', 10); row(k, 10, [.03, 0], [.72, -.11], .12, 1.32, .66, .72, .13, -.014, WHITE); row(k, 8, [.03, 0], [.6, -.06], .12, 1.05, .4, .4, .11, .004, i => i > 5 ? DARK : PAINT); row(k, 7, [.02, .01], [.52, -.02], .1, .8, .19, .18, .1, .02, RIM); });
+  return shapes.wings = all;
+}
+const WHITE = 0xfffaf0;
 let sign = null; function betaSign() { // the word on the front and the back of the roof
   if (sign) return sign; const c = document.createElement('canvas'); c.width = 384; c.height = 120; const g = c.getContext('2d'), tex = new T.CanvasTexture(c), draw = () => { g.fillStyle = '#17602a'; g.fillRect(0, 0, 384, 120); g.fillStyle = '#7fd4ff'; g.beginPath(); g.roundRect(9, 9, 366, 102, 26); g.fill(); g.fillStyle = '#12324a'; g.font = '400 88px "Lilita One", Nunito, "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BETA', 192, 65, 340); tex.needsUpdate = true; };
   tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; draw(); document.fonts?.load?.('400 40px "Lilita One"').then(draw).catch(() => {}); return sign = [new T.PlaneGeometry(.288, .09), new T.MeshStandardMaterial({ map: tex, roughness: .5 })];
@@ -63,12 +74,18 @@ export function createTractor(paint = 'red') {
   rock.add(group('body')); if (all.roof) { rock.add(group('roof')); for (const s of [1, -1]) { const m = new T.Mesh(...betaSign()); m.position.set(0, 1.705, s > 0 ? .4145 : -.5945); m.rotation.y = s > 0 ? 0 : PI; rock.add(m); } } root.add(rock); const wheel = group('wheel'), column = new T.Group(); column.position.copy(WHEEL.at); column.rotation.x = WHEEL.tilt; column.add(wheel); rock.add(column);
   const wheels = [[BACK, 'back'], [FRONT, 'front']].flatMap(([k, name]) => [1, -1].map(s => { const hub = new T.Group(), spin = group(name); hub.position.set(s * k.x, k.r, k.z); hub.add(spin); rock.add(hub); return { hub, spin, r: k.r, front: name === 'front' }; }));
   const puffs = calm ? [] : [0, 1, 2, 3].map(i => { const m = new T.Mesh(SMOKE, new T.MeshBasicMaterial({ color: 0xcfcac2, transparent: true, opacity: 0, depthWrite: false })); m.position.set(.085, 1.03, .45); rock.add(m); return { m, u: i / 4 }; });
-  const at = v(), was = v(), q = v(), S = { t: 0, v: 0, steer: 0, pitch: 0, roll: 0, seen: false };
+  const at = v(), was = v(), q = v(), S = { t: 0, v: 0, vy: 0, steer: 0, pitch: 0, roll: 0, seen: false, open: 0, beat: 0 };
+  let wings = null; const grow = () => { const all = feathers(), part = name => { const g = new T.Group(); for (const [geo, mat] of all[name]) { const m = new T.Mesh(geo, mat); m.castShadow = true; g.add(m); } return g; }; wings = [1, -1].map(s => { const side = new T.Group(), arm = part('in'), tip = part('out'); tip.position.set(JOINT, 0, .1); arm.add(tip); side.add(arm); side.position.set(s * .43, .84, -.2); side.scale.x = s; rock.add(side); return { side, arm, tip, s }; }); }; // made the first time they are needed
+  function flap(dt, r) {
+    S.open = clamp(S.open + (r.wings ? dt / .9 : -dt / .6), 0, 1); if (!wings) { if (!r.wings) return; grow(); } const o = S.open, on = o > .01, big = o * o * (3 - 2 * o) + (r.wings ? Math.sin(o * PI) * .12 : 0); for (const w of wings) w.side.visible = on; if (!on) { S.beat = 0; return; } // they pop out a little too big, and then settle
+    const up = clamp(S.vy / 2.5, -1, 1), was = S.beat; S.beat += dt * (1 + Math.max(0, up) * .7) * (calm ? .5 : 1.15); if (Math.floor(S.beat) > Math.floor(was)) r.beat = (r.beat ?? 0) + 1; const size = (calm ? .12 : .34 + .14 * Math.max(0, up)) * (up < -.4 ? .35 : 1), a = S.beat * TAU; // slower and stiller while it glides down
+    for (const w of wings) { w.side.scale.set(w.s * big, big, big); w.arm.rotation.set(0, (1 - o) * .9, .12 + (1 - o) * .9 + Math.sin(a) * size); w.tip.rotation.set(0, (1 - o) * 1.9, -.1 + Math.sin(a - .95) * size * .8); }
+  }
   function tick(dt, monkey) {
-    const r = monkey?.ride; root.visible = !!r; if (!r) { S.seen = false; return; } const body = monkey.root, yaw = r.yaw ?? body.rotation.y, sn = Math.sin(yaw), cs = Math.cos(yaw);
-    if (r.at) at.copy(r.at); else { at.copy(body.position); at.x -= sn * SEAT.z; at.z -= cs * SEAT.z; at.y -= SEAT.y; } let h = null; if (floor && !r.flat) { h = floor(at.x, at.z, at.y + .3); if (!r.at && Math.abs(h - at.y) < .45) at.y = h; }
-    if (!S.seen || was.distanceTo(at) > 3) { was.copy(at); S.v = 0; } if (dt > 0) S.v += (((at.x - was.x) * sn + (at.z - was.z) * cs) / dt - S.v) * (1 - Math.exp(-dt * 12)); was.copy(at); r.v = S.v; S.t += dt; const e = S.seen ? 1 - Math.exp(-dt * 9) : 1; S.seen = true;
-    let pitch = 0, roll = 0; if (h !== null && Math.abs(h - at.y) < .3) { const f = (x, z) => clamp(floor(at.x + cs * x + sn * z, at.z - sn * x + cs * z, at.y + .3) - at.y, -.3, .3); pitch = -Math.atan2(f(0, .5) - f(0, -.32), .82); roll = Math.atan2(f(.36, 0) - f(-.36, 0), .72); } S.pitch += (clamp(pitch, -.32, .32) - S.pitch) * e; S.roll += (clamp(roll, -.25, .25) - S.roll) * e; S.steer += ((r.steer ?? 0) - S.steer) * (1 - Math.exp(-dt * 10));
+    const r = monkey?.ride; root.visible = !!r; if (!r) { S.seen = false; S.open = 0; return; } const body = monkey.root, yaw = r.yaw ?? body.rotation.y, sn = Math.sin(yaw), cs = Math.cos(yaw);
+    if (r.at) at.copy(r.at); else { at.copy(body.position); at.x -= sn * SEAT.z; at.z -= cs * SEAT.z; at.y -= SEAT.y; } let h = null; if (floor && !r.flat) { h = floor(at.x, at.z, at.y + .3); if (!r.at && !r.wings && Math.abs(h - at.y) < .45) at.y = h; }
+    if (!S.seen || was.distanceTo(at) > 3) { was.copy(at); S.v = S.vy = 0; } if (dt > 0) S.v += (((at.x - was.x) * sn + (at.z - was.z) * cs) / dt - S.v) * (1 - Math.exp(-dt * 12)); if (dt > 0) S.vy += (clamp((at.y - was.y) / dt, -6, 6) - S.vy) * (1 - Math.exp(-dt * 6)); was.copy(at); r.v = S.v; S.t += dt; flap(dt, r); const e = S.seen ? 1 - Math.exp(-dt * 9) : 1; S.seen = true;
+    let pitch = 0, roll = 0; if (h !== null && Math.abs(h - at.y) < .3) { const f = (x, z) => clamp(floor(at.x + cs * x + sn * z, at.z - sn * x + cs * z, at.y + .3) - at.y, -.3, .3); pitch = -Math.atan2(f(0, .5) - f(0, -.32), .82); roll = Math.atan2(f(.36, 0) - f(-.36, 0), .72); } else if (S.open > 0) { pitch = clamp(-S.vy * .05, -.16, .16) * S.open; roll = (r.steer ?? 0) * clamp(Math.abs(S.v) / 5, 0, 1) * .16 * S.open; } S.pitch += (clamp(pitch, -.32, .32) - S.pitch) * e; S.roll += (clamp(roll, -.25, .25) - S.roll) * e; S.steer += ((r.steer ?? 0) - S.steer) * (1 - Math.exp(-dt * 10));
     q.copy(at).sub(body.position).applyAxisAngle(UP, -body.rotation.y); root.position.copy(q); root.rotation.set(S.pitch, yaw - body.rotation.y, S.roll, 'YXZ'); const shake = calm ? 0 : Math.sin(S.t * 46) * .0022; rock.position.y = shake;
     for (const w of wheels) { w.spin.rotation.x += S.v * dt / w.r; if (w.front) w.hub.rotation.y = -S.steer * .5; } wheel.rotation.z = S.steer * 1.3;
     for (const p of puffs) { p.u = (p.u + dt * (.55 + Math.min(1, Math.abs(S.v) * .2))) % 1; const u = p.u; p.m.position.set(.085 + Math.sin(u * 5 + p.m.id) * .03, 1.03 + u * .5, .45 - u * (.12 + S.v * .06)); p.m.scale.setScalar(.018 + u * .075); p.m.material.opacity = .42 * Math.sin(Math.min(1, u * 4) * PI / 2) * (1 - u); }
@@ -82,22 +99,27 @@ export function grip(at, yaw, steer, sx, out, dir, nor) {
 }
 
 // ---- your own
-const TOP = { plain: 4.6, fast: 7, back: 2.3, level: 5.2 }; // metres a second. level: no faster than this where a monster could chase you
-export const cleanRide = r => Array.isArray(r) && r.length === 3 && (r[0] === null || Number.isFinite(r[0])) && Number.isFinite(r[1]) && Number.isInteger(r[2]) ? [r[0] === null ? null : r[0] % TAU, clamp(r[1], -1, 1), r[2]] : null; // what another player says about theirs
-export function createRide({ P, monkey, sound, may, why, inLevel, onChange }) {
-  const S = { on: false, n: 0, yaw: 0, steer: 0, speed: 0, horn: 0, gas: 0 }; let hornAt = -1e9;
+const TOP = { plain: 4.6, fast: 7, back: 2.3, level: 5.2, air: 7 }; // metres a second. air: with wings. level: no faster than this where a monster could chase you
+export const cleanRide = r => Array.isArray(r) && (r.length === 3 || r.length === 4 && r[3] === 1) && (r[0] === null || Number.isFinite(r[0])) && Number.isFinite(r[1]) && Number.isInteger(r[2]) ? [r[0] === null ? null : r[0] % TAU, clamp(r[1], -1, 1), r[2], r[3] ?? 0] : null; // what another player says about theirs
+export function createRide({ P, monkey, sound, may, why, inLevel, onChange, mayFly }) {
+  const S = { on: false, n: 0, yaw: 0, steer: 0, speed: 0, horn: 0, gas: 0, wings: false, rise: 0, soft: false, leave: false }; let hornAt = -1e9;
   function set(on) {
-    if (on === S.on) return false; if (on && !may()) { why(); return false; } S.on = on; if (on) { S.n++; S.yaw = P.yaw; S.speed = S.steer = S.gas = 0; P.vel.x = P.vel.z = 0; if (P.mode === 'climb') P.mode = 'air'; P.tree = null; monkey.ride = { yaw: S.yaw, steer: 0, at: P.pos }; sound.play('clank', { vol: .35, rate: 1.3 }); } else { monkey.ride = null; sound.play('thunk', { vol: .3 }); } onChange(); return true;
+    if (on === S.on) return false; if (on && !may()) { why(); return false; } S.on = on; S.wings = S.soft = S.leave = false; if (on) { S.n++; S.yaw = P.yaw; S.speed = S.steer = S.gas = 0; P.vel.x = P.vel.z = 0; if (P.mode === 'climb') P.mode = 'air'; P.tree = null; monkey.ride = { yaw: S.yaw, steer: 0, at: P.pos }; sound.play('clank', { vol: .35, rate: 1.3 }); } else { monkey.ride = null; sound.play('thunk', { vol: .3 }); } onChange(); return true;
   }
+  // The wings, which only the owner has. rise: it lifts off by itself for a moment. soft: with the wings away it glides down. leave: you get off as soon as it has landed
+  function wings(on = !S.wings) {
+    if (!S.on || on === S.wings || on && !mayFly()) return false; S.wings = monkey.ride.wings = on; S.leave = false; S.rise = on ? 1 : 0; S.soft = !on; sound.play('poof', { vol: .4, rate: on ? 1.1 : .85 }); sound.play('rustle', { vol: .45, rate: .7 }); onChange(); return true;
+  }
+  function toggle() { if (!S.on || P.mode !== 'air' || !S.wings && !S.soft) return set(!S.on); wings(false); S.leave = true; return true; }
   const honk = p => sound.play('horn', { at: [p.x, p.y + .7, p.z], vol: .45, rate: 1.25, ref: 5 });
   return {
-    S, set, honk, toggle: () => set(!S.on), off: () => set(false), horn() { const now = performance.now(); if (!S.on || now - hornAt < 900) return; hornAt = now; S.horn = S.horn % 1e6 + 1; honk(P.pos); },
+    S, set, honk, wings, toggle, off: () => set(false), horn() { const now = performance.now(); if (!S.on || now - hornAt < 900) return; hornAt = now; S.horn = S.horn % 1e6 + 1; honk(P.pos); },
     // gas and steer go from -1 to 1. slow: how sharply it turns in a headset
     drive(dt, gas, steer, fast, pace, slow) {
-      const top = gas < 0 ? TOP.back : (inLevel() ? Math.min(TOP.level, fast ? TOP.fast : TOP.plain) : fast ? TOP.fast : TOP.plain) * pace, want = gas * top, rate = (Math.abs(want) < Math.abs(S.speed) || want * S.speed < 0 ? 8 : 4.2) * pace * dt; S.speed += clamp(want - S.speed, -rate, rate); S.gas = Math.abs(gas);
-      S.steer += (clamp(steer, -1, 1) - S.steer) * (1 - Math.exp(-dt * 7)); S.yaw -= S.steer * (slow ? .9 : 1.9) * clamp(Math.abs(S.speed) / 1.6, 0, 1) * Math.sign(S.speed) * dt; P.vel.x = Math.sin(S.yaw) * S.speed; P.vel.z = Math.cos(S.yaw) * S.speed; monkey.ride.yaw = S.yaw; monkey.ride.steer = S.steer;
+      const top = gas < 0 ? TOP.back : (inLevel() ? Math.min(TOP.level, fast ? TOP.fast : TOP.plain) : S.wings ? TOP.air : fast ? TOP.fast : TOP.plain) * pace, want = gas * top, rate = (Math.abs(want) < Math.abs(S.speed) || want * S.speed < 0 ? 8 : 4.2) * pace * dt; S.speed += clamp(want - S.speed, -rate, rate); S.gas = Math.abs(gas);
+      S.steer += (clamp(steer, -1, 1) - S.steer) * (1 - Math.exp(-dt * 7)); S.yaw -= S.steer * (slow ? .9 : 1.9) * (S.wings ? clamp(Math.abs(S.speed) / 1.6, .6, 1) : clamp(Math.abs(S.speed) / 1.6, 0, 1) * Math.sign(S.speed)) * dt; /* in the air it also turns on the spot */ P.vel.x = Math.sin(S.yaw) * S.speed; P.vel.z = Math.cos(S.yaw) * S.speed; monkey.ride.yaw = S.yaw; monkey.ride.steer = S.steer;
     },
     bumped() { S.speed = P.vel.x * Math.sin(S.yaw) + P.vel.z * Math.cos(S.yaw); }, // walls take the speed away
-    share: vr => S.on ? [vr ? Math.round(S.yaw % TAU * 1000) / 1000 : null, Math.round(S.steer * 20) / 20, S.horn] : null,
+    share: vr => S.on ? [vr ? Math.round(S.yaw % TAU * 1000) / 1000 : null, Math.round(S.steer * 20) / 20, S.horn, ...(S.wings ? [1] : [])] : null,
   };
 }

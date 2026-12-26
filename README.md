@@ -193,6 +193,8 @@ The owner gives away the **Content Creator tag** the same way. It goes on by its
 
 **little wrtb's perch** lets you carry him on your shoulder, see "The baby monkey".
 
+**Wings:** only the owner's red tractor has them. While riding it, B (on the right controller in VR) or the **Wings** button makes them grow, and it lifts off and hangs in the air. Space goes up, Shift goes down and H is the horn. In VR the right thumbstick goes up and down, and the left one still drives and steers. On a phone, hold Up to climb and let go to sink. B again folds the wings, and it glides down softly. Getting off in the air lands first. It flies up to 30 metres high (without a limit in Dreamcore) and stays above water. Everyone in the room sees the wings.
+
 The **beta tractor** is green, with a striped roof and a BETA sign, and drives the same. Beta testers have it as soon as their passcode is known, and so do owners and admins.
 
 To add an admin cosmetic, give a line in `ITEMS` `admin: true` instead of a price. Add `beta: true` too, and beta testers get it.
