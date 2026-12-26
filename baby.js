@@ -175,9 +175,10 @@ export function createBaby({ scene, world, me, onSave, shells, calm }) {
   }
 
   // ---- sharing him with a room. The leader sends where he is; everyone sends the newest name they know of.
-  const R = { on: false, name: '', rev: 0, lead: false, quiet: 0, last: null, heard: 0, goal: null, lizard: null, holder: null, holdRev: 0 }, inRange = (n, m) => Number.isFinite(n) && Math.abs(n) <= m;
+  const R = { on: false, name: '', rev: 0, lead: false, quiet: 0, last: null, heard: 0, goal: null, lizard: null, holder: null, holdRev: 0, boss: '' }, inRange = (n, m) => Number.isFinite(n) && Math.abs(n) <= m;
   const api = {
-    monkey, B, friend: null, nav: { free, route, spot, nearest, open }, get leading() { return !R.on || R.lead; }, get lizardAt() { return R.lizard; }, get name() { return R.on && R.rev ? R.name : me.baby; },
+    monkey, B, friend: null, nav: { free, route, spot, nearest, open }, get leading() { return !R.on || R.lead; }, get boss() { return R.boss; }, // boss: whose game leads, when it is not this one
+    get lizardAt() { return R.lizard; }, get name() { return R.on && R.rev ? R.name : me.baby; },
     get mine() { return B.mine; }, get held() { return B.mine !== null || !!R.holder; }, near: (p, d = REACH) => !api.held && !B.land && root.visible && Math.hypot(p.x - root.position.x, p.z - root.position.z) < d && Math.abs(p.y - root.position.y) < 1, middle: out => out.copy(root.position).setY(root.position.y + MIDDLE),
     pick(arm) { if (api.held || B.land) return false; if (B.act === ACT.pet || B.pal) { B.act = ACT.none; api.friend?.done(); } B.mine = arm; B.call = B.pal = null; B.path.length = 0; R.holdRev++; if (R.on) { R.lead = true; R.goal = null; } return true; },
     drop() { B.mine = null; },
@@ -194,7 +195,7 @@ export function createBaby({ scene, world, me, onSave, shells, calm }) {
       }
       const key = boss && boss.id + boss.b[5]; if (key && key !== R.last) { R.last = key; R.heard = now; } const live = boss && now - R.heard < 3500; // a leader whose tab went to sleep stops counting
       R.holder = null;
-      if (live && !(R.lead && wins({ id: mine, rev: B.mine !== null ? R.holdRev : 0 }, boss))) { B.mine = null; if (boss.rev) R.holder = { id: boss.id, arm: boss.arm }; if (R.lead) { R.lead = false; B.call = B.pal = null; } R.goal = boss.b; const z = boss.lz; if (Array.isArray(z) && z.length === 5 && inRange(z[0], 9) && inRange(z[1], 36) && z[1] >= F.z0 && inRange(z[2], 1e3) && [0, 1, 2].includes(z[3]) && Number.isInteger(z[4])) R.lizard = z; R.quiet = now; }
+      if (live && !(R.lead && wins({ id: mine, rev: B.mine !== null ? R.holdRev : 0 }, boss))) { B.mine = null; if (boss.rev) R.holder = { id: boss.id, arm: boss.arm }; if (R.lead) { R.lead = false; B.call = B.pal = null; } R.goal = boss.b; R.boss = boss.id; const z = boss.lz; if (Array.isArray(z) && z.length === 5 && inRange(z[0], 9) && inRange(z[1], 36) && z[1] >= F.z0 && inRange(z[2], 1e3) && [0, 1, 2].includes(z[3]) && Number.isInteger(z[4])) R.lizard = z; R.quiet = now; }
       else if (!R.lead && now - (R.quiet ||= now) > 1500 + (R.stagger ??= Math.random() * 1500)) { R.lead = true; R.goal = null; if (B.act === ACT.pet) { act(ACT.none); api.friend?.done(); } B.path.length = 0; B.rest = 1; if (!R.rev) { R.name = me.baby; R.rev = 1; write(); } }
     },
     // players: everyone he should notice, as { x, z, eye }. eye: where this player looks from.

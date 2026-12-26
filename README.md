@@ -184,6 +184,8 @@ The owner gives away the **Content Creator tag** the same way. It goes on by its
 
 **Driving:** wear the tractor, then press T or the button at the top, or X on the left controller in VR. W and S drive, A and D steer, Shift is faster and Space is the horn. In VR the left thumbstick drives and steers, the right one turns you and the tractor, and A is the horn. It cannot swim, fit in the vent or be driven by a monster, and in the horror levels it is no faster than a sprinting monkey.
 
+**little wrtb's perch** lets you carry him on your shoulder, see "The baby monkey".
+
 The **beta tractor** is green, with a striped roof and a BETA sign, and drives the same. Beta testers have it as soon as their passcode is known, and so do owners and admins.
 
 To add an admin cosmetic, give a line in `ITEMS` `admin: true` instead of a price. Add `beta: true` too, and beta testers get it.
@@ -195,6 +197,8 @@ A little baby monkey wanders the facility, waves when you come close and gets ou
 **Picking him up:** press E next to him, or the button on a phone, and again to put him down. In VR squeeze the grip next to him, or pinch with a bare hand, and let go to put him down. He hangs from your pointer finger, swings when you move, and copies you like a mirror: his free arm, his head and his mouth do what yours do. Everyone in a room sees who holds him. If you let go of him outside the facility, he waves and goes back home to the lobby.
 
 **Zyvex's Lizard** roams the facility too. When the two get close, the lizard holds still and the baby walks up and pets him, then they leave each other alone for a little while. Everyone in a room sees the same lizard. His looks are at the top of `lizard.js`.
+
+**little wrtb** roams the facility as well: a small monkey in the lizard's black and orange, with slanted eyes and a wide red mouth (`wrtb.js`, his colors are in `LOOK` at the top and drawn by `PAINT`). Beta testers, admins and the owner have his **perch**, a cushion for the right shoulder, on the Admin (or Beta) cosmetics page and at the equip station. With it on he holds up his arms when you come close, and you can pick him up: E or the button, or in VR squeeze next to him. He rides on your shoulder wherever you go until you do the same again, take the perch off or turn into a monster. Put down outside the facility, he waves and goes home. Everyone in a room sees who carries him, and only one player can at a time.
 
 ## Christmas
 

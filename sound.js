@@ -152,11 +152,11 @@ export function createSound({ me, world, water }) {
   }
 
   if (water) water.onSplash = (kind, p, k) => { const drip = kind === 'drips'; play(drip ? 'drip' : kind, { at: [p.x, p.y, p.z], vol: drip ? .1 : kind === 'splash' ? .2 + .6 * k : .1 + .7 * k, rate: kind === 'splash' ? 1.25 - .4 * k : 1 }); };
-  let mood = null, cheer = 0;
+  const moods = new WeakMap();
   function little(dt, baby, floorAt) { // he only makes a sound where he is close enough to be seen
-    const B = baby.B; if (!baby.monkey.root.visible) { mood = B.actId; return; } if (!B.hang) other(dt, baby.monkey, floorAt, .4);
-    if (B.cheer !== cheer) { cheer = B.cheer; const p = baby.monkey.root.position; play('giggle', { at: [p.x, p.y + .2, p.z], vol: .24 }); } // picked up
-    if (B.actId !== mood) { if (mood !== null && B.act) play([, 'hello', 'giggle', 'sigh', 'giggle'][B.act], { at: [B.pos.x, .35, B.pos.z], vol: B.act === 3 ? .12 : .22 }); mood = B.actId; }
+    const B = baby.B; let o = moods.get(B); if (!o) moods.set(B, o = { mood: null, cheer: 0 }); if (!baby.monkey.root.visible) { o.mood = B.actId; return; } if (!B.hang) other(dt, baby.monkey, floorAt, .4);
+    if (B.cheer !== o.cheer) { o.cheer = B.cheer; const p = baby.monkey.root.position; play('giggle', { at: [p.x, p.y + .2, p.z], vol: .24 }); } // picked up
+    if (B.actId !== o.mood) { if (o.mood !== null && B.act) play([, 'hello', 'giggle', 'sigh', 'giggle'][B.act], { at: [B.pos.x, .35, B.pos.z], vol: B.act === 3 ? .12 : .22 }); o.mood = B.actId; }
   }
 
   // Sector B sets S.fear: 0 is calm, .5 is the monster close by, 1 is a chase. Your heart beats louder and faster with it.
@@ -165,7 +165,7 @@ export function createSound({ me, world, water }) {
     if (heart) { ease(heart.gain, .4 * smooth(f, .1, .9), .5); ease(heart.source.playbackRate, .62 + .5 * f, .8); } if (hunt) ease(hunt.gain, .32 * smooth(f, .55, 1), .7);
   }
 
-  function update(dt, { P, hands, vr, cam, baby, others, floorAt }) {
+  function update(dt, { P, hands, vr, cam, baby, wrtb, others, floorAt }) {
     const mix = S.mix = areaMix(P.pos); S.area = mix.sector ? 'sector' : mix.lobby > mix.jungle ? 'lobby' : 'jungle'; if (!N || dt <= 0 || ac.state !== 'running') return;
     try {
       const loud = me.sound ? loudness(me.volume) : 0; if (heard !== loud) { heard = loud; ease(N.master.gain, loud, .06); }
@@ -180,7 +180,7 @@ export function createSound({ me, world, water }) {
       const L = ac.listener, e = cam.matrixWorld.elements, head = vr.S.on ? vr.S.head : P.pos, y = head.y + (vr.S.on ? 0 : .7);
       if (L.positionX) { L.positionX.value = head.x; L.positionY.value = y; L.positionZ.value = head.z; L.forwardX.value = -e[8]; L.forwardY.value = -e[9]; L.forwardZ.value = -e[10]; L.upX.value = e[4]; L.upY.value = e[5]; L.upZ.value = e[6]; } else { L.setPosition(head.x, y, head.z); L.setOrientation(-e[8], -e[9], -e[10], e[4], e[5], e[6]); }
       for (const q of EVENTS) { if (!(mix[q.area] >= .2) || (mix.hollow || mix.pines || mix.dream) && q.area === 'sector') continue; q.t -= dt; if (q.t <= 0) { q.t = R(q.a, q.b); q.go(P.pos); } }
-      self(dt, P, hands, vr); for (const o of others) if (o.monkey) other(dt, o.monkey, floorAt); if (baby) little(dt, baby, floorAt);
+      self(dt, P, hands, vr); for (const o of others) if (o.monkey) other(dt, o.monkey, floorAt); if (baby) little(dt, baby, floorAt); if (wrtb) little(dt, wrtb, floorAt);
     } catch (err) { dead = true; N = null; console.warn('Sound stopped:', err); } // never let sound stop the game
   }
   return { S, update, play, touch, start, bank, get ready() { return dead || !left; }, get running() { return !!N && ac?.state === 'running'; }, get graph() { return N; }, get context() { return ac; } };

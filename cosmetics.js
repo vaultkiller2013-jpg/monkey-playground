@@ -92,6 +92,10 @@ export const ITEMS = {
     k.box(.06, .012, .02, 0, .611, .19, 0xd98a90, 'm'); k.both(s => k.cut(round(.0165, .024, .008), .012, s * .0185, .587, .2, 0xfffbea, 's', [-.08, s * .12, s * .03])); // and the teeth
   } },
   zyvex: { name: "Zyvex's Lizard", slot: 'pet', admin: true, model: createPet },
+  wrtb: { name: 'little wrtb perch', slot: 'perch', admin: true, beta: true, how: 'Now find little wrtb and pick him up', make(k) { // a cushion on the right shoulder. With it on you can pick up little wrtb (wrtb.js)
+    const x = -.222, y = .48, stripe = (a, b, c) => Math.abs(Math.abs(c + .005) - .032) < .012 ? 0xe64f12 : 0x17130f;
+    k.ball(.074, .024, .084, x, y, -.005, stripe, 'm', [0, 0, .34], 40); k.add(k.put(new T.TorusGeometry(1, .06, 8, 40).rotateX(PI / 2).scale(.074, .074, .084), x, y - .003, -.005, [0, 0, .34]), GOLD, 's');
+  } },
   tractor: { name: 'Tractor', slot: 'ride', admin: true, model: createTractor, how: 'Press T to ride, or X on the left controller in VR' },
   beta: { name: 'Beta tractor', slot: 'ride', admin: true, beta: true, model: () => createTractor('beta'), how: 'Press T to ride, or X on the left controller in VR' }, // beta: beta testers have this one too
   creator: { name: 'Creator tag', gives: 'Content Creator tag', slot: 'creator', admin: true, tag: true, owner: true }, // owner: admins do not get this one by themselves
@@ -106,7 +110,7 @@ export const onTag = id => ['title', 'badge', 'creator'].includes(ITEMS[id].slot
 export const TABS = [['hat', 'Hats'], ['face', 'Face'], ['neck', 'Neck'], ['back', 'Back'], ['wrist', 'Wrists'], ['bundle', 'Bundles'], ['admin', 'Admin']];
 export const inTab = tab => Object.keys(ITEMS).filter(id => tabOf(id) === tab).sort((a, b) => (ITEMS[a].price ?? 0) - (ITEMS[b].price ?? 0));
 
-const BONES = { hat: ['head'], face: ['head'], neck: ['chest'], back: ['chest'], wrist: ['foreArmL', 'foreArmR'] }, ELBOW = [.355, .215, -.015], WRIST = [.525, 0, 0], made = new Map();
+const BONES = { hat: ['head'], face: ['head'], neck: ['chest'], back: ['chest'], perch: ['chest'], wrist: ['foreArmL', 'foreArmR'] }, ELBOW = [.355, .215, -.015], WRIST = [.525, 0, 0], made = new Map();
 // The shapes of one thing: a list for each bone it hangs on, made the first time someone needs it.
 export function build(id) {
   if (made.has(id)) return made.get(id); const { slot, make } = ITEMS[id]; let out = [];
@@ -145,7 +149,7 @@ export function pictures(renderer) {
   for (const id in ITEMS) {
     const c = out[id] = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); if (!ITEMS[id].make && !ITEMS[id].model && !ITEMS[id].look) { reward(id, g); continue; } if (!n) continue;
     if (ITEMS[id].look) { const m = spawnMonkey(4); m.setLook(ITEMS[id].look); scene.add(m.root); m.root.updateMatrixWorld(true); m.face(0); cam.position.set(.5, .82, 1.75); cam.lookAt(0, .69, 0); sun.position.set(1, 2, 2.5); scene.background.set(ITEMS[id].look > 1 ? 0x17596b : 0x1d1450); shoot(g); scene.remove(m.root); m.dispose(); scene.background.set(0xf3e4c0); continue; } // on a dark card, so that both stand out
-    if (ITEMS[id].admin && ITEMS[id].slot !== 'ride') { const m = spawnMonkey(4); dress(m, [id]); scene.add(m.root); m.root.updateMatrixWorld(true); m.face(0); if (ITEMS[id].slot === 'pet') { cam.position.set(1.25, 1.0, 1.05); cam.lookAt(.16, .6, 0); } else { cam.position.set(.32, .78, 1.45); cam.lookAt(0, .69, .05); } sun.position.set(1, 2, 2.5); shoot(g); scene.remove(m.root); dress(m, []); m.dispose(); continue; } // worn by a monkey, so that you see what it is
+    if (ITEMS[id].admin && ITEMS[id].slot !== 'ride') { const m = spawnMonkey(4); dress(m, [id]); scene.add(m.root); m.root.updateMatrixWorld(true); m.face(0); if (ITEMS[id].slot === 'pet') { cam.position.set(1.25, 1.0, 1.05); cam.lookAt(.16, .6, 0); } else if (ITEMS[id].slot === 'perch') { cam.position.set(-.8, 1.1, 1.05); cam.lookAt(-.1, .57, 0); } else { cam.position.set(.32, .78, 1.45); cam.lookAt(0, .69, .05); } sun.position.set(1, 2, 2.5); shoot(g); scene.remove(m.root); dress(m, []); m.dispose(); continue; } // worn by a monkey, so that you see what it is
     const group = new T.Group(), only = ITEMS[id].slot === 'wrist' ? build(id).slice(0, 1) : build(id); for (const parts of only) for (const p of parts) group.add(new T.Mesh(...p)); const live = ITEMS[id].model?.(); if (live) { live.root.visible = true; group.add(live.root); } scene.add(group); group.updateMatrixWorld(true); const s = new T.Box3().setFromObject(group).getBoundingSphere(new T.Sphere()), a = ITEMS[id].slot === 'back' ? PI - .45 : ITEMS[id].model ? .8 : .38, d = s.radius / Math.sin(12 * PI / 180) * (!live ? .92 : ITEMS[id].beta ? .64 : .53); if (live) s.center.y -= s.radius * (ITEMS[id].beta ? .06 : .24); // its smoke counts in the size, above it
     cam.position.set(s.center.x + Math.sin(a) * d * .95, s.center.y + d * .3, s.center.z + Math.cos(a) * d * .95); cam.lookAt(s.center); sun.position.set(Math.sin(a + .5), 1.2, Math.cos(a + .5)); shoot(g); scene.remove(group); live?.free();
   }
