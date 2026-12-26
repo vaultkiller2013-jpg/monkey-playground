@@ -4,7 +4,7 @@
 // What a player shares is sent whole every now and then (p). In between only what changed since then is sent (f), because
 // the host passes everything on to everyone and the upload of a home connection is soon full.
 // k says which whole one the changes belong to, and q counts up, so that a message that comes late is not mistaken for news.
-const MAX = 12, QUIET = 7000, WHOLE = 1500, BIG = 4000, CROWDED = 6000, LONGEST = 14000;
+const MAX = 12, QUIET = 7000, WHOLE = 1500, BIG = 4000, CROWDED = 6000, LONGEST = 40000;
 const small = p => !!p && typeof p === 'object' && !Array.isArray(p) && JSON.stringify(p).length <= BIG;
 const order = m => typeof m?.o === 'string' && typeof m.s === 'string' && m.o.length + m.s.length <= LONGEST ? { o: m.o, s: m.s } : null; // a signed ban list, see bans.js
 const fail = code => Object.assign(new Error(code), { code });

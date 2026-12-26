@@ -5,7 +5,7 @@ import * as T from 'three';
 import { spawnMonkey } from './rig.js';
 import { cleanCode, cleanName, DEFAULT } from './os.js';
 import { TITLES } from './staff.js';
-import { onTag, RIDES, dress, drawVip, drawOG, drawCreator } from './cosmetics.js';
+import { ITEMS, onTag, RIDES, dress, drawVip, drawOG, drawCreator } from './cosmetics.js';
 import { cleanRide } from './tractor.js';
 import { cleanWear } from './wallet.js';
 import { createP2P } from './p2p.js';
@@ -13,7 +13,7 @@ import { createMotion } from './motion.js';
 
 export const POSE = 34, VR_POSE = POSE + 8, MAX_SHOWN = 11;
 const PUBLIC_ON_WEB = false; // set to true to offer the public jungle on the game's own web page, where players can see each other's IP addresses
-const HEX = /^#[0-9a-f]{6}$/, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', BANNED = 'The owner has banned you from playing in rooms.';
+const HEX = /^#[0-9a-f]{6}$/, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const FULL = LITE ? [[2.5, .02, .5], [1e9, .03, 0]] : [[2.5, .011, 1], [9, .02, .5], [1e9, .03, 0]]; // how far away a monkey is, how simple its model may be there (rig.js), and how much of its fur it keeps
 const GRACE = 9000, BACK = 4000; // how long everyone stays when the connection drops, and how long they have to turn up again afterwards
 const okPose = p => Array.isArray(p) && (p.length === POSE || p.length === VR_POSE) && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 700 && Math.abs(p[1]) < 130 && p.slice(POSE).every(n => n >= 0 && n <= 1);
@@ -28,10 +28,13 @@ export function drawTag(sprite, { name, title, wear }) {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; sprite.material.map?.dispose(); sprite.material.map = t; sprite.material.needsUpdate = true;
 }
 
-export function createNet({ scene, me, getPose, onChange, shells, baby, wrtb, radio, sector, mods, hidden, title, wear, bans, reports, hammer, punch, nova, slash, pistol, domain, stick, powers, frozen, torn, ripping, ride, onGift, onHorn }) {
+// The things a player owns, as one short number in letters, so that the owner can see what there is to take away.
+const ALL = Object.keys(ITEMS); export const packItems = owns => { let n = 0n; ALL.forEach((id, i) => { if (owns(id)) n |= 1n << BigInt(i); }); return n.toString(36); }, readItems = s => { if (typeof s !== 'string' || !/^[0-9a-z]{1,60}$/.test(s)) return []; let n = 0n; for (const c of s) n = n * 36n + BigInt(parseInt(c, 36)); return ALL.filter((_, i) => n >> BigInt(i) & 1n); };
+
+export function createNet({ scene, me, getPose, onChange, shells, baby, wrtb, radio, sector, mods, hidden, title, wear, owned, bans, reports, hammer, punch, nova, slash, pistol, domain, stick, powers, frozen, torn, ripping, ride, onGift, onHorn }) {
   const state = { status: 'connecting', code: '', error: '', players: [], lost: false, open: !!window.claude?.use || PUBLIC_ON_WEB }, others = new Map();
   let lobby = null, room = null, shared = false, sent = 0, offAt = 0, backAt = -1e9, joinedAt = 0, turn = 0, proof = null, proofFor = '', order = null, told2 = 0, trial = 0, giving = null, thanks = null; const kicked = new Map(), proofs = new Map();
-  const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: mods.S.fur ?? me.fur, s: me.skin, id: proof, bv: bans.S.at || null, or: order && order.until > performance.now() ? order.signed : null, gf: giving?.signed ?? null, gg: thanks && thanks.until > performance.now() ? thanks.say : null, rq: others.size ? reports.share() : null, rk: reports.receipt() }), quiet = p => p?.catch?.(() => {});
+  const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: mods.S.fur ?? me.fur, s: me.skin, id: proof, bv: bans.S.at || null, ow: owned(), or: order && order.until > performance.now() ? order.signed : null, gf: giving?.signed ?? null, gg: thanks && thanks.until > performance.now() ? thanks.say : null, rq: others.size ? reports.share() : null, rk: reports.receipt() }), quiet = p => p?.catch?.(() => {});
   const refresh = () => { state.players = state.code ? [{ name: cleanName(me.name) || 'MONKEY', fur: me.fur, me: true }, ...[...others].map(([id, o]) => ({ id, name: o.name, fur: o.fur, device: proofs.get(id)?.device ?? '' }))] : []; };
 
   const ready = (async () => { let r = null; if (!window.claude?.use) r = createP2P(window.PEER_OPTIONS); else try { r = await window.claude?.use?.('room') ?? null; } catch { /* treated as unavailable */ } lobby = r; state.status = r ? 'ready' : 'none'; })();
@@ -48,7 +51,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, wrtb, ra
   }
   const make = () => { const r = crypto.getRandomValues(new Uint32Array(4)); return join([...r].map(n => LETTERS[n % LETTERS.length]).join('')); };
   function clear() { for (const o of others.values()) drop(o); others.clear(); mods.leave(); kicked.clear(); proofs.clear(); proof = order = thanks = null; proofFor = ''; trial = 0; giving?.done(''); }
-  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, bh: null, lz: null, wh: null, wr: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, or: null, gf: null, gg: null, rq: null, rk: null, hm: null, pn: null, nv: null, sl: null, gn: null, dm: null, bk: null, pw: null, ic: null, hx: null, rp: null, rd: null, sk: null, mo: null, mg: null, mb: null, mk: null, mw: null, my: null, mf: null, mp: null, lo: null, lg: null, lb: null, pp: null, wo: null, wg: null, wb: null, ws: null, tb: null, tg: null, tr: null, ho: null, hg: null, hb: null, hs: null, vl: null, cy: null, rn: null, rj: null, rv: null, mz: null, nq: null, nw: null, no: null, ng: null, nb: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); wrtb.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
+  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ r: null, p: null, t: null, b: null, bh: null, lz: null, wh: null, wr: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, ow: null, or: null, gf: null, gg: null, rq: null, rk: null, hm: null, pn: null, nv: null, sl: null, gn: null, dm: null, bk: null, pw: null, ic: null, hx: null, rp: null, rd: null, sk: null, mo: null, mg: null, mb: null, mk: null, mw: null, my: null, mf: null, mp: null, lo: null, lg: null, lb: null, pp: null, wo: null, wg: null, wb: null, ws: null, tb: null, tg: null, tr: null, ho: null, hg: null, hb: null, hs: null, vl: null, cy: null, rn: null, rj: null, rv: null, mz: null, nq: null, nw: null, no: null, ng: null, nb: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); wrtb.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
   function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...wrtb.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, pn: null, nv: null, sl: null, gn: null, dm: null, bk: null, pw: null, ic: null, hx: null, rp: null, rd: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
     const p = getPose().map((n, i) => { const k = FINE(i) ? 1000 : 100; return Math.round(n * k) / k; }); quiet(room.presence({ ...mine(), ...baby.share(), ...wrtb.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, pn: punch(), nv: nova(), sl: slash(), gn: pistol(), dm: domain(), bk: stick(), pw: powers(), ic: frozen(), hx: torn(), rp: ripping(), rd: ride(), hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
 
@@ -57,7 +60,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, wrtb, ra
   const clothe = o => dress(o.monkey, o.wear);
   function drop(o) { if (o.monkey) { scene.remove(o.monkey.root); o.monkey.dispose(); } if (o.tag) { scene.remove(o.tag); o.tag.material.map?.dispose(); o.tag.material.dispose(); } }
   function hear(o, pr, now) {
-    const name = cleanName(pr.n) || 'MONKEY', fur = HEX.test(pr.f) ? pr.f : DEFAULT.fur, skin = HEX.test(pr.s) ? pr.s : DEFAULT.skin, title = pr.hi === 1 ? o.title : Object.hasOwn(TITLES, pr.ti ?? '') ? pr.ti : '';
+    const name = cleanName(pr.n) || 'MONKEY', fur = HEX.test(pr.f) ? pr.f : DEFAULT.fur, skin = HEX.test(pr.s) ? pr.s : DEFAULT.skin, title = o.barred ? '' : pr.hi === 1 ? o.title : Object.hasOwn(TITLES, pr.ti ?? '') ? pr.ti : '';
     if (name !== o.name || fur !== o.fur || skin !== o.skin || title !== o.title) { const renamed = name !== o.name || title !== o.title; Object.assign(o, { name, fur, skin, title }); if (o.monkey) { o.monkey.setColor(fur, skin); if (renamed) tag(o); } refresh(); }
     if (pr.hi !== 1) { const wear = cleanWear(pr.cs); if (wear.join() !== o.wear.join()) { const extra = w => w.filter(onTag).join(), retag = extra(wear) !== extra(o.wear); o.wear = wear; if (o.monkey) { clothe(o); if (retag) tag(o); } } }
     if (!okPose(pr.p) || !Number.isFinite(pr.t) || !o.motion.push(pr.t, pr.p, now)) return;
@@ -76,7 +79,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, wrtb, ra
     const s = pr.or?.s; if (typeof s === 'string' && q.order !== s) { q.order = s; obey(pr.or); }
     const g = pr.gf?.s; if (typeof g === 'string' && q.gift !== g) { q.gift = g; unwrap(pr.gf); } if (giving?.to === id && Array.isArray(pr.gg) && pr.gg[0] === giving.n) giving.done(pr.gg[1] === 1 ? 'new' : 'had');
     if (typeof pr.rq === 'string' && q.report !== pr.rq && q.device && bans.isOwner()) { q.report = pr.rq; reports.take(pr.rq, q.device); } const k2 = pr.rk?.s; if (typeof k2 === 'string' && q.receipt !== k2) { q.receipt = k2; reports.heard(pr.rk); } // reports for the owner, and the owner's receipts (reports.js)
-    const banned = !!q.device && bans.S.list.has(q.device), k = kicked.get(id); if (banned && !k) kicked.set(id, { at: now, ban: true }); else if (k?.ban && !banned) kicked.delete(id); // the owner lifted it
+    const banned = !!q.device && bans.banned(q.device), k = kicked.get(id); if (banned && !k) kicked.set(id, { at: now, ban: true }); else if (k?.ban && !banned) kicked.delete(id); // the owner lifted it
     if (!kicked.has(id)) return false; if (now - kicked.get(id).at > 1500) room.drop?.(id); return true;
   }
   // ---- gifts from the owner. Signed like a kick, and made out to one browser's id, so nobody else can send or take one
@@ -91,15 +94,18 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, wrtb, ra
     const here = room, m = await bans.read(signed); if (m?.k !== 'kick' || !here || here !== room || m.room !== state.code || kicked.has(m.to)) return; const o = others.get(m.to), me2 = m.to === proofFor;
     if (!me2) { kicked.set(m.to, { at: performance.now() }); onChange(m.ban ? 'banned' : 'kicked', o); return; } if (bans.isOwner()) return;
     for (let i = 0; m.ban && i < 15 && !bans.out; i++) await new Promise(r => setTimeout(r, 100)); // the list itself is on its way
-    if (here === room) sendOff(m.ban ? BANNED : 'The owner kicked you out of that room.');
+    if (here === room) sendOff(m.ban ? sentence() : 'The owner kicked you out of that room.');
   }
+  const sentence = () => { const at = bans.ends(bans.S.id); return `The owner has banned you from playing in rooms${at === Infinity ? '' : ' until ' + new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`; };
   function sendOff(why) { leave(); state.error = why; onChange('out'); }
   async function kick(id, ban = false) { // the owner's own copy obeys the order too
     if (!room || !others.has(id)) return false; const signed = await bans.write({ k: 'kick', room: state.code, to: id, ...(ban ? { ban: 1 } : {}) }); if (!signed || !room) return false; order = { signed, until: performance.now() + 5000 }; push(); await obey(signed); return true;
   }
-  async function ban(device, id, yes = true) { // device: whose. id: their place in this room, if they are here
-    if (device && !await bans.ban(device, yes)) return false; spread(); if (yes && others.has(id)) await kick(id, !!device); refresh(); return true;
+  async function ban(device, id, yes = true, days = 0) { // device: whose. id: their place in this room, if they are here
+    if (device && !await bans.ban(device, yes, days)) return false; spread(); if (yes && others.has(id)) await kick(id, !!device); refresh(); return true;
   }
+  // Take someone's perms, or give them back, and take all their items. It is on the owner's list, so it also reaches them later.
+  const bar = (device, yes) => bans.bar(device, yes).then(passed), wipe = device => bans.wipe(device).then(passed), passed = ok => { if (ok) { spread(); refresh(); } return ok; };
   const spread = () => { const here = room; for (const ms of [0, 300, 800]) setTimeout(() => { if (room === here && bans.S.order) room?.order?.(bans.S.order); }, ms); };
   function gossip(peers, now) { // someone has an older ban list than ours: one of those who have the newest passes it on
     if (!bans.S.at || !room.order || now - told2 < 1500) return; told2 = now; const late = peers.filter(([id, pr]) => !(pr.bv >= bans.S.at) && proofs.get(id)?.tries < 6); if (!late.length) return;
@@ -112,14 +118,14 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, wrtb, ra
     for (const p of room.peers()) {
       if (p.isMe) mineId = p.peer; if (p.sameTab || p.kind === 'agent') continue; const pr = p.presence || {}; if (shared ? pr.r !== state.code : !pr.n) continue; if (vet(p.peer, pr, now)) continue; seen.add(p.peer); told.push([p.peer, pr]);
       let o = others.get(p.peer); if (!o) { others.set(p.peer, o = { motion: createMotion(), name: '', fur: '', skin: '', title: '', wear: [] }); changed = true; if (now - joinedAt > 2500) onChange('join'); }
-      if (o.last !== pr) { o.last = pr; o.long = pr.la === 1; { const rd = o.wear.some(id => RIDES.includes(id)) ? cleanRide(pr.rd) : null; if (rd && o.ride && rd[2] !== o.ride[2] && o.monkey) onHorn(o.monkey.root.position); o.ride = rd; } o.hammer = pr.hm === 1 || pr.hm === 2 ? pr.hm : 0; o.hidden = pr.hi === 1; if (o.hidden) { o.motion.clear(); if (o.monkey) o.monkey.root.visible = o.tag.visible = false; } hear(o, pr, now); }
+      o.barred = bans.barred(proofs.get(p.peer)?.device); if (o.last !== pr) { o.last = pr; o.long = pr.la === 1; { const rd = o.wear.some(id => RIDES.includes(id)) ? cleanRide(pr.rd) : null; if (rd && o.ride && rd[2] !== o.ride[2] && o.monkey) onHorn(o.monkey.root.position); o.ride = rd; } o.hammer = pr.hm === 1 || pr.hm === 2 ? pr.hm : 0; o.hidden = pr.hi === 1; if (o.hidden) { o.motion.clear(); if (o.monkey) o.monkey.root.visible = o.tag.visible = false; } hear(o, pr, now); }
     }
     for (const [id, o] of others) if (!seen.has(id) && waiting && !kicked.has(id)) { if (o.last) told.push([id, o.last]); show(o, now, dt, cam); } else if (!seen.has(id)) { drop(o); others.delete(id); changed = true; onChange('leave'); } else show(o, now, dt, cam);
-    gossip(told, now); if (!bans.out) trial = 0; else if (!trial) trial = now + 1500; else if (now > trial) { sendOff(BANNED); return; } // someone who was banned waits a moment, in case the owner has lifted it
+    gossip(told, now); if (!bans.out) trial = 0; else if (!trial) trial = now + 1500; else if (now > trial) { sendOff(sentence()); return; } // someone who was banned waits a moment, in case the owner has lifted it
     if (mineId && proofFor !== mineId) { proofFor = mineId; bans.prove(place(mineId)).then(p => { if (proofFor === mineId) proof = p; }); }
     baby.hear(told, mineId); wrtb.hear(told, mineId, others); radio.hear(told); sector.hear(told, mineId); mods.hear(told, others); if (changed) refresh();
   }
-  return { state, get id() { return proofFor; }, kick, ban, gift, join, make, leave, update, refresh, others, get room() { return room; } };
+  return { state, get id() { return proofFor; }, kick, ban, bar, wipe, gift, join, make, leave, update, refresh, others, get room() { return room; } };
 }
 
 const FINE = i => i < 3 || i > 13 && i < 34 && (i - 14) % 10 < 3; // the numbers that say where something is need more digits than the ones that say how it is turned

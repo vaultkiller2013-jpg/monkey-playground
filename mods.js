@@ -80,6 +80,7 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
   }
   // Beta testers carry a smaller menu: see mine(). They equip it at the equip station in the coin shop.
   let was = ''; function rights() { const now = staff.tester ? staff.able ? 'some' : 'none' : 'all'; if (now === was) return; const first = !was; was = now; if (now === 'all') { if (!first) turn(0); return; } S.taken = now === 'some'; if (!S.taken) S.carry = false; for (const k in on) on[k] = false; turn(2); }
+  function strip() { for (const k in on) on[k] = false; plates.forEach((_, i) => clear(i)); S.taken = S.carry = S.shifted = false; S.fur = null; onPaint(); dirty = true; api.onChange?.(); } // the owner took your perms
   // the screen on the wall and the one you carry. skip: the hand that carries it
   function touch(id, tip, skip) { let hit = false; for (const [k, m, size] of [['w', wall, 1], ['s', small, small.scale.x]]) { if (m === small && (!small.visible || skip)) { P.forget(id + k); continue; } hit = press(P.touch(id + k, m, size, tip)) || hit; } const b = skip ? null : TAG_BUTTONS[Q.touch(id + 'b', board, 1, tip)]; return b ? wear(b.tag) || true : hit; }
   const byBoard = p => Math.hypot(p.x - TAGS.x, p.z - TAGS.z), near = p => Math.min(Math.hypot(p.x - MENU.x, p.z - MENU.z), byBoard(p));
@@ -110,6 +111,6 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
     if (has('rainbow')) { step += dt; hue = (hue + dt * (calm ? .04 : .14)) % 1; if (step > .2) { step = 0; S.fur = '#' + tint.setHSL(hue, .85, .52).getHexString(); monkey.setColor(S.fur, me.skin); } }
     if (dirty && (near(p) < 9 || small.visible)) { draw(); drawTags(); }
   }
-  const api = { S, on, has, mine, beast, him, shift() { if (him()) S.shifted = !S.shifted; return S.shifted; }, press, touch, near, place, clear, share, hear, update, small, wall, board, byBoard, wear, redraw() { rights(); dirty = true; }, BUTTONS, clickTag: uv => { const b = TAG_BUTTONS[Q.hit(uv)]; return !!b && wear(b.tag); }, box: i => plates[i].box, click: uv => press(P.hit(uv)), leave() { hear([], new Map()); }, round: ROUND, get speed() { return (has('speed') ? 1.7 : 1) * (1 + .2 * S.long) * ROUND.speed; }, get gravity() { return (has('moon') ? .3 : 1) * ROUND.gravity; }, };
+  const api = { S, on, strip, has, mine, beast, him, shift() { if (him()) S.shifted = !S.shifted; return S.shifted; }, press, touch, near, place, clear, share, hear, update, small, wall, board, byBoard, wear, redraw() { rights(); dirty = true; }, BUTTONS, clickTag: uv => { const b = TAG_BUTTONS[Q.hit(uv)]; return !!b && wear(b.tag); }, box: i => plates[i].box, click: uv => press(P.hit(uv)), leave() { hear([], new Map()); }, round: ROUND, get speed() { return (has('speed') ? 1.7 : 1) * (1 + .2 * S.long) * ROUND.speed; }, get gravity() { return (has('moon') ? .3 : 1) * ROUND.gravity; }, };
   return api;
 }
