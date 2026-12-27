@@ -1,18 +1,20 @@
-// Four abilities on the mod menu's third page, which share their glow, sparks and rules:
+// Four abilities on the mod menu's third page and one of the owner's, which share their glow, sparks and rules:
 //   Dawn Cannon   light gathers between your hands and goes off as one long beam in the colors of a sunrise
 //   Thunder Step  you turn into lightning and stand somewhere else. In VR only the lightning goes, because being moved makes people sick
 //   Frost Garden  ice races over the ground. Whoever it reaches stands in a block of ice for a moment, and then tumbles out of it
 //   Monkey Troop  four copies of you run at the nearest players, and burst into smoke when they touch one
-// One use is shared as pw (net.js): [number, which, stage, place x, y, z, direction x, y, z]. Stage 0 is gathering light, 1 is the real thing.
+//   Quake         the owner's own: a punch that cracks the air (quake.js)
+// One use is shared as pw (net.js): [number, which, stage, place x, y, z, direction x, y, z]. Stage 0 is gathering light, 1 is the real thing. The quake adds 2 when it is the right fist.
 // Every copy of the game shows it by itself, and each player's own copy decides whether it was hit, by the same rules as the punch (punch.js).
 // A frozen player shares ic: 1. In VR nothing ever moves your view, and nothing here blinks: all light grows and fades smoothly.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { spawnMonkey } from './rig.js';
 import { buildDust } from './dust.js';
+import { createQuake, QUAKE } from './quake.js';
 
-export const POWERS = ['dawn', 'thunder', 'frost', 'troop'];
-const REST = { dawn: 3, thunder: 1.5, frost: 3, troop: 7 }; // seconds between two uses, counted from the start
+export const POWERS = ['dawn', 'thunder', 'frost', 'troop', 'quake'];
+const REST = { dawn: 3, thunder: 1.5, frost: 3, troop: 7, quake: 3.5 }; // seconds between two uses, counted from the start
 const DAWN = { charge: 1, hold: 1.5, end: .45, far: 28, speed: 45, wide: .95 }, STEP = { wind: .22, dash: .16, far: 9, wide: 1, stay: .9 }, FROST = { wind: .3, far: 13, speed: 13, stay: 2.6, ice: 2.1 }, TROOP = { n: 4, stay: 4.5, speed: 6.2, sight: 15 };
 const { clamp, lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = v(0, 1, 0), rnd = (a = 1, b = -a) => b + Math.random() * (a - b), flatten = w => { w.y = 0; return w.lengthSq() < 1e-4 ? w.set(0, 0, 1) : w.normalize(); };
 
@@ -129,53 +131,62 @@ float a=k*mix(.25,1.,smoothstep(0.,.9,f))*mix(EDGE,1.,s)*smoothstep(.35,1.6,d)*(
     const { m, p } = e, r = m.root; e.t += dt * (run ? 2.3 : .6); const u = e.t * 6.283, bob = run ? Math.abs(Math.sin(u / 2)) * .09 : 0; r.position.set(p.x, p.y + .02 + bob, p.z); r.rotation.set(0, e.yaw, 0); m.bones.hips.rotation.set(.32 + .1 * Math.sin(u), 0, 0); m.bones.chest.rotation.set(.1 * Math.sin(u + .6), 0, 0); m.bones.head.rotation.set(-.38, 0, 0); r.updateMatrixWorld(true);
     m.arms.forEach((s, i) => { const w = u + i * 1.1, z = Math.sin(w) * .34 + .16, y = Math.max(0, Math.cos(w)) * .22 + .04; r.localToWorld(s.target.set(s.sx * .3, y - bob, z)); s.target.y = Math.max(s.target.y, p.y + .04); s.dir.set(s.sx * .2, y > .05 ? -.15 : -.05, 1).normalize().applyQuaternion(r.quaternion); s.nor.set(0, -1, 0); s.curl = y > .06 ? .7 : .05; s.stretch = false; }); m.mouth = .45; m.solve(dt); m.face(dt);
   }
-  const KIND = { dawn, thunder, frost, troop };
+  const quake = createQuake({ scene, light, smoke, ring, play, punch, floorAt, calm, slow, eye }), KIND = { dawn, thunder, frost, troop, quake }, staged = kind => kind === 'dawn' || kind === 'quake'; // staged: it charges first, and then goes off
 
   // ---- your own. kind: which one is switched on
   const armed = () => POWERS.find(k => mods.has(k)), busy = () => S.cast && S.cast.kind !== 'troop' && !S.cast.over, ready = () => !!armed() && !mods.beast() && !punch.S.down && S.rest <= 0 && !S.ice && !busy(), r2 = n => Math.round(n * 100) / 100;
-  function begin(kind, pos, way, more) { const k = { kind, t: 0, stage: kind === 'dawn' ? 0 : 1, pos: pos.clone(), way: way.clone(), hit: false, ...more }; if (kind !== 'dawn') flatten(k.way); KIND[kind].start(k); running.push(k); return k; }
-  const tell = k => { S.sent = { left: k.kind === 'dawn' && !k.stage ? DAWN.charge + .5 : .8, note: [S.rev, POWERS.indexOf(k.kind), k.stage, ...k.pos.toArray().map(r2), ...k.way.toArray().map(n => Math.round(n * 1000) / 1000)] }; };
-  function fire(P, way, vr) { // vr: you stay where you are
-    if (!ready()) return false; const kind = armed(); S.rest = REST[kind]; S.rev = S.rev % 1e6 + 1; S.cast = begin(kind, P.pos, way, { mine: true, vr, fur: look.fur, skin: look.skin }); tell(S.cast); return true;
+  function begin(kind, pos, way, more) { const k = { kind, t: 0, stage: staged(kind) ? 0 : 1, pos: pos.clone(), way: way.clone(), hit: false, ...more }; if (!staged(kind)) flatten(k.way); KIND[kind].start(k); running.push(k); return k; }
+  const tell = k => { S.sent = { left: k.stage ? .8 : k.kind === 'dawn' ? DAWN.charge + .5 : QUAKE.held + 1, note: [S.rev, POWERS.indexOf(k.kind), k.stage + (k.kind === 'quake' && k.arm ? 2 : 0), ...k.pos.toArray().map(r2), ...k.way.toArray().map(n => Math.round(n * 1000) / 1000)] }; };
+  function fire(P, way, vr, arm = 1, pulse) { // vr: you stay where you are. arm: 0 left, 1 right. pulse: shakes that controller
+    if (!ready()) return false; const kind = armed(); S.rest = REST[kind]; S.rev = S.rev % 1e6 + 1; S.cast = begin(kind, P.pos, way, { mine: true, vr, arm, pulse, fur: look.fur, skin: look.skin }); tell(S.cast); return true;
   }
-  const still = () => S.ice > 0 || !!S.cast && !S.cast.over && !S.cast.vr && (S.cast.kind === 'dawn' ? S.cast.t < (S.cast.t1 ?? 9) + DAWN.hold : S.cast.kind === 'thunder' ? S.cast.t < STEP.wind + STEP.dash : S.cast.kind === 'frost' && S.cast.t < FROST.wind + .25);
+  const still = () => S.ice > 0 || !!S.cast && !S.cast.over && !S.cast.vr && (S.cast.kind === 'dawn' ? S.cast.t < (S.cast.t1 ?? 9) + DAWN.hold : S.cast.kind === 'thunder' ? S.cast.t < STEP.wind + STEP.dash : S.cast.kind === 'frost' ? S.cast.t < FROST.wind + .25 : S.cast.kind === 'quake' && (!S.cast.stage || S.cast.t < S.cast.t1 + .4));
   // What your arms do on a computer
   function pose(m, P, fwd, side) {
     if (S.ice > 0) { if (S.cold) { const h = S.cold[m.sx > 0 ? 0 : 1]; m.target.copy(P.pos).add(h.p); m.dir.copy(h.d); m.nor.copy(h.n); } return; } const k = S.cast; if (!k || k.over || k.vr) return;
     if (k.kind === 'dawn') { const t = k.stage ? k.t - k.t1 : 0, out = k.stage ? smoothstep(t, 0, .12) * (1 - smoothstep(t, DAWN.hold, DAWN.hold + DAWN.end)) : 0, g = smoothstep(k.t, 0, .25) * (k.stage && t > DAWN.hold ? out : 1); // held low at one side, and then pushed out in front
       a.copy(P.pos).addScaledVector(side, lerp(-.3, 0, out) + m.sx * .11).addScaledVector(fwd, lerp(.02, .5, out)); a.y += P.h + lerp(.27, .47, out) + (k.stage && !calm ? .008 * Math.sin(k.t * 50) : 0); m.target.lerp(a, g); m.dir.lerp(b.copy(fwd).addScaledVector(UP, lerp(.1, 1.1, out)).normalize(), g).normalize(); m.nor.lerp(b.copy(side).multiplyScalar(-m.sx * (1 - out)).addScaledVector(fwd, out + .15), g).normalize(); m.curl = .2; return; }
+    if (k.kind === 'quake') { quake.pose(k, m, P, fwd, side); return; }
     if (k.kind === 'thunder') { const g = 1 - smoothstep(k.t, STEP.wind + STEP.dash, .6); if (g <= 0) return; m.target.lerp(a.copy(P.pos).addScaledVector(side, m.sx * .36).addScaledVector(fwd, k.t < STEP.wind ? .1 : -.32).setY(P.pos.y + (k.t < STEP.wind ? .06 : .5)), g); m.dir.lerp(b.copy(fwd).multiplyScalar(k.t < STEP.wind ? 1 : -1).addScaledVector(UP, -.2), g).normalize(); m.curl = .4; return; }
     if (k.kind === 'frost') { const g = 1 - smoothstep(k.t, .55, .85), down = smoothstep(k.t, .12, FROST.wind); if (g <= 0) return; m.target.lerp(a.copy(P.pos).addScaledVector(side, m.sx * .17).addScaledVector(fwd, .34).setY(P.pos.y + lerp(1.05, .05, down)), g); m.dir.lerp(b.copy(fwd).addScaledVector(UP, lerp(1.2, .05, down)), g).normalize(); m.nor.lerp(b.set(0, -1, 0).addScaledVector(fwd, 1 - down), g).normalize(); m.curl = 0; return; }
     const g = smoothstep(k.t, 0, .1) * (1 - smoothstep(k.t, .5, .75)); if (g > 0) { m.target.lerp(a.copy(P.pos).addScaledVector(side, m.sx * .05).addScaledVector(fwd, .3).setY(P.pos.y + P.h + .42), g); m.dir.lerp(b.copy(UP).addScaledVector(side, -m.sx * .5), g).normalize(); m.nor.lerp(b.copy(side).multiplyScalar(-m.sx), g).normalize(); m.curl = .5; } // the fingers crossed in front
   }
 
   // ---- everyone's. ok: whether something may happen to you now. aim(from): where your beam goes. foes: monsters that can be staggered
-  function update(dt, { me, others, P, ok, vr, foes, head, aim, collide }) {
+  function update(dt, { me, others, P, ok, vr, foes, head, aim, hand }) {
     eye.copy(head); if (S.rest > 0) S.rest -= dt; if (S.sent && (S.sent.left -= dt) < 0) S.sent = null; const mine = S.cast;
     if (mine && !mine.over) {
       if (mine.kind === 'dawn') { if (!mine.stage) { if (punch.S.down || !ok || S.ice > 0 || !mods.has('dawn')) { mine.over = true; S.sent = null; } else if (mine.t >= DAWN.charge) { if (vr) mine.pos.copy(palms(me, c)); else mine.pos.copy(P.pos).add(c.set(Math.sin(P.yaw) * .6, P.h + .52, Math.cos(P.yaw) * .6)); shoot(mine, mine.pos, aim(mine.pos)); tell(mine); if (!vr) P.yaw = Math.atan2(mine.way.x, mine.way.z); } } }
+      else if (mine.kind === 'quake') { if (!mine.stage) {
+        const h = vr ? hand(mine.arm) : null; if (punch.S.down || !ok || S.ice > 0 || !mods.has('quake') || vr && !h) { mine.over = true; S.sent = null; } else {
+          let way = null; if (!vr) { if (mine.t >= QUAKE.charge) { a.copy(P.pos).add(c.set(Math.sin(P.yaw) * .62, P.h + .42, Math.cos(P.yaw) * .62)); way = aim(a); } }
+          else { a.copy(h.pos); if (mine.was && dt > 0) { b.copy(a).sub(mine.was).divideScalar(dt).sub(P.vel); const fast = b.length(); if (mine.t > QUAKE.least && fast > QUAKE.fast && fast < 40 && b.dot(h.dir) > fast * .4) way = aim(a, b.divideScalar(fast).add(h.dir).normalize()); } (mine.was ??= v()).copy(a); if (!way && (!h.pinch || mine.t > QUAKE.held)) { if (mine.t >= QUAKE.charge) way = aim(a, h.dir); else { mine.over = true; S.sent = null; } } } // a real punch sets it off, and so does letting go of the trigger
+          if (way) { shoot(mine, v().copy(a), way); tell(mine); S.rest = Math.max(S.rest, REST.quake - QUAKE.charge); if (!vr) P.yaw = Math.atan2(mine.way.x, mine.way.z); }
+        } } }
       else if (mine.kind === 'thunder' && mine.gone && !mine.vr) { const t = mine.t - STEP.wind; if (!mine.there) { const k = clamp(t / STEP.dash, 0, 1); P.pos.lerpVectors(mine.from, mine.to, k); P.vel.set(0, 0, 0); if (k >= 1 || punch.S.down || !ok) { mine.there = true; P.vel.copy(mine.way).multiplyScalar(2.5); } } }
     }
     for (const [id, o] of others) { // what others do
-      const n = o.last?.pw, good = Array.isArray(n) && n.length === 9 && n.every(x => Number.isFinite(x) && Math.abs(x) < 1e7) && !!POWERS[n[1]], u = theirs.get(id); if (!u) { theirs.set(id, { rev: good ? n[0] : 0, at: -1e9, k: null }); continue; } if (!good || !o.monkey || o.hidden) continue; const kind = POWERS[n[1]], pos = v(n[3], n[4], n[5]), way = v(n[6], n[7], n[8]);
-      if (n[0] !== u.rev) { u.rev = n[0]; if (performance.now() - u.at < u.wait * 600 || pos.distanceTo(o.monkey.root.position) > 5 || way.lengthSq() < .01) { u.k = null; continue; } u.at = performance.now(); u.wait = REST[kind]; u.k = begin(kind, pos, way.normalize(), { owner: id, fur: o.fur ?? '#2fa82a', skin: o.skin ?? '#8f9696', stage: kind === 'dawn' ? 0 : 1 }); if (kind === 'dawn') u.k.late = n[2] === 1; }
-      if (u.k?.kind === 'dawn' && !u.k.stage && !u.k.over && n[2] === 1 && pos.distanceTo(o.monkey.root.position) < 4 && way.lengthSq() > .01) shoot(u.k, pos, way.normalize());
+      const n = o.last?.pw, good = Array.isArray(n) && n.length === 9 && n.every(x => Number.isFinite(x) && Math.abs(x) < 1e7) && !!POWERS[n[1]], u = theirs.get(id); if (!u) { theirs.set(id, { rev: good ? n[0] : 0, at: -1e9, k: null }); continue; } if (!good && u.k?.kind === 'quake' && !u.k.stage) u.k.over = true; if (!good || !o.monkey || o.hidden) continue; const kind = POWERS[n[1]], pos = v(n[3], n[4], n[5]), way = v(n[6], n[7], n[8]);
+      if (n[0] !== u.rev) { u.rev = n[0]; if (performance.now() - u.at < u.wait * 600 || pos.distanceTo(o.monkey.root.position) > 5 || way.lengthSq() < .01) { u.k = null; continue; } u.at = performance.now(); u.wait = REST[kind]; u.k = begin(kind, pos, way.normalize(), { owner: id, fur: o.fur ?? '#2fa82a', skin: o.skin ?? '#8f9696', stage: staged(kind) ? 0 : 1, arm: n[2] >> 1 & 1 }); if (kind === 'dawn') u.k.late = n[2] === 1; }
+      if (staged(u.k?.kind) && u.k.kind === kind && !u.k.stage && !u.k.over && n[2] & 1 && pos.distanceTo(o.monkey.root.position) < 4 && way.lengthSq() > .01) shoot(u.k, pos, way.normalize());
     }
     for (const id of theirs.keys()) if (!others.has(id)) theirs.delete(id);
     const can = ok && !punch.S.down && !S.ice && !mods.beast(); for (let i = running.length - 1; i >= 0; i--) {
       const k = running[i], o = k.owner ? others.get(k.owner) : null, all = []; k.t += dt; if (k.kind === 'troop') { for (const [id, x] of others) if (id !== k.owner && x.monkey && !x.hidden && !x.stoker) all.push(x.monkey.root.position); if (k.owner && can) all.push(P.pos); if (k.mine) for (const f of foes) if (f?.model?.root?.visible) all.push(f.pos); }
       if (k.over || k.owner && !o?.monkey || !KIND[k.kind].run(k, dt, k.mine ? me : o.monkey, all)) { k.over = true; KIND[k.kind].end(k); running.splice(i, 1); continue; }
-      if (k.owner) { if (can && !k.hit && KIND[k.kind].touch(k, P.pos)) { k.hit = true; if (punch.open(k.owner)) { if (k.kind === 'frost') { S.ice = FROST.ice; S.by = k.way.clone(); S.cold = vr ? null : me.arms.map(m => ({ p: m.target.clone().sub(P.pos), d: m.dir.clone(), n: m.nor.clone() })); } else punch.knock(k.way.x, k.way.z, P); } } }
+      if (k.owner) { if (can && !k.hit && KIND[k.kind].touch(k, P.pos)) { k.hit = true; if (punch.open(k.owner)) { if (k.kind === 'frost') { S.ice = FROST.ice; S.by = k.way.clone(); S.cold = vr ? null : me.arms.map(m => ({ p: m.target.clone().sub(P.pos), d: m.dir.clone(), n: m.nor.clone() })); } else punch.knock(k.way.x, k.way.z, P, k.kind === 'quake' ? 1 : 0); } } }
       else if (!k.hit) for (const f of foes) if (f?.hit && f.model?.root?.visible && KIND[k.kind].touch(k, f.pos)) { k.hit = true; f.hit(P.pos); }
       if (k.kind === 'troop') for (const e of k.list) if (!e.gone && k.t > .35 && all.some(p => p !== P.pos && Math.hypot(e.p.x - p.x, e.p.z - p.z) < .6 && Math.abs(e.p.y - p.y) < 1.2)) leave(k, e);
     }
     if (S.ice > 0) { S.ice -= dt; punch.S.safe = Math.max(punch.S.safe, .2); if (!ok) { S.ice = 0; S.thaw = false; } else if (S.ice <= 0) { S.ice = 0; punch.S.safe = 0; if (S.thaw) punch.S.safe = 1.5; else punch.knock(S.by.x, S.by.z, P); S.thaw = false; } }
     encase('me', P.pos, S.ice > 0, dt, vr); for (const [id, o] of others) encase(id, o.monkey ? c.copy(o.monkey.root.position).setY(floorAt(o.monkey.root.position.x, o.monkey.root.position.z, o.monkey.root.position.y + .1)) : c, o.last?.ic === 1 && !!o.monkey && !o.hidden, dt); for (const [id, k] of blocks) if (id !== 'me' && !others.has(id)) { scene.remove(k.o); blocks.delete(id); }
-    light.run(dt); smoke.run(dt); crystals(dt); for (const r of rings) if (r.o.visible) { r.t += dt; const u = r.t / r.life; r.o.scale.setScalar(.1 + r.size * (1 - (1 - Math.min(u, 1)) ** 2)); r.o.material.opacity = .75 * (1 - smoothstep(u, .2, 1)); r.o.visible = u < 1; }
+    quake.tick(dt); light.run(dt); smoke.run(dt); crystals(dt); for (const r of rings) if (r.o.visible) { r.t += dt; const u = r.t / r.life; r.o.scale.setScalar(.1 + r.size * (1 - (1 - Math.min(u, 1)) ** 2)); r.o.material.opacity = .75 * (1 - smoothstep(u, .2, 1)); r.o.visible = u < 1; }
     for (let i = bolts.length - 1; i >= 0; i--) { const e = bolts[i]; e.t += dt; const u = e.t / e.life; e.o.material.uniforms.k.value = smoothstep(e.t, 0, .07) * (1 - smoothstep(u, .25, 1)) * (calm ? .5 : 1); if (u > 1) { scene.remove(e.o); e.o.geometry.dispose(); e.o.material.dispose(); bolts.splice(i, 1); } }
   }
-  function shoot(k, pos, way) { k.stage = 1; k.t1 = k.t; k.pos.copy(pos); k.way.copy(way).normalize(); k.far = reach(k.pos, k.way, DAWN.far); play('bang', pos, .5); ring(c.copy(pos).setY(floorAt(pos.x, pos.z, pos.y)), 0xffb040, 2, .6); }
+  function shoot(k, pos, way) { k.stage = 1; k.t1 = k.t; k.pos.copy(pos); k.way.copy(way).normalize(); if (k.kind === 'quake') { const far = reach(k.pos, k.way, QUAKE.far); quake.shoot(k, far, far < QUAKE.far - .3); return; } k.far = reach(k.pos, k.way, DAWN.far); play('bang', pos, .5); ring(c.copy(pos).setY(floorAt(pos.x, pos.z, pos.y)), 0xffb040, 2, .6); }
   // Rime's breath (skills.js) uses the same ice. It lets go of you without a tumble
   function chill(way, secs, me, P, vr) { S.ice = secs; S.thaw = true; S.by = way.clone(); S.cold = vr ? null : me.arms.map(m => ({ p: m.target.clone().sub(P.pos), d: m.dir.clone(), n: m.nor.clone() })); }
-  return { S, chill, running, blocks, armed, ready, fire, still, pose, update, wait: () => S.rest, share: () => S.sent?.note ?? null, frozen: () => S.ice > 0 ? 1 : null };
+  // How much the ground shakes under you, 0 to 1
+  const shake = p => running.reduce((n, k) => k.kind === 'quake' && !k.over ? Math.max(n, quake.shake(k, p)) : n, 0);
+  return { S, quake, shake, chill, running, blocks, armed, ready, fire, still, pose, update, wait: () => S.rest, share: () => S.sent?.note ?? null, frozen: () => S.ice > 0 ? 1 : null };
 }

@@ -81,7 +81,18 @@ def call(sec):  # someone whistles for a bird: a note that swoops up, and a long
     t = clock(sec); f = np.interp(t, [0, .07, .26, .30, .44, .56, .80, .95], [1350, 1500, 2350, 2400, 1900, 2250, 1650, 1450]); ph = 2 * np.pi * np.cumsum(f * (1 + .006 * np.sin(2 * np.pi * 6 * t))) / SR
     loud = np.interp(t, [0, .03, .22, .29, .40, .45, .72, .95], [0, .9, 1, 0, 0, 1, .8, 0]); return (np.sin(ph) + .05 * np.sin(2 * ph) + .16 * band(noise(t), 1300, 3600)) * loud
 
+def quake(sec):  # something huge starts to vibrate: a deep, beating rumble that swells, with stones that rattle on it
+    t = clock(sec); swell = np.clip(t / .75, 0, 1) ** 1.6 * np.clip((sec - t) / .45, 0, 1); beat = .62 + .38 * np.sin(2 * np.pi * (15 * t + 6 * t ** 2))
+    low = np.sin(2 * np.pi * (44 * t + 9 * t ** 2)) + .6 * np.sin(2 * np.pi * (88 * t + 18 * t ** 2) + 1.3 * np.sin(2 * np.pi * 31 * t)); return (.8 * low + 1.5 * band(noise(t), 45, 240) + .3 * band(noise(t), 900, 3600) * (rng.random(len(t)) > .9)) * swell * beat
+
+def crack(sec):  # the air breaks like a window: one hard snap, a boom under it, and the pieces that ring as they fall
+    t = clock(sec); x = 1.5 * band(noise(t), 700, 11000) * np.exp(-t * 34) + 1.5 * np.sin(2 * np.pi * (38 * t + 3.4 * (1 - np.exp(-t * 11)))) * np.exp(-t * 2.6) + 1.1 * band(noise(t), 35, 210) * np.exp(-t * 2.4)
+    for at in (.045, .08, .13, .2): d = np.clip(t - at, 0, None); x += (t >= at) * .6 * band(noise(t), 1300, 9000) * np.exp(-d * 70)  # it runs on
+    for i in range(46): at, f = .42 + .95 * rng.random() ** 1.4, 1900 + 5200 * rng.random(); d = np.clip(t - at, 0, None); x += (t >= at) * .085 * (np.sin(2 * np.pi * f * d) + .5 * np.sin(2 * np.pi * f * 2.32 * d)) * np.exp(-d * 24)
+    return np.tanh(1.3 * x) * np.clip((sec - t) / .4, 0, 1)
+
 save('call1', call(1.0), .6)
 save('beam1', beam(2.6)); save('thunder1', thunder(1.7)); save('ice1', ice(1.7), .7); save('shatter1', shatter(1)); save('poof1', poof(.6, 150)); save('poof2', poof(.65, 125))
 save('shot1', shot(.5, 95)); save('shot2', shot(.55, 82)); save('reload1', reload(), .5); save('void1', void(9.8), .8); save('bonk1', bonk(330)); save('bonk2', bonk(395))
 save('pop1', pop(260)); save('pop2', pop(330)); save('tear1', tear(.34)); save('tear2', tear(.42))
+save('quake1', quake(1.9), .8); save('crack1', crack(2.6), .9)

@@ -1,6 +1,7 @@
 // The owner menu: on the wall of the room behind the vent, on the page (game.js) and in the owner's hand in VR. Only the owner can see it.
 // It lists the players in your room, the ones you met before, and everyone who is banned or has lost their perms. Press Manage on one of them
-// to ban them for some days or for good, to kick them, and to take their perms and their items. Another page is what players reported (reports.js).
+// to ban them for some days or for good, to kick them, and to take their perms and their items. Another page is what players reported (reports.js),
+// and another has the owner's own powers (OWNED in mods.js), which nobody else has.
 import * as T from 'three';
 import { BANS } from './facility-plan.js';
 import { screen, label, slab, F1, F2 } from './panel.js';
@@ -10,6 +11,7 @@ import { ITEMS, drawCreator } from './cosmetics.js';
 import { LENGTHS, lasting } from './bans.js';
 import { readItems } from './net.js';
 import { WHY, ago } from './reports.js';
+import { OWNED } from './mods.js';
 
 const W = 1000, H = 860, ROWS = 5, CARDS = 4, THINGS = 8, SURE = 5, SMALL = .4, OFF = '#4a3030', KEYS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM', '1234567890'].flatMap((r, j) => [...r].map((c, i) => ({ do: 'key', k: c, x: 20 + i * 96, y: 556 + j * 74, w: 88, h: 66 })));
 const PLAYERS = [...Array.from({ length: ROWS }, (_, i) => [{ do: 'kick', i, x: 600, y: 180 + i * 62, w: 150, h: 54 }, { do: 'manage', i, x: 760, y: 180 + i * 62, w: 220, h: 54 }]).flat(), { do: 'page', k: -1, x: 20, y: 494, w: 150, h: 54 }, { do: 'page', k: 1, x: 830, y: 494, w: 150, h: 54 }, ...KEYS, { do: 'key', k: '<', x: 20 + 9 * 96, y: 630, w: 88, h: 66 }, { do: 'key', k: '', x: 20 + 7 * 96, y: 704, w: 280, h: 66 }];
@@ -17,9 +19,10 @@ const REPORTS = [...Array.from({ length: CARDS }, (_, i) => [{ do: 'kick', i, x:
 const cell = i => ({ x: 20 + i % 4 * 244, y: 214 + (i / 4 | 0) * 88, w: 228, h: 78 }); // one player: how long to ban them, kick, unban, and what to take
 const PLAYER = [{ do: 'back', x: 800, y: 106, w: 180, h: 66 }, ...LENGTHS.map((days, i) => ({ do: 'days', days, ...cell(i) })), { do: 'kick', ...cell(10) }, { do: 'unban', ...cell(11) }, { do: 'perms', x: 20, y: 526, w: 472, h: 78 }, { do: 'wipe', x: 508, y: 526, w: 472, h: 78 }, ...Array.from({ length: THINGS }, (_, i) => ({ do: 'item', i, x: 20 + i % 4 * 244, y: 652 + (i / 4 | 0) * 66, w: 228, h: 58 })), { do: 'page', k: -1, x: 20, y: 792, w: 150, h: 54 }, { do: 'page', k: 1, x: 830, y: 792, w: 150, h: 54 }];
 for (const b of PLAYERS) b.on = 'list'; for (const b of REPORTS) b.on = 'reports'; for (const b of PLAYER) b.on = 'player';
-const BUTTONS = [{ do: 'tab', k: '', x: 20, y: 16, w: 176, h: 72 }, { do: 'tab', k: 'reports', x: 206, y: 16, w: 222, h: 72 }, ...PLAYERS, ...REPORTS, ...PLAYER, ...KINDS.map((k, i) => ({ do: 'hammer', k, x: 440 + i * 272, y: 16, w: 260, h: 72 }))];
+const POWERS = OWNED.map(([k], i) => ({ do: 'power', k, on: 'powers', x: 20, y: 200 + i * 190, w: 960, h: 172 }));
+const BUTTONS = [{ do: 'tab', k: '', x: 20, y: 16, w: 160, h: 72 }, { do: 'tab', k: 'reports', x: 188, y: 16, w: 196, h: 72 }, { do: 'tab', k: 'powers', x: 392, y: 16, w: 160, h: 72 }, ...PLAYERS, ...REPORTS, ...PLAYER, ...POWERS, ...KINDS.map((k, i) => ({ do: 'hammer', k, x: 564 + i * 210, y: 16, w: 202, h: 72 }))];
 
-export function createBanMenu({ scene, world, bans, reports, net, hammers, sound, say }) {
+export function createBanMenu({ scene, world, bans, reports, net, hammers, mods, sound, say }) {
   const S = { tab: '', q: '', page: 0, note: '', busy: false, who: null, sure: 0, carry: false } /* who: the player you manage. sure: until when a second press takes all their items */, P = screen(W, H, BANS.w, BANS.h, BUTTONS), wall = P.mesh(), small = new T.Group(); wall.position.set(BANS.x, BANS.y, BANS.z); scene.add(wall, small);
   const back = new T.Mesh(new T.BoxGeometry(BANS.w + .05, BANS.h + .05, .034), new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 })); back.position.set(BANS.x, BANS.y, BANS.z - .02); scene.add(back); const box = { x0: BANS.x - BANS.w / 2 - .025, x1: BANS.x + BANS.w / 2 + .025, y0: BANS.y - BANS.h / 2 - .025, y1: BANS.y + BANS.h / 2 + .025, z0: BANS.z - .04, z1: BANS.z, sound: 'metal', touch: true }, tall = [box.y0, box.y1]; world.boxes.push(box);
   small.add(P.mesh(), new T.Mesh(new T.BoxGeometry(BANS.w + .05, BANS.h + .05, .04), back.material)); small.children[1].position.z = -.022; small.scale.setScalar(SMALL); small.visible = false;
@@ -55,7 +58,7 @@ export function createBanMenu({ scene, world, bans, reports, net, hammers, sound
 
   function draw() {
     const { g } = P, own = bans.isOwner(); g.fillStyle = '#301414'; g.fillRect(0, 0, W, H); if (!own) { P.tex.needsUpdate = true; return; }
-    for (const b of BUTTONS) b.off = !!b.on && b.on !== (S.who ? 'player' : S.tab || 'list'); const fresh = reports.fresh; for (const b of BUTTONS) if (b.do === 'tab') { const on = !S.who && b.k === S.tab; slab(g, b, on ? '#ffd21f' : '#6b2a2a', 16); label(g, b.k ? 'REPORTS' + (fresh ? ` ${fresh}` : '') : 'PLAYERS', b.x + b.w / 2, b.y + 38, `400 34px ${F1}`, on ? '#24160c' : '#f7ecd4', b.w - 16); } if (S.who) { drawPlayer(); return; } if (S.tab) { drawReports(); return; }
+    for (const b of BUTTONS) b.off = !!b.on && b.on !== (S.who ? 'player' : S.tab || 'list'); const fresh = reports.fresh; for (const b of BUTTONS) if (b.do === 'tab') { const on = !S.who && b.k === S.tab; slab(g, b, on ? '#ffd21f' : '#6b2a2a', 16); label(g, b.k === 'powers' ? 'POWERS' : b.k ? 'REPORTS' + (fresh ? ` ${fresh}` : '') : 'PLAYERS', b.x + b.w / 2, b.y + 38, `400 34px ${F1}`, on ? '#24160c' : '#f7ecd4', b.w - 16); } if (S.who) { drawPlayer(); return; } if (S.tab) { S.tab === 'powers' ? drawPowers() : drawReports(); return; }
     const left = (s, x, y, font, c, max) => { label(g, '', 0, 0, font, c); g.textAlign = 'left'; g.fillText(s, x, y, max); }, list = people(S.q), pages = Math.max(1, Math.ceil(list.length / ROWS)); S.page = Math.min(S.page, pages - 1); const rows = list.slice(S.page * ROWS, (S.page + 1) * ROWS);
     g.fillStyle = '#fff8e6'; g.beginPath(); g.roundRect(20, 104, 960, 62, 14); g.fill(); left(S.q || 'Search a name', 40, 137, `800 36px ${F2}`, S.q ? '#24160c' : '#7a6a58', 900);
     hammerKeys(); for (const b of PLAYERS) {
@@ -78,6 +81,9 @@ export function createBanMenu({ scene, world, bans, reports, net, hammers, sound
     }
     label(g, S.note || (!p.device ? 'They have no id yet, so you can only kick them' : pages > 1 ? `Page ${S.page + 1} of ${pages}` : ''), W / 2, 820, `800 26px ${F2}`, '#ffd21f', 640); P.tex.needsUpdate = true;
   }
+  function drawPowers() {
+    const { g } = P; hammerKeys(); label(g, 'Only you have these. Nobody else can see this menu', W / 2, 148, `800 28px ${F2}`, '#f7ecd4', 900); for (const b of POWERS) { const m = OWNED.find(m => m[0] === b.k), on = mods.on[b.k], c = on ? '#24160c' : '#fff8e6'; slab(g, b, on ? '#ffd21f' : '#2f7fd6', 20); label(g, m[1].toUpperCase(), W / 2, b.y + 66, `400 72px ${F1}`, c, 900); label(g, on ? 'ON' : 'OFF', W / 2, b.y + 134, `800 34px ${F2}`, c); } if (S.note) label(g, S.note, W / 2, 812, `800 28px ${F2}`, '#ffd21f', 940); P.tex.needsUpdate = true;
+  }
   function drawReports() {
     const { g } = P, list = reports.list, pages = Math.max(1, Math.ceil(list.length / CARDS)); S.page = Math.min(S.page, pages - 1); S.rows = list.slice(S.page * CARDS, (S.page + 1) * CARDS); hammerKeys(); const left = (s, x, y, font, c, max) => { label(g, '', 0, 0, font, c); g.textAlign = 'left'; g.fillText(s, x, y, max); return Math.min(max, g.measureText(s).width); };
     S.rows.forEach((r, i) => {
@@ -89,7 +95,8 @@ export function createBanMenu({ scene, world, bans, reports, net, hammers, sound
     if (!list.length) label(g, 'No reports', W / 2, 400, `400 56px ${F1}`, '#f7ecd4'); label(g, S.note || (pages > 1 ? `Page ${S.page + 1} of ${pages}` : list.length ? '' : 'When a player reports someone on the leaderboard, you see it here'), W / 2, 812, `800 28px ${F2}`, '#ffd21f', 640); P.tex.needsUpdate = true;
   }
   function press(b) {
-    if (!b || !bans.isOwner()) return !!b; sound.play('tick', { vol: .5 }); if (b.off) return true; if (b.do === 'tab') { S.who = null; S.tab = b.k; S.page = 0; S.note = ''; draw(); if (b.k) reports.seen(); api.onChange?.(); return true; }
+    if (!b || !bans.isOwner()) return !!b; sound.play('tick', { vol: .5 }); if (b.off) return true; if (b.do === 'tab') { S.who = null; S.tab = b.k; S.page = 0; S.note = ''; draw(); if (b.k === 'reports') reports.seen(); api.onChange?.(); return true; }
+    if (b.do === 'power') { S.note = mods.power(b.k); draw(); api.onChange?.(); return true; }
     if (b.on === 'player') { const p = managed(), id = S.rows[b.i]; if (b.do !== 'wipe' && S.sure) { S.sure = 0; S.note = ''; } if (b.do === 'back') manage(null); else if (b.do === 'days') ban(p, b.days); else if (b.do === 'unban') unban(p); else if (b.do === 'kick') kick(p); else if (b.do === 'perms') perms(p); else if (b.do === 'wipe') wipe(p); else if (b.do === 'item') strip(p, id); else S.page = Math.max(0, S.page + b.k); draw(); return true; }
     if (b.do === 'done') { const r = S.rows[b.i]; if (r) reports.done(r.id); draw(); api.onChange?.(); return true; } const p = b.i == null ? null : b.on === 'reports' ? S.rows[b.i] && accused(S.rows[b.i]) : people(S.q)[S.page * ROWS + b.i];
     if (b.do === 'key') { S.q = b.k === '' ? '' : b.k === '<' ? S.q.slice(0, -1) : cleanName(S.q + b.k); S.page = 0; S.note = ''; } else if (b.do === 'page') S.page = Math.max(0, S.page + b.k); else if (b.do === 'hammer') hammers.take(hammers.S.kind === b.k ? '' : b.k); else if (b.do === 'kick') kick(p); else { manage(p); return true; } draw(); return true;
@@ -97,7 +104,7 @@ export function createBanMenu({ scene, world, bans, reports, net, hammers, sound
   const near = p => Math.hypot(p.x - BANS.x, p.z - BANS.z); let t = 0, was = '';
   function update(dt, p) {
     reveal(); if ((t -= dt) > 0 || !bans.isOwner() || near(p) > 8 && !small.visible) return; t = .3; if (S.sure && Date.now() > S.sure) { S.sure = 0; S.note = ''; }
-    const q = managed(), now = JSON.stringify([hammers.S.kind, bans.S.at, net.state.players, reports.S.rev, S.sure, q, q && items(q), q && status(q)]); if (now !== was) { was = now; draw(); }
+    const q = managed(), now = JSON.stringify([OWNED.map(m => mods.on[m[0]]), hammers.S.kind, bans.S.at, net.state.players, reports.S.rev, S.sure, q, q && items(q), q && status(q)]); if (now !== was) { was = now; draw(); }
   }
   document.fonts?.load?.('400 40px "Lilita One"').then(draw).catch(() => {});
   // the screen on the wall and the one you carry in VR. skip: the hand that carries it
