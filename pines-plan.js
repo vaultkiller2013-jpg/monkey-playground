@@ -41,7 +41,7 @@ export const CAMPER = { x: X(47), z: Z(-42), turn: .5, w: 1.15, l: 2.7, h: 2.3 }
 export const LOGS = [[-50, 30, 0], [-55.6, 23.4, 0], [-45, 23, 1.57]].map(([u, w, turn]) => ({ x: X(u), z: Z(w), turn, l: 2.9, r: .36 })), YARD = { x: X(-50), z: Z(26) }; // the logging camp
 export const MAST = { x: X(5), z: Z(-57), h: 15 }, LAIR = { x: X(-4), z: Z(-62) };             // the storm siren mast. He sleeps standing up beside it
 export const CANS = [{ x: TOWER.x - .9, y: TOWER.y, z: TOWER.z + .6, name: 'lookout' }, { x: X(43.6), y: 0, z: Z(-40.4), name: 'camper' }, { x: X(-50.4), y: 0, z: Z(25.6), name: 'logging camp' }, { x: MAST.x + 1.3, y: 0, z: MAST.z + 1.5, name: 'siren mast' }]; // the gas cans to find
-export const WRECK = { x: X(-60), z: Z(2) }; // what blocks the road
+export const WRECK = { x: X(-60), z: Z(2) }; // the ROAD CLOSED sign, which the truck smashes through on the way out (roadblock.js)
 // Lamps: where, how strong, their color and how they burn: 0 steady, 1 like a fire, 2 failing, 3 slowly on and off
 const WARM = [1, .60, .26], COLD = [.80, .95, 1], RED = [1, .16, .08], AMBER = [1, .55, .16];
 const aside = (a, q) => [a * Math.cos(CAMPER.turn) + q * Math.sin(CAMPER.turn), q * Math.cos(CAMPER.turn) - a * Math.sin(CAMPER.turn)]; // from the middle of the camper

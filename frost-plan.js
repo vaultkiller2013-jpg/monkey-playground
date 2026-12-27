@@ -53,6 +53,9 @@ export const DOORS = {
   lobby: { x: -4.9, z: 29.5, dx: 1, dz: 0 },                                        // where you come out in the lobby
 };
 export const LAND = { x: CABIN.x + .3, z: CABIN.z - .5, yaw: Math.PI };                   // where you stand when you arrive, and when Rime or the cold got you
+export const WRECK = { x: X(13), y: 1.2, z: Z(55), turn: .42, lean: -.30 };         // the Ferris wheel from Level 4, where it came down the mountain and stuck in the snow, out of reach
+export const CAR = { x: X(10.6), y: .52, z: Z(36.4), yaw: -2.5, tip: -.34 };              // one of its cars lies in the camp
+export const SPOTS = [[2.0, 1.1], [1.9, -.5], [3.3, .4], [3.4, 1.9]].map(([a, b]) => ({ x: CAR.x + a * Math.cos(CAR.yaw) + b * Math.sin(CAR.yaw), z: CAR.z - a * Math.sin(CAR.yaw) + b * Math.cos(CAR.yaw) })); // where those who sat in it get up
 export const DOCK = { x: STATION.x, z: STATION.z - .7, r: 1.05 };                    // stand here to get into the cable car
 export const CABLE = { from: [STATION.x, 5.15, STATION.z - .7], to: [X(46), 46, Z(-150)] }; // it hangs from here to there
 
@@ -92,11 +95,12 @@ export function solids() {
   { const { x, z, w, l, h, t } = CAVE; for (const s of [-1, 1]) box(s < 0 ? x - w - t : x + w, -.3, z - l, s < 0 ? x - w : x + w + t, h, z + l, 'rock'); box(x - w - t, h, z - l, x + w + t, h + .9, z + l, 'rock'); }
   // the station: a platform with a ramp, a roof on four posts, and the mast that holds the cable
   { const { x, z, w, d, y } = STATION; box(x - w, -.3, z - d, x + w, y, z + d); planks.push([[x, .02, z + d + 2.2], [x, y + .01, z + d - .02], 2.6, { t: .1 }]); for (const s of [-1, 1]) for (const e of [-1, 1]) post(x + s * (w - .15), z + e * (d - .15), .1, 4.1); box(x - w - .3, 4.1, z + .5, x + w + .3, 4.3, z + d + .3); post(x + w + .9, z - .7, .22, 6.2); }
+  post(CAR.x, CAR.z, .62, CAR.y + .95);
   for (const b of BEACONS) post(b.x, b.z, .36, b.y + .86);
   for (const t of TREES) { const g = height(t.x, t.z); post(t.x, t.z, t.r * t.s, 1e3, g + 3.6 * t.s); } for (const r of ROCKS) post(r.x, r.z, r.r * .9, height(r.x, r.z) + r.h * .92, r.h > 1.5 ? 1e3 : 0);
   return { boxes, posts, planks, rods };
 }
 // For Rime's own map (hunter.js): what else he has to walk around, as round spots
-export const BLOCKS = [...Array.from({ length: 9 }, (_, i) => { const [x, z] = turned(PLANE, -6 + i * 1.35, 0); return { x, z, r: 1.35 }; }), ...Array.from({ length: 5 }, (_, i) => { const [x, z] = turned(PLANE, -.3, 1.8 + i * 1.3); return { x, z, r: .95 }; }), ...[-7.2, -5.4, -3.6].map((w, i) => { const [x, z] = turned(PLANE, 4.8 + i * .85, w); return { x, z, r: 1 }; }), ...Array.from({ length: 5 }, (_, i) => ({ x: SHIP.x - 1.6, z: SHIP.z + SHIP.w + .6 + i, r: .8 })), { x: FIRES[1].x, z: FIRES[1].z, r: 1.2 }];
+export const BLOCKS = [...Array.from({ length: 9 }, (_, i) => { const [x, z] = turned(PLANE, -6 + i * 1.35, 0); return { x, z, r: 1.35 }; }), ...Array.from({ length: 5 }, (_, i) => { const [x, z] = turned(PLANE, -.3, 1.8 + i * 1.3); return { x, z, r: .95 }; }), ...[-7.2, -5.4, -3.6].map((w, i) => { const [x, z] = turned(PLANE, 4.8 + i * .85, w); return { x, z, r: 1 }; }), ...Array.from({ length: 5 }, (_, i) => ({ x: SHIP.x - 1.6, z: SHIP.z + SHIP.w + .6 + i, r: .8 })), { x: FIRES[1].x, z: FIRES[1].z, r: 1.2 }, { x: CAR.x, z: CAR.z, r: .9 }];
 // Where he walks his rounds
 export const ROUNDS = [[-5, -29], [3, -33], [13, -33], [22, -27], [28, -19], [28, -8], [26, 3], [16, 11], [6, 14], [2, 21], [-9, 18], [-18, 14], [-20, 2], [-13, -4], [-25, -10], [-22, -20], [-31, -22], [-12, -16], [-10, 6], [17, -14], [12, 24], [-30, 20], [35, 10], [1, -17]].map(([u, w]) => ({ x: X(u), z: Z(w), y: 0 }));

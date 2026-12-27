@@ -115,19 +115,19 @@ export function buildPortals(scene, { lobby, sector, calm, coarse, lite }) { // 
 
 // ---- the game in it. go(p, yaw): puts you somewhere. ways: how to get into each level. here(): which level you are in now
 export function createPortals({ B, sound, staff, tell, go, ways, here, busy = () => false }) {
-  const OUT = .45, FADE = 1, KEY = 'monkey-portals', S = { in: false, gate: null, t: 0, got: {}, seen: {} }; let asked = 0, news = '', newsT = 0, shown = '', first = 0;
+  const OUT = .45, FADE = 1, KEY = 'monkey-portals', S = { in: false, gate: null, t: 0, got: {}, seen: {} }; let asked = 0, news = [], newsT = 0, shown = '', first = 0;
   const read = k => { try { return localStorage.getItem(k); } catch { return null; } }, save = () => { try { localStorage.setItem(KEY, JSON.stringify({ got: S.got, seen: S.seen })); } catch { /* private window */ } };
   { let o = {}; try { o = JSON.parse(read(KEY)) || {}; } catch { /* start over */ } for (const l of LEVELS) { S.got[l.key] = o.got?.[l.key] === true; S.seen[l.key] = o.seen?.[l.key] === true; }
     const old = { level1: ['monkey-vault', 'monkey-level2'], level2: ['monkey-level2'], level3: ['monkey-level3', 'monkey-hollow'], dream: ['monkey-town', 'monkey-pool'], level5: ['monkey-carnival'] }; for (const k in old) if (old[k].some(read)) S.got[k] = true; // what you did before there was a portal room counts
     if (o.got?.level4 === undefined) { S.got.level4 = ['monkey-level3', 'monkey-pines', 'monkey-carnival'].some(read); save(); } } // the carnival came later, and used to open when you reached Level 3. Whoever could go there keeps it, and from now on you have to finish Level 3
   const may = k => S.got[k] || staff.S.in, into = (d, p) => Math.abs((p.x - d.x) * d.dx + (p.z - d.z) * d.dz) < .3 && Math.abs((p.x - d.x) * d.dz - (p.z - d.z) * d.dx) < d.half - .1 && p.y < 1.6;
   function redraw() { const k = LEVELS.map(l => S.got[l.key] ? 1 : 0).join('') + staff.S.in; if (k === shown) return; shown = k; B.redraw(LEVELS.map(l => S.got[l.key]), staff.S.in); }
-  function reach(k) { if (S.got[k]) return; S.got[k] = true; save(); news = k; newsT = 7; } // you got there. You are told a little later, because the level has something to say first
+  function reach(k) { if (S.got[k]) return; S.got[k] = true; save(); news.push(k); newsT = 7; } // you got there. You are told a little later, because the level has something to say first
   document.fonts?.ready.then(() => { shown = ''; redraw(); }); redraw();
 
   function update(dt, { P, vr, held }) {
     if (!B.calm) B.uT.value += dt; const t = B.uT.value, was = S.in; S.in = inPortals(P.pos.x, P.pos.z); B.uSee.value = vr ? 0 : 1; B.group.visible = S.in; asked -= dt; const at = here(); if (at) reach(at);
-    if (news && (newsT -= dt) <= 0) { const l = LEVELS.find(l => l.key === news); news = ''; sound.play('unlock', { vol: .5 }); tell(`${l.name[0] + l.name.slice(1).toLowerCase()} is unlocked in the portal room!`); }
+    if (news.length && (newsT -= dt) <= 0) { const k = news.shift(), l = LEVELS.find(l => l.key === k); newsT = 5; sound.play('unlock', { vol: .5 }); tell(`${l.name[0] + l.name.slice(1).toLowerCase()} is unlocked in the portal room!`); }
     if (!S.gate && !held) for (const d of S.in ? [...LEVELS, HOME] : [LOBBY, DOOR, BACK, HUB_BACK, HUB_SHOW, ...OUTS]) { // DOOR: the gamemode portal, into the game modes room. HUB_SHOW: from there into the theatre of Become the Monster. The others lead back to the lobby
       if (!into(d, P.pos)) continue; if (OUTS.includes(d) && busy()) continue; /* night.js minds these doors during a night */ if (d === HUB_SHOW && !OPEN) { if (asked <= 0) { asked = 5; sound.play('buzz', { vol: .25 }); tell('Become the Monster is closed for now'); } continue; } if (d.key && !may(d.key)) { if (asked <= 0) { asked = 3; sound.play('jingle', { vol: .6 }); sound.play('buzz', { vol: .25 }); tell(`Locked. ${d.how.join(' ')}`); const D = B.doors.find(D => D.l === d); D.shake = 1; } continue; }
       if (d.key === 'dream') { ways.dream(); break; } // it has a fade of its own

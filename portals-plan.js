@@ -16,7 +16,7 @@ export const LEVELS = [
   { key: 'level2', wall: 5, frame: 'forest', name: 'LEVEL 2', what: 'The dark forest', how: ['Open the vault in Level 1 and', 'go through the wooden door'], a: 0x1fae8e, b: 0xa6ffdc },
   { key: 'level3', wall: 3, frame: 'pines', name: 'LEVEL 3', what: 'The long road', how: ['Ring the three bells in Level 2', 'and leave through the gate'], a: 0xe09a1e, b: 0xfff0a8 },
   { key: 'level4', wall: 2, frame: 'carnival', name: 'LEVEL 4', what: 'Hollowmire Carnival', how: ['Finish Level 3: fill the truck', 'with gas and drive away'], a: 0xb01838, b: 0xffd27a },
-  { key: 'level5', wall: 1, frame: 'ice', name: 'LEVEL 5', what: 'Frostfall Pass', how: ['Finish Level 4: light the carnival', 'and leave through the exit gate'], a: 0x2f8ff0, b: 0xe4fbff },
+  { key: 'level5', wall: 1, frame: 'ice', name: 'LEVEL 5', what: 'Frostfall Pass', how: ['Finish Level 4: light the carnival', 'and ride the Ferris wheel'], a: 0x2f8ff0, b: 0xe4fbff },
   { key: 'dream', wall: 7, frame: 'dream', name: 'DREAMCORE', what: 'Work in progress', how: ['Find the white portal hidden', 'in the forest of Level 2'], a: 0x9cc4f2, b: 0xffffff },
 ].map(l => ({ ...l, ...onWall(l.wall), ...OPEN, square: ['pines', 'carnival', 'ice'].includes(l.frame) }));
 export const HOME = { ...onWall(0), ...OPEN, frame: 'home', a: 0x35b26a, b: 0xf4ffd8 };             // back to the lobby

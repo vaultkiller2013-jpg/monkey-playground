@@ -5,6 +5,8 @@ const clamp = (n, a, b) => Math.min(b, Math.max(a, n)), lerp = (a, b, t) => a + 
 
 export const O = { x: 300, z: 300, r: 40, edge: 46, lid: 20 };   // its middle, how far you can walk, how far the fence reaches, and how high you can get
 const X = u => O.x + u, Z = w => O.z + w;
+export const PARKED = { x: X(8), z: Z(31), yaw: Math.PI, from: Z(43.6) };          // where the truck from Level 3 parks, and where it drives in, through a gap in the fence
+export const inLane = (x, z, m = 0) => z > Z(24) && Math.abs(x - PARKED.x) < 2.7 + m;
 export const inCarnival = (x, z, m = 0) => Math.hypot(x - O.x, z - O.z) < O.edge + m;
 export const inLot = (x, z, m = 0) => Math.hypot(x - O.x, z - O.z) < O.r + m;
 export function keepIn(p) { const x = p.x - O.x, z = p.z - O.z, r = Math.hypot(x, z); p.y = Math.min(p.y, O.lid); if (r > O.r) { p.x = O.x + x * O.r / r; p.z = O.z + z * O.r / r; } }
@@ -99,10 +101,11 @@ export function solids() {
   const on = (o, x, y, z) => { const c = Math.cos(o.turn), s = Math.sin(o.turn); return [o.x + x * c + z * s, y, o.z - x * s + z * c]; };
   const part = (o, x0, y0, z0, x1, y1, z1, sound = 'wood') => { if (Math.abs(Math.sin(o.turn * 2)) < 1e-6) { const a = on(o, x0, y0, z0), b = on(o, x1, y1, z1); box(Math.min(a[0], b[0]), y0, Math.min(a[2], b[2]), Math.max(a[0], b[0]), y1, Math.max(a[2], b[2]), sound); } else planks.push([on(o, (x0 + x1) / 2, y1, z0 + .03), on(o, (x0 + x1) / 2, y1, z1 - .03), x1 - x0, { t: y1 - y0, sound }]); };
   // the fence all round the lot, higher than you can climb
-  for (let i = 0; i < 72; i++) { const a = i / 72 * 6.2832; post(O.x + Math.cos(a) * (O.r + .4), O.z + Math.sin(a) * (O.r + .4), .12, 2.4); }
+  for (let i = 0; i < 72; i++) { const a = i / 72 * 6.2832; if (!inLane(O.x + Math.cos(a) * O.r, O.z + Math.sin(a) * O.r)) post(O.x + Math.cos(a) * (O.r + .4), O.z + Math.sin(a) * (O.r + .4), .12, 2.4); }
   // the entrance arch, and the frames of the two doors to the lobby
   { const { x, z, w, h } = ARCH; for (const s of [-1, 1]) box(x + s * w - .22, 0, z - .22, x + s * w + .22, h, z + .22, 'metal'); box(x - w - .3, h, z - .3, x + w + .3, h + .6, z + .3, 'metal'); }
   for (const d of [DOORS.home, DOORS.exit]) { for (const s of [-1, 1]) post(d.x + s * (d.half + .15), d.z, .13, GATE + .2); box(d.x - d.half, GATE, d.z - .1, d.x + d.half, GATE + .2, d.z + .1); }
+  planks.push([[PARKED.x, .98, PARKED.z + 2.4], [PARKED.x, .98, PARKED.z - 2.35], 1.8, { t: .72, sound: 'metal' }]); // the parked truck
   // the ticket booth: a small hut you can duck into
   { const { x, z, w, d, h } = TICKET, t = .12; box(x - w - t, 0, z - d - t, x - w, h, z + d + t); box(x + w, 0, z - d - t, x + w + t, h, z + d + t); box(x - w, 0, z - d - t, x + w, h, z - d); box(x - w, 1.5, z + d, x + w, h, z + d + t); box(x - w + .1, 1.12, z + d - .02, x + w - .1, 1.5, z + d + .05); box(x - w - .4, h, z - d - .4, x + w + .4, h + .25, z + d + .4, 'metal'); }
   { const { y, size } = BOARD, k = size / 2; part(BOARD, -k, y - k, -.07, k, y + k, .01); for (const s of [-1, 1]) part(BOARD, s * (k - .1) - .05, 0, -.13, s * (k - .1) + .05, y + k, -.05); }
@@ -137,7 +140,7 @@ export function solids() {
 // For the Barker's own map (hunter.js): what else he has to walk around, as round spots
 export const BLOCKS = [
   ...HORSES.map(h => ({ x: h.x, z: h.z, r: .5 })), ...[-1, 1].flatMap(s => [...[-1, 1].map(f => ({ x: WHEEL.x + s * (WHEEL.r * .6 - .4), z: WHEEL.z + f * 2.3, r: .6 })), { x: WHEEL.x + s * 3.55, z: WHEEL.z, r: .9 }]), { x: GEN.x, z: GEN.z, r: 1.6 },
-  { x: TICKET.x, z: TICKET.z, r: 1.6 }, { x: BOARD.x, z: BOARD.z, r: .9 }, ...PROPS.map(p => ({ x: p.x, z: p.z, r: p.kind === 'h' ? .8 : .7 })),
+  { x: TICKET.x, z: TICKET.z, r: 1.6 }, ...[-1.7, 0, 1.7].map(k => ({ x: PARKED.x, z: PARKED.z + k, r: 1.1 })), { x: BOARD.x, z: BOARD.z, r: .9 }, ...PROPS.map(p => ({ x: p.x, z: p.z, r: p.kind === 'h' ? .8 : .7 })),
   ...BOOTHS.map(b => ({ x: b.x, z: b.z, r: 1.7 })),
 ];
 
