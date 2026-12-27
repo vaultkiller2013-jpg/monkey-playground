@@ -161,7 +161,7 @@ float a=k*mix(.25,1.,smoothstep(0.,.9,f))*mix(EDGE,1.,s)*smoothstep(.35,1.6,d)*(
         const h = vr ? hand(mine.arm) : null; if (punch.S.down || !ok || S.ice > 0 || !mods.has('quake') || vr && !h) { mine.over = true; S.sent = null; } else {
           let way = null; if (!vr) { if (mine.t >= QUAKE.charge) { a.copy(P.pos).add(c.set(Math.sin(P.yaw) * .62, P.h + .42, Math.cos(P.yaw) * .62)); way = aim(a); } }
           else { a.copy(h.pos); if (mine.was && dt > 0) { b.copy(a).sub(mine.was).divideScalar(dt).sub(P.vel); const fast = b.length(); if (mine.t > QUAKE.least && fast > QUAKE.fast && fast < 40 && b.dot(h.dir) > fast * .4) way = aim(a, b.divideScalar(fast).add(h.dir).normalize()); } (mine.was ??= v()).copy(a); if (!way && (!h.pinch || mine.t > QUAKE.held)) { if (mine.t >= QUAKE.charge) way = aim(a, h.dir); else { mine.over = true; S.sent = null; } } } // a real punch sets it off, and so does letting go of the trigger
-          if (way) { shoot(mine, v().copy(a), way); tell(mine); S.rest = Math.max(S.rest, REST.quake - QUAKE.charge); if (!vr) P.yaw = Math.atan2(mine.way.x, mine.way.z); }
+          if (way) { shoot(mine, v().copy(a), seek(v().copy(a), v().copy(way).normalize(), foes, others)); tell(mine); S.rest = Math.max(S.rest, REST.quake - QUAKE.charge); if (!vr) P.yaw = Math.atan2(mine.way.x, mine.way.z); }
         } } }
       else if (mine.kind === 'thunder' && mine.gone && !mine.vr) { const t = mine.t - STEP.wind; if (!mine.there) { const k = clamp(t / STEP.dash, 0, 1); P.pos.lerpVectors(mine.from, mine.to, k); P.vel.set(0, 0, 0); if (k >= 1 || punch.S.down || !ok) { mine.there = true; P.vel.copy(mine.way).multiplyScalar(2.5); } } }
     }
@@ -175,6 +175,7 @@ float a=k*mix(.25,1.,smoothstep(0.,.9,f))*mix(EDGE,1.,s)*smoothstep(.35,1.6,d)*(
       const k = running[i], o = k.owner ? others.get(k.owner) : null, all = []; k.t += dt; if (k.kind === 'troop') { for (const [id, x] of others) if (id !== k.owner && x.monkey && !x.hidden && !x.stoker) all.push(x.monkey.root.position); if (k.owner && can) all.push(P.pos); if (k.mine) for (const f of foes) if (f?.model?.root?.visible) all.push(f.pos); }
       if (k.over || k.owner && !o?.monkey || !KIND[k.kind].run(k, dt, k.mine ? me : o.monkey, all)) { k.over = true; KIND[k.kind].end(k); running.splice(i, 1); continue; }
       if (k.owner) { if (can && !k.hit && KIND[k.kind].touch(k, P.pos)) { k.hit = true; if (punch.open(k.owner)) { if (k.kind === 'frost') { S.ice = FROST.ice; S.by = k.way.clone(); S.cold = vr ? null : me.arms.map(m => ({ p: m.target.clone().sub(P.pos), d: m.dir.clone(), n: m.nor.clone() })); } else punch.knock(k.way.x, k.way.z, P, k.kind === 'quake' ? 1 : 0); } } }
+      else if (k.kind === 'quake') { if (k.mine) for (const f of foes) if (f?.stun && f.model?.root?.visible && !(k.got ??= new Set()).has(f) && quake.strikes(k, f.feet, f.model.size)) { k.got.add(f); f.stun(); } }
       else if (!k.hit) for (const f of foes) if (f?.hit && f.model?.root?.visible && KIND[k.kind].touch(k, f.pos)) { k.hit = true; f.hit(P.pos); }
       if (k.kind === 'troop') for (const e of k.list) if (!e.gone && k.t > .35 && all.some(p => p !== P.pos && Math.hypot(e.p.x - p.x, e.p.z - p.z) < .6 && Math.abs(e.p.y - p.y) < 1.2)) leave(k, e);
     }
@@ -186,6 +187,11 @@ float a=k*mix(.25,1.,smoothstep(0.,.9,f))*mix(EDGE,1.,s)*smoothstep(.35,1.6,d)*(
   function shoot(k, pos, way) { k.stage = 1; k.t1 = k.t; k.pos.copy(pos); k.way.copy(way).normalize(); if (k.kind === 'quake') { const far = reach(k.pos, k.way, QUAKE.far); quake.shoot(k, far, far < QUAKE.far - .3); return; } k.far = reach(k.pos, k.way, DAWN.far); play('bang', pos, .5); ring(c.copy(pos).setY(floorAt(pos.x, pos.z, pos.y)), 0xffb040, 2, .6); }
   // Rime's breath (skills.js) uses the same ice. It lets go of you without a tumble
   function chill(way, secs, me, P, vr) { S.ice = secs; S.thaw = true; S.by = way.clone(); S.cold = vr ? null : me.arms.map(m => ({ p: m.target.clone().sub(P.pos), d: m.dir.clone(), n: m.nor.clone() })); }
+  // The quake helps you aim at a monster that is nearly in line and in sight, unless you already aim at a player
+  function seek(from, way, foes, others) {
+    const to = v(); for (const o of others.values()) if (o.monkey && !o.hidden && to.copy(o.monkey.root.position).setY(o.monkey.root.position.y + .35).sub(from).length() < QUAKE.far && to.normalize().dot(way) > .9995) return way;
+    let best = way, most = Math.cos(.4); for (const f of foes) { if (!f?.stun || !f.model?.root?.visible) continue; const p = f.feet, chest = v(p.x, p.y + 1.2 * f.model.size, p.z); to.copy(chest).sub(from); const d = to.length(), k = to.normalize().dot(way); if (d > QUAKE.far || k < most || punch.solid(from.clone(), chest, .03)) continue; most = k; best = to.clone(); } return best;
+  }
   // How much the ground shakes under you, 0 to 1
   const shake = p => running.reduce((n, k) => k.kind === 'quake' && !k.over ? Math.max(n, quake.shake(k, p)) : n, 0);
   return { S, quake, shake, chill, running, blocks, armed, ready, fire, still, pose, update, wait: () => S.rest, share: () => S.sent?.note ?? null, frozen: () => S.ice > 0 ? 1 : null };

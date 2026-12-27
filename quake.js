@@ -93,7 +93,7 @@ vec3 p=mid+spin(position-mid,x,u)*(1.-.25*min(t,1.))+vec3(mid.xy*(.7+luck.y)*t,(
       x.waves.forEach((o, i) => { const d = front - i * 1.7, M = o.material.uniforms; o.visible = d > 0 && d < k.far + 1.5; if (!o.visible) return; o.position.copy(k.pos).addScaledVector(k.way, Math.min(d, k.far) - wide(d) * .75); o.quaternion.setFromUnitVectors(FRONT, k.way); o.scale.setScalar(wide(d) * 1.12); M.t.value = calm ? 0 : k.t; M.k.value = [1, .7, .45][i] * smoothstep(d, 0, 1.2) * (1 - smoothstep(d, k.far * (k.wall ? .98 : .72), k.far + 1.5)); });
       for (; k.live < Math.min(front, k.far); k.live += .8) { const p = k.path[Math.round(k.live * 2)]; if (!p) continue; c.copy(k.pos).addScaledVector(k.flat, k.live).setY(p[1]); if (Math.abs(k.pos.y + k.way.y * k.live - p[1]) > 2.6) continue; dusty(c, 2, 1.1, .55); const w = wide(k.live); many(3, () => stone(c.x + rnd(w), c.z + rnd(w), c.y, v(rnd(1.4), rnd(4.2, 1.8), rnd(1.4)).addScaledVector(k.flat, rnd(2.6, .6)), rnd(.075, .025))); } // dust and stones come up as it passes
       if (k.wall && !k.landed && front >= k.far) { k.landed = true; c.copy(k.pos).addScaledVector(k.way, k.far); play('bang', c, .6); dusty(c, 9, 1.8, .8); smash(a.copy(c).addScaledVector(k.way, -.12), k.way, .95, rnd(3)); }
-      return front < k.far + QUAKE.tail + 1.5;
+      return front < QUAKE.far + QUAKE.tail; // a wall stops the wave, but a monster you can still see past a tree is not safe from it: see strikes
     },
     // The punch itself. far: how far the way is free, and wall: whether something stops it there
     shoot(k, far, wall) {
@@ -103,6 +103,12 @@ vec3 p=mid+spin(position-mid,x,u)*(1.-.25*min(t,1.))+vec3(mid.xy*(.7+luck.y)*t,(
       many(26, () => { const w = v(rnd(), rnd(), rnd()).normalize(); light.add(k.pos, w.multiplyScalar(rnd(6, 2)).addScaledVector(k.way, 3), rnd(.11, .04), PALE, .5, { drag: 3 }); }); if (k.mine) k.pulse?.(1, 320);
     },
     touch(k, p) { if (!k.stage) return false; const front = (k.t - k.t1) * QUAKE.speed; a.copy(p).setY(p.y + .4).sub(k.pos); const d = a.dot(k.way); return d > 0 && d < Math.min(front, k.far + .4) && d > front - QUAKE.tail && a.addScaledVector(k.way, -d).length() < wide(d); },
+    // Does it reach a monster that stands at p now? They are big, so any part of them will do. size: 1 is a monster of two metres
+    strikes(k, p, size) {
+      if (!k.stage) return false; const front = (k.t - k.t1) * QUAKE.speed, foot = p.y, x = p.x - k.pos.x, z = p.z - k.pos.z, d = x * k.flat.x + z * k.flat.z, side = Math.abs(x * k.flat.z - z * k.flat.x), y = k.pos.y + k.way.y * d, r = wide(Math.max(d, 0));
+      if (d < -.4 * size || d > Math.min(front, QUAKE.far) || side > r + .45 * size || y + r < foot || y - r > foot + 2.1 * size) return false; if (d <= k.far + .5) return true;
+      a.copy(k.pos).addScaledVector(k.way, .1); return [.5, 1.3, 1.9].some(h => !punch.solid(a, b.set(p.x, foot + h * size, p.z), .03));
+    },
     end(k) { hush(k.x); },
     // How much the ground shakes under p, 0 to 1. Only for the camera outside VR
     shake(k, p) { const near = 1 - smoothstep(p.distanceTo(k.pos), 4, 24), t = k.stage ? k.t - k.t1 : 0; return near * (k.stage ? 1 - smoothstep(t, .1, 1.1) : .22 * smoothstep(k.t, 0, QUAKE.charge)); },
