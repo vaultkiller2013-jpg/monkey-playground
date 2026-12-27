@@ -4,6 +4,7 @@
 import * as T from 'three';
 import { kit } from './cosmetics.js';
 import { JET } from './jet.js';
+import { K } from './materials.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), PI = Math.PI, TAU = PI * 2, { clamp, lerp } = T.MathUtils, calm = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches;
 export const SEAT = { y: .53, z: -.25 }, GIRTH = .46, TALL = 1.55, ROOFED = 1.8; // where a monkey sits, measured from the ground in the middle, and how much room the tractor takes, without a roof and with one
@@ -13,7 +14,7 @@ const CREAM = 0xf7e6bd, IRON = 0x33363c, TYRE = 0x1b1a1c, RIM = 0xffc21f, CHROME
 
 const shapes = {}; // made once for each paint and shared by every tractor
 function make(paint) {
-  if (shapes[paint]) return shapes[paint]; const { PAINT, DARK, roof } = PAINTS[paint], all = {}, piece = (name, f) => { const k = kit(); f(k); all[name] = k.done(); };
+  if (shapes[paint]) return shapes[paint]; const { PAINT, DARK, roof } = PAINTS[paint], all = {}, piece = (name, f) => { const k = kit(K.paint); f(k); all[name] = k.done(); };
   piece('body', k => {
     k.box(.2, .17, .95, 0, .335, .06, IRON); k.box(.27, .2, .36, 0, .35, -.3, IRON); k.cyl(.05, .05, .72, 0, BACK.r, BACK.z, IRON, 's', [0, 0, PI / 2], 16); k.box(.5, .05, .06, 0, FRONT.r + .03, FRONT.z, IRON); k.box(.08, .1, .12, 0, .28, FRONT.z, IRON); // frame and axles
     k.both(s => { k.cyl(.028, .028, .14, s * .255, FRONT.r + .03, FRONT.z, CHROME, 's', [], 12); });
@@ -55,7 +56,7 @@ function make(paint) {
 // The wings of the owner's tractor, made for the left side (x is outwards) and mirrored for the other. Feathers lie in rows on an
 // arm of two bones: in is the part on the fender, out hinges at its end.
 const JOINT = .62; function feathers() {
-  if (shapes.wings) return shapes.wings; const { PAINT, DARK } = PAINTS.red, all = {}, piece = (name, f) => { const k = kit(); f(k); all[name] = k.done(); };
+  if (shapes.wings) return shapes.wings; const { PAINT, DARK } = PAINTS.red, all = {}, piece = (name, f) => { const k = kit(K.leaf); f(k); all[name] = k.done(); };
   const feather = (k, x, y, z, a, l, w, c) => { const s = Math.sin(a), q = Math.cos(a); k.ball(w / 2, .008, l / 2, x + s * l / 2, y, z - q * l / 2, c, 'm', [.05, -a, 0], 10); k.bar([x, y + .007, z], [x + s * l * .9, y + .004, z - q * l * .9], .0035, 0xd8c9a0, 's', 4); };
   const row = (k, n, from, to, a0, a1, l0, l1, w, y, c) => { for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0; feather(k, lerp(from[0], to[0], u), y - i * .0012, lerp(from[1], to[1], u), lerp(a0, a1, u), lerp(l0, l1, u), w, typeof c === 'function' ? c(i) : c); } };
   piece('in', k => { k.ball(.05, .05, .05, 0, 0, 0, RIM, 's'); k.bar([0, -.09, 0], [0, 0, 0], .022, CHROME, 's', 12); k.bar([0, 0, 0], [JOINT, 0, .1], .026, 0xfff8ec, 's', 12); row(k, 7, [.05, .02], [JOINT, .1], -.04, .1, .56, .64, .125, -.014, WHITE); row(k, 7, [.04, .02], [JOINT, .1], 0, .1, .34, .38, .115, .004, PAINT); row(k, 7, [.03, .03], [JOINT, .11], 0, .1, .17, .19, .1, .02, RIM); });

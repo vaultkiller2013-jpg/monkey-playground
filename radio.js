@@ -4,6 +4,7 @@ import * as T from 'three';
 import { SONGS, perform } from './music.js';
 import { loudness } from './os.js';
 import { XMAS } from './xmas-plan.js';
+import { K, surfaced } from './materials.js';
 
 const AT = { x: .7, y: .36, z: 29.6 }, W = .56, H = .3, D = .16, FACE = D / 2, OUT = .016; // where it stands, its size, and how far the buttons stick out
 export const radioBox = { x0: AT.x - W / 2, x1: AT.x + W / 2, y0: AT.y, y1: AT.y + H, z0: AT.z - D / 2, z1: AT.z + D / 2, sound: 'wood', touch: true }; // touch: hands pass, so pressing a button never shoves you
@@ -11,9 +12,9 @@ const BUTTONS = [0, 1, 2, 3].map(i => ({ x: .004 + i * .072, y: .085, w: .062, h
 
 export function buildRadio({ scene, me, sound, click, calm }) {
   const S = { on: XMAS, ch: 0, rev: 0, loading: false }, root = new T.Group(); root.position.set(AT.x, AT.y, AT.z); scene.add(root);
-  const mat = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: .55, ...o }), add = (g, m, x, y, z) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); root.add(o); return o; };
+  const mat = (color, o = {}, kind = K.plastic) => surfaced(new T.MeshStandardMaterial({ color, roughness: .55, ...o }), { kind, size: 3 }), add = (g, m, x, y, z) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); root.add(o); return o; };
   const slab = (w, h, d, r) => { const s = new T.Shape(), a = w / 2 - r, b = h / 2 - r, c = Math.min(a, b, r * 1.5); s.moveTo(-a + c, -b); s.lineTo(a - c, -b); s.quadraticCurveTo(a, -b, a, -b + c); s.lineTo(a, b - c); s.quadraticCurveTo(a, b, a - c, b); s.lineTo(-a + c, b); s.quadraticCurveTo(-a, b, -a, b - c); s.lineTo(-a, -b + c); s.quadraticCurveTo(-a, -b, -a + c, -b); return new T.ExtrudeGeometry(s, { depth: d - 2 * r, bevelThickness: r, bevelSize: r, bevelSegments: 3, curveSegments: 5 }).translate(0, 0, -d / 2 + r); };
-  const wood = mat(0x9a5a30), cream = mat(0xefe0bf), brass = mat(0xb78d48, { roughness: .35, metalness: .4 }), dark = mat(0x33271e);
+  const wood = mat(0x9a5a30, {}, K.wood), cream = mat(0xefe0bf), brass = mat(0xb78d48, { roughness: .35, metalness: .4 }, K.steel), dark = mat(0x33271e);
   add(slab(W, H - .014, D - .01, .014), wood, 0, H / 2 + .007, -.005); add(slab(W - .036, H - .05, .012, .004), cream, 0, H / 2 + .007, FACE - .006); for (const x of [-.2, .2]) add(new T.BoxGeometry(.07, .014, D - .04), dark, x, .007, 0);
   for (const x of [-.17, .17]) add(new T.CylinderGeometry(.009, .009, .04, 10), brass, x, H + .015, 0); add(new T.CapsuleGeometry(.012, .34, 4, 12).rotateZ(Math.PI / 2), dark, 0, H + .04, 0); // handle
   add(new T.CylinderGeometry(.0025, .004, .36, 8).translate(0, .18, 0).rotateZ(-.5), brass, .22, H - .01, -.05); add(new T.SphereGeometry(.007, 10, 8), brass, .22 + Math.sin(.5) * .36, H - .01 + Math.cos(.5) * .36, -.05); // aerial

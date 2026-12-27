@@ -4,6 +4,7 @@ import * as T from 'three';
 import { screen, label, slab, F1, F2 } from './panel.js';
 import { TITLES } from './staff.js';
 import { WHY, NAMED } from './reports.js';
+import { K, surfaced } from './materials.js';
 
 export const STAND = { x: -6.3, y: .65, z: 23.74, w: 1.44, h: 1.08 }; // the middle of its screen, in front of the bench under the safe zone sign
 const W = 1200, H = 900, ROWS = 12, TOP = 104, STEP = 62, SMALL = .36, LEFT = 5 * 60e3, FULL = 12; // LEFT: how long someone who left can still be reported
@@ -11,7 +12,7 @@ const BUTTONS = [...Array.from({ length: ROWS }, (_, i) => [{ do: 'mute', i, x: 
 
 export function createRoster({ scene, world, net, staff, voice, reports, wallet, me, sound, say }) {
   const S = { list: [], carry: false, ask: null, note: '', noteT: 0, busy: false }, P = screen(W, H, STAND.w, STAND.h, BUTTONS), wall = P.mesh(), small = new T.Group(); wall.position.set(STAND.x, STAND.y, STAND.z); scene.add(wall, small);
-  const wood = new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 }), oak = new T.MeshStandardMaterial({ color: 0xa8743f, roughness: .7 }), part = (w, h, d, x, y, z, m) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(STAND.x + x, y, STAND.z + z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
+  const wood = surfaced(new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 }), { kind: K.wood }), oak = surfaced(new T.MeshStandardMaterial({ color: 0xa8743f, roughness: .7 }), { kind: K.wood }), part = (w, h, d, x, y, z, m) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(STAND.x + x, y, STAND.z + z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
   part(STAND.w + .07, STAND.h + .07, .04, 0, STAND.y, -.023, wood); for (const s of [-1, 1]) { part(.08, 1.25, .08, s * (STAND.w / 2 + .07), .625, -.03, oak); part(.1, .05, .34, s * (STAND.w / 2 + .07), .025, -.03, oak); } part(STAND.w + .3, .06, .12, 0, 1.255, -.03, oak);
   world.boxes.push({ x0: STAND.x - STAND.w / 2 - .11, x1: STAND.x + STAND.w / 2 + .11, y0: 0, y1: 1.285, z0: STAND.z - .07, z1: STAND.z, sound: 'wood', touch: true });
   const back = new T.Mesh(new T.BoxGeometry(STAND.w + .06, STAND.h + .06, .05), wood); back.position.z = -.027; small.add(P.mesh(), back); small.scale.setScalar(SMALL); small.visible = false;

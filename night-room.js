@@ -9,15 +9,17 @@ import { buildPaths } from './hunter.js';
 import { frame, lay } from './frames.js';
 import { swirl } from './portals.js';
 import { F1, F2 } from './panel.js';
+import { K, mark, surfaced } from './materials.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), M4 = (x, y, z, ry = 0, rx = 0, rz = 0) => new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z), turnOf = q => Math.atan2(q.dx, q.dz), { max, min, sin, cos } = Math;
 const INK = '#12131c', CREAM = '#fbeed2', GOLD = '#ffd24a', GREEN = '#7dff9a';
 
+const STUFF = { 0x39424f: K.plastic, 0x434d5c: K.plastic, 0xc8a878: K.cloth, 0xf4ead6: K.cloth, 0xc89a5a: K.cloth, 0xb88748: K.cloth, 0x5a4a3c: K.steel, 0x3a3230: K.steel, 0x8a5a3c: K.steel, 0x6a4630: K.steel, 0xb9c2c4: K.steel, 0xffc21a: K.steel, 0x8a5a24: K.wood }; // what a color is made of, or else paint
 // A small model out of plain colored shapes, with a little shading painted in. bits: [shape, color, where, 1 when it glows]
 function model(bits) {
   const c = new T.Color(); return mergeGeometries(bits.map(([g, color, m, glow]) => {
     g = g.index ? g.toNonIndexed() : g; if (m) g.applyMatrix4(m); const p = g.attributes.position, n = g.attributes.normal, a = new Float32Array(p.count * 3); c.set(color); for (let i = 0; i < p.count; i++) { const k = glow ? 1.25 : .55 + .3 * max(0, n.getY(i)) + .2 * max(0, n.getZ(i) * .8 + n.getX(i) * .6); a.set([c.r * k, c.g * k, c.b * k], i * 3); }
-    const o = new T.BufferGeometry(); o.setAttribute('position', p); o.setAttribute('color', new T.BufferAttribute(a, 3)); return o;
+    const o = new T.BufferGeometry(); o.setAttribute('position', p); o.setAttribute('color', new T.BufferAttribute(a, 3)); return mark(o, glow ? K.plastic : STUFF[color] ?? K.paint);
   }));
 }
 const box = (a, b, c) => new T.BoxGeometry(a, b, c), rod = (r, h, n = 12, r2 = r) => new T.CylinderGeometry(r2, r, h, n), ball = (r, a = 14, b = 10) => new T.SphereGeometry(r, a, b);
@@ -69,7 +71,7 @@ export function buildNight(scene, { arena, hunters, calm, lite, uSee }) {
   K.done(); K.points(bulbs, 1.3); arena.hub = K;
 
   // ---- jobs and loot. Each kind of thing is one shape
-  const own = [K.G], mat = () => new T.MeshBasicMaterial({ vertexColors: true }), shapes = Object.fromEntries(JOBS.map(j => [j.id, MODELS[j.id]()])), stock = new T.Group(); stock.visible = false; scene.add(stock); own.push(stock);
+  const own = [K.G], mat = () => surfaced(new T.MeshBasicMaterial({ vertexColors: true }), { size: 2 }), shapes = Object.fromEntries(JOBS.map(j => [j.id, MODELS[j.id]()])), stock = new T.Group(); stock.visible = false; scene.add(stock); own.push(stock);
   const props = Array.from({ length: MOST }, () => { const main = new T.Mesh(shapes.trash.main, mat()), more = new T.Mesh(shapes.lamps.more, mat()), goal = new T.Mesh(shapes.fuse.goal, mat()); main.visible = more.visible = goal.visible = false; stock.add(main, more, goal); return { main, more, goal }; });
   // a mark: a ring and a tall light in one shape, and a dot that shows through walls
   const markG = (() => { const list = [], add = (g, k) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) a.fill(k(p.getY(i)), i * 3, i * 3 + 3); const o = new T.BufferGeometry(); o.setAttribute('position', p); o.setAttribute('color', new T.BufferAttribute(a, 3)); list.push(o); }; add(new T.RingGeometry(.84, 1, 40).rotateX(-Math.PI / 2).translate(0, .06, 0), () => .8); add(new T.CylinderGeometry(.09, .15, 4.5, 10, 1, true).translate(0, 2.3, 0), y => y < 1 ? .34 : 0); return mergeGeometries(list); })();

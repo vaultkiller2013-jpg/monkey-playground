@@ -8,7 +8,7 @@ const COATS = {
   facility: { 0xc4613a: RED, 0xd99f38: GREEN, 0x8a5a42: SNOW },
   shop: { 0xc4613a: 0xc2242f, 0xd99f38: GREEN, 0x8a5a42: SNOW, 0xf3e7d2: GINGER },
 };
-export function coat(patches, where) { if (XMAS && COATS[where]) for (const p of patches) p.c = COATS[where][p.c] ?? p.c; return patches; }
+export function coat(patches, where) { if (XMAS && COATS[where]) for (const p of patches) { p.was = p.c; p.c = COATS[where][p.c] ?? p.c; } return patches; }
 
 // Where the big things in the lobby stand
 export const TREE = { x: 7.25, z: 27.75, h: 3.02, r: 1 }, FIRE = { x: 8.98, z: 31.35, w: 1.24, d: .52 };

@@ -1,12 +1,13 @@
 // The player terminal: an old beige computer on a steel office desk in the facility. The screen shows the MonkeyOS canvas.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { K, surfaced } from './materials.js';
 
 export const SPOT = { x: -1.3, z: 35.4, ry: Math.PI };
 export const SCREEN = { w: .64, h: .48, y: .87, z: .17 };
 export function buildComputer(scene, canvas) {
   const root = new T.Group(); root.position.set(SPOT.x, 0, SPOT.z); root.rotation.y = SPOT.ry; scene.add(root);
-  const mat = (c, r = .6, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: r, ...o }), beige = mat(0xcfc5a8, .55), dark = mat(0xaaa083, .65), black = mat(0x15171a, .4), steel = mat(0xe3d3b2, .5), trim = mat(0xc4613a, .55), top = mat(0xa8703f, .5), brass = mat(0xb78d48, .35, { metalness: .4 }), foot = mat(0x4a2f1e, .7), paper = mat(0xfff6e2, .9);
+  const mat = (c, r = .6, o = {}, kind = K.plastic) => surfaced(new T.MeshStandardMaterial({ color: c, roughness: r, ...o }), { kind, size: kind === K.wood ? 1 : 2, much: o.map ? 0 : 1 }), beige = mat(0xcfc5a8, .55), dark = mat(0xaaa083, .65), black = mat(0x15171a, .4), steel = mat(0xe3d3b2, .5, {}, K.paint), trim = mat(0xc4613a, .55, {}, K.paint), top = mat(0xa8703f, .5, {}, K.wood), brass = mat(0xb78d48, .35, { metalness: .4 }, K.steel), foot = mat(0x4a2f1e, .7, {}, K.wood), paper = mat(0xfff6e2, .9);
   const add = (g, m, x = 0, y = 0, z = 0, p = root) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
   const slab = (w, h, d, r = .015) => { const s = new T.Shape(), a = w / 2 - r, b = h / 2 - r; s.moveTo(-a, -b); s.lineTo(a, -b); s.lineTo(a, b); s.lineTo(-a, b); s.closePath(); return new T.ExtrudeGeometry(s, { depth: d - 2 * r, bevelThickness: r, bevelSize: r, bevelSegments: 3, curveSegments: 1 }).translate(0, 0, -d / 2 + r); };
   // desk: a steel office desk with a wooden top, two banks of drawers and brass handles

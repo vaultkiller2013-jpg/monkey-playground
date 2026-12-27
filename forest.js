@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { plank, rod } from './shapes.js';
 import { WATER, riverZ, ground } from './world.js';
+import { K, surfaced } from './materials.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = v(0, 1, 0), DECK = 1.3; // half as wide as a deck
 
@@ -58,7 +59,7 @@ export function buildCourse({ scene, tree, rock, solid, shapes, boxes, colliders
   const logs = [[10.6, 1.75, .25], [11.4, -.3, -.2], [10.8, -2.3, .1]].map(([x, off, a], i) => {
     const z = riverZ(x) + off, d = v(Math.cos(a), 0, Math.sin(a)), r = .27, s = rod(v(x, WATER, z).addScaledVector(d, -.95), v(x, WATER, z).addScaledVector(d, .95), r); shapes.push(s);
     const g = paint(new T.CylinderGeometry(r * .97, r, 2.4, 16, 6).rotateZ(Math.PI / 2).rotateY(-a), (k, X, Y, Z) => { const t = .5 + .5 * Math.sin(Math.atan2(Y, Z) * 9 + X * 3); k.setRGB(.24 + .12 * t, .14 + .08 * t, .07 + .04 * t); });
-    const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 })); m.position.set(x, WATER, z); m.castShadow = m.receiveShadow = true; scene.add(m); return { s, m, i, sink: 0, load: 0 };
+    const m = new T.Mesh(g, surfaced(new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), { kind: K.bark })); m.position.set(x, WATER, z); m.castShadow = m.receiveShadow = true; scene.add(m); return { s, m, i, sink: 0, load: 0 };
   });
 
   signs(scene, (a, b) => pole(a, b, .05)); return { logs, deckTrees: [A, B, C, D, E] };

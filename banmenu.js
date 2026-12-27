@@ -12,6 +12,7 @@ import { LENGTHS, lasting } from './bans.js';
 import { readItems } from './net.js';
 import { WHY, ago } from './reports.js';
 import { OWNED } from './mods.js';
+import { K, surfaced } from './materials.js';
 
 const W = 1000, H = 860, ROWS = 5, CARDS = 4, THINGS = 8, SURE = 5, SMALL = .4, OFF = '#4a3030', KEYS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM', '1234567890'].flatMap((r, j) => [...r].map((c, i) => ({ do: 'key', k: c, x: 20 + i * 96, y: 556 + j * 74, w: 88, h: 66 })));
 const PLAYERS = [...Array.from({ length: ROWS }, (_, i) => [{ do: 'kick', i, x: 600, y: 180 + i * 62, w: 150, h: 54 }, { do: 'manage', i, x: 760, y: 180 + i * 62, w: 220, h: 54 }]).flat(), { do: 'page', k: -1, x: 20, y: 494, w: 150, h: 54 }, { do: 'page', k: 1, x: 830, y: 494, w: 150, h: 54 }, ...KEYS, { do: 'key', k: '<', x: 20 + 9 * 96, y: 630, w: 88, h: 66 }, { do: 'key', k: '', x: 20 + 7 * 96, y: 704, w: 280, h: 66 }];
@@ -24,7 +25,7 @@ const BUTTONS = [{ do: 'tab', k: '', x: 20, y: 16, w: 160, h: 72 }, { do: 'tab',
 
 export function createBanMenu({ scene, world, bans, reports, net, hammers, mods, sound, say }) {
   const S = { tab: '', q: '', page: 0, note: '', busy: false, who: null, sure: 0, carry: false } /* who: the player you manage. sure: until when a second press takes all their items */, P = screen(W, H, BANS.w, BANS.h, BUTTONS), wall = P.mesh(), small = new T.Group(); wall.position.set(BANS.x, BANS.y, BANS.z); scene.add(wall, small);
-  const back = new T.Mesh(new T.BoxGeometry(BANS.w + .05, BANS.h + .05, .034), new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 })); back.position.set(BANS.x, BANS.y, BANS.z - .02); scene.add(back); const box = { x0: BANS.x - BANS.w / 2 - .025, x1: BANS.x + BANS.w / 2 + .025, y0: BANS.y - BANS.h / 2 - .025, y1: BANS.y + BANS.h / 2 + .025, z0: BANS.z - .04, z1: BANS.z, sound: 'metal', touch: true }, tall = [box.y0, box.y1]; world.boxes.push(box);
+  const back = new T.Mesh(new T.BoxGeometry(BANS.w + .05, BANS.h + .05, .034), surfaced(new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 }), { kind: K.wood })); back.position.set(BANS.x, BANS.y, BANS.z - .02); scene.add(back); const box = { x0: BANS.x - BANS.w / 2 - .025, x1: BANS.x + BANS.w / 2 + .025, y0: BANS.y - BANS.h / 2 - .025, y1: BANS.y + BANS.h / 2 + .025, z0: BANS.z - .04, z1: BANS.z, sound: 'metal', touch: true }, tall = [box.y0, box.y1]; world.boxes.push(box);
   small.add(P.mesh(), new T.Mesh(new T.BoxGeometry(BANS.w + .05, BANS.h + .05, .04), back.material)); small.children[1].position.z = -.022; small.scale.setScalar(SMALL); small.visible = false;
   // Nobody but the owner sees it, and for them there is nothing on the wall to bump into.
   function reveal() { const own = bans.isOwner(); if (wall.visible === own && back.visible === own) return; wall.visible = back.visible = own; [box.y0, box.y1] = own ? tall : [-99, -98]; if (!own) { S.carry = small.visible = false; S.who = null; S.tab = S.note = S.q = ''; } draw(); }

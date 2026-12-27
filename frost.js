@@ -6,6 +6,7 @@ import * as T from 'three';
 import { frame } from './frames.js';
 import { O, inFrost, height, lakeEdge, onIce, CABIN, LAKE, SHIP, PLANE, CAVE, PEAK, STATION, LAIR, FIRES, BEACONS, ALL, PRIZE, WARM, TORCH, STORMY, COLD, BLIZZARD, HELD, ROUND, STORM, SOON, DOORS, LAND, WRECK, CAR, SPOTS, DOCK, CABLE, inCabin, safe, beyond, nearFire, offWay, TREES, ROCKS, solids, BLOCKS, ROUNDS } from './frost-plan.js';
 import { Pile, n3, sheet, block, beam, boulder, rough } from './hollow.js';
+import { K, as, SURF, uSurf } from './materials.js';
 import { buildHunter, createHunter, dressYeti } from './hunter.js';
 import { between } from './world.js';
 import { swirl } from './portals.js';
@@ -17,38 +18,39 @@ const { clamp, lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => ne
 let seed = 9181; const R = (a = 0, b = 1) => { seed = seed * 16807 % 2147483647; return a + (b - a) * seed / 2147483647; };
 
 // ---- colors. Snow lies on everything that faces up
-const FLAT = (r, g, b) => () => [r, g, b], SNOW = [.70, .76, .84], DARK = FLAT(.035, .038, .045);
-const snowy = (col, lo = .5, much = 1) => (x, y, z, ny) => { const c = col(x, y, z, ny), t = smoothstep(ny + .18 * n3(x * 2.1, y * 2.1, z * 2.1), lo, lo + .22) * much; return [lerp(c[0], SNOW[0], t), lerp(c[1], SNOW[1], t), lerp(c[2], SNOW[2], t)]; };
-const WOOD = (r = .20, g = .125, b = .075) => { const t = R(.75, 1.15); return (x, y, z) => { const k = t * (.82 + .22 * Math.sin((x + z) * 11 + y * 17)); return [r * k, g * k, b * k]; }; };
-const PAINT = (r, g, b) => (x, y, z) => { const t = smoothstep(n3(x * 3.1, y * 3.1, z * 3.1), .15, .6) * .55; return [lerp(r, .20, t), lerp(g, .10, t), lerp(b, .06, t)]; };
-const STONE = (x, y, z) => { const k = .6 + .6 * (.5 + .5 * n3(x * 2.1, y * 2.1, z * 2.1)); return [.15 * k, .165 * k, .19 * k]; };
-const ICE = (x, y, z) => { const t = .5 + .5 * n3(x * 1.3, y * 1.3, z * 1.3); return [lerp(.06, .22, t), lerp(.24, .50, t), lerp(.46, .72, t)]; };
+const FLAT = (r, g, b, kind = K.paint) => as(kind, () => [r, g, b]), SNOW = [.70, .76, .84], DARK = FLAT(.035, .038, .045);
+const snowy = (col, lo = .5, much = 1) => as(col.kind, (x, y, z, ny) => { const c = col(x, y, z, ny), t = smoothstep(ny + .18 * n3(x * 2.1, y * 2.1, z * 2.1), lo, lo + .22) * much; return [lerp(c[0], SNOW[0], t), lerp(c[1], SNOW[1], t), lerp(c[2], SNOW[2], t)]; });
+const WOOD = (r = .20, g = .125, b = .075) => { const t = R(.75, 1.15); return as(K.wood, (x, y, z) => { const k = t * (.92 + .1 * Math.sin((x + z) * 11 + y * 17)); return [r * k, g * k, b * k]; }); };
+const PAINT = (r, g, b) => as(K.paint, (x, y, z) => { const t = smoothstep(n3(x * 3.1, y * 3.1, z * 3.1), .15, .6) * .55; return [lerp(r, .20, t), lerp(g, .10, t), lerp(b, .06, t)]; });
+const STONE = as(K.stone, (x, y, z) => { const k = .6 + .6 * (.5 + .5 * n3(x * 2.1, y * 2.1, z * 2.1)); return [.15 * k, .165 * k, .19 * k]; });
+const ICE = as(K.plaster, (x, y, z) => { const t = .5 + .5 * n3(x * 1.3, y * 1.3, z * 1.3); return [lerp(.06, .22, t), lerp(.24, .50, t), lerp(.46, .72, t)]; });
 const IRON = PAINT(.10, .11, .125);
 
 // ---- light: the moon with its kept shadows, the fires, the torches and the two headlamps that Sector B already has
 function lighting(U, mine) {
   return (mat, { leaf = false, own = 0, ice = false, far = false } = {}) => {
     mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uK: U.uK, uL: U.uL, uD: U.uD }, mine);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vN,vS;uniform mat4 uSM;').replace('#include <project_vertex>', `#include <project_vertex>
+      Object.assign(s.uniforms, { uK: U.uK, uL: U.uL, uD: U.uD, uSurf }, mine);
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW,vN,vS;uniform mat4 uSM;${SURF.vert}`).replace('#include <project_vertex>', `#include <project_vertex>${SURF.move}
         {vec4 q=modelMatrix*vec4(transformed,1.);vW=q.xyz;vN=normalize(mat3(modelMatrix)*normal);vS=(uSM*vec4(vW+vN*.06,1.)).xyz;}`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${SURF.frag}
         varying vec3 vW,vN,vS;uniform vec3 uL[2],uD[2],uMoon,uNight,uAir;uniform float uK[2],uClear,uSize,uTime;uniform vec4 uFire[${LIGHTS}];uniform highp sampler2D uSh,uGrain;
         float moonAt(){vec2 p=vS.xy*uSize-.5,f=fract(p);ivec2 i=ivec2(floor(p));if(i.x<0||i.y<0||i.x>int(uSize)-2||i.y>int(uSize)-2)return 1.;float d=vS.z-.12;
           vec4 q=step(vec4(d),vec4(texelFetch(uSh,i,0).r,texelFetch(uSh,i+ivec2(1,0),0).r,texelFetch(uSh,i+ivec2(0,1),0).r,texelFetch(uSh,i+ivec2(1,1),0).r));return mix(mix(q.x,q.y,f.x),mix(q.z,q.w,f.x),f.y);}
         vec3 beam(vec3 at,vec3 way,float k,vec3 n){vec3 q=vW-at;float r=length(q);q/=r;float c=dot(q,way);return vec3(1.,.93,.80)*k*(.75*smoothstep(.72,.97,c)+.25*smoothstep(-.1,.85,c))*(.25+.75*max(dot(n,-q),0.))/(1.+.06*r*r);}
         float dots(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}`)
         .replace('#include <opaque_fragment>', `
-        vec3 n=normalize(vN);${leaf ? 'if(dot(n,cameraPosition-vW)<0.)n=-n;' : ''}vec3 eye=cameraPosition-vW;float dist=length(eye);eye/=dist;
+        vec3 n=normalize(vN);float shine=0.;${leaf ? 'if(dot(n,cameraPosition-vW)<0.)n=-n;' : ''}vec3 eye=cameraPosition-vW;float dist=length(eye);eye/=dist;
         #ifndef USE_MAP
-        {vec2 g=abs(n.y)>.6?vW.xz*.42:vec2(vW.x+vW.z,vW.y)*.6;float t=texture2D(uGrain,g).r,snow=smoothstep(.34,.58,diffuseColor.r);diffuseColor.rgb*=mix(.5+1.05*t,.95+.09*t,snow);
-          ${far || ice ? '' : `vec3 dx=dFdx(vW),dy=dFdy(vW),a=cross(dy,n),b=cross(n,dx);float d=dot(dx,a),near=exp(-dist*.14);n=normalize(abs(d)*n-mix(.05,.012,snow)*near*sign(d)*(dFdx(t)*a+dFdy(t)*b));
+        {float snow=smoothstep(.34,.58,diffuseColor.r),t=surfOf(snow>.5?13:-1,1.,shine);diffuseColor.rgb*=.4+1.2*t;
+          ${far || ice ? '' : `float near=exp(-dist*.14);
           diffuseColor.rgb*=1.+snow*near*7.*step(.9965,dots(floor(vW*70.)+floor(eye*9.)));`}}
         #endif
         float m=max(dot(n,uMoon),0.);${far ? '' : 'if(m>0.)m*=moonAt();'}
         vec3 lit=uNight*(.22+.10*n.y)+vec3(.02,.12,.08)*max(n.y,0.)*uClear+uNight*m*(.28+.90*uClear);
         ${far ? '' : `for(int i=0;i<${LIGHTS};i++){float w=uFire[i].w;if(w<=0.)continue;vec3 q=uFire[i].xyz-vW;float r2=dot(q,q);lit+=vec3(1.,.50,.17)*w*(.35+.65*max(dot(n,q)/sqrt(r2),0.))*3.4/(1.+r2*.5)*smoothstep(150.,40.,r2);}
-        if(uK[0]>0.){lit+=beam(uL[0],uD[0],uK[0],n);vec3 q=vW-uL[0];lit+=vec3(.9,.95,1.)*uK[0]*.05/(1.+dot(q,q)*.35);}if(uK[1]>0.)lit+=beam(uL[1],uD[1],uK[1],n);`}
+        if(uK[0]>0.){lit+=beam(uL[0],uD[0],uK[0],n);vec3 q=vW-uL[0];lit+=vec3(.9,.95,1.)*uK[0]*.05/(1.+dot(q,q)*.35);}if(uK[1]>0.)lit+=beam(uL[1],uD[1],uK[1],n);
+        if(shine>0.)lit*=1.+shine*GLEAM(eye,n);`}
         outgoingLight=diffuseColor.rgb*(lit+${own.toFixed(3)});
         ${ice ? `{float c=texture2D(uGrain,vW.xz*.05).r,f=pow(1.-max(eye.y,0.),4.);vec3 r=reflect(-eye,vec3(0.,1.,0.));r.xz+=(c-.45)*.05;r=normalize(r);float band=.5+.5*sin(r.x*5.+sin(r.z*4.+uTime*.05)*1.6+uTime*.04);
           vec3 sky=mix(vec3(.05,.10,.18),vec3(.10,.46,.32),band*smoothstep(.05,.4,r.y)*(1.-smoothstep(.45,.9,r.y))*uClear);outgoingLight=mix(outgoingLight,sky,.12+.6*f);outgoingLight+=vec3(.75,.85,1.)*pow(max(dot(r,uMoon),0.),220.)*1.6*uClear*moonAt();
@@ -100,7 +102,7 @@ export async function buildFrost(scene, sector, { renderer, coarse, wreck }) {
 
   // ---- the ground, the lake, and the mountains round it all
   { const N = coarse ? 120 : 164, g = new T.PlaneGeometry(2 * O.edge, 2 * O.edge, N, N).rotateX(-Math.PI / 2).translate(O.x, 0, O.z), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, height(x, z) - (lakeEdge(x, z) < -.6 ? .12 : 0)); } g.computeVertexNormals(); { const out = k => Math.hypot(p.getX(k) - O.x, p.getZ(k) - O.z) > O.edge + 3, a = g.index.array, keep = []; for (let i = 0; i < a.length; i += 3) if (!out(a[i]) && !out(a[i + 1]) && !out(a[i + 2])) keep.push(a[i], a[i + 1], a[i + 2]); g.setIndex(keep); } /* the corners would stick up into the sky */ const roots = [...TREES.map(t => ({ ...t, r: .5 })), ...ROCKS];
-    const m = new Pile().add(g, (x, y, z, ny) => { const t = .5 + .5 * n3(x * .5, 0, z * .5), way = (1 - smoothstep(offWay(x, z) + .35 * n3(x * 1.3, 1, z * 1.3), .5, 1.5)) * (Math.hypot(x - O.x, z - O.z) < O.r ? 1 : 0), bare = smoothstep(ny, .80, .62); let k = .9 + .14 * t; for (const o of roots) { const d = Math.hypot(o.x - x, o.z - z); if (d < o.r + 1) k = Math.min(k, .62 + .38 * smoothstep(d, o.r * .7, o.r + 1)); } k *= 1 - .30 * way; const c = STONE(x, y, z); return [lerp(SNOW[0] * k, c[0], bare), lerp(SNOW[1] * k, c[1], bare), lerp(SNOW[2] * k * (1 - .03 * way), c[2], bare)]; }).mesh(solidM); m.name = 'floor'; group.add(m); }
+    const m = new Pile().add(g, as(K.stone, (x, y, z, ny) => { const t = .5 + .5 * n3(x * .5, 0, z * .5), way = (1 - smoothstep(offWay(x, z) + .35 * n3(x * 1.3, 1, z * 1.3), .5, 1.5)) * (Math.hypot(x - O.x, z - O.z) < O.r ? 1 : 0), bare = smoothstep(ny, .80, .62); let k = .9 + .14 * t; for (const o of roots) { const d = Math.hypot(o.x - x, o.z - z); if (d < o.r + 1) k = Math.min(k, .62 + .38 * smoothstep(d, o.r * .7, o.r + 1)); } k *= 1 - .30 * way; const c = STONE(x, y, z); return [lerp(SNOW[0] * k, c[0], bare), lerp(SNOW[1] * k, c[1], bare), lerp(SNOW[2] * k * (1 - .03 * way), c[2], bare)]; })).mesh(solidM); m.name = 'floor'; group.add(m); }
   const cracks = []; for (let i = 0; i < 15; i++) { let a = R(0, TAU), x = LAKE.x + Math.cos(a) * R(1, 9), z = LAKE.z + Math.sin(a) * R(1, 9), way = R(0, TAU); for (let k = 0; k < 9; k++) { const X = x + Math.cos(way) * R(.6, 1.5), Z = z + Math.sin(way) * R(.6, 1.5); cracks.push([x, z, X, Z, .07 * (1 - k / 10)]); x = X; z = Z; way += R(-.7, .7); } }
   { const rings = coarse ? 16 : 26, N = coarse ? 60 : 90, p = [], idx = []; for (let j = 0; j <= rings; j++) for (let i = 0; i < N; i++) { const a = i / N * TAU, r = (LAKE.r + .7 * Math.sin(a * 3 + 1) + .45 * Math.sin(a * 7) + .5) * j / rings; p.push(LAKE.x + Math.cos(a) * r, .012, LAKE.z + Math.sin(a) * r); if (j < rings) { const q = j * N + i, w = j * N + (i + 1) % N; idx.push(q, w, q + N, w, w + N, q + N); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx);
     group.add(new Pile().add(g, (x, y, z) => { const e = -lakeEdge(x, z), t = .5 + .5 * n3(x * .35, 2, z * .35), s = 1 - smoothstep(e + n3(x, 0, z) * .8, .2, 2.2) * (1 - .35 * smoothstep(n3(x * .5, 5, z * .5), .1, .6)); return [lerp(.035 + .05 * t, .62, s), lerp(.13 + .10 * t, .69, s), lerp(.24 + .12 * t, .78, s)]; }).mesh(lakeM));

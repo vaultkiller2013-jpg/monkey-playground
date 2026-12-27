@@ -4,6 +4,7 @@
 // way they go. As with the punch, every player's own copy decides to fall, by the same rules. In VR a hit player's view stays still.
 import * as T from 'three';
 import { label, F1 } from './panel.js';
+import { K, surfaced } from './materials.js';
 
 const LONG = .66, REACH = 2.2, FAST = 2.5, REST = .45, SWING = .44, POW = .8; // how far the stick sticks out of the hand, how close a target must be on a computer, how fast a swing must be in VR, and seconds between bonks, for a swing and that the word stays
 const { lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -12,11 +13,11 @@ export function createStick({ scene, sound, mods, punch, calm }) {
   const S = { t: 0, rest: 0, rev: 0, sent: null, hits: 0 }, held = new Map(), seen = new Map(), pows = [], X = v(), Y = v(), Z = v(), M = new T.Matrix4(), a = v(), to = v(), now = v(), way = v();
 
   // ---- the stick: a bent branch, thin where you hold it and thick and knobbly at the end, with one leaf left on it
-  let kit = null; function parts() {
+  const made = (kind, o) => surfaced(new T.MeshStandardMaterial(o), { kind, size: 3 }); let kit = null; function parts() {
     if (kit) return kit; const sides = 9, rows = 15, low = -.13, at = [], col = [], idx = [], bark = new T.Color(0x7a4f2c), dark = new T.Color(0x4f3019), wood = new T.Color(0xe2bd84), c = new T.Color(), bend = y => [.035 * Math.sin(y * 5.2), .02 * Math.sin(y * 7 + 1)];
     for (let i = 0; i <= rows; i++) { const u = i / rows, y = lerp(low, LONG, u), knot = .012 * Math.exp(-(((u - .52) / .05) ** 2)) + .016 * Math.exp(-(((u - .86) / .07) ** 2)), r = lerp(.018, .047, u ** 1.5) + knot, [bx, bz] = bend(y); for (let k = 0; k < sides; k++) { const q = k / sides * 2 * Math.PI, w = r * (1 + .13 * Math.sin(k * 2.4 + i * 1.7)); at.push(bx + Math.cos(q) * w, y, bz + Math.sin(q) * w); c.copy(bark).lerp(dark, .5 + .5 * Math.sin(k * 4.1 + i * 2.3)); col.push(c.r, c.g, c.b); if (i < rows) { const p = i * sides + k, n = i * sides + (k + 1) % sides; idx.push(p, p + sides, n, n, p + sides, n + sides); } } }
     const side = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(at, 3)).setAttribute('color', new T.Float32BufferAttribute(col, 3)); side.setIndex(idx); const flat = side.toNonIndexed(); flat.computeVertexNormals(); const [tx, tz] = bend(LONG), [ex, ez] = bend(low), [kx, kz] = bend(.33);
-    return kit = [[flat, new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, flatShading: true })], [new T.CylinderGeometry(.036, .046, .012, sides).translate(tx, LONG + .004, tz), new T.MeshStandardMaterial({ color: wood, roughness: .8 })], [new T.CylinderGeometry(.015, .015, .008, sides).translate(ex, low - .002, ez), new T.MeshStandardMaterial({ color: wood, roughness: .8 })], [new T.CylinderGeometry(.006, .011, .1, 6).translate(0, .05, 0).rotateZ(-.9).translate(kx + .02, .33, kz), new T.MeshStandardMaterial({ color: dark, roughness: .9 })], [new T.SphereGeometry(1, 10, 6).scale(.045, .006, .022).rotateZ(.5).translate(kx + .135, .41, kz), new T.MeshStandardMaterial({ color: 0x5fae35, roughness: .7 })]];
+    return kit = [[flat, made(K.bark, { vertexColors: true, roughness: .9, flatShading: true })], [new T.CylinderGeometry(.036, .046, .012, sides).translate(tx, LONG + .004, tz), made(K.wood, { color: wood, roughness: .8 })], [new T.CylinderGeometry(.015, .015, .008, sides).translate(ex, low - .002, ez), made(K.wood, { color: wood, roughness: .8 })], [new T.CylinderGeometry(.006, .011, .1, 6).translate(0, .05, 0).rotateZ(-.9).translate(kx + .02, .33, kz), made(K.bark, { color: dark, roughness: .9 })], [new T.SphereGeometry(1, 10, 6).scale(.045, .006, .022).rotateZ(.5).translate(kx + .135, .41, kz), made(K.leaf, { color: 0x5fae35, roughness: .7 })]];
   }
   function show(key, monkey, on) { // held the way the owner's hammers are: the arm points forward and the stick stands up from the fist
     let h = held.get(key); if (!on) { if (h) h.visible = false; return null; } if (!h) { h = new T.Group(); for (const p of parts()) { const m = new T.Mesh(...p); m.castShadow = true; h.add(m); } scene.add(h); held.set(key, h); }

@@ -7,6 +7,7 @@ import { MENU, TAGS, inVent } from './facility-plan.js';
 import { ITEMS } from './cosmetics.js';
 import { screen, label, slab, F1, F2 } from './panel.js';
 import { SKILLS } from './skills-plan.js';
+import { K, surfaced } from './materials.js';
 
 export const MODS = [
   ['fly', 'Fly', ['Hold Jump to go up, Shift to come down', 'Hold A to fly where you look, or pinch with bare hands']],
@@ -58,7 +59,7 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
 
   // ---- the screen
   const P = screen(W, H, MENU.w, MENU.h, BUTTONS), wall = P.mesh(), small = new T.Group(); wall.position.set(MENU.x, MENU.y, MENU.z); wall.rotation.y = Math.PI; scene.add(wall, small);
-  small.add(P.mesh(), Object.assign(new T.Mesh(new T.BoxGeometry(MENU.w + .05, MENU.h + .05, .04), new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 })), { castShadow: true })); small.children[1].position.z = -.022; small.scale.setScalar(SMALL); small.visible = false;
+  small.add(P.mesh(), Object.assign(new T.Mesh(new T.BoxGeometry(MENU.w + .05, MENU.h + .05, .04), surfaced(new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 }), { kind: K.wood })), { castShadow: true })); small.children[1].position.z = -.022; small.scale.setScalar(SMALL); small.visible = false;
   function draw() {
     dirty = false; const { g } = P; g.fillStyle = '#14301c'; g.fillRect(0, 0, W, H); label(g, S.hint || 'Press a mod to switch it on', W / 2, 40, `800 32px ${F2}`, '#f7ecd4', W - 60);
     BUTTONS.forEach((b, i) => { if (b.off) return; if (b.does) { beastly(g, b, on[b.mod]); return; } if (b.to != null) { const here = b.to === S.page; slab(g, b, here ? '#f7ecd4' : '#2c5236', 18); label(g, b.label, b.x + b.w / 2, b.y + 48, `400 42px ${F1}`, here ? '#24160c' : '#f7ecd4', b.w - 24); return; } const own = !b.wear || wallet().owns(b.wear), lit = b.call ? api.called() : b.mod ? on[b.mod] : b.wear ? own && wallet().wears(b.wear) : S.lit === i, c = lit ? '#3a2417' : '#fff8e6'; slab(g, b, lit ? '#ffd21f' : !own ? '#4c5a50' : b.wear ? '#8a4fd0' : b.call ? '#d9a21b' : b.mod ? '#5d8a3c' : '#c4613a', 18); label(g, b.label, b.x + b.w / 2, b.y + b.h / 2 - (b.mod || b.wear ? 14 : 0), `400 ${b.mod || b.wear ? b.h < 130 ? 36 : 42 : b.call ? 44 : 34}px ${F1}`, c, b.w - 24); if (b.mod || b.wear) label(g, !own ? 'OWNER ONLY' : b.wear ? lit ? 'WEARING' : 'PUT ON' : lit ? 'ON' : 'OFF', b.x + b.w / 2, b.y + b.h - (b.h < 130 ? 26 : 34), `800 26px ${F2}`, c); }); P.tex.needsUpdate = true;
@@ -72,7 +73,7 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
   document.fonts?.load?.('400 40px "Lilita One"').then(() => { dirty = true; }).catch(() => {});
 
   // ---- the tag board: which title you wear above your name
-  const Q = screen(800, 700, TAGS.w, TAGS.h, TAG_BUTTONS), board = Q.mesh(), back = new T.Mesh(new T.BoxGeometry(.035, TAGS.h + .05, TAGS.w + .05), new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 })); board.position.set(TAGS.x, TAGS.y, TAGS.z); board.rotation.y = Math.PI / 2; back.position.set(TAGS.x - .02, TAGS.y, TAGS.z); scene.add(board, back);
+  const Q = screen(800, 700, TAGS.w, TAGS.h, TAG_BUTTONS), board = Q.mesh(), back = new T.Mesh(new T.BoxGeometry(.035, TAGS.h + .05, TAGS.w + .05), surfaced(new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 }), { kind: K.wood })); board.position.set(TAGS.x, TAGS.y, TAGS.z); board.rotation.y = Math.PI / 2; back.position.set(TAGS.x - .02, TAGS.y, TAGS.z); scene.add(board, back);
   world.boxes.push({ x0: TAGS.x - .04, x1: TAGS.x, y0: TAGS.y - TAGS.h / 2 - .025, y1: TAGS.y + TAGS.h / 2 + .025, z0: TAGS.z - TAGS.w / 2 - .025, z1: TAGS.z + TAGS.w / 2 + .025, sound: 'metal', touch: true });
   function drawTags() {
     const { g } = Q; g.fillStyle = '#14301c'; g.fillRect(0, 0, 800, 700); label(g, 'PICK YOUR TAG', 400, 60, `400 56px ${F1}`, '#ffd21f', 740);

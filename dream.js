@@ -5,6 +5,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { frame } from './frames.js';
 import { D, FLOOR, HERE, placeAt, hills, inDream, PLAY, ROAD, HOUSE, houses, fromHouse, HALL, PORTAL, DOOR, GATES, moveDoor, floorOf, DECKS, STEPS, TUBE, WAVE, SWINGS, POSTS, PROPS, BAR, SEATS, TV, CHAIR, BARS, ARMCHAIR } from './dream-plan.js';
+import { K, mark, surfaced } from './materials.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils, TAU = Math.PI * 2, UP = v(0, 1, 0);
 const F1 = '"Lilita One", Nunito, "Arial Black", sans-serif', F2 = 'Nunito, "Trebuchet MS", Verdana, sans-serif', F3 = 'Georgia, "Times New Roman", serif';
@@ -16,9 +17,10 @@ export const tex = c => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRG
 
 // ---- shapes. Every corner keeps its color and a soft dark edge near the ground
 const n3 = v(), p3 = v();
+const WOODEN = { 0xa8857c: K.wood, 0xc99a5f: K.wood, 0x6d5f5c: K.wood, 0x57504f: K.wood, 0x1f1a19: K.stone, 0xb59c8c: K.plaster }; // what a thing is made of, by its paint
 function shade(g, color, m, o = {}) {
   g = g.index ? g.toNonIndexed() : g; if (m) g.applyMatrix4(m); for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k); const p = g.attributes.position, n = g.attributes.normal, c = new Float32Array(p.count * 3), a = new T.Color(color);
-  for (let i = 0; i < p.count; i++) { p3.fromBufferAttribute(p, i); n3.fromBufferAttribute(n, i); if (o.paint) o.paint(a, p3, n3); const low = o.glow ?? .66 + .34 * smoothstep(p3.y - (o.y ?? hills(p3.x, p3.z)), -.05, .6); c[i * 3] = a.r * low; c[i * 3 + 1] = a.g * low; c[i * 3 + 2] = a.b * low; } g.setAttribute('color', new T.BufferAttribute(c, 3)); return g;
+  for (let i = 0; i < p.count; i++) { p3.fromBufferAttribute(p, i); n3.fromBufferAttribute(n, i); if (o.paint) o.paint(a, p3, n3); const low = o.glow ?? .66 + .34 * smoothstep(p3.y - (o.y ?? hills(p3.x, p3.z)), -.05, .6); c[i * 3] = a.r * low; c[i * 3 + 1] = a.g * low; c[i * 3 + 2] = a.b * low; } g.setAttribute('color', new T.BufferAttribute(c, 3)); return mark(g, o.kind ?? WOODEN[color] ?? K.paint);
 }
 export function soft(w, h, d, r = .03) { // a box with round edges
   const g = new T.BoxGeometry(1, 1, 1, 5, 5, 5), p = g.attributes.position, n = g.attributes.normal, at = (u, s) => { const k = Math.round(Math.abs(u) * 10), q = Math.min(r, s / 2); return Math.sign(u) * (k === 5 ? s / 2 : k === 3 ? s / 2 - q * .3 : Math.max(0, s / 2 - q)); }, H = [w, h, d].map(s => s / 2 - Math.min(r, s / 2));
@@ -73,7 +75,7 @@ const lit = (sun, more = {}) => { const m = new T.MeshBasicMaterial({ vertexColo
     vQ=instanceMatrix*vQ;wn=mat3(instanceMatrix)*wn;
     #endif
     vP=vQ.xyz;wn=normalize(mat3(modelMatrix)*wn);float up=.5+.5*wn.y,on=max(dot(wn,${glsl(sun)}),0.);vL=${low ? 'mix(vec3(.40,.37,.46),vec3(.55,.54,.66),up)+vec3(.62,.50,.38)*on' : 'mix(vec3(.46,.50,.44),vec3(.60,.66,.74),up)+vec3(.50,.47,.40)*on'};`);
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vL,vP;${NOISE}`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=vL*(.965+.07*vn(vec2(vP.x+vP.z,vP.y+vP.z*.5)*34.));'); }; return m; };
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vL,vP;${NOISE}`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=vL*(.965+.07*vn(vec2(vP.x+vP.z,vP.y+vP.z*.5)*34.));'); }; return surfaced(m); };
 function castShadows(size, span, sun, floor, meshes) { // looks down on the ground and draws where the sun is blocked
   const k = size / span, c = sheet(size, size, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#000'; const q = v(), at = (p, i, m) => { q.fromBufferAttribute(p, i); if (m) q.applyMatrix4(m); let y = floor(q.x, q.z); for (let j = 0; j < 2; j++) { const h = Math.max(0, q.y - y); y = floor(q.x - sun.x / sun.y * h, q.z - sun.z / sun.y * h); } const h = Math.max(0, q.y - y); return [(q.x - sun.x / sun.y * h - D.x + span / 2) * k, (q.z - sun.z / sun.y * h - D.z + span / 2) * k]; };
     for (const [geo, m] of meshes) { const p = geo.attributes.position; g.beginPath(); for (let i = 0; i < p.count; i += 3) { const a = at(p, i, m); let b = at(p, i + 1, m), e = at(p, i + 2, m); const w = (b[0] - a[0]) * (e[1] - a[1]) - (b[1] - a[1]) * (e[0] - a[0]); if (Math.abs(w) < .02) continue; if (w < 0) [b, e] = [e, b]; g.moveTo(...a); g.lineTo(...b); g.lineTo(...e); g.closePath(); } g.fill(); } });
@@ -155,7 +157,7 @@ export async function buildDream(scene, { calm = false, coarse = false, forest }
   outer.add(new T.Mesh(mergeGeometries(solid), sunny), new T.Mesh(mergeGeometries(signs), artM)); const m1 = GATES.mystery, front = new T.Group(); front.add(new T.Mesh(mergeGeometries(first), sunny), new T.Mesh(mergeGeometries([0, Math.PI].map(a => artOn('what', DOOR.half * 2, DOOR.h, at(m1.x, hills(m1.x, m1.z) + DOOR.h / 2, m1.z + (a ? -.02 : .02), a)))), artM)); hill.add(front);
 
   // ================ the street
-  const y1 = FLOOR.street, H = HOUSE, wallsOf = [], trimOf = [], homeW = (g, c, ...m) => wallsOf.push(shade(g, c, at(...m), { y: 0 })), homeT = (g, c, ...m) => trimOf.push(shade(g, c, at(...m), { y: -1 })), box = (w, h, d) => new T.BoxGeometry(w, h, d), WHITE = 0xf6f1ea, ROOF = 0x4a4c57;
+  const y1 = FLOOR.street, H = HOUSE, wallsOf = [], trimOf = [], homeW = (g, c, ...m) => wallsOf.push(shade(g, c, at(...m), { y: 0, kind: K.plaster })), homeT = (g, c, ...m) => trimOf.push(shade(g, c, at(...m), { y: -1 })), box = (w, h, d) => new T.BoxGeometry(w, h, d), WHITE = 0xf6f1ea, ROOF = 0x4a4c57;
   { const mid = (H.main + H.back) / 2, deep = H.main - H.back, up = deep / 2 * H.pitch, tri = (w, h, d) => { const s = new T.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); }; homeW(box(H.w, H.h, deep), 0xffffff, 0, H.h / 2, mid); homeW(tri(deep, up, H.w).rotateY(Math.PI / 2), 0xffffff, -H.w / 2, H.h, mid); homeW(box(H.wing, H.h, 2.4), 0xffffff, H.w / 4, H.h / 2, -1.2); homeW(tri(H.wing, H.wing / 2 * H.pitch, 5), 0xffffff, H.w / 4, H.h, -5);
     const slope = Math.atan(H.pitch), L = (deep / 2 + .4) / Math.cos(slope); for (const s of [-1, 1]) { const g = (w, h, dz, c, k) => homeT(box(w, h, L), c, 0, H.h + up / 2 + k - .4 / 2 * H.pitch, mid + s * (deep / 4 + .2), 0, s * slope); g(H.w + .7, .09, 0, ROOF, .1); for (const e of [-1, 1]) homeT(box(.05, .2, L), WHITE, e * (H.w / 2 + .36), H.h + up / 2 + .04 - .4 / 2 * H.pitch, mid + s * (deep / 4 + .2), 0, s * slope); homeT(box(H.w + .72, .17, .05), WHITE, 0, H.h - .4 * H.pitch + .05, s > 0 ? H.main + .4 : H.back - .4); }
     const l = (H.wing / 2 + .35) / Math.cos(slope), cx = H.w / 4, ridge = H.h + H.wing / 2 * H.pitch + .1, eave = H.h - .35 * H.pitch + .1, back = H.main - (ridge - H.h) / H.pitch; for (const s of [-1, 1]) { // the garage roof runs back until it meets the big one

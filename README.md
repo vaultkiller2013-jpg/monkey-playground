@@ -14,6 +14,13 @@ A 3D browser game where you play a furry, legless monkey who runs on long arms. 
 
 `surfaces.js` draws the bark, leaves, stone and soil of the jungle into one small texture. Keep it to that one: it adds no draw calls and costs no more than the plain colors did.
 
+`materials.js` does the same for everything else: the horror levels, the lobby, the shop, the Christmas things, the cosmetics, the tractors and what you hold. One grey picture, `textures/surfaces.webp`, holds sixteen surfaces (wood, bark, steel, painted metal, cloth, knitted wool, stone, snow and so on). The color still comes from the shape, and the surface makes it lighter and darker. To say what a thing is made of:
+
+- In a level, wrap its color: `as(K.wood, color)`. A `Pile` in `hollow.js` remembers it for every corner, so a level still is a few draw calls.
+- For a shape of its own, use `mark(geometry, K.cloth)`, and for a normal material `surfaced(material, { kind: K.steel, size: 3 })`. A larger `size` makes the surface finer, for small things.
+
+`python3 source/make-surfaces.py` draws the picture again (it needs numpy, scipy and pillow). Do not add a second picture or a relief map: every pixel looks up one spot, which is what the levels already did before they had surfaces, and that keeps headsets fast.
+
 ## The forest
 
 A training trail starts by the facility door: climb the pole, jump between two walls, then run up a ramp into the trees. Walkways go from deck to deck over the river and down again, and a bridge crosses it lower down. Every branch holds your weight. `forest.js` builds the course and `shapes.js` works out what sloped planks and branches feel like.

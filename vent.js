@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VENT, KEYPAD as K, inVent } from './facility-plan.js';
 import { screen, label, slab, F1, F2 } from './panel.js';
 import { cleanPass, TITLES } from './staff.js';
+import { K as MADE, surfaced } from './materials.js';
 
 const W = VENT.x1 - VENT.x0, CX = (VENT.x0 + VENT.x1) / 2, HIDE = 1.5, SHOW = 1.8; // how close to the keypad you vanish, and how far away you come back
 const KEYS = [...['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].flatMap((r, j) => [...r].map((c, i) => ({ k: c, x: 14 + i * 77.5, y: 128 + j * 92, w: 72, h: 84 }))), { k: 'del', x: 14 + 9 * 77.5, y: 312, w: 72, h: 84 }, { k: 'ok', x: 14 + 7 * 77.5, y: 404, w: 227, h: 84 }];
@@ -13,7 +14,7 @@ export function buildVent({ facility, world, staff, sound, onOpen }) {
   const S = { open: false, k: 0, hidden: false, pass: '', rank: '' }, box = world.boxes.find(b => b.vent), parts = [], col = new T.Color(), shut = [box.y0, box.y1];
   const bar = (w, h, d, x, y, z, c, tilt = 0) => { const g = new T.BoxGeometry(w, h, d).toNonIndexed().rotateX(tilt).translate(x, y, z), n = g.attributes.normal, a = []; for (let i = 0; i < n.count; i++) a.push(...col.set(c).multiplyScalar(.72 + .28 * n.getY(i)).toArray()); g.setAttribute('color', new T.Float32BufferAttribute(a, 3)); g.deleteAttribute('uv'); parts.push(g); };
   bar(W, VENT.h, .02, 0, VENT.h / 2, .02, 0x3a2c22); for (const x of [-1, 1]) bar(.06, VENT.h, .05, x * (W / 2 - .03), VENT.h / 2, 0, 0xb9ae9c); for (const y of [.03, VENT.h - .03]) bar(W, .06, .05, 0, y, 0, 0xb9ae9c); for (let i = 0; i < 11; i++) bar(W - .12, .012, .075, 0, .12 + i * .106, -.004, 0xd2c6b0, .6);
-  const door = new T.Mesh(mergeGeometries(parts), new T.MeshBasicMaterial({ vertexColors: true })); door.position.set(CX, 0, VENT.door); facility.group.add(door);
+  const door = new T.Mesh(mergeGeometries(parts), surfaced(new T.MeshBasicMaterial({ vertexColors: true }), { kind: MADE.steel })); door.position.set(CX, 0, VENT.door); facility.group.add(door);
 
   // ---- the keypad. It shows dots, never the letters
   const P = screen(800, 500, K.w, K.h, KEYS), pad = P.mesh(); pad.position.set(K.x, K.y, K.z - .002); pad.rotation.y = Math.PI; facility.group.add(pad); let lit = '', litT = 0;

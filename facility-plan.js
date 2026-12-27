@@ -45,7 +45,7 @@ export function plan() {
       return [x + (p[0] + (pn[0] - p[0]) * g) * A + Math.cos(th) * R, y0 + y, z + (p[1] + (pn[1] - p[1]) * g) * B - Math.sin(th) * R];
     };
     const vs = [0, up / L, ...(b ? [.33, .67, 1].map(a => (up + arc * a) / L) : []), 1], n = vs.length - 1;
-    patches.push({ m, c, seg: [4 * (k + 1), n], vs, tex: [Math.max(9, Math.min(120, Math.ceil(2 * (w + q) * d * FINE))), Math.max(6, Math.ceil(L * d * FINE) + 3)], f: at, uv: (u, v) => [u * 2 * (w + q), v * L] });
+    patches.push({ m, c, cloth: o.sound === 'rug' && c !== C.dark, seg: [4 * (k + 1), n], vs, tex: [Math.max(9, Math.min(120, Math.ceil(2 * (w + q) * d * FINE))), Math.max(6, Math.ceil(L * d * FINE) + 3)], f: at, uv: (u, v) => [u * 2 * (w + q), v * L] });
     if (!ghost) solid(x - w / 2, y0, z - q / 2, x + w / 2, y0 + h, z + q / 2, false, o.sound || (m === 'paint' ? 'wall' : m));
   }
   function pipe(a, b, r, c = C.terra, m = 'paint') {

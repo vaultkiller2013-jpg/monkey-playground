@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { plan, mesh, ART, LIGHT, CLOCK, REELS, SKY, F, C, inFacility } from './facility-plan.js';
 import { XMAS, coat } from './xmas-plan.js';
+import { surfaced, patchKinds } from './materials.js';
 import { inSector } from './sector-plan.js';
 import { inShop } from './shop-plan.js';
 import { inDream } from './dream-plan.js';
@@ -65,7 +66,7 @@ export async function buildFacility(scene) {
     const o = M[m], g = new T.BufferGeometry(), k = LOOK[m]?.[0] || 1; g.setAttribute('position', new T.Float32BufferAttribute(o.pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(m === 'art' ? o.uv : o.uv.map(v => v / k), 2)); g.setAttribute('uv1', new T.Float32BufferAttribute(o.luv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(o.col.flatMap(c => m === 'art' ? [1, 1, 1] : col.set(c).toArray()), 3)); g.setIndex(o.idx);
     const mat = new T.MeshBasicMaterial({ vertexColors: true, side: m === 'leaf' ? T.DoubleSide : T.FrontSide });
     if (m === 'glow') mat.color.setScalar(3.2); else { mat.lightMap = glow; mat.lightMapIntensity = LIGHT.range * Math.PI; }
-    if (m === 'art') mat.map = art; else if (LOOK[m]?.[1]) { mat.map = tex(LOOK[m][1]()); mat.map.wrapS = mat.map.wrapT = T.RepeatWrapping; maps[m] = [k, mat.map]; } group.add(new T.Mesh(g, mat));
+    if (m === 'art') mat.map = art; else if (LOOK[m]?.[1]) { mat.map = tex(LOOK[m][1]()); mat.map.wrapS = mat.map.wrapT = T.RepeatWrapping; maps[m] = [k, mat.map]; } if (m === 'paint') { g.setAttribute('surf', patchKinds(P.patches, o.id, o.pos)); surfaced(mat); } group.add(new T.Mesh(g, mat));
   }
   { const pos = [], idx = []; for (const [o, U, V] of P.glass) { const b = pos.length / 3; for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) pos.push(...o.map((q, i) => q + U[i] * u + V[i] * v)); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xfff0d2, transparent: true, opacity: .1, side: T.DoubleSide, depthWrite: false })); m.renderOrder = 2; group.add(m); }
   { // a solid drum shade from each lamp up to the ceiling, so the lights read as mounted fixtures instead of floating discs

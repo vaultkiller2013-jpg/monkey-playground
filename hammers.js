@@ -3,6 +3,7 @@
 // Computer: F, a click or the Swing button. VR: hold the right trigger (or pinch) and swing; clicking the right stick puts it away.
 import * as T from 'three';
 import { label, F1 } from './panel.js';
+import { K, surfaced } from './materials.js';
 
 export const KINDS = ['kick', 'ban'], NAMES = { kick: 'Kick hammer', ban: 'Ban hammer' };
 const LOOK = { kick: ['KICK', '#2f7fd6', 0x2f7fd6], ban: ['BAN', '#d02f2f', 0xd02f2f] }, HEAD = .4, REACH = 2, FAST = 2, REST = .9, SWING = .42; // how high the head sits, how close a target must be on the computer, how fast a swing must be in VR, and seconds between hits
@@ -11,8 +12,8 @@ const v = () => new T.Vector3();
 export function createHammers({ scene, sound, bans, onHit, onChange }) {
   const S = { kind: '', last: 'kick', t: 0, rest: 0 }, parts = {}, held = new Map(), X = v(), Y = v(), Z = v(), M = new T.Matrix4();
   function make(kind) {
-    parts.stick ??= [new T.CylinderGeometry(.016, .02, .56, 10), new T.MeshStandardMaterial({ color: 0x8a5a34, roughness: .7 })]; parts.head ??= new T.BoxGeometry(.3, .16, .16); parts.band ??= [new T.BoxGeometry(.035, .175, .175), new T.MeshStandardMaterial({ color: 0xffd21f, roughness: .4, metalness: .3 })];
-    if (!parts[kind]) { const [word, css, color] = LOOK[kind], c = document.createElement('canvas'); c.width = 256; c.height = 136; const g = c.getContext('2d'); g.fillStyle = css; g.fillRect(0, 0, 256, 136); label(g, word, 128, 74, `400 84px ${F1}`, '#fff', 170); const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; const side = new T.MeshStandardMaterial({ color, roughness: .5 }), face = new T.MeshStandardMaterial({ map, roughness: .5 }); parts[kind] = [side, side, side, side, face, face]; }
+    parts.stick ??= [new T.CylinderGeometry(.016, .02, .56, 10), surfaced(new T.MeshStandardMaterial({ color: 0x8a5a34, roughness: .7 }), { kind: K.wood, size: 3 })]; parts.head ??= new T.BoxGeometry(.3, .16, .16); parts.band ??= [new T.BoxGeometry(.035, .175, .175), surfaced(new T.MeshStandardMaterial({ color: 0xffd21f, roughness: .4, metalness: .3 }), { kind: K.steel, size: 3 })];
+    if (!parts[kind]) { const [word, css, color] = LOOK[kind], c = document.createElement('canvas'); c.width = 256; c.height = 136; const g = c.getContext('2d'); g.fillStyle = css; g.fillRect(0, 0, 256, 136); label(g, word, 128, 74, `400 84px ${F1}`, '#fff', 170); const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; const side = surfaced(new T.MeshStandardMaterial({ color, roughness: .5 }), { kind: K.paint, size: 3 }), face = new T.MeshStandardMaterial({ map, roughness: .5 }); parts[kind] = [side, side, side, side, face, face]; }
     const g = new T.Group(), stick = new T.Mesh(...parts.stick), head = new T.Mesh(parts.head, parts[kind]); stick.position.y = .16; head.position.y = HEAD; g.add(stick, head); for (const s of [-1, 1]) { const b = new T.Mesh(...parts.band); b.position.set(s * .14, HEAD, 0); g.add(b); } g.traverse(o => { o.castShadow = o.isMesh; }); return g;
   }
   // The hammer in a monkey's right hand: the handle runs through the fist, and the head strikes the way the arm points.

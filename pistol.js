@@ -4,6 +4,7 @@
 // Every copy of the game flies the shot itself, and each player's own copy decides whether it was hit.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { K, surfaced } from './materials.js';
 
 const SPEED = 45, FAR = 30, WIDE = .42, REST = .3, FULL = 12, LOAD = 1.3, KICK = .26, LEFT = 4; // metres a second, metres, how far from its middle it hits, seconds between shots, shots before a reload, seconds to reload, seconds the gun kicks, and seconds the marks stay
 const { clamp, lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), MUZZLE = v(.205, .0815, 0);
@@ -14,7 +15,7 @@ export function createPistol({ scene, sound, mods, punch, slash, calm, onHit, to
 
   // ---- the gun. It points along x, y is up, and the hand is round the grip at the middle. Every part is joined up by material
   let kit = null; function parts() {
-    if (kit) return kit; const mat = (color, roughness, metalness, o) => new T.MeshStandardMaterial({ color, roughness, metalness, ...o });
+    if (kit) return kit; const mat = (color, roughness, metalness, o) => surfaced(new T.MeshStandardMaterial({ color, roughness, metalness, ...o }), { kind: o ? K.plastic : K.steel, size: 4, much: .6 });
     const grain = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 128, 128); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const px = x * 8 + (y % 2) * 4, py = y * 8; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(px + 4, py); g.lineTo(px + 7.4, py + 4); g.lineTo(px + 4, py + 8); g.lineTo(px + .6, py + 4); g.fill(); } const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(24, 24); return t; })();
     const words = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#f2f5f7'; g.font = '700 40px Nunito, Verdana, sans-serif'; g.textBaseline = 'middle'; g.fillText("ST. MONK'S  12", 8, 34, 496); const t = new T.CanvasTexture(c); t.anisotropy = 8; return t; })();
     const M = { steel: mat(0x8d959d, .4, .25), dark: mat(0x4d5359, .55, .1), frame: mat(0x5a5e63, .75, 0), grip: mat(0x4a4d51, .9, 0, { bumpMap: grain, bumpScale: 1.6 }), bright: mat(0xdfe5ea, .3, .35), brass: mat(0xd8a640, .3, .6), hole: new T.MeshBasicMaterial({ color: 0x030303 }), white: new T.MeshBasicMaterial({ color: 0xf4f4ec, toneMapped: false }), words: new T.MeshStandardMaterial({ map: words, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 }) };

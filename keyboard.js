@@ -1,6 +1,7 @@
 // The keyboard in front of the computer. Keys are real shapes that a fingertip, a laser or a mouse can press,
 // and the whole thing can be grabbed by its yellow bar and moved.
 import * as T from 'three';
+import { K, surfaced } from './materials.js';
 
 const P = .05, TOP = .036, COLS = 10; // key spacing, height of the key tops, keys per row
 const ROWS = [[...'1234567890'], [...'QWERTYUIOP'], [...'ASDFGHJKL', ['Backspace', '←', 1]], [...'ZXCVBNM', ['Enter', 'Enter', 3]], [['ArrowLeft', '◀', 1], ['ArrowRight', '▶', 1], [' ', 'Space', 8]]];
@@ -8,7 +9,7 @@ export const HOME = { x: -.12, y: .525, z: .425, tilt: .32 };
 
 export function buildKeyboard(parent, onKey) {
   const root = new T.Group(); parent.add(root); const W = COLS * P + .04, D = ROWS.length * P + .035;
-  const add = (g, c, x, y, z, o = {}) => { const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: c, roughness: .55, ...o })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; root.add(m); return m; };
+  const add = (g, c, x, y, z, o = {}) => { const m = new T.Mesh(g, surfaced(new T.MeshStandardMaterial({ color: c, roughness: .55, ...o }), { kind: K.plastic, size: 2.5 })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; root.add(m); return m; };
   const slab = (w, h, d, r) => { const s = new T.Shape(), a = w / 2 - r, b = h / 2 - r; s.moveTo(-a, -b); s.lineTo(a, -b); s.lineTo(a, b); s.lineTo(-a, b); s.closePath(); return new T.ExtrudeGeometry(s, { depth: d - 2 * r, bevelThickness: r, bevelSize: r, bevelSegments: 3, curveSegments: 1 }).translate(0, 0, -d / 2 + r); };
   const base = add(slab(W, .03, D, .009), 0xcfc5a8, 0, 0, 0); add(slab(W - .02, .006, D - .02, .002), 0x4b483f, 0, .015, 0);
   { // a wedge underneath, so it sits flat on the desk and nothing hangs in the air

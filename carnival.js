@@ -6,6 +6,7 @@ import * as T from 'three';
 import { frame } from './frames.js';
 import { O, PARKED, inLane, inCarnival, inLot, height, keepIn, ARCH, TICKET, CAROUSEL, WHEEL, FUNHOUSE, GEN, TRAILER, EXIT, LAIR, BOOTHS, SWITCHES, ALL, PRIZE, LAMPS, POLES, STRINGS, HANG, FLAG, BOARD, PROPS, HORSES, TOPS, SIDES, STALL as BOOTH, FENCE as POSTS, roofAt, STEP, onRide, DOORS, GATE, LAND, inTicket, inFunhouse, safe, beyond, solids, BLOCKS, ROUNDS, EYES } from './carnival-plan.js';
 import { Pile, n3, sheet, block, beam, boulder, rough } from './hollow.js';
+import { K, as, SURF, uSurf } from './materials.js';
 import { buildHunter, createHunter, dressBarker } from './hunter.js';
 import { between } from './world.js';
 import { swirl } from './portals.js';
@@ -21,36 +22,36 @@ const { clamp, lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => ne
 let seed = 7331; const R = (a = 0, b = 1) => { seed = seed * 16807 % 2147483647; return a + (b - a) * seed / 2147483647; };
 
 // ---- colours. Painted wood with chipped stripes, dull canvas, rusted steel, bright trim
-const FLATC = (r, g, b) => () => [r, g, b], DARK = FLATC(.03, .03, .035);
-const WOOD = (r = .23, g = .15, b = .09) => { const t = R(.8, 1.12); return (x, y, z) => { const k = t * (.84 + .2 * Math.sin((x + z) * 11 + y * 17)); return [r * k, g * k, b * k]; }; };
-const CANVAS = (r, g, b) => (x, y, z) => { const t = smoothstep(n3(x * 2.4, y * 2.4, z * 2.4), .1, .6) * .4; return [lerp(r, .1, t), lerp(g, .08, t), lerp(b, .06, t)]; };
-const METAL = (r, g, b) => (x, y, z) => { const rust = smoothstep(n3(x * 3.5, y * 3.5, z * 3.5), .2, .55) * .6; return [lerp(r, .22, rust), lerp(g, .10, rust), lerp(b, .05, rust)]; };
+const FLATC = (r, g, b, kind = K.paint) => as(kind, () => [r, g, b]), DARK = FLATC(.03, .03, .035);
+const WOOD = (r = .23, g = .15, b = .09) => { const t = R(.8, 1.12); return as(K.wood, (x, y, z) => { const k = t * (.92 + .1 * Math.sin((x + z) * 11 + y * 17)); return [r * k, g * k, b * k]; }); };
+const CANVAS = (r, g, b) => as(K.cloth, (x, y, z) => { const t = smoothstep(n3(x * 2.4, y * 2.4, z * 2.4), .1, .6) * .4; return [lerp(r, .1, t), lerp(g, .08, t), lerp(b, .06, t)]; });
+const METAL = (r, g, b) => as(K.paint, (x, y, z) => { const rust = smoothstep(n3(x * 3.5, y * 3.5, z * 3.5), .2, .55) * .6; return [lerp(r, .22, rust), lerp(g, .10, rust), lerp(b, .05, rust)]; });
 const PAVE = (x, y, z) => { const t = .5 + .5 * n3(x * .8, 0, z * .8), crack = smoothstep(Math.abs(n3(x * .5, 3, z * .5)), 0, .04) * .4; return [(.07 + .03 * t) * crack, (.065 + .028 * t) * crack, (.075 + .03 * t) * crack]; };
 
 // ---- light: a dark night, the lamps that are powered, and the headlamp Sector B already gives you. A faint moon, but no baked shadows
 function lighting(U, mine) {
   return (mat, { own = 0 } = {}) => {
     mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uK: U.uK, uL: U.uL, uD: U.uD }, mine);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vN;uniform vec3 uShift;').replace('#include <project_vertex>', `#include <project_vertex>
+      Object.assign(s.uniforms, { uK: U.uK, uL: U.uL, uD: U.uD, uSurf }, mine);
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW,vN;uniform vec3 uShift;${SURF.vert}`).replace('#include <project_vertex>', `#include <project_vertex>${SURF.move}
         {vec4 q=vec4(transformed,1.);vec3 n=normal;
         #ifdef USE_INSTANCING
         q=instanceMatrix*q;n=mat3(instanceMatrix)*n;
         #endif
         vW=(modelMatrix*q).xyz+uShift;vN=normalize(mat3(modelMatrix)*n);}`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vW,vN;uniform vec3 uShift,uL[2],uD[2],uNight;uniform float uK[2];uniform vec4 uFire[${LAMPS.length}];uniform vec3 uHue[${LAMPS.length}];uniform float uFlick[${LAMPS.length}];uniform highp sampler2D uGrain;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${SURF.frag}
+        varying vec3 vW,vN;uniform vec3 uShift,uL[2],uD[2],uNight;uniform float uK[2];uniform vec4 uFire[${LAMPS.length}];uniform vec3 uHue[${LAMPS.length}];uniform float uFlick[${LAMPS.length}];
         vec3 beam(vec3 at,vec3 way,float k,vec3 n){vec3 q=vW-at;float r=length(q);q/=r;float c=dot(q,way);return vec3(1.,.95,.86)*k*(.75*smoothstep(.72,.97,c)+.25*smoothstep(-.1,.85,c))*(.25+.75*max(dot(n,-q),0.))/(1.+.05*r*r);}`)
         .replace('#include <opaque_fragment>', `
-        vec3 n=normalize(vN);
+        vec3 n=normalize(vN);float shine=0.;
         #ifndef USE_MAP
-        {vec2 g=abs(n.y)>.6?vW.xz*.6:vec2(vW.x+vW.z,vW.y)*.6;float t=texture2D(uGrain,g).r;diffuseColor.rgb*=.5+1.05*t;
-          vec3 dx=dFdx(vW),dy=dFdy(vW),a=cross(dy,n),b=cross(n,dx);float d=dot(dx,a),far=exp(-distance(vW,cameraPosition+uShift)*.14);n=normalize(abs(d)*n-.05*far*sign(d)*(dFdx(t)*a+dFdy(t)*b));}
+        diffuseColor.rgb*=.4+1.2*surfOf(-1,1.,shine);
         #endif
         vec3 lit=uNight*(.085+.06*n.y)+uNight*max(dot(n,normalize(vec3(.3,.82,.45))),0.)*.62;
         for(int i=0;i<${LAMPS.length};i++){float w=uFire[i].w;if(w<=0.)continue;vec3 q=uFire[i].xyz-vW;float r2=dot(q,q);if(r2>w*w*320.)continue;lit+=uHue[i]*w*uFlick[i]*(.3+.7*max(dot(n,q)/sqrt(r2),0.))*2.8/(1.+r2*.6/(w*w));}
         lit/=1.+.42*max(lit.r,max(lit.g,lit.b)); // bright light keeps its color, so that red cloth beside a lamp stays red
         if(uK[0]>0.){lit+=beam(uL[0],uD[0],uK[0],n);vec3 q=vW-uL[0];lit+=vec3(.9,.95,1.)*uK[0]*.06/(1.+dot(q,q)*.35);}if(uK[1]>0.)lit+=beam(uL[1],uD[1],uK[1],n);
+        if(shine>0.)lit*=1.+shine*GLEAM(cameraPosition+uShift-vW,n);
         outgoingLight=diffuseColor.rgb*(lit+${own.toFixed(3)});
         #include <opaque_fragment>`);
     }; mat.customProgramCacheKey = () => 'carnival' + own; return mat;
@@ -84,10 +85,9 @@ function art(g) {
 // ---- build everything in the lot. Returns what createCarnival needs
 export async function buildCarnival(scene, sector, { renderer, coarse, cab }) {
   const { U } = sector, group = new T.Group(), S0 = solids(); group.name = 'carnival'; group.visible = false; scene.add(group); const at = v(), M4 = new T.Matrix4();
-  const grain = new T.CanvasTexture(sheet(256, 256, (g, w) => { g.fillStyle = '#777'; g.fillRect(0, 0, w, w); for (let i = 0; i < 1400; i++) { const x = R(0, w), y = R(0, w), r = R(1.5, 8), l = Math.floor(R(40, 210)); g.fillStyle = `rgba(${l},${l},${l},.26)`; g.beginPath(); g.ellipse(x, y, r * .5, r, i, 0, 7); g.fill(); } })); grain.wrapS = grain.wrapT = T.RepeatWrapping; grain.anisotropy = 4;
-  const mine = { uShift: { value: v() }, uGrain: { value: grain }, uNight: { value: v(...NIGHT) }, uFire: { value: LAMPS.map(([x, y, z, k]) => new T.Vector4(x, y, z, 0)) }, uHue: { value: LAMPS.map(([, , , , c]) => v(...c)) }, uFlick: { value: LAMPS.map(() => 1) } }, lit = lighting(U, mine);
+  const mine = { uShift: { value: v() }, uNight: { value: v(...NIGHT) }, uFire: { value: LAMPS.map(([x, y, z, k]) => new T.Vector4(x, y, z, 0)) }, uHue: { value: LAMPS.map(([, , , , c]) => v(...c)) }, uFlick: { value: LAMPS.map(() => 1) } }, lit = lighting(U, mine);
   const woodM = lit(new T.MeshBasicMaterial({ vertexColors: true })), metalM = lit(new T.MeshBasicMaterial({ vertexColors: true })), tentM = lit(new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }));
-  for (const m of [woodM, metalM, tentM]) m.color.setRGB(1, 1, 1);
+  woodM.userData.kind = K.wood; metalM.userData.kind = K.paint; tentM.userData.kind = K.cloth;
   const piles = new Map(), pile = (kind, x, z) => { const k = kind + (Math.hypot(x - O.x, z - O.z) < 6 ? 'c' : Math.floor((Math.atan2(z - O.z, x - O.x) / 6.2832 + .5) * 5.999)); return piles.get(k) ?? piles.set(k, new Pile()).get(k); }, build = [];
   // shared decoration piles: cloth (pennants, awnings, flags) and wooden props (crates, barrels, hay)
   const deco = new Pile(), props = new Pile(), CREAM = [.86, .82, .72];
@@ -102,7 +102,7 @@ export async function buildCarnival(scene, sector, { renderer, coarse, cab }) {
   // a crate, a barrel and a hay bale, for set dressing at the edges of the lot
   const crate = (x, z, s, rot) => { const m = M4.makeRotationY(rot).setPosition(x, 0, z), w = WOOD(.3, .2, .11); lb(props, m, -s, 0, -s, s, s * 2, s, w); lb(props, m, -s, s * 2 - .06, -s, s, s * 2, s, WOOD(.24, .16, .09)); for (const e of [-1, 1]) { lb(props, m, -s - .02, s * .7, e * s - .02, s + .02, s * .78, e * s + .02, DARK); lb(props, m, e * s - .02, s * .7, -s - .02, e * s + .02, s * .78, s + .02, DARK); } };
   const barrel = (x, z) => { const b = pile('m', x, z); b.add(new T.CylinderGeometry(.42, .36, 1.3, 14).translate(x, .65, z), WOOD(.26, .17, .1)); for (const yy of [.3, .65, 1.0]) b.add(new T.CylinderGeometry(.44, .44, .07, 14).translate(x, yy, z), METAL(.3, .3, .32)); };
-  const hay = (x, z, rot) => { const m = M4.makeRotationY(rot).setPosition(x, 0, z); lb(props, m, -.75, 0, -.5, .75, .9, .5, FLATC(.46, .4, .16)); for (let i = -2; i <= 2; i++) lb(props, m, -.75, .12, i * .2 - .02, .76, .78, i * .2 + .02, FLATC(.3, .26, .1)); };
+  const hay = (x, z, rot) => { const m = M4.makeRotationY(rot).setPosition(x, 0, z); lb(props, m, -.75, 0, -.5, .75, .9, .5, FLATC(.46, .4, .16, K.straw)); for (let i = -2; i <= 2; i++) lb(props, m, -.75, .12, i * .2 - .02, .76, .78, i * .2 + .02, FLATC(.3, .26, .1, K.straw)); };
 
   // ---- the paved ground: trodden dirt and gravel with straw and puddles, and a low fence of boards all round
   const dirtT = new T.CanvasTexture(sheet(512, 512, (g, w) => { g.fillStyle = '#39301f'; g.fillRect(0, 0, w, w);

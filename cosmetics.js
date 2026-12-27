@@ -5,16 +5,19 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { spawnMonkey } from './rig.js';
 import { createPet } from './pet.js';
 import { createTractor } from './tractor.js';
+import { K as K_, mark, surfaced } from './materials.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = v(0, 1, 0), PI = Math.PI, TAU = PI * 2;
+// What things are made of: metal by its color, rubber too, and the rest by the item. These are small, so the surface is finer
+const FINE = { size: 2.6, much: .8 }, METAL = { 0xffc21f: K_.steel, 0xd4dae0: K_.steel, 0x33363c: K_.steel, 0xc9ced4: K_.steel, 0xa9b2ba: K_.steel, 0xb07a2c: K_.steel, 0x1b1a1c: K_.plastic, 0x242226: K_.plastic }, MADE = { beanie: K_.knit, scarf: K_.knit, sweat: K_.knit, santa: K_.knit, flowers: K_.leaf, peel: K_.leaf, bucket: K_.cloth, angel: K_.leaf };
 // matte, shiny, glowing, and the glass of a lens
-const MATS = { l: new T.MeshStandardMaterial({ vertexColors: true, roughness: .08, transparent: true, opacity: .2, depthWrite: false }), m: new T.MeshStandardMaterial({ vertexColors: true, roughness: .85 }), s: new T.MeshStandardMaterial({ vertexColors: true, roughness: .25 }), g: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
+const MATS = { l: new T.MeshStandardMaterial({ vertexColors: true, roughness: .08, transparent: true, opacity: .2, depthWrite: false }), m: surfaced(new T.MeshStandardMaterial({ vertexColors: true, roughness: .85 }), FINE), s: surfaced(new T.MeshStandardMaterial({ vertexColors: true, roughness: .25 }), FINE), g: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }) };
 
 // A box of shapes. c is a color, or a function of the place that returns one. k is the material.
-export function kit() {
+export function kit(made = K_.cloth) { // made: what its matte parts are made of
   const parts = { m: [], s: [], g: [], l: [] }, col = new T.Color();
   const K = {
-    add(g, c, k = 'm') { g = g.index ? g.toNonIndexed() : g; for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n); const p = g.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { if (typeof c === 'function') col.set(c((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3)); else col.set(c); for (let j = 0; j < 3; j++) col.toArray(a, (i + j) * 3); } g.setAttribute('color', new T.BufferAttribute(a, 3)); parts[k].push(g); return K; },
+    add(g, c, k = 'm') { g = g.index ? g.toNonIndexed() : g; for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n); const p = g.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { if (typeof c === 'function') col.set(c((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3)); else col.set(c); for (let j = 0; j < 3; j++) col.toArray(a, (i + j) * 3); } g.setAttribute('color', new T.BufferAttribute(a, 3)); if (k === 'm' || k === 's') mark(g, METAL[c] ?? (k === 'm' ? made : K_.paint)); parts[k].push(g); return K; },
     put: (g, x, y, z, [a = 0, b = 0, c = 0] = []) => g.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(a, b, c)).setPosition(x, y, z)),
     box: (w, h, d, x, y, z, c, k, r) => K.add(K.put(new T.BoxGeometry(w, h, d), x, y, z, r), c, k),
     ball: (a, b, d, x, y, z, c, k, r, n = 22) => K.add(K.put(new T.SphereGeometry(1, n, Math.ceil(n * .7)).scale(a, b, d), x, y, z, r), c, k),
@@ -114,8 +117,8 @@ const BONES = { hat: ['head'], face: ['head'], neck: ['chest'], back: ['chest'],
 // The shapes of one thing: a list for each bone it hangs on, made the first time someone needs it.
 export function build(id) {
   if (made.has(id)) return made.get(id); const { slot, make } = ITEMS[id]; let out = [];
-  if (make && slot === 'wrist') out = [1, -1].map(s => { const k = kit(), a = v(...ELBOW), d = v(...WRIST).sub(a), l = d.length(); a.x *= s; d.x *= s; d.divideScalar(l); const x = v(0, 0, 1).cross(d).normalize().multiplyScalar(-s), z = x.clone().cross(d).normalize(); x.copy(d).cross(z); const turn = new T.Matrix4().makeBasis(x, d, z); make(k, f => f((g, along) => g.applyMatrix4(turn.clone().setPosition(a.clone().addScaledVector(d, l * .74 + along))), s)); return k.done(); });
-  else if (make) { const k = kit(); make(k); out = [k.done()]; } made.set(id, out); return out;
+  if (make && slot === 'wrist') out = [1, -1].map(s => { const k = kit(MADE[id]), a = v(...ELBOW), d = v(...WRIST).sub(a), l = d.length(); a.x *= s; d.x *= s; d.divideScalar(l); const x = v(0, 0, 1).cross(d).normalize().multiplyScalar(-s), z = x.clone().cross(d).normalize(); x.copy(d).cross(z); const turn = new T.Matrix4().makeBasis(x, d, z); make(k, f => f((g, along) => g.applyMatrix4(turn.clone().setPosition(a.clone().addScaledVector(d, l * .74 + along))), s)); return k.done(); });
+  else if (make) { const k = kit(MADE[id]); make(k); out = [k.done()]; } made.set(id, out); return out;
 }
 // Put a list of things on a monkey, instead of what it has on.
 export function dress(monkey, ids) {
