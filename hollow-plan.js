@@ -16,6 +16,12 @@ export const LAIR = { x: X(15), z: Z(9.5) };
 export const DENS = [{ x: X(6.6), z: Z(8.2), dx: 0, dz: -1 }, { x: X(-4.6), z: Z(-12.4), dx: 1, dz: 0 }, { x: X(-5.6), z: Z(4.2), dx: 1, dz: 0 }]; // low stones to hide under. dx, dz: the open side
 export const DEN = { half: .75, long: 1.05, h: 1.3, wall: .34 };
 export const BELLS = [{ x: TOWER.x, y: TOWER.y + 1.1, z: TOWER.z, name: 'watchtower' }, { x: RING.x, y: 1.15, z: RING.z, name: 'stone circle' }, { x: MINE.x, y: 1.2, z: (MINE.z0 + MINE.z1) / 2, name: 'mine' }];
+// The ghost lights. A bell sleeps until its light has been caught HOPS times: it flits from one spot to the next, and then into the bell. Another row of spots every visit
+export const HOPS = 3, WISPS = [
+  { name: 'blue', hue: 0x5ab4ff, spots: [[2.4, 12], [-8.4, .8], [6, -11.2], [-3, -6]] },
+  { name: 'green', hue: 0x5dff9a, spots: [[9, 12.3], [-1, 1], [-8, -10.8], [9, -2.4]] },
+  { name: 'pink', hue: 0xff7ad0, spots: [[-7, 13.6], [5.6, 1.4], [-.4, -9], [-12.6, 14.4]] },
+].map(w => ({ ...w, spots: w.spots.map(([u, z]) => [X(u), Z(z)]) })); // one for each bell, in the same order
 export const LANTERNS = [[CABIN.x, 2.0, CABIN.z - .2, 1.5], [CABIN.x + 1.15, 1.9, CABIN.z - CABIN.d - .35, 1], [MINE.x + .8, 1.9, MINE.z0 - .25, .75], [MINE.x + .8, 1.9, MINE.z1 + .25, .6]]; // warm lights: where and how strong
 // The doors between here and the rest of the game. to: where you come out. dx, dz: the way out of each. half: how wide
 export const DOORS = {

@@ -29,6 +29,7 @@ export const LOCK = { x: -39.3, y: .62, z: 51.72 };                             
 export const KEYS = [ // where the key can be
   { x: -15.3, y: 3.2, z: 46, room: 'hall' }, { x: -28.8, y: 3.4, z: 33.9, room: 'hall' }, { x: -49.2, y: 3.1, z: 37.5, room: 'boiler' }, { x: -35.45, y: .52, z: 30.8, room: 'wash' }, { x: -34.9, y: .5, z: 60.2, room: 'store' }, { x: -15.2, y: .5, z: 48.4, room: 'store' },
 ];
+export const FUSES = [1, 3, 4], fuseAt = (spot, i) => KEYS[(spot + FUSES[i]) % KEYS.length]; // the fuses lie in three of the places where the key is not
 export const EYES = [[-12.6, .8, 53], [-35.5, .9, 48], [-50.3, 1.2, 40.3], [-14.6, 1, 33.2], [-50.3, 1.1, 42.4], [-34.8, 1, 56.6], [-30.9, 1, 46.5], [-14.6, 1, 46.5], [-19.2, 1, 31.95], [-36.9, 1.2, 28.1], [-43.6, 1.1, 28.1], [-23.6, 1, 60.5], [-14.5, 1, 43.6], [-35.6, 1, 36.2], [-26.6, 2.6, 31.95], [-50.4, 1.2, 32.3], [-47.2, 1.6, 41.8], [-29.4, 1.2, 31], [-14.4, 1.2, 52.8]]; // dark corners something may look at you from
 export const STEAM = [[-38.2, 0, 29.2], [-47.2, 0, 39.6], [-30.8, 0, 41.6]];       // broken pipes
 export const FLICKER = [[-25, 6.2, 39.5, 9], [-16.2, 2.9, 29.4, 5], [-23, 2.9, 54, 8]]; // lamps that fail: where, and how far their light reaches

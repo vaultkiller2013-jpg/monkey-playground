@@ -45,7 +45,13 @@ export const SWITCHES = [
   { x: WHEEL.x - 2.0, y: 1.1, z: WHEEL.z + 2.2, name: 'ferris wheel', foot: true, at: 'the wheel' },
   { x: FUNHOUSE.x - FUNHOUSE.w - 0.3, y: 1.2, z: FUNHOUSE.z, name: 'funhouse', at: 'the funhouse' },
 ];
-export const ALL = (1 << SWITCHES.length) - 1;
+// The three games (fair.js) that wake up with the lights. r: how big the ring is you play in. Each gives a ticket
+export const FAIR = [
+  { x: TOPS[0].x, z: TOPS[0].z, r: 3, name: 'Balloon pop', hue: 0xff5a5a, at: 'the red big top' },
+  { x: TOPS[1].x, z: TOPS[1].z, r: 3, name: 'Whack the clown', hue: 0x4a90ff, at: 'the blue big top' },
+  { x: X(0), z: Z(-14), r: 3, name: 'Copy the lights', hue: 0xffd21f, at: 'the midway' },
+];
+export const LIT = (1 << SWITCHES.length) - 1, ALL = (1 << SWITCHES.length + FAIR.length) - 1; // all the switches, and all the tickets as well
 export const PRIZE = 600; // coins for lighting the carnival and reaching the exit, once a day
 
 // Lamps: where, how strong, their color and how they burn. 0 steady, 1 like a fire, 2 failing/flicker, 3 slowly on and off
