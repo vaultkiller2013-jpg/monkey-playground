@@ -28,6 +28,20 @@ The striped door in the lobby's west wall opens when you come close. Behind it i
 
 Everyone in a room shares the key and the doors. If the one who carries it leaves, it goes back. When everybody has left Sector B, the huge door shuts and the key moves somewhere else. Getting into the vault gives 250 coins once a day. The lobby stays safe: nothing from Sector B comes out.
 
+**Every monster has one ability of its own.** A monster in a level uses his while he chases you, and so do the monsters of the Night Shift. A player who is a monster, through the menu or in Become the Monster, presses R, the yellow button on a phone, or X on the left controller. Each one is announced first, can be dodged, and does not go through walls or into places where that monster cannot get you:
+
+| Monster | Ability | What it does | How to dodge it |
+|---|---|---|---|
+| The Stoker | Fire Trail | A line of fire runs over the floor. Whoever steps in it hops and is slow for a moment | Step aside or jump |
+| The skull monster | Dark Scream | Your screen goes dark for five seconds | Get behind something |
+| Mayday | Siren Shock | A ring of sound runs out over the ground and knocks you down | Jump over it |
+| The Barker | Vanishing Act | He vanishes in confetti and stands somewhere else | Look for the confetti |
+| Rime | Frost Breath | You are in a block of ice for two seconds | Get out from in front of him |
+| The flesh monkey | Pounce | A long leap at the spot where you were | Leave the glowing ring |
+| The lifeguard | Tidal Wave | A wave knocks you over | Step aside |
+
+`skills-plan.js` has the names, times and distances, `skills.js` draws them and decides on your own computer whether one got you, and `hunter.js` decides when a monster uses his. A player's is shared as `ab`. In a headset none of them moves your view: a scream only makes it darker, and the Barker's jump goes dark for a moment. `window.__game.skills` has the test hooks.
+
 **The Stoker** walks around in there: a burnt-out ape with a boiler door in its chest and the fire still lit behind it. It sees best what stands in front of it, and sooner when you shine your lamp at it, and it hears you sprint. When it has seen you it stops and roars, and then it chases whoever is closest on all fours. It is a little faster than you can sprint, and slower after someone in VR, so the roar is your head start: hide in the crawlway, get back to the entry, or climb something high, and it gives up after a while. If it catches you the screen goes dark and you are back in the lobby, without the key. It never goes into the entry, the crawlway, the vault or the lobby. Everyone in a room sees the same one.
 
 It also hears voices. When a player's microphone is on, it walks slowly towards the one it hears best, faster and from further away the louder they are, and it searches there when they go quiet. Alone in Sector B you can switch the microphone on too, with V, the button or the left thumbstick. Only the loudness is used: nothing is recorded, and in a room the others get a number from 0 to 100.
@@ -58,7 +72,9 @@ The gate of Level 2 leads to a truck stop beside a road through a big forest of 
 
 **The ride.** Step into the bubble at the truck stop. The number above it says how many of you are in it, 1/4 to 4/4, and it counts down, faster when it is full. Fewer than four can go, also one alone. Everyone in it rides in the old red truck to the gas station, where the level begins. On a computer the camera follows the truck, in a headset you sit in it and can look around. The truck really stands still at the gas station the whole time and the forest is moved past it, so that nobody's place is out of step and a headset stays comfortable.
 
-**The goal.** The truck is out of gas. Four gas cans are hidden in the forest: on the lookout, by the camper, in the logging camp and under the siren mast. Everyone in a room shares them. The map in the ranger station and on the gas station's wall shows where to look. With all four, go back to the truck to drive away: 500 coins once a day, and you are back in the lobby. When everyone has left, the cans are hidden again.
+**The goal.** The truck is out of gas. Four gas cans are hidden in the forest: on the lookout, by the camper, in the logging camp and under the siren mast. Everyone in a room shares them. The map in the ranger station and on the gas station's wall shows where to look. With all four, go back to the truck to drive away. When everyone has left, the cans are hidden again.
+
+**The way out.** The truck waits until everyone who is still in the level is at it, but at most 45 seconds, and then leaves with up to four (`crew.js`). The road is closed: a barrier and a ROAD CLOSED sign stand across it (`roadblock.js`). You drive straight through, they fly to pieces, and it goes on to the carnival of Level 4: 500 coins once a day. As on the way in, the truck stands still and the forest is moved past it.
 
 **Mayday** lives there: a giant more than seven metres tall, grown around a broken power pole, with a big storm siren for a mouth. In the dark he looks like one of the poles along the road, except for the amber lamp on his head. He walks with long, slow steps, sees far, hears running and voices, and wails when he has seen you. When he catches you he bends down, picks you up, lifts you to his horn and eats you, and you are back at the truck. The cans you found stay found. In a headset, or with reduced motion, it goes dark for a moment instead of flying you up to his mouth. He cannot get into the **ranger station** or the **campsite**. He can reach you on the lookout and a little way up a tree.
 
@@ -68,9 +84,11 @@ The gate of Level 2 leads to a truck stop beside a road through a big forest of 
 
 ## Level 4: the carnival
 
-Once you have finished Level 3, by driving away in the truck, its portal in the portal room opens and takes you to an abandoned carnival on a lot at night (`carnival-plan.js` is the map, `carnival.js` draws it and runs the game in it). Owners and admins can always use the portal. A carousel, a tall wheel, a funhouse, a ring of game booths and a string of dead bulbs stand dark on a round midway inside a chain-link fence, with a locked exit gate on the far side and a staff trailer off in the corner. An old organ plays in the merry-go-round (`organ.js`, from notes, as the radio does): slow and droning without power, and as it should once you have thrown its switch.
+Once you have finished Level 3, by driving away in the truck, you arrive in Level 4: the truck drives in beside the entrance arch and parks. From then on its portal in the portal room is open too. It is an abandoned carnival on a lot at night (`carnival-plan.js` is the map, `carnival.js` draws it and runs the game in it). Owners and admins can always use the portal. A carousel, a tall wheel, a funhouse, a ring of game booths and a string of dead bulbs stand dark on a round midway inside a chain-link fence, with a locked exit gate on the far side and a staff trailer off in the corner. An old organ plays in the merry-go-round (`organ.js`, from notes, as the radio does): slow and droning without power, and as it should once you have thrown its switch.
 
-**The goal.** The power is out. Four breaker switches are hidden around the lot: one on the midway's main pole, and one each by the carousel, the wheel and the funhouse. Throw all four and the lights come up in waves as each zone powers on, the exit gate lifts, and you run out through it: 600 coins once a day, and you are back in the lobby. Everyone in a room shares the switches and the gate. When everyone has left, the breakers trip again.
+**The goal.** The power is out. Four breaker switches are hidden around the lot: one on the midway's main pole, and one each by the carousel, the wheel and the funhouse. Throw all four and the lights come up in waves as each zone powers on, and the Ferris wheel is ready to go. Get to it: 600 coins once a day. The exit gate lifts as well, and is a quiet way back to the lobby for the same coins. Everyone in a room shares the switches and the gate. When everyone has left, the breakers trip again.
+
+**The Ferris wheel.** It waits for your friends as the truck does and takes up to four, each in a car of their own. At the top it stops with a jolt, breaks off its legs, rolls through the fence and down the mountain, and crashes in the snow of Level 5 (`wheel.js`: the trip is worked out once at the start, so it is the same for everyone). The wheel stays where it is and the carnival and the mountain are moved past it. In a headset, or with reduced motion, it goes dark as the wheel breaks off and you only hear the rest. Those who stay behind see it roll away, and get it back afterwards.
 
 **The Barker** lives there: a tall, thin ringmaster in a maroon tailcoat and top hat, with a painted white grin and two bulbs for eyes, who walks the midway on steel stilt-legs. He hunts by sight and by sound, and in the dark he is lit only by whichever lamp is nearest and powered, so a zone you have just switched on can show him to you a moment too late. The **ticket booth** and the **funhouse** are safe spots he cannot enter, and the **staff trailer** in the corner is a shortcut across the lot. When he catches you, you are back at the gate and the switches you threw stay thrown. In a headset, or with reduced motion, it goes dark for a moment instead.
 
@@ -80,7 +98,7 @@ Once you have finished Level 3, by driving away in the truck, its portal in the 
 
 ## Level 5: Frostfall Pass
 
-Once you have finished Level 4, by running out through the carnival's exit gate, its portal in the portal room opens and takes you to a snowed-in camp high in the mountains at night (`frost-plan.js` is the map, `frost.js` draws it and runs the game in it). Owners and admins can always use the portal. You arrive in a warm cabin. Around a frozen lake lie a ship stuck in the ice, a crashed plane, an ice cave and a lookout hill, with a dead cable car station on the far side.
+Once you have finished Level 4, you are in Level 5: the wheel lies broken in the snow behind the cabin and one of its cars in the camp, and you have a few seconds before anything can catch you. Its portal in the portal room is open from then on too. It is a snowed-in camp high in the mountains at night (`frost-plan.js` is the map, `frost.js` draws it and runs the game in it). Owners and admins can always use the portal. By the portal you arrive in a warm cabin. Around a frozen lake lie a ship stuck in the ice, a crashed plane, an ice cave and a lookout hill, with a dead cable car station on the far side.
 
 **The goal.** Light the four beacons, so that the cable car can find its way up. Touch any fire to light your torch, and carry the flame to a beacon before it burns out (`TORCH` seconds, faster in a storm). A lit beacon is a fire of its own, where you can light the torch again. When all four burn, the cable car comes. Step in and you ride out: 750 coins once a day, and you are back in the lobby. Everyone in a room shares the beacons and the storm. When everyone has left, the beacons go out again.
 
@@ -150,6 +168,8 @@ A vent in the back wall of the lobby opens for owners and admins. Type a passcod
 The board in the room behind the vent picks the tag you wear: your own title, one below it, or none.
 
 The mod menu is in the same room: fly, platforms, long arms, speed boost, moon gravity, rainbow fur, a page with all the monsters you can be, the abilities, and a soundboard that everyone in your room hears. Once you have used it there it comes with you: press G or the **Mods** button, or Y on the left controller in VR. On a computer, 1 to 8 play the sounds.
+
+The **Monsters** page is bigger than the others: on the page, on the wall and in your hand in VR (`BIG` and `WALL` in `mods.js`, `#mods.big` in `index.html`). Every button also names the monster's ability.
 
 **Jordan the cockatiel** (`bird.js`) flies round and round low over the jungle, and everyone sees the same bird. **Whistle for Jordan**, at the top of the abilities on the page and at the bottom of them in VR, calls the bird down onto your right shoulder, through the door if you are in the lobby or the coin shop. Press it again and Jordan flies off. With little wrtb's perch on, Jordan takes the left shoulder, and with the lizard on as well, your head. In levels the bird cannot fly to, it comes from close by. One player at a time can have Jordan, and monsters cannot whistle. `ROUND` is the way round, and it rises by itself over trees that stand in the way.
 
