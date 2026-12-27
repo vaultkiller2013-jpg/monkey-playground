@@ -14,7 +14,7 @@ import { createMotion } from './motion.js';
 export const POSE = 34, VR_POSE = POSE + 8, MAX_SHOWN = 11;
 const PUBLIC_ON_WEB = false; // set to true to offer the public jungle on the game's own web page, where players can see each other's IP addresses
 const HEX = /^#[0-9a-f]{6}$/, LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const VR = [[1.6, .015, .5], [6, .02, .5], [1e9, .03, 0]], FULL = LITE ? [[2.5, .02, .5], [1e9, .03, 0]] : [[2.5, .011, 1], [9, .02, .5], [1e9, .03, 0]]; // how far away a monkey is, how simple its model may be there (rig.js), and how much of its fur it keeps
+const VR = [[1.6, .015, .5], [4.5, .02, .25], [1e9, .03, 0]], FULL = LITE ? [[2.5, .02, .5], [1e9, .03, 0]] : [[2.5, .011, 1], [9, .02, .5], [1e9, .03, 0]]; // how far away a monkey is, how simple its model may be there (rig.js), and how much of its fur it keeps
 const GRACE = 9000, BACK = 4000; // how long everyone stays when the connection drops, and how long they have to turn up again afterwards
 const okPose = p => Array.isArray(p) && (p.length === POSE || p.length === VR_POSE) && p.every(n => Number.isFinite(n) && Math.abs(n) < 1e4) && Math.hypot(p[0], p[2]) < 700 && Math.abs(p[1]) < 130 && p.slice(POSE).every(n => n >= 0 && n <= 1);
 
@@ -66,10 +66,10 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, wrtb, bi
     if (!okPose(pr.p) || !Number.isFinite(pr.t) || !o.motion.push(pr.t, pr.p, now)) return;
     if (!o.monkey && [...others.values()].filter(q => q.monkey).length < MAX_SHOWN) { o.monkey = spawnMonkey(shells); o.monkey.setColor(o.fur, o.skin); scene.add(o.monkey.root); clothe(o); tag(o); }
   }
-  const view = new T.Frustum(), m4 = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), 1.6);
+  let crowd = 1; /* with many friends around, each one is drawn a little simpler */ const view = new T.Frustum(), m4 = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), 1.6);
   function show(o, now, dt, cam) {
     const m = o.monkey, told = m && o.motion.sample(now); if (!told) return; const pose = o.sit ? seatPose(told, o.sit) : told;
-    m.root.visible = !o.stoker; if (o.ride) { const r = m.ride ??= { yaw: o.ride[0] }, [yaw, steer] = o.ride; r.steer = steer; r.wings = o.ride[3] === 1; r.yaw = yaw === null ? null : (r.yaw ?? yaw) + Math.atan2(Math.sin(yaw - (r.yaw ?? yaw)), Math.cos(yaw - (r.yaw ?? yaw))) * (1 - Math.exp(-dt * 10)); } else m.ride = null; for (const a of m.arms) a.elbow = o.ride ? -1.1 : undefined; applyPose(m, pose, dt, o.long, Array.isArray(o.last?.pn)); const away = cam.position.distanceTo(m.root.position); ball.center.copy(m.root.position); const [, cell, fur] = (state.vr && !LITE ? VR : FULL).find(f => away < f[0]), seen = away < 5 || !cam.isCamera || view.intersectsSphere(ball); m.lighten(cell); m.shells.forEach((q, i) => q.visible = seen && (i + 1) % Math.round(1 / fur) === 0); o.tag.position.copy(m.root.position); if (o.top) o.tag.position.y = o.top; else o.tag.position.y += o.stoker ? 2.3 : 1.28; o.tag.visible = away < 40;
+    m.root.visible = !o.stoker; if (o.ride) { const r = m.ride ??= { yaw: o.ride[0] }, [yaw, steer] = o.ride; r.steer = steer; r.wings = o.ride[3] === 1; r.yaw = yaw === null ? null : (r.yaw ?? yaw) + Math.atan2(Math.sin(yaw - (r.yaw ?? yaw)), Math.cos(yaw - (r.yaw ?? yaw))) * (1 - Math.exp(-dt * 10)); } else m.ride = null; for (const a of m.arms) a.elbow = o.ride ? -1.1 : undefined; applyPose(m, pose, dt, o.long, Array.isArray(o.last?.pn)); const away = cam.position.distanceTo(m.root.position); ball.center.copy(m.root.position); const [, cell, fur] = (state.vr && !LITE ? VR : FULL).find(f => away * crowd < f[0]), seen = away < (state.vr ? 2.2 : 5) || (cam.isCamera ? view.intersectsSphere(ball) : cam.all || !cam.way || ball.center.sub(cam.position).dot(cam.way) > away * .3); m.mesh.visible = !state.vr || seen; m.lighten(cell); m.shells.forEach((q, i) => q.visible = seen && (i + 1) % Math.round(1 / fur) === 0); o.tag.position.copy(m.root.position); if (o.top) o.tag.position.y = o.top; else o.tag.position.y += o.stoker ? 2.3 : 1.28; o.tag.visible = away < 40;
   }
   // ---- kicks and bans (bans.js). A kick names this room and this visit, so it cannot be used again anywhere else
   const place = id => state.code + '|' + id;
@@ -113,7 +113,7 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, wrtb, bi
   }
   function update(dt, cam) {
     if (!room) return; const now = performance.now(), every = shared || !room.quick || others.size > 6 ? 80 : 50; if (now - sent > every - 4) { sent = Math.max(sent + every, now - every); push(); } // the pace stays even when frames do not line up with it
-    if (lobby.connected()) { if (offAt) backAt = now; offAt = 0; } else offAt ||= now; const waiting = offAt ? now - offAt < GRACE : now - backAt < BACK; if (cam.isCamera) view.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); state.lost = !!offAt && now - offAt > 2000;
+    if (lobby.connected()) { if (offAt) backAt = now; offAt = 0; } else offAt ||= now; const waiting = offAt ? now - offAt < GRACE : now - backAt < BACK; crowd = 1 + Math.max(0, others.size - 3) * .15; if (cam.isCamera) view.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); state.lost = !!offAt && now - offAt > 2000;
     const seen = new Set(), told = []; let changed = false, mineId = '';
     for (const p of room.peers()) {
       if (p.isMe) mineId = p.peer; if (p.sameTab || p.kind === 'agent') continue; const pr = p.presence || {}; if (shared ? pr.r !== state.code : !pr.n) continue; if (vet(p.peer, pr, now)) continue; seen.add(p.peer); told.push([p.peer, pr]);

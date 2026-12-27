@@ -60,9 +60,9 @@ export async function perform(song) {
   const beats = song.beats ?? 4, bar = beats * 60 / song.bpm, n = Math.round(song.bars * bar * SR), all = new Float32Array(n);
   for (let i = 0; i < song.bars; i += STEP) {
     const ac = new OfflineAudioContext(1, Math.ceil((STEP * bar + TAIL) * SR), SR), p = band(ac, song.bpm, song.swing); for (let k = 0; k < STEP; k++) song.bar(p, i + k, k * beats);
-    const d = (await ac.startRendering()).getChannelData(0), from = Math.round(i * bar * SR); for (let k = 0; k < d.length; k++) all[(from + k) % n] += d[k]; await new Promise(r => setTimeout(r, 30));
+    const d = (await ac.startRendering()).getChannelData(0), from = Math.round(i * bar * SR); for (let k = 0, q = from % n; k < d.length; k++) { all[q] += d[k]; if (++q === n) q = 0; } await new Promise(r => setTimeout(r, 30));
   }
-  let e = 0; for (const x of all) e += x * x; const k = .17 / Math.sqrt(e / n); for (let i = 0; i < n; i++) all[i] = Math.tanh(all[i] * k); // the same loudness for every song, peaks rounded off
+  const PART = 60000, rest = () => new Promise(r => setTimeout(r, 8)); let e = 0; for (let i = 0; i < n;) { for (const to = Math.min(n, i + PART); i < to; i++) e += all[i] * all[i]; await rest(); } const k = .17 / Math.sqrt(e / n); for (let i = 0; i < n;) { for (const to = Math.min(n, i + PART); i < to; i++) all[i] = Math.tanh(all[i] * k); await rest(); } // a piece at a time, so that the game never waits for a song. // the same loudness for every song, peaks rounded off
   const b = new AudioBuffer({ length: n, numberOfChannels: 1, sampleRate: SR }); b.copyToChannel(all, 0); return b;
 }
 

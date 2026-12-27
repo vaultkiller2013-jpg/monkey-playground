@@ -69,19 +69,25 @@ import { buildWater, swimKeys, deep } from './water.js';
 import { XMAS } from './xmas-plan.js';
 import { LITE, HEADSET } from './device.js';
 import { createCull } from './cull.js';
+import { restful } from './fast.js';
 import { createGuide } from './guide.js';
 import { createOrgan } from './organ.js';
 
 const $ = i => document.getElementById(i), v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils;
 // While you are a giant in VR the camera itself is scaled, and three.js forgets that for glows, name tags and sparks, which would all look too big
 for (const [k, from, to] of [['sprite', 'length( modelMatrix[ 1 ].xyz ) );', 'length( modelMatrix[ 1 ].xyz ) ) * length( viewMatrix[ 0 ].xyz );'], ['points', '( scale / - mvPosition.z )', '( scale / - mvPosition.z ) * length( viewMatrix[ 0 ].xyz )']]) T.ShaderLib[k].vertexShader = T.ShaderLib[k].vertexShader.replace(from, to);
+// Shadows on a headset: four looks at the shadow picture for every dot on the screen instead of seventeen, blended so that the edges are still soft
+if (LITE || HEADSET.test(navigator.userAgent)) { const a = '#if defined( SHADOWMAP_TYPE_PCF )', b = '#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', c = T.ShaderChunk.shadowmap_pars_fragment, i = c.indexOf(a), j = c.indexOf(b); if (i > 0 && j > i) T.ShaderChunk.shadowmap_pars_fragment = `${c.slice(0, i + a.length)}
+      vec2 px = 1. / shadowMapSize, q = shadowCoord.xy * shadowMapSize - .5, f = fract( q ), o = ( floor( q ) + .5 ) * px;
+      shadow = mix( mix( texture2DCompare( shadowMap, o, shadowCoord.z ), texture2DCompare( shadowMap, o + vec2( px.x, 0. ), shadowCoord.z ), f.x ), mix( texture2DCompare( shadowMap, o + vec2( 0., px.y ), shadowCoord.z ), texture2DCompare( shadowMap, o + px, shadowCoord.z ), f.x ), f.y );
+    ${c.slice(j)}`; }
 const canvas = $('c'), coarse = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 if (LITE) $('ver').textContent += ', light mode'; // so that a player can tell you which one they have
 const light = coarse || LITE; // phones and older headsets get lighter places
 let ratio = Math.min(devicePixelRatio, coarse ? 1.5 : LITE ? 1 : 2);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = LITE ? T.PCFShadowMap : T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-const scene = new T.Scene(); scene.fog = new T.Fog(XMAS ? 0x5f5c8c : 0xbfe3e2, 26, 95); const DAY = scene.fog.color.clone();
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = LITE || HEADSET.test(navigator.userAgent) ? T.PCFShadowMap : T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new T.Scene(); restful(scene); scene.fog = new T.Fog(XMAS ? 0x5f5c8c : 0xbfe3e2, 26, 95); const DAY = scene.fog.color.clone();
 const cam = new T.PerspectiveCamera(50, 1, .05, 400);
 const DAYLIGHT = XMAS ? { soft: 1.35, sun: 1.5, fill: .55 } : { soft: 1.5, sun: 3.1, fill: .9 }, SUNNY = new T.Color(0xfff0d0), MOON = new T.Color(0xc3d4ff); // at Christmas it is a bright, moonlit evening
 const OUT = XMAS ? [new T.Color(0x93a8ea), new T.Color(0x8d8fb8)] : [new T.Color(0xdff3ff), new T.Color(0x6d7a48)], soft = new T.HemisphereLight(OUT[0], OUT[1], DAYLIGHT.soft), IN = [new T.Color(0xfff0da), new T.Color(0xc9a57c)]; scene.add(soft); let indoors = 1;
@@ -356,13 +362,13 @@ function computer(dt) {
 const camTo = new T.PerspectiveCamera();
 
 // ---- physics
-const floorAt = (x, z, y) => { let h = ground(x, z); for (const b of world.boxes) if (b.y1 < y + .16 && b.y1 > h && x > b.x0 - .04 && x < b.x1 + .04 && z > b.z0 - .04 && z < b.z1 + .04) h = b.y1; for (const c of world.colliders) if (c.top < y + .16 && c.top > h && Math.hypot(x - c.x, z - c.z) < c.r + .04) h = c.top; return world.shapes.floor(x, z, y, h); };
+const floorAt = (x, z, y) => { let h = ground(x, z); for (const b of world.near.boxes.at(x, z)) if (b.y1 < y + .16 && b.y1 > h && x > b.x0 - .04 && x < b.x1 + .04 && z > b.z0 - .04 && z < b.z1 + .04) h = b.y1; for (const c of world.near.posts.at(x, z)) if (c.top < y + .16 && c.top > h && (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + .04) ** 2) h = c.top; return world.shapes.floor(x, z, y, h); };
 // The height of the lowest ceiling, or top of a doorway, above a spot, for the tall ones
-const roofAt = (x, z, y) => { let h = 1e9; for (const b of world.boxes) if (b.y0 > y + .95 && b.y0 < h && x > b.x0 - .12 && x < b.x1 + .12 && z > b.z0 - .12 && z < b.z1 + .12) h = b.y0; return h; }; sector.skins.S.roof = roofAt;
+const roofAt = (x, z, y) => { let h = 1e9; for (const b of world.near.boxes.at(x, z)) if (b.y0 > y + .95 && b.y0 < h && x > b.x0 - .12 && x < b.x1 + .12 && z > b.z0 - .12 && z < b.z1 + .12) h = b.y0; return h; }; sector.skins.S.roof = roofAt;
 // Walls and furniture: the monkey is an upright shape TALL high and WIDE around.
 let TALL = 1.1, WIDE = .24; const room = () => { TALL = ride.S.on ? high() : 1.1; WIDE = ride.S.on ? GIRTH : .24; }; // on the tractor you take up more room
 function walls() {
-  for (const b of world.boxes) {
+  for (const b of world.near.boxes.at(P.pos.x, P.pos.z, WIDE + .6)) {
     if (b.low && sector.skins.S.big > 1.4) continue; // a giant steps over a fence
     if (P.pos.y > b.y1 - .13 || P.pos.y + TALL < b.y0) continue; const nx = clamp(P.pos.x, b.x0, b.x1), nz = clamp(P.pos.z, b.z0, b.z1); let dx = P.pos.x - nx, dz = P.pos.z - nz, d = Math.hypot(dx, dz); if (d >= WIDE) continue;
     const up = P.pos.y + TALL - b.y0; if (up < .3 && P.mode !== 'climb' && P.pos.y - up > floorAt(P.pos.x, P.pos.z, P.pos.y) - .01) { P.pos.y -= up; if (P.vel.y > 0) P.vel.y = 0; continue; } // bumped its head
@@ -372,7 +378,7 @@ function walls() {
 }
 // Jumping again in the air next to a wall kicks off it. The same wall works once, so you need two to get up.
 function wallJump() {
-  for (const b of world.boxes) {
+  for (const b of world.near.boxes.at(P.pos.x, P.pos.z)) {
     if (b === P.wall || b.y1 < P.pos.y + .1 || b.y0 > P.pos.y + .8 || b.y1 - b.y0 < 1.2) continue; const dx = P.pos.x - clamp(P.pos.x, b.x0, b.x1), dz = P.pos.z - clamp(P.pos.z, b.z0, b.z1), d = Math.hypot(dx, dz); if (d > .42 || d < .01) continue;
     jumpBuf = 0; P.wall = b; P.vel.set(dx / d * 3.5, 5.6, dz / d * 3.5); P.yaw = Math.atan2(dx, dz); P.kick = .3; return;
   }
@@ -411,7 +417,7 @@ function move(dt) {
   } else if (fly) { /* no falling */ } else if (g0 && jump) { jumpBuf = 0; P.vel.y = 5.4 * (1 + .2 * mods.S.long); P.mode = 'air'; } else if (P.mode === 'air') { P.vel.y -= 13 * mods.gravity * dt; if (drives && ride.S.soft) P.vel.y = Math.max(P.vel.y, -2.6); if (jump && mods.has('platforms')) { jumpBuf = 0; P.vel.y = Math.min(0, P.vel.y); mods.place(0, P.pos.x, P.pos.y, P.pos.z, .45, 6); } else if (jump) wallJump(); }
   P.pos.addScaledVector(P.vel, dt);
   bound(P.pos); walls(); if (world.shapes.body(P.pos, TALL, WIDE - .02, P.vel) && P.vel.y > 0) P.vel.y = 0;
-  for (const c of world.colliders) {
+  for (const c of world.near.posts.at(P.pos.x, P.pos.z, WIDE + .6)) {
     const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + WIDE; if (d > R || P.pos.y > c.top - .13) continue;
     const into = -(wish.x * dx + wish.z * dz) / d;
     if (c.climbTo && !monkey.armless && into > .45 && P.coolT < 0 && P.pos.y < c.climbTo) { P.mode = 'climb'; P.tree = c; P.pos.y += .05; }
@@ -483,11 +489,11 @@ function animate(dt) {
 }
 // Hands stop at walls, furniture and trunks instead of going through them.
 function keepOut(p) {
-  const m = .1; for (const b of world.boxes) {
+  const m = .1; for (const b of world.near.boxes.at(p.x, p.z)) {
     if (p.y > b.y1 - .02 || p.y < b.y0 - .02 || p.x < b.x0 - m || p.x > b.x1 + m || p.z < b.z0 - m || p.z > b.z1 + m) continue;
     const s = [[b.x0 - P.pos.x, 'x', b.x0 - m], [P.pos.x - b.x1, 'x', b.x1 + m], [b.z0 - P.pos.z, 'z', b.z0 - m], [P.pos.z - b.z1, 'z', b.z1 + m]].sort((i, j) => j[0] - i[0])[0]; if (s[0] > 0) p[s[1]] = s[2]; // back to the side the body is on
   }
-  for (const c of world.colliders) { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + .07; if (d < R && p.y < c.top - .02) { p.x = c.x + dx / d * R; p.z = c.z + dz / d * R; } }
+  for (const c of world.near.posts.at(p.x, p.z)) { const dx = p.x - c.x, dz = p.z - c.z, R = c.r + .07; if (p.y < c.top - .02 && dx * dx + dz * dz < R * R) { const d = Math.sqrt(dx * dx + dz * dz) || .001; p.x = c.x + dx / d * R; p.z = c.z + dz / d * R; } }
 }
 // The camera follows a moving point evenly, also when some pictures take longer than others. A plain lerp falls behind by a different distance after a slow picture, and then you seem to shake
 const chased = v(1e9); function chase(a, r, dt) { const to = tmp[a], v = Math.abs(to - chased[a]) < 1 && dt > 0 ? (to - chased[a]) / dt : 0, far = v / r; C.at[a] = to - far + (C.at[a] - (to - v * dt) + far) * Math.exp(-dt * r); chased[a] = to; }
@@ -498,15 +504,15 @@ function camera(dt) {
   if (ride.S.on && !look && C.idle > .5 && sp > .5) C.yaw = turn(C.yaw, P.yaw + Math.PI, k(2.4));
   if (P.mode === 'climb' && P.pos.y > P.tree.climbTo - 1 && C.idle > .3) C.pitch = lerp(C.pitch, Math.min(C.pitch, -.12), k(3)); // duck under the leaves
   tmp.copy(P.pos); big = lerp(big, sector.skins.S.on ? 1 : 0, k(3)); huge = lerp(huge, sector.skins.S.on ? (sector.skins.S.big - 1) / 2.3 : 0, k(3)); tmp.y += (look ? .62 : .8) + .4 * (P.sit || 0) + .4 * mods.S.long + .75 * big + 3.4 * huge; if (big > .01) tmp.y = Math.min(tmp.y, Math.max(P.pos.y + .4, roofAt(P.pos.x, P.pos.z, P.pos.y) - .3)); /* the camera stays below a low ceiling */ const body = tmp.clone(); if (punch.S.down) tmp.y -= .4; if (town.S.held || pool.S.held) tmp.y += .8; /* he is tall */ if ((punch.S.fist || powers.S.cast?.kind === 'quake' && !powers.S.cast.over) && !calm) { tmp.x += Math.cos(C.yaw) * .45; tmp.z -= Math.sin(C.yaw) * .45; } /* step aside, so you see your own arm fly */ if (!look && mirror.S.mix) { const s = mirror.S.mix * smoothstep(Math.cos(C.yaw), .5, .9) * .62; tmp.x += (P.pos.x > 1.95 ? -1 : 1) * s; } /* step aside at the mirror, so your back does not hide your face */ chase('x', 14, dt); chase('z', 14, dt); chase('y', 8, dt);
-  const cp = Math.cos(C.pitch), dir = v(Math.sin(C.yaw) * cp, Math.sin(C.pitch), Math.cos(C.yaw) * cp); let d = C.dist * (cam.aspect < .8 ? 1.35 : 1) * (1 + .3 * (P.sit || 0)) * (1 + .75 * big + 2.3 * huge); { const h = between(world.boxes, body, C.at.clone().addScaledVector(dir, d), .13, true); if (h) d = Math.max(.12, h.t * d); } // measured from the body, which is never inside a wall
-  for (let s = .12; s < d; s += .12) { const x = C.at.x + dir.x * s, y = C.at.y + dir.y * s, z = C.at.z + dir.z * s; if (huge < .5 && world.colliders.some(c => y < c.top && Math.hypot(x - c.x, z - c.z) < c.r + .12) || world.shapes.near(probe.set(x, y, z), .1) || world.canopies.some(c => ((x - c.x) / c.r) ** 2 + ((z - c.z) / c.r) ** 2 + ((y - c.y) / c.ry) ** 2 < 1)) { d = Math.max(.12, s - .12); break; } }
-  C.d = lerp(C.d ?? d, d, d < (C.d ?? d) ? 1 : k(4)); cam.position.copy(C.at).addScaledVector(dir, C.d); cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + .15); if (deep(cam.position.x, cam.position.z) > 0 && P.pos.y + .75 > WATER) cam.position.y = Math.max(cam.position.y, WATER + .12); { const h = between(world.boxes, body, cam.position, .11, true); if (h) cam.position.lerpVectors(body, cam.position.clone(), h.t); } cam.lookAt(C.at);
+  const cp = Math.cos(C.pitch), dir = v(Math.sin(C.yaw) * cp, Math.sin(C.pitch), Math.cos(C.yaw) * cp); let d = C.dist * (cam.aspect < .8 ? 1.35 : 1) * (1 + .3 * (P.sit || 0)) * (1 + .75 * big + 2.3 * huge); { const to = C.at.clone().addScaledVector(dir, d), h = between(world.near.boxes.along(body, to, .13), body, to, .13, true); if (h) d = Math.max(.12, h.t * d); } // measured from the body, which is never inside a wall
+  const posts = world.near.posts.at(C.at.x, C.at.z, d + .15), leaves = world.near.leaves.at(C.at.x, C.at.z, d); for (let s = .12; s < d; s += .12) { const x = C.at.x + dir.x * s, y = C.at.y + dir.y * s, z = C.at.z + dir.z * s; if (huge < .5 && posts.some(c => y < c.top && (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + .12) ** 2) || world.shapes.near(probe.set(x, y, z), .1) || leaves.some(c => ((x - c.x) / c.r) ** 2 + ((z - c.z) / c.r) ** 2 + ((y - c.y) / c.ry) ** 2 < 1)) { d = Math.max(.12, s - .12); break; } }
+  C.d = lerp(C.d ?? d, d, d < (C.d ?? d) ? 1 : k(4)); cam.position.copy(C.at).addScaledVector(dir, C.d); cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + .15); if (deep(cam.position.x, cam.position.z) > 0 && P.pos.y + .75 > WATER) cam.position.y = Math.max(cam.position.y, WATER + .12); { const h = between(world.near.boxes.along(body, cam.position, .11), body, cam.position, .11, true); if (h) cam.position.lerpVectors(body, cam.position.clone(), h.t); } cam.lookAt(C.at);
   { const s = calm ? 0 : powers.shake(P.pos); if (s > .01) { const t = performance.now() / 1000; cam.rotateX(s * .014 * Math.sin(t * 41)); cam.rotateY(s * .009 * Math.sin(t * 33 + 1)); cam.rotateZ(s * .02 * Math.sin(t * 27 + 2)); } } // the quake (quake.js). Never in a headset
   if (!calm && pistol.on()) cam.rotateX(.03 * pistol.jolt()); domain.film(cam, P); follow(cam.position, C.at); monkey.lighten(C.d < (monkey.cell ? 2 : 2.3) ? 0 : NEARBY); // the full model only when you are close enough to see it
 }
-const SUN = v(16.5, 23.4, 11), SZ = SUN.clone().normalize(), SX = v(0, 1, 0).cross(SZ).normalize(), SY = SZ.clone().cross(SX);
+let odd = false; const SUN = v(16.5, 23.4, 11), SZ = SUN.clone().normalize(), SX = v(0, 1, 0).cross(SZ).normalize(), SY = SZ.clone().cross(SX);
 function follow(eye, at) {
-  const dark = sector.S.dark, want = inFacility(P.pos.x, P.pos.z) || inShop(P.pos.x, P.pos.z) || sector.S.in ? 1 : 0; indoors += (want - indoors) * .06; soft.color.lerpColors(OUT[0], IN[0], indoors); soft.groundColor.lerpColors(OUT[1], IN[1], indoors); soft.intensity = lerp(DAYLIGHT.soft, 2.4, indoors) * (1 - .93 * dark); sun.intensity = DAYLIGHT.sun * (1 - dark); if (XMAS) sun.color.copy(dream.S.in ? SUNNY : MOON); fill.intensity = lerp(lerp(DAYLIGHT.fill, .9, indoors), .6, dark); scene.fog.color.lerpColors(DAY, sector.fog, dark); scene.fog.near = 26 - 22 * dark; scene.fog.far = 95 - 61 * dark; renderer.shadowMap.autoUpdate = !sector.S.shut; // warm light indoors, almost none in Sector B
+  const dark = sector.S.dark, want = inFacility(P.pos.x, P.pos.z) || inShop(P.pos.x, P.pos.z) || sector.S.in ? 1 : 0; indoors += (want - indoors) * .06; soft.color.lerpColors(OUT[0], IN[0], indoors); soft.groundColor.lerpColors(OUT[1], IN[1], indoors); soft.intensity = lerp(DAYLIGHT.soft, 2.4, indoors) * (1 - .93 * dark); sun.intensity = DAYLIGHT.sun * (1 - dark); if (XMAS) sun.color.copy(dream.S.in ? SUNNY : MOON); fill.intensity = lerp(lerp(DAYLIGHT.fill, .9, indoors), .6, dark); scene.fog.color.lerpColors(DAY, sector.fog, dark); scene.fog.near = 26 - 22 * dark; scene.fog.far = 95 - 61 * dark; renderer.shadowMap.autoUpdate = !sector.S.shut && !(vr.S.on && (odd = !odd)); /* in a headset the shadows move in every other picture */ // warm light indoors, almost none in Sector B
   fill.position.copy(eye); fill.target.position.copy(at); { const s = 36 / sun.shadow.mapSize.x, a = Math.round(P.pos.dot(SX) / s) * s, b = Math.round(P.pos.dot(SY) / s) * s; sun.target.position.copy(SX).multiplyScalar(a).addScaledVector(SY, b).addScaledVector(SZ, P.pos.dot(SZ)); sun.position.copy(sun.target.position).add(SUN); } world.sky.position.copy(eye); // the sun moves in whole shadow pixels, so shadow edges stay still
 }
 const size = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
@@ -517,15 +523,15 @@ for (const h of hands) h.pos.copy(P.pos).add(v(h.sx * .3, .03, .1));
 setFloor((x, z, y) => floorAt(x, z, y));
 // ---- VR
 const vr = createVR({ renderer, scene, cam, world, ground, floorAt, P, monkey, pc, os, kb, mods, vent, shop, hammers, bans, banmenu, roster, punch, nova, slash, pistol, domain, powers, plush, onMic: () => { if (net.state.code || below()) voice.toggle(); }, ride: { get seat() { return seated() || town.S.seat; }, tractor: { S: ride.S, toggle: () => wallet.ride && (ride.toggle(), true), wings: () => ride.wings(), drive(dt, gas, steer, horn, lift) { if (horn) ride.horn(); jumpBuf = 0; stick.set(steer, lift, gas); for (let n = Math.max(1, Math.ceil(dt / .017)), i = 0; i < n; i++) move(dt / n); stick.set(0, 0, 0); } } }, beast: { get on() { return sector.skins.real('me', sector.skins.S.on); }, get big() { return sector.skins.S.on === 'siren' ? sector.skins.S.big : 1; }, get walks() { return !!sector.skins.S.on && sector.skins.stands('me', sector.skins.S.on); }, get pace() { return mods.round.on ? 5.3 : 4; }, get armless() { return !!monkey.armless; }, roof: roofAt, get any() { return !!sector.skins.S.on; }, get size() { return sector.skins.S.size; }, set size(n) { sector.skins.S.size = n; }, tip: sector.skins.tip, roar: () => unleash(), shift: () => mods.him() && (shift(), true) }, radio,
-  onStart() { makeCull(); ride.off(); window.title?.skip(); setMenu(false); setCode(false); setShop(''); setBans(false); setList(false); sound.start(); os.S.vr = net.state.vr = shop.S.vr = true; hollow.thin(); pines.thin(); town.thin(); pool.thin(); frost.thin(); setUse(false); useMix = 0; document.body.classList.add('vr'); $('ride').hidden = true; P.pos.copy(pc.centre).addScaledVector(pc.normal, .56); P.pos.y = ground(P.pos.x, P.pos.z); P.yaw = Math.atan2(-pc.normal.x, -pc.normal.z); monkey.lighten(LITE ? .02 : .015); monkey.shells.forEach((s, i) => s.visible = LITE ? i === 0 : i % 3 === 2); baby.dress(LITE ? 0 : 1); wrtb.dress(LITE ? 0 : 1); for (const m of [baby.monkey, wrtb.monkey]) m.lighten(.026); /* they are so small that nobody sees the difference */ world.grass.count = Math.min(world.grass.count, LITE ? 3000 : 9000); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; },
-  onEnd() { ride.off(); os.S.vr = net.state.vr = shop.S.vr = false; $('ride').hidden = !wallet.ride; document.body.classList.remove('vr'); cam.fov = 50; size(); monkey.shells.forEach(s => s.visible = true); for (const h of hands) { h.pos.copy(P.pos); h.mode = 'air'; } P.h = .115; C.yaw = P.yaw + Math.PI; } });
+  onStart() { makeCull(); ride.off(); window.title?.skip(); setMenu(false); setCode(false); setShop(''); setBans(false); setList(false); sound.start(); os.S.vr = net.state.vr = shop.S.vr = true; hollow.thin(); pines.thin(); town.thin(); pool.thin(); frost.thin(); setUse(false); useMix = 0; document.body.classList.add('vr'); $('ride').hidden = true; P.pos.copy(pc.centre).addScaledVector(pc.normal, .56); P.pos.y = ground(P.pos.x, P.pos.z); P.yaw = Math.atan2(-pc.normal.x, -pc.normal.z); monkey.lighten(.02); monkey.shells.forEach((s, i) => s.visible = LITE ? i === 0 : i === 3 || i === 7); baby.dress(LITE ? 0 : 1); wrtb.dress(LITE ? 0 : 1); for (const m of [baby.monkey, wrtb.monkey]) m.lighten(.026); /* they are so small that nobody sees the difference */ world.grass.count = Math.min(world.grass.count, LITE ? 3000 : 9000); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; },
+  onEnd() { ride.off(); world.thin(null); os.S.vr = net.state.vr = shop.S.vr = false; $('ride').hidden = !wallet.ride; document.body.classList.remove('vr'); cam.fov = 50; size(); monkey.shells.forEach(s => s.visible = true); for (const h of hands) { h.pos.copy(P.pos); h.mode = 'air'; } P.h = .115; C.yaw = P.yaw + Math.PI; } });
 // VR starts at once. Nothing may come before it: a headset only allows VR right after a press, so a question about the microphone in between would stop it.
 const noVR = text => { $('say').textContent = text; page.toast(text); window.title?.note?.(text); };
 $('vr').onclick = () => vr.start().catch(e => { console.warn('VR:', e); $('vr').textContent = 'VR did not start. Try again'; noVR(`VR did not start (${e?.name || 'unknown problem'}). Press Enter VR again. If it still fails, restart the headset.`); });
 const wontVR = () => { if (HEADSET.test(navigator.userAgent)) window.title?.note?.('This browser can\'t start VR here. Open this page in the headset\'s own browser, and update it if there is an update.'); }; // embedded pages are usually not allowed to use a headset
 if (!navigator.xr) wontVR(); else navigator.xr.isSessionSupported('immersive-vr').then(ok => { $('vr').hidden = !ok; if (!ok) wontVR(); }).catch(wontVR);
 voice.asks().then(yes => { if (yes && HEADSET.test(navigator.userAgent)) window.title?.mic?.(() => voice.prime()); }); // the headset shows its question badly inside VR, so the title screen has a button for it
-function vrStep(dt) { vr.update(dt); follow(vr.S.head, P.pos); computer(dt); net.update(dt, { position: vr.S.head }); if (!calm) world.time.value += dt; }
+const gaze = v(); let thinT = 0; function vrStep(dt) { if ((thinT -= dt) < 0) { thinT = .4; world.thin(vr.S.head); } vr.update(dt); follow(vr.S.head, P.pos); computer(dt); cam.getWorldDirection(gaze); net.update(dt, { position: vr.S.head, way: gaze, all: mirror.S.on }); if (!calm) world.time.value += dt; }
 let vrSlow = 0, vrLevel = 0; const vrTune = dt => { // a headset that cannot keep up: first a calmer frame rate, then less grass, then less fur
   const s = renderer.xr.getSession(), hz = s?.frameRate || 72; vrSlow = clamp(vrSlow + (dt > 1.3 / hz ? 2 : -1), 0, 240); if (vrSlow < 240 || vrLevel > 2) return; vrSlow = 0; if (++vrLevel === 1) { if (hz > 73 && s.updateTargetFrameRate && s.supportedFrameRates?.includes(72)) { s.updateTargetFrameRate(72).catch(() => {}); return; } vrLevel = 2; }
   if (vrLevel === 2) world.grass.count = Math.min(world.grass.count, 3000); else monkey.shells.forEach(s => s.visible = false); };
@@ -580,8 +586,12 @@ const heldAt = v(); let wasHeld = false; function held(dt) { // while it has you
   const q = (night.S.held ? night.hunter : pines.S.held ? pines.hunter : town.S.held ? town.hunter : pool.S.held ? pool.hunter : carnival.S.held ? carnival.hunter : frost.S.held ? frost.hunter : hollow.S.held ? hollow.hunter : sector.hunter).S.grabAt; C.yaw = turn(C.yaw, Math.atan2(P.pos.x - q.x, P.pos.z - q.z), 1 - Math.exp(-dt * 8)); C.pitch += ((town.S.held || pool.S.held ? -.34 : -.12) - C.pitch) * (1 - Math.exp(-dt * 6)); C.idle = 0;
 }
 // The white portal in the forest of Level 2, and dreamcore behind it. Nobody sees anything of the place they are not in: neither its rooms nor its players
-const whereIs = p => inDream(p.x, p.z) ? placeAt(p.y, p.x, p.z) : inHollow(p.x, p.z) ? 'hollow' : inPines(p.x, p.z) ? 'pines' : inCarnival(p.x, p.z) ? 'carnival' : inFrost(p.x, p.z) ? 'frost' : inPortals(p.x, p.z) ? 'portals' : inArenas(p.x, p.z) ? spotName(p.x, p.z) : '', elsewhere = place => [...net.others.values()].flatMap(o => o.monkey && whereIs(o.monkey.root.position) !== place ? [o.monkey.root, o.tag] : []);
-const outOfDream = place => !place ? elsewhere('') : [...bright.filter(o => !water.spray.includes(o)), scene.getObjectByName('shop'), sectorB.group, sectorB.outside, ...sectorB.leaves.map(l => l.m), ...scene.children.filter(o => !o.isLight && (o.position.x || o.position.z) && (place === 'hollow' || place === 'pines' || place === 'carnival' || place === 'frost' || place === 'portals' || place.startsWith('show') ? whereIs(o.position) !== place && !ours.has(o) : !inDream(o.position.x, o.position.z))), ...elsewhere(place)];
+const whereIs = p => inDream(p.x, p.z) ? placeAt(p.y, p.x, p.z) : inHollow(p.x, p.z) ? 'hollow' : inPines(p.x, p.z) ? 'pines' : inCarnival(p.x, p.z) ? 'carnival' : inFrost(p.x, p.z) ? 'frost' : inPortals(p.x, p.z) ? 'portals' : inArenas(p.x, p.z) ? spotName(p.x, p.z) : '';
+const away = [], shopHall = scene.getObjectByName('shop'), LEVELS = new Set(['hollow', 'pines', 'carnival', 'frost', 'portals']); function outOfDream(place) { // what to leave out while you are in this place
+  away.length = 0; for (const o of net.others.values()) if (o.monkey && whereIs(o.monkey.root.position) !== place) away.push(o.monkey.root, o.tag); if (!place) return away;
+  for (const o of bright) if (o !== water.spray[0] && o !== water.spray[1]) away.push(o); away.push(shopHall, sectorB.group, sectorB.outside); for (const l of sectorB.leaves) away.push(l.m);
+  const level = LEVELS.has(place) || place.startsWith('show'); for (const o of scene.children) if (o.visible && !o.isLight && (o.position.x || o.position.z) && (level ? !ours.has(o) && whereIs(o.position) !== place : !inDream(o.position.x, o.position.z))) away.push(o); return away;
+}
 const dream = createDream({ B: dreamland, renderer, sound, hide: outOfDream, onEnter() { page.toast('Dreamcore is a work in progress. More dreams are coming soon!'); if (vr.S.on) dream.thin(); }, go, sky: vr => town.drop(1, vr), valley: () => town, poolland: () => pool });
 function go(to, yaw) { // puts you down somewhere else
   ride.off();
@@ -604,7 +614,7 @@ function roundabout(dt) { if ($('home').hidden === rounds.S.here) $('home').hidd
 const lampAt = v(), lampWay = v(), lampQ = new T.Quaternion();
 function factory(dt) { // Sector B. Your headlamp shines where you look
   if (vr.S.on) { cam.getWorldQuaternion(lampQ); lampAt.copy(vr.S.head); lampWay.set(0, 0, -1).applyQuaternion(lampQ); lampAt.y += .06; } else { cam.getWorldDirection(lampWay); lampWay.y += .16; lampWay.normalize(); lampAt.copy(P.pos).addScaledVector(lampWay, .1); lampAt.y += .95 + 4.6 * huge; }
-  const o = { P, eye: lampAt, way: lampWay, hands: vr.hands, vr: vr.S.on, others: net.others, me: monkey, ear: vr.S.on ? vr.S.head : cam.position, scale: vr.S.on ? vr.S.k : 1 }; sector.update(dt, o); hollow.update(dt, { ...o, leaving: !!dream.S.gate }); pines.update(dt, o); town.update(dt, o); pool.update(dt, o); carnival.update(dt, o); frost.update(dt, { ...o, hand: stickAt.on() || pistol.on() || hammers.S.kind ? 0 : 1 }); night.update(dt, { ...o, head: vr.S.head, k: vr.S.k, turn: vr.turn, busy: vr.busy }); if (night.S.held) sector.S.held = true; if (night.running) sector.S.wild = true; portals.update(dt, { P, vr: vr.S.on, held: sector.S.held }); guide.update(dt, { home: inFacility(P.pos.x, P.pos.z) && !below(), quiet: !!(rounds.S.text || night.S.text), vr: vr.S.on, hands: vr.hands, head: vr.S.head, way: lampWay, k: vr.S.k, busy: vr.busy, note: sector.S.note > 0 }); if (guide.S.changed) { guide.S.changed = false; sector.say(); } held(dt); const local = below(); if (voice.S.local !== local) { voice.S.local = local; hud(); }
+  const o = { P, eye: lampAt, way: lampWay, hands: vr.hands, vr: vr.S.on, others: net.others, me: monkey, ear: vr.S.on ? vr.S.head : cam.position, scale: vr.S.on ? vr.S.k : 1 }; sector.update(dt, o); hollow.update(dt, { ...o, leaving: !!dream.S.gate }); pines.update(dt, o); town.update(dt, o); pool.update(dt, o); carnival.update(dt, o); frost.update(dt, { ...o, hand: stickAt.on() || pistol.on() || hammers.S.kind ? 0 : 1 }); night.update(dt, { ...o, head: vr.S.head, k: vr.S.k, turn: vr.turn, busy: vr.busy }); if (night.S.held) sector.S.held = true; if (night.running) sector.S.wild = true; portals.update(dt, { P, vr: vr.S.on, held: sector.S.held, riding: !!seated() }); guide.update(dt, { home: inFacility(P.pos.x, P.pos.z) && !below(), quiet: !!(rounds.S.text || night.S.text), vr: vr.S.on, hands: vr.hands, head: vr.S.head, way: lampWay, k: vr.S.k, busy: vr.busy, note: sector.S.note > 0 }); if (guide.S.changed) { guide.S.changed = false; sector.say(); } held(dt); const local = below(); if (voice.S.local !== local) { voice.S.local = local; hud(); }
 }
 let banT = 0; function guard(dt) { // the vent: opens for staff, and puts anyone else back in the lobby
   $('tags').hidden = !(staff.S.in && inVent(P.pos.x, P.pos.z)); mods.update(dt, P.pos); banmenu.update(dt, P.pos); reports.watch(dt, net.others, id => voice.level(id)); roster.update(dt, P.pos, !$('players').hidden); present.update(dt, vr.S.on); hammers.update(dt, { monkey, others: net.others, P, vr: vr.S.on ? vr.hammer : null }); $('hammer').hidden = !hammers.S.kind || using || vr.S.on; if ((banT -= dt) < 0) { banT = .3; drawBans(); } shop.update(dt, vr.S.on ? vr.S.head : P.pos); if (!vent.update(dt, P.pos, net.others.values())) return; ride.off(); P.pos.set((VENT.x0 + VENT.x1) / 2, 0, 35.2); P.vel.set(0, 0, 0); P.fly = false; P.mode = 'ground'; vr.S.cap = 1e9; vr.S.safe.set(P.pos.x, P.pos.y + Math.min(vr.S.eye, .6), P.pos.z); vr.S.trail.length = 0; for (const h of vr.hands) h.grip = null;
@@ -621,21 +631,21 @@ function tune(dt) { if (++frames < 60 || document.hidden) return; slow += (dt > 
 // Fill the graphics card before play, so the first frame of a place — above all the first frame in VR on a headset — never has to stop and upload every texture and model at once, which froze the view.
 async function prewarm() {
   try {
-    await renderer.compileAsync(scene, cam);
+    await renderer.compileAsync(scene, cam); await mirror.warm(cam);
     const warmTex = new Set(), addTex = t => { if (t?.isTexture && !t.isRenderTargetTexture && !t.isCubeTexture && t.image) warmTex.add(t); };
     scene.traverse(o => { for (const m of [o.material ?? []].flat()) { for (const k in m) addTex(m[k]); for (const k in m.uniforms) addTex(m.uniforms[k].value); } });
     for (const t of warmTex) try { renderer.initTexture(t); } catch { /* a texture with no image yet */ }
-    const vis = []; scene.traverse(o => { vis.push(o.visible); o.visible = true; }); // every place at once, so each model's buffers go to the card now
+    const vis = []; scene.traverse(o => { vis.push(o.visible, o.frustumCulled); o.visible = true; o.frustumCulled = false; }); // every place at once, so each model's buffers go to the card now
     const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.render(scene, cam); renderer.shadowMap.autoUpdate = au;
-    let vi = 0; scene.traverse(o => { o.visible = vis[vi++]; });
+    let vi = 0; scene.traverse(o => { o.visible = vis[vi++]; o.frustumCulled = vis[vi++]; });
     renderer.render(scene, cam); // once more as the player first sees the lobby, which also warms its shadows
   } catch (e) { console.warn('prewarm', e); }
 }
+// The mirror by the door, drawn only while someone is standing at it.
+const inMirror = [], mirror = buildMirror({ bare: () => !sector.skins.S.on || vr.S.on && !sector.skins.real('me', sector.skins.S.on), whole(on) { const M = sector.skins.bodies.get('me')?.M; if (M?.worn) { M.hide(!on); M.mesh.skeleton.update(); } }, renderer, scene, monkey, fill, calm, lite: LITE, keep() { inMirror.length = 0; inMirror.push(...[...sector.skins.bodies.values()].flatMap(b => [b.M.root, b.group]), facility.group, facility.blob, world.sky, scene.getObjectByName('ground'), monkey.root, baby.monkey.root, wrtb.monkey.root, lizard.root, bird.root, pc.root, radio.root, ...(noel ? [noel.lobby] : [])); for (const o of net.others.values()) if (o.monkey) inMirror.push(o.monkey.root); return inMirror; } });
 // The game opens on the computer, switched off. After a live update, players carry on where they were.
 shop.ready(renderer); clothe(); payday(); setInterval(payday, 60000); // coins for a new day, also when the game stays open past midnight
 paint(); save(); await window.title?.step(.98, 'Warming up the graphics…'); await prewarm(); if (Array.isArray(saved.pos)) { os.skip(); window.title?.skip(); if (saved.code) net.join(saved.code); } else { setUse(true); useMix = 1; window.title?.ready(() => { canvas.focus({ preventScroll: true }); os.down(-9, -9); os.up(-9, -9); }); } // Play also switches the computer on
-// The mirror by the door, drawn only while someone is standing at it.
-const inMirror = [], mirror = buildMirror({ bare: () => !sector.skins.S.on || vr.S.on && !sector.skins.real('me', sector.skins.S.on), whole(on) { const M = sector.skins.bodies.get('me')?.M; if (M?.worn) { M.hide(!on); M.mesh.skeleton.update(); } }, renderer, scene, monkey, fill, calm, lite: LITE, keep() { inMirror.length = 0; inMirror.push(...[...sector.skins.bodies.values()].flatMap(b => [b.M.root, b.group]), facility.group, facility.blob, world.sky, scene.getObjectByName('ground'), monkey.root, baby.monkey.root, wrtb.monkey.root, lizard.root, bird.root, pc.root, radio.root, ...(noel ? [noel.lobby] : [])); for (const o of net.others.values()) if (o.monkey) inMirror.push(o.monkey.root); return inMirror; } });
 let cull = null; const eyesAt = [v(), v()], makeCull = () => { if (cull) return; cull = createCull(world.outside, [scene.getObjectByName('shop')]); if (!LITE) cull.S.far = 38; }; if (LITE || HEADSET.test(navigator.userAgent)) makeCull(); function paintScene() { // a headset leaves out what the walls hide
   if (!cull || !vr.S.on) { renderer.render(scene, cam); return; } cam.updateWorldMatrix(true, false); eyesAt.forEach((p, i) => p.set(i ? .036 : -.036, 0, 0).applyMatrix4(cam.matrixWorld)); cull.around(eyesAt, () => renderer.render(scene, cam));
 }

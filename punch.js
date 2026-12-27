@@ -21,8 +21,8 @@ export function createPunch({ scene, sound, mods, world, ground, floorAt, muted 
     let best = null, most = Math.cos(spread); for (const o of others.values()) { if (!o.monkey || o.hidden || o.stoker) continue; a.copy(o.monkey.root.position); a.y += .35; a.sub(from); const d = a.length(); if (d > reach + .5) continue; const k = a.dot(way) / d; if (k > most) { most = k; best = a.clone(); } } return best;
   }
   function solid(from, to, r = .06) { // what a fist, or a ball of size r, ran into, or null. Stops `to` there
-    const w = between(world.boxes, from, to, r - .01); if (w) { to.lerpVectors(from, to.clone(), clamp(w.t, 0, 1)); return 'wall'; } const g = ground(to.x, to.z) + r + .01; if (to.y < g) { to.y = g; return 'ground'; }
-    for (const c of world.colliders) if (to.y < c.top && Math.hypot(to.x - c.x, to.z - c.z) < c.r + r) return 'wall'; return world.shapes.near(to, r + .01) ? 'wall' : null;
+    const w = between(world.near.boxes.along(from, to, r), from, to, r - .01); if (w) { to.lerpVectors(from, to.clone(), clamp(w.t, 0, 1)); return 'wall'; } const g = ground(to.x, to.z) + r + .01; if (to.y < g) { to.y = g; return 'ground'; }
+    for (const c of world.near.posts.at(to.x, to.z, r + .1)) if (to.y < c.top && Math.hypot(to.x - c.x, to.z - c.z) < c.r + r) return 'wall'; return world.shapes.near(to, r + .01) ? 'wall' : null;
   }
   function land(f, kind) { f.back = true; f.stop = .07; if (kind) sound.play(kind, { at: f.pos.toArray(), vol: .6 }); }
   function fly(dt, home, { others, sector, P }) {

@@ -299,6 +299,10 @@ Uses [three.js](https://threejs.org) and [PeerJS](https://peerjs.com), both unde
 
 A Quest 2 gets a lighter game by itself, and the corner of the page then says `light mode`: a smaller picture, less grass and fur, simpler trees, a smaller mirror and half the leaves. The Quest Pro and older Pico headsets get it too. The Quest 3 and 3S, computers and phones are not changed by it. `device.js` decides from the browser's name (`LITE`), and `?lite=1` or `?lite=0` at the end of the address tries either one anywhere. `cull.js` leaves out what walls hide while you are in the lobby or the shop, and tiny things far away. Every headset uses it, also the Quest 3 and 3S. In VR those also get simpler models for your own monkey, your friends, the baby, little wrtb and the doll in the shop. Give new places the `light` flag in `game.js`, and keep what one picture draws under about a million triangles there.
 
+`fast.js` keeps the game quick in a world with this many levels. Instead of going through every wall and trunk of every level, the game asks `world.near.boxes.at(x, z, r)` or `world.near.posts.at(x, z, r)` what is within `r` metres. Something solid that moves sideways while you play needs `loose: true`, or a call to `moved()` after it has moved, or the game looks for it in its old place. Moving up and down is always fine. It also leaves out the work of placing things in hidden levels and things that have not moved.
+
+In every headset the mirror draws one eye at a time, shadows move in every other picture, leaves and grass far from you are thinner, and friends behind you are not drawn. VR starts at 72 pictures a second. The shaders for the mirror are made while the game loads, because making them at the mirror froze the view.
+
 **Enter VR** asks the headset for VR before anything else. Never put a question or a wait in front of it: headsets only allow VR right after a press. The microphone therefore has its own button on the title screen, and joining a room inside VR does not ask for it. If VR does not start, the title screen says why.
 
 ## Keeping it fast

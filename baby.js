@@ -20,7 +20,7 @@ export function createBaby({ scene, world, me, onSave, shells, calm }) {
 
   // ---- where he can walk: a grid over the floor, worked out from the same shapes that stop the player
   const X = i => F.x0 + (i + .5) * CELL, Z = j => F.z0 + (j + .5) * CELL, open = new Uint8Array(NX * NZ);
-  const blocked = (x, z, r) => world.boxes.some(b => b.y0 < TALL && b.y1 > .06 && Math.hypot(x - clamp(x, b.x0, b.x1), z - clamp(z, b.z0, b.z1)) < r) || world.colliders.some(c => c.top > .06 && Math.hypot(x - c.x, z - c.z) < c.r + r);
+  const blocked = (x, z, r) => world.near.boxes.at(x, z, r).some(b => b.y0 < TALL && b.y1 > .06 && Math.hypot(x - clamp(x, b.x0, b.x1), z - clamp(z, b.z0, b.z1)) < r) || world.near.posts.at(x, z, r).some(c => c.top > .06 && Math.hypot(x - c.x, z - c.z) < c.r + r);
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X(i), z = Z(j); open[j * NX + i] = x > F.x0 + .3 && x < F.x1 - .3 && z > F.z0 + .3 && z < F.z1 - .3 && !blocked(x, z, ROUND) ? 1 : 0; }
   const cell = (x, z) => { const i = Math.floor((x - F.x0) / CELL), j = Math.floor((z - F.z0) / CELL); return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : j * NX + i; }, free = (x, z) => open[cell(x, z)] === 1, spot = c => ({ x: X(c % NX), z: Z(Math.floor(c / NX)) });
   { // keep only the biggest connected piece of floor, so he can never be sent somewhere he cannot reach

@@ -2,6 +2,7 @@
 // along and a quick push throws you. A hand that only brushes past something slides along it. Your fingers bend with your own, and the pointer fingertip presses things on the
 // computer. The right thumbstick only turns you. Mayday is the exception: he is far too tall for that. The left thumbstick walks him, and his long arms follow yours.
 import * as T from 'three';
+import { createNear } from './fast.js';
 import { bound, pushOut, between } from './world.js';
 import { swimVR } from './water.js';
 import { LITE } from './device.js';
@@ -40,14 +41,14 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
 
   // Where a hand touches something solid. The computer is left out, so that typing never shoves you around, but the ground always counts.
   // A hand already holding on keeps its hold a little further out, so that a shaky hand does not lose its grip.
-  const face = v(), solid = world.boxes.filter(b => !b.pc && !b.touch), blocks = world.boxes.filter(b => !b.plate); // face: which way the touched surface looks
+  const face = v(), solid = createNear(world.boxes.filter(b => !b.pc && !b.touch)), blocks = createNear(world.boxes.filter(b => !b.plate)); // face: which way the touched surface looks
   function surface(p, out, held, own) {
     const PALM = BASE * S.k, CLING = HOLD * S.k; // a giant's hands are thicker
     if (own && p.x > own.x0 - .06 && p.x < own.x1 + .06 && p.z > own.z0 - .06 && p.z < own.z1 + .06 && p.y < own.y1 + PALM + (held ? CLING : 0)) { out.copy(p); out.y = Math.max(p.y, own.y1 + PALM); face.set(0, 1, 0); return true; } // the platform under this hand holds it even when it is above your head, so you can climb
     let hit = false; out.copy(p); const g = ground(p.x, p.z) + PALM; if (out.y < g + (held ? CLING / 3 : 0)) { out.y = g; hit = true; face.set(0, 1, 0); }
-    for (const c of world.colliders) { const dx = out.x - c.x, dz = out.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + PALM, slack = held && c.top + PALM - out.y > R - d ? CLING : 0; if (d >= R + slack || out.y >= c.top + PALM) continue; hit = true; if (c.top + PALM - out.y < R - d) { out.y = c.top + PALM; face.set(0, 1, 0); } else if (face.set(dx / d, 0, dz / d), d < R) { out.x = c.x + dx / d * R; out.z = c.z + dz / d * R; } }
+    for (const c of world.near.posts.at(out.x, out.z, PALM + CLING + .5)) { const dx = out.x - c.x, dz = out.z - c.z, d = Math.sqrt(dx * dx + dz * dz) || .001, R = c.r + PALM, slack = held && c.top + PALM - out.y > R - d ? CLING : 0; if (d >= R + slack || out.y >= c.top + PALM) continue; hit = true; if (c.top + PALM - out.y < R - d) { out.y = c.top + PALM; face.set(0, 1, 0); } else if (face.set(dx / d, 0, dz / d), d < R) { out.x = c.x + dx / d * R; out.z = c.z + dz / d * R; } }
     // walls, ceiling and furniture: a hand stops at the first face between it and the head, so it can never reach through
-    const reach = held ? PALM + CLING : PALM, w = between(solid, S.head, out, reach); if (w) { hit = true; const at = w.face - w.side * (reach - PALM); if ((out[w.axis] - at) * w.side < 0) out[w.axis] = at; face.set(0, 0, 0)[w.axis] = w.side; }
+    const reach = held ? PALM + CLING : PALM, w = between(solid.along(S.head, out, reach), S.head, out, reach); if (w) { hit = true; const at = w.face - w.side * (reach - PALM); if ((out[w.axis] - at) * w.side < 0) out[w.axis] = at; face.set(0, 0, 0)[w.axis] = w.side; }
     if (world.shapes.touch(S.head, out, PALM, held ? CLING : 0, face)) hit = true; // branches, ramps and bridges
     return hit;
   }
@@ -55,7 +56,7 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   function start() {
     renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(LITE ? .8 : .9);
     return navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }).then(async s => {
-      try { await renderer.xr.setSession(s); } catch (e) { s.end().catch(() => {}); throw e; } s.addEventListener('end', end); onStart(); lower(SINK); if (LITE && s.supportedFrameRates?.includes(72)) s.updateTargetFrameRate?.(72)?.catch(() => {}); renderer.xr.setFoveation(1); S.on = S.fresh = mods.S.vr = true; S.eye = LOW[1]; S.trail.length = 0; rig.scale.setScalar(SCALE);
+      try { await renderer.xr.setSession(s); } catch (e) { s.end().catch(() => {}); throw e; } s.addEventListener('end', end); onStart(); lower(SINK); if (s.supportedFrameRates?.includes(72)) s.updateTargetFrameRate?.(72)?.catch(() => {}); /* a steady 72 looks far better than a 90 that keeps missing */ renderer.xr.setFoveation(1); S.on = S.fresh = mods.S.vr = true; S.eye = LOW[1]; S.trail.length = 0; rig.scale.setScalar(SCALE);
     }).catch(err => { renderer.xr.enabled = false; throw err; });
   }
   function end() { S.on = false; mods.S.vr = mods.S.carry = mods.small.visible = banmenu.S.carry = banmenu.small.visible = roster.S.carry = roster.small.visible = false; S.reach = 1; for (const h of hands) { h.plat = h.pinch = false; mods.clear(h.i); } lower(-SINK); renderer.xr.enabled = false; for (const m of monkey.arms) { m.elbow = undefined; m.curls = null; m.stretch = false; } for (const h of hands) { drop(h); h.grip = h.touch = h.was = null; h.dot.visible = false; } rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1); S.k = 1; S.sat = null; cam.scale.setScalar(1); monkey.bones.head.scale.setScalar(1); onEnd(); }
@@ -64,13 +65,13 @@ export function createVR({ renderer, scene, cam, world, ground, floorAt, P, monk
   function collide() {
     bound(P.pos); { // the head never passes through a wall, however fast it moves
       const eye = S.eye, to = v(P.pos.x, P.pos.y + eye, P.pos.z), n = S.fresh ? 1 : Math.min(40, Math.max(1, Math.ceil(to.distanceTo(S.safe) / .1))), step = S.fresh ? to.clone() : S.safe.clone(), d = to.clone().sub(step).divideScalar(n); if (S.fresh) d.set(0, 0, 0);
-      for (let i = 0; i < n; i++) { step.add(d); pushOut(blocks, step, BUBBLE * S.k, P.vel); world.shapes.push(step, BUBBLE * S.k, P.vel); } S.safe.copy(step); P.pos.set(step.x, step.y - eye, step.z);
+      for (let i = 0; i < n; i++) { step.add(d); pushOut(blocks.at(step.x, step.z, BUBBLE * S.k), step, BUBBLE * S.k, P.vel); world.shapes.push(step, BUBBLE * S.k, P.vel); } S.safe.copy(step); P.pos.set(step.x, step.y - eye, step.z);
     }
     if (S.tall) { // his body does not go through furniture either
-      const k = beast.big, r = MAYDAY.girth * k; for (let h = MAYDAY.step * k + r; h < S.eye - r; h += r * 1.5) { a.set(P.pos.x, P.pos.y + h, P.pos.z); b.copy(a); pushOut(blocks, b, r, P.vel); world.shapes.push(b, r, P.vel); if (Math.abs(b.y - a.y) > .8 * a.distanceTo(b)) continue; P.pos.x = b.x; P.pos.z = b.z; } S.safe.x = P.pos.x; S.safe.z = P.pos.z;
+      const k = beast.big, r = MAYDAY.girth * k; for (let h = MAYDAY.step * k + r; h < S.eye - r; h += r * 1.5) { a.set(P.pos.x, P.pos.y + h, P.pos.z); b.copy(a); pushOut(blocks.at(b.x, b.z, r), b, r, P.vel); world.shapes.push(b, r, P.vel); if (Math.abs(b.y - a.y) > .8 * a.distanceTo(b)) continue; P.pos.x = b.x; P.pos.z = b.z; } S.safe.x = P.pos.x; S.safe.z = P.pos.z;
     }
     const chin = S.tall ? P.pos.y + MAYDAY.step * beast.big + .13 : P.pos.y + S.eye - BUBBLE * S.k;
-    for (const c of world.colliders) { const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.hypot(dx, dz) || .001, R = c.r + (S.tall ? MAYDAY.girth * beast.big : BUBBLE * S.k); if (d < R && chin < c.top - .02) { P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const n = (P.vel.x * dx + P.vel.z * dz) / d; if (n < 0) { P.vel.x -= n * dx / d; P.vel.z -= n * dz / d; } } }
+    for (const c of world.near.posts.at(P.pos.x, P.pos.z, .5 + (S.tall ? MAYDAY.girth * beast.big : BUBBLE * S.k))) { const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = Math.sqrt(dx * dx + dz * dz) || .001, R = c.r + (S.tall ? MAYDAY.girth * beast.big : BUBBLE * S.k); if (d < R && chin < c.top - .02) { P.pos.x = c.x + dx / d * R; P.pos.z = c.z + dz / d * R; const n = (P.vel.x * dx + P.vel.z * dz) / d; if (n < 0) { P.vel.x -= n * dx / d; P.vel.z -= n * dz / d; } } }
     const f = floorAt(P.pos.x, P.pos.z, chin - .13), gap = f - P.pos.y; if (gap < 0) return false;
     P.pos.y = gap > .12 * S.k ? Math.max(P.pos.y + .04 * S.k, ground(P.pos.x, P.pos.z) - .1 * S.k) : f; /* but a hard landing never puts your eyes under the ground */ if (P.vel.y < 0) P.vel.y = 0; return true; // rise gently onto a stump instead of popping up
   }

@@ -57,12 +57,18 @@ export function buildMirror({ renderer, scene, monkey, fill, keep, calm, lite = 
     whole(true); back.fill.copy(fill.position); back.to.copy(fill.target.position); fill.position.set(glass.position.x, 1.5, Z); fill.target.position.set(who.x, .7, who.z); fill.updateMatrixWorld(); fill.target.updateMatrixWorld(); // light from the glass, so your face is bright
     renderer.shadowMap.autoUpdate = false; renderer.xr.enabled = false; S.turn = (S.turn ?? 0) + 1;
     list.forEach((c, i) => {
-      if (lite && vr && targets[i] && (S.turn ^ i) & 1) return; // an older headset draws one eye at a time, and the other keeps its last picture
+      if (vr && targets[i] && (S.turn ^ i) & 1) return; // a headset draws one eye at a time, and the other keeps its last picture
       const e = eyes[i] ??= { cam: Object.assign(new T.PerspectiveCamera(), { matrixAutoUpdate: false, matrixWorldAutoUpdate: false }), view: new T.Matrix4() }; twin(e, c); const [w, h] = SIZES[S.size];
       const t = targets[i] ??= new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: lite ? 0 : vr ? 2 : 4 }); if (t.width !== w) t.setSize(w, h); renderer.setRenderTarget(t); renderer.clear(); renderer.render(scene, e.cam); S.draws++;
     });
     renderer.setRenderTarget(target); renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = shadows; for (const o of hidden) o.visible = true;
     fill.position.copy(back.fill); fill.target.position.copy(back.to); fill.updateMatrixWorld(); fill.target.updateMatrixWorld(); whole(false); monkey.root.visible = seenBefore; if (was.x < .5) { head.scale.copy(was); monkey.root.updateMatrixWorld(true); monkey.mesh.skeleton.update(); }
   }
-  return { S, glass, update };
+  // A picture in a mirror needs its own version of every shader in the lobby. Made while the game loads, because making them at the mirror froze the view for a moment
+  async function warm(cam) {
+    const t = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: lite ? 0 : 2 }), was = renderer.getRenderTarget(), all = [], wait = []; renderer.setRenderTarget(t); for (const o of keep()) if (o) wait.push(renderer.compileAsync(o, cam, scene)); renderer.setRenderTarget(was); await Promise.all(wait);
+    const allowed = new Set(keep()), auto = renderer.shadowMap.autoUpdate; for (const o of scene.children) { if (o.isLight) continue; if (allowed.has(o)) o.traverse(c => { all.push([c, c.visible, c.frustumCulled]); c.visible = true; c.frustumCulled = false; }); else { all.push([o, o.visible, o.frustumCulled]); o.visible = false; } }
+    renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(t); renderer.render(scene, cam); renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = auto; for (const [o, seen, culled] of all) { o.visible = seen; o.frustumCulled = culled; } t.dispose();
+  }
+  return { S, glass, update, warm };
 }

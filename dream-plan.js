@@ -46,7 +46,7 @@ export const GATES = {
   wet: { x: POOL_DOOR.x, z: POOL_DOOR.z, dx: POOL_DOOR.dx, dz: POOL_DOOR.dz, place: 'pool', to: 'dive', out: 2, half: .9 }, // the way back, at the south wall of the entry room
 };
 // The portal in the forest and what is solid about it, in whichever corner it is now. The ground is level there
-export const ARCH = Array.from({ length: 5 }, () => ({ x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0, sound: 'wall' }));
+export const ARCH = Array.from({ length: 5 }, () => ({ x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0, sound: 'wall', loose: true }));
 export function moveDoor(i) {
   const q = Object.assign(GATES.forest, CORNERS[i]), put = (b, s, y0, y1, r) => { const x = q.x + q.dz * s, z = q.z - q.dx * s; Object.assign(b, { x0: x - r, x1: x + r, y0, y1, z0: z - r, z1: z + r }); };
   [-1, 1].forEach((s, k) => put(ARCH[k], s * PORTAL.half, -.1, PORTAL.side, .12)); [-.34, 0, .34].forEach((s, k) => put(ARCH[k + 2], s, PORTAL.h - .12, PORTAL.h + .1, .17));
@@ -74,7 +74,7 @@ export const tubePath = () => new T.CatmullRomCurve3(TUBE.at.map(p => new T.Vect
 export const WAVE = [[3.5, 1.3, 0], [4.3, .82, 0], [5, .7, 0], [5.8, .28, 0], [6.4, .2, 0]], SWINGS = { x: 51.5, z: 6, h: 2.5, w: 3.4 };
 export const POSTS = [[6.7, -1.9, 2.1], [8, -1.9, 2.1]], PROPS = [[-3.35, .02, 1.84], [-4.93, 1.75, 1.13], [-4.42, 3.3, .6], [-5.2, 4.24, .25], [4.3, 0, .78], [5.8, 0, .24]]; // lone posts, and what holds the slides up: [x, z, how high]
 export const BAR = [[6.7, 2.05, -1.9], [8, 2.05, -1.9]]; // a bar to swing from, between the two lone posts
-export const SEATS = [-1, 1].map(() => ({ x0: 0, x1: 0, y0: -9, y1: -9, z0: 0, z1: 0, sound: 'wood' })); // the swings move, and dream.js moves these with them
+export const SEATS = [-1, 1].map(() => ({ x0: 0, x1: 0, y0: -9, y1: -9, z0: 0, z1: 0, sound: 'wood', loose: true })); // the swings move, and dream.js moves these with them
 export const TV = { x: 56.4, z: 17.4, turn: .25, s: .95 }, CHAIR = { x: 56.9, z: 19.6, turn: .25 };
 export const BARS = [{ x: 56.7, z: 34.2, turn: Math.PI }, { x: 57.4, z: -5.2, turn: 0 }]; // road closed, at both ends of the street
 export const ARMCHAIR = { x: 65.6, z: 30.85 };

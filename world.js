@@ -1,8 +1,11 @@
 // The jungle clearing: ground, trees, stumps, rocks and grass, plus the shapes the player can touch.
-import { LITE } from './device.js';
+import { createNear } from './fast.js';
+import { LITE, HEADSET } from './device.js';
 import * as T from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
+const Matt = LITE || HEADSET.test(navigator.userAgent) || matchMedia('(pointer:coarse)').matches ? ({ roughness, ...o }) => new T.MeshLambertMaterial(o) : o => new T.MeshStandardMaterial(o); // leaves and grass fill the whole view and never shine, so smaller graphics chips get a simpler material for them
+const mix = list => { let s = 11; for (let i = list.length - 1; i > 0; i--) { s = (s * 16807) % 2147483647; const j = s % (i + 1), t = list[i]; list[i] = list[j]; list[j] = t; } return list; }; // in no order, so that the first half of a list is a thinner version of the whole
 let seed = 7; const R = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
 const n2 = (x, z) => Math.sin(x * .9 + Math.sin(z * 1.3) * 1.2) * Math.sin(z * .8 + Math.sin(x * 1.1));
 import { computerBoxes } from './computer.js';
@@ -63,18 +66,27 @@ export function pushOut(boxes, p, r, vel) {
   } return hit;
 }
 // The first box between two points, grown by m on every side: { t, axis, face, side }.
+const AXES = 'xyz', lows = [0, 0, 0], highs = [0, 0, 0], starts = [0, 0, 0], ways = [0, 0, 0];
 export function between(boxes, a, b, m, over = false) { // over: look over low things, like fences
-  let best = null; for (const o of boxes) {
-    if (over && o.low) continue;
-    let t0 = 0, t1 = 1, axis = '', side = 0, miss = false;
-    for (const k of ['x', 'y', 'z']) { const lo = o[k + '0'] - m, hi = o[k + '1'] + m, d = b[k] - a[k]; if (Math.abs(d) < 1e-7) { if (a[k] < lo || a[k] > hi) { miss = true; break; } continue; } let u = (lo - a[k]) / d, w = (hi - a[k]) / d, s = -1; if (u > w) { [u, w] = [w, u]; s = 1; } if (u > t0) { t0 = u; axis = k; side = s; } t1 = Math.min(t1, w); if (t0 > t1) { miss = true; break; } }
-    if (!miss && axis && (!best || t0 < best.t)) best = { t: t0, axis, side, face: side < 0 ? o[axis + '0'] - m : o[axis + '1'] + m };
-  } return best;
+  const ax = a.x, ay = a.y, az = a.z, bx = b.x, by = b.y, bz = b.z, x0 = Math.min(ax, bx) - m, x1 = Math.max(ax, bx) + m, y0 = Math.min(ay, by) - m, y1 = Math.max(ay, by) + m, z0 = Math.min(az, bz) - m, z1 = Math.max(az, bz) + m;
+  let best = null, first = 1e9, which = 0, side = 0; starts[0] = ax; starts[1] = ay; starts[2] = az; ways[0] = bx - ax; ways[1] = by - ay; ways[2] = bz - az;
+  for (const o of boxes) {
+    if (o.x0 > x1 || o.x1 < x0 || o.z0 > z1 || o.z1 < z0 || o.y0 > y1 || o.y1 < y0 || over && o.low) continue; // nowhere near the line
+    lows[0] = o.x0 - m; lows[1] = o.y0 - m; lows[2] = o.z0 - m; highs[0] = o.x1 + m; highs[1] = o.y1 + m; highs[2] = o.z1 + m; let t0 = 0, t1 = 1, axis = -1, s0 = 0, miss = false;
+    for (let k = 0; k < 3; k++) {
+      const d = ways[k], at = starts[k]; if (Math.abs(d) < 1e-7) { if (at < lows[k] || at > highs[k]) { miss = true; break; } continue; }
+      const back = d < 0, u = ((back ? highs[k] : lows[k]) - at) / d, w = ((back ? lows[k] : highs[k]) - at) / d; if (u > t0) { t0 = u; axis = k; s0 = back ? 1 : -1; } if (w < t1) t1 = w; if (t0 > t1) { miss = true; break; }
+    }
+    if (!miss && axis >= 0 && t0 < first) { first = t0; best = o; which = axis; side = s0; }
+  } if (!best) return null; const k = AXES[which]; return { t: first, axis: k, side, face: side < 0 ? best[k + '0'] - m : best[k + '1'] + m };
 }
 
 export function buildWorld(scene, facility, sector, hollow, pines, christmas = null, carnival = null, pass = null) {
   const before = new Set(scene.children); // christmas: xmas.js, or null for the normal jungle. carnival, pass: Level 4 and Level 5, or null if they failed to build
-  const colliders = [], canopies = [], shapes = [], solid = [], leaves = [], leafAt = [];
+  const colliders = [], canopies = [], shapes = [], solid = [], leaves = [], leafAt = [], thick = [];
+  // In a headset, leaves and grass far from you are fewer: most of them would be smaller than a dot on the screen
+  const far = (m, eye) => { if (!eye) return 1; const b = m.boundingSphere, d = Math.hypot(eye.x - b.center.x, eye.z - b.center.z) - b.radius; return d < 1 ? 1 : Math.max(.4, 1 - (d - 1) * .06); }, thin = eye => { for (const m of thick) m.count = Math.round(m.userData.full * far(m, eye)); grass.thin(eye); };
+  const shuffle = m => { const n = m.userData.full = m.count, o = mix(Array.from({ length: n }, (_, i) => i)), a = m.instanceMatrix.array.slice(), c = m.instanceColor.array.slice(); o.forEach((k, i) => { m.instanceMatrix.array.set(a.subarray(k * 16, k * 16 + 16), i * 16); m.instanceColor.array.set(c.subarray(k * 3, k * 3 + 3), i * 3); }); };
   const at = (g, x, y, z, ry = 0) => g.applyMatrix4(new T.Matrix4().makeRotationY(ry).setPosition(x, y, z));
   // ground
   const N = 148, line = (i, mid) => { const t = i / N * 2 - 1, a = Math.abs(t); return mid + Math.sign(t) * (a < .82 ? a * 56 : 45.9 + ((a - .82) / .18) ** 2 * 74 + (a - .82) * 30); }; // fine where you walk, coarse far away
@@ -161,9 +173,9 @@ export function buildWorld(scene, facility, sector, hollow, pines, christmas = n
 
   { // canopy leaves
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, .07, .11, .02, 0, .26, -.03, 0, 0, 0, 0, .26, -.03, -.07, .11, .02], 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-    const mat = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .7 }), M = new T.Matrix4(), q = new T.Quaternion(), q2 = new T.Quaternion(), Z = new T.Vector3(0, 0, 1), n = new T.Vector3(), c = new T.Color();
+    const mat = Matt({ side: T.DoubleSide, roughness: .7 }), M = new T.Matrix4(), q = new T.Quaternion(), q2 = new T.Quaternion(), Z = new T.Vector3(0, 0, 1), n = new T.Vector3(), c = new T.Color();
     for (const list of sort(leafAt.filter((l, i) => !((XMAS || LITE) && i % 2) && !(XMAS && LITE && i % 4) && !(l[1] < 3 && inShop(l[0], l[2], .3))), l => [l[0], l[2]]).values()) { const m = new T.InstancedMesh(g, mat, list.length); list.forEach(([x, y, z, a, b, d, hue, big], i) => { n.set(a + R(-.5, .5), b + R(-.4, .4), d + R(-.5, .5)).normalize(); q.setFromUnitVectors(Z, n).multiply(q2.setFromAxisAngle(Z, R(0, 6.283))); const s = R(.8, 1.7) * big; M.compose(new T.Vector3(x, y, z), q, new T.Vector3(s, s, s)); m.setMatrixAt(i, M); const t = R(.7, 1.25); if (XMAS && (b > .25 || t < .82)) c.setRGB(.62 * t, .7 * t, .84 * t); else if (XMAS) c.setRGB(.05 * hue * t, .2 * t, .08); else c.setRGB(.13 * hue * t, .33 * t, .04); m.setColorAt(i, c); });
-    m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); }
+    m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); shuffle(m); thick.push(m); }
   }
   const noel = christmas?.buildXmas(scene, { colliders, canopies, boxes, shapes, ropes, ground, offPath, byRiver, WATER, blobs }) ?? null, taken = noel?.keep ?? [];
   // grass, ferns and flowers, swaying
@@ -173,10 +185,10 @@ export function buildWorld(scene, facility, sector, hollow, pines, christmas = n
     return m; };
   const tuft = (blades, w, h, lean) => { const P = [], N = [], C = []; for (let i = 0; i < blades; i++) { const a = i / blades * 6.283 + R(-.4, .4), c = Math.cos(a), s = Math.sin(a), hh = h * R(.7, 1.1), ox = c * .05, oz = s * .05, q = (t, e) => { const ww = w * (1 - t) * e, o = lean * t * t; P.push(ox + c * o - s * ww, hh * t, oz + s * o + c * ww); N.push(0, 1, 0); const b = .5 + .7 * t; C.push(b, b, b); }; q(0, -1); q(0, 1); q(.55, 1); q(0, -1); q(.55, 1); q(.55, -1); q(.55, -1); q(.55, 1); q(1, 0); } const g = new T.BufferGeometry(); [['position', P], ['normal', N], ['color', C]].forEach(([n, a]) => g.setAttribute(n, new T.Float32BufferAttribute(a, 3))); return g; };
   const scatter = (geo, count, hue, s0, s1, dMax, room = .14, wet = false, split = false) => { // room: how far to stay from trunks, rocks and walls. wet: along the river's edge
-    const mat = sway(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 })), M = new T.Matrix4(), q = new T.Quaternion(), c = new T.Color(), all = [];
+    const mat = sway(Matt({ vertexColors: true, side: T.DoubleSide, roughness: 1 })), M = new T.Matrix4(), q = new T.Quaternion(), c = new T.Color(), all = [];
     while (all.length < count) { const a = R(0, 6.283), r = Math.sqrt(R()) * dMax, x = Math.cos(a) * r, z = MID + Math.sin(a) * r; if (wet && Math.abs(z - riverZ(x)) > 5) continue; const y = ground(x, z); if (offPath(x, z) < 1 || inFacility(x, z, room + .1) || inSector(x, z, room + .1) || inShop(x, z, room + .2) || inShop(x, z - 1.3, room + .15) || (wet ? y > WATER + .12 || y < WATER - .3 : byRiver(x, z) && y < WATER + .16) || taken.some(o => Math.abs(o.x - x) < o.r + room && Math.hypot(o.x - x, o.z - z) < o.r + room) || colliders.some(o => Math.abs(o.x - x) < o.r + room && Math.hypot(o.x - x, o.z - z) < o.r + room)) continue; const s = R(s0, s1); M.compose(new T.Vector3(x, y - .02, z), q.setFromAxisAngle(new T.Vector3(0, 1, 0), R(0, 6)), new T.Vector3(s, s * R(.8, 1.2), s)); hue(c); all.push([x, z, M.clone(), c.clone()]); }
-    const parts = (split ? [...sort(all, o => o).values()] : [all]).map(list => { const m = new T.InstancedMesh(geo, mat, list.length); list.forEach((o, i) => { m.setMatrixAt(i, o[2]); m.setColorAt(i, o[3]); }); m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); return m; }), full = parts.map(m => m.count); let now = count;
-    return { get count() { return now; }, set count(n) { now = Math.min(n, count); parts.forEach((m, i) => m.count = Math.round(full[i] * now / count)); } }; // fewer everywhere at once
+    const parts = (split ? [...sort(all, o => o).values()].map(mix) : [all]).map(list => { const m = new T.InstancedMesh(geo, mat, list.length); list.forEach((o, i) => { m.setMatrixAt(i, o[2]); m.setColorAt(i, o[3]); }); m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); return m; }), full = parts.map(m => m.count); let now = count;
+    return { get count() { return now; }, set count(n) { now = Math.min(n, count); parts.forEach((m, i) => m.count = Math.round(full[i] * now / count)); }, thin(eye) { parts.forEach((m, i) => m.count = Math.round(full[i] * Math.min(now / count, far(m, eye)))); } }; // fewer everywhere at once
   };
   const frost = c => { const t = R(.35, .8); return c.setRGB(t * .82, t * .92, t); }, grass = scatter(tuft(7, .011, .2, .1), XMAS ? 5000 : 26000, c => XMAS ? frost(c) : c.setRGB(R(.09, .2), R(.27, .42), R(.02, .06)), .55, 1.25, 37, .14, false, true);
   scatter(tuft(9, .05, .5, .5), 260, c => XMAS ? frost(c) : c.setRGB(R(.05, .1), R(.22, .34), R(.04, .08)), .7, 1.4, 37, .7);
@@ -187,7 +199,7 @@ export function buildWorld(scene, facility, sector, hollow, pines, christmas = n
     vec2 p=n.xz/(n.y+.22);float a=texture2D(uDetail,p*.085).b,b=texture2D(uDetail,p*.31+a*.12).b,f=smoothstep(.47,.78,a*.72+b*.34),up=smoothstep(.03,.24,n.y);c=mix(c,mix(vec3(.74,.83,.90),vec3(1.,.985,.95),smoothstep(.1,.85,f)*.6+.4*b),f*.88*up);gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
     }` })); scene.add(sky);
-  return { colliders, canopies, boxes, shapes: createShapes(shapes), logs: course.logs, facility, grass, time, sky, noel, outside: scene.children.filter(o => !before.has(o) && o !== sky && o !== noel?.lobby) }; // outside: everything that stands in the jungle
+  return { colliders, canopies, boxes, thin, near: { boxes: createNear(boxes), posts: createNear(colliders), leaves: createNear(canopies) }, shapes: createShapes(shapes), logs: course.logs, facility, grass, time, sky, noel, outside: scene.children.filter(o => !before.has(o) && o !== sky && o !== noel?.lobby) }; // outside: everything that stands in the jungle
 }
 // Christmas Eve: the last pink of the evening, a big moon, stars and northern lights
 const NIGHT = `uniform sampler2D uDetail;varying vec3 d;void main(){vec3 n=normalize(d);float h=max(n.y,0.);vec3 c=mix(vec3(.36,.30,.50),vec3(.045,.075,.22),pow(h,.42));c+=vec3(.55,.22,.20)*pow(max(0.,1.-h*3.2),2.)*(.35+.65*max(0.,-n.x));

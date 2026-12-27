@@ -125,9 +125,9 @@ export function createPortals({ B, sound, staff, tell, go, ways, here, busy = ()
   function reach(k) { if (S.got[k]) return; S.got[k] = true; save(); news.push(k); newsT = 7; } // you got there. You are told a little later, because the level has something to say first
   document.fonts?.ready.then(() => { shown = ''; redraw(); }); redraw();
 
-  function update(dt, { P, vr, held }) {
+  function update(dt, { P, vr, held, riding = false }) {
     if (!B.calm) B.uT.value += dt; const t = B.uT.value, was = S.in; S.in = inPortals(P.pos.x, P.pos.z); B.uSee.value = vr ? 0 : 1; B.group.visible = S.in; asked -= dt; const at = here(); if (at) reach(at);
-    if (news.length && (newsT -= dt) <= 0) { const k = news.shift(), l = LEVELS.find(l => l.key === k); newsT = 5; sound.play('unlock', { vol: .5 }); tell(`${l.name[0] + l.name.slice(1).toLowerCase()} is unlocked in the portal room!`); }
+    if (news.length && !riding && (newsT -= dt) <= 0) { const k = news.shift(), l = LEVELS.find(l => l.key === k); newsT = 5; sound.play('unlock', { vol: .5 }); tell(`${l.name[0] + l.name.slice(1).toLowerCase()} is unlocked in the portal room!`); }
     if (!S.gate && !held) for (const d of S.in ? [...LEVELS, HOME] : [LOBBY, DOOR, BACK, HUB_BACK, HUB_SHOW, ...OUTS]) { // DOOR: the gamemode portal, into the game modes room. HUB_SHOW: from there into the theatre of Become the Monster. The others lead back to the lobby
       if (!into(d, P.pos)) continue; if (OUTS.includes(d) && busy()) continue; /* night.js minds these doors during a night */ if (d === HUB_SHOW && !OPEN) { if (asked <= 0) { asked = 5; sound.play('buzz', { vol: .25 }); tell('Become the Monster is closed for now'); } continue; } if (d.key && !may(d.key)) { if (asked <= 0) { asked = 3; sound.play('jingle', { vol: .6 }); sound.play('buzz', { vol: .25 }); tell(`Locked. ${d.how.join(' ')}`); const D = B.doors.find(D => D.l === d); D.shake = 1; } continue; }
       if (d.key === 'dream') { ways.dream(); break; } // it has a fade of its own

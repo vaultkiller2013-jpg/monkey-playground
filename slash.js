@@ -31,8 +31,8 @@ export function createSlash({ scene, sound, mods, punch, world }) {
     X.copy(span).addScaledVector(face, -span.dot(face)); if (X.lengthSq() < .01) X.set(face.y, face.z, face.x); X.normalize(); Y.crossVectors(face, X).normalize(); m.o.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, face)); m.o.position.copy(p).addScaledVector(face, .012).addScaledVector(Y, aside); m.o.scale.set(size, .07, 1); m.o.visible = true; m.t = 0;
   }
   function facing(p, from, way, out) { // the surface that stopped it
-    b.copy(p).addScaledVector(way, .3); const w = between(world.boxes, from, b, 0); if (w) { out.set(0, 0, 0)[w.axis] = w.side; p.lerpVectors(from, b, w.t); return out; }
-    for (const c of world.colliders) if (p.y < c.top && Math.hypot(p.x - c.x, p.z - c.z) < c.r + .3) { out.set(p.x - c.x, 0, p.z - c.z).normalize(); p.x = c.x + out.x * c.r; p.z = c.z + out.z * c.r; return out; } return way.y < -.05 || p.y < .3 ? out.copy(UP) : out.copy(way).negate();
+    b.copy(p).addScaledVector(way, .3); const w = between(world.near.boxes.along(from, b), from, b, 0); if (w) { out.set(0, 0, 0)[w.axis] = w.side; p.lerpVectors(from, b, w.t); return out; }
+    for (const c of world.near.posts.at(p.x, p.z)) if (p.y < c.top && Math.hypot(p.x - c.x, p.z - c.z) < c.r + .3) { out.set(p.x - c.x, 0, p.z - c.z).normalize(); p.x = c.x + out.x * c.r; p.z = c.z + out.z * c.r; return out; } return way.y < -.05 || p.y < .3 ? out.copy(UP) : out.copy(way).negate();
   }
 
   // ---- flying

@@ -326,7 +326,7 @@ export function createPines({ B, onDone, onward, sector, sound, wallet, staff, c
     eyeOn -= dt; tmp.copy(B.eyes.position).sub(eye); const d = tmp.length(); if (tmp.dot(way) / d > .965) stare += dt; B.eyes.lookAt(eye); B.eyes.scale.set(1.7, (eyeOn * .9) % 1.7 < .1 ? .08 : 1.7, 1.7); B.eyes.visible = true; if (d < 5.5 || stare > 1.2 || eyeOn < 0) { B.eyes.visible = false; eyeOn = 0; eyeT = 16 + Math.random() * 26; sound.play(d < 5.5 || stare > 1.2 ? 'rustle' : 'whisper', { at: B.eyes.position.toArray(), vol: .5, to: 'sector', ref: 3 }); }
   }
   // Only the trees around you are solid, so that the rest of the game does not have to go through all of them
-  const base = world.colliders.length, around = v(1e9); function solid(p) { if (!S.in) { if (world.colliders.length > base) world.colliders.length = base; around.set(1e9, 0, 0); return; } if (Math.hypot(p.x - around.x, p.z - around.z) < 3) return; around.copy(p); world.colliders.length = base; for (const o of B.solids.trees) if (Math.hypot(o.x - p.x, o.z - p.z) < 22) world.colliders.push(o); }
+  const base = world.colliders.length, around = v(1e9); function solid(p) { if (!S.in) { if (world.colliders.length > base) { world.colliders.length = base; world.near.posts.forget(); } around.set(1e9, 0, 0); return; } if (Math.hypot(p.x - around.x, p.z - around.z) < 3) return; around.copy(p); world.colliders.length = base; for (const o of B.solids.trees) if (Math.hypot(o.x - p.x, o.z - p.z) < 22) world.colliders.push(o); world.near.posts.forget(); }
 
   // eye, way: your lamp. Called after sector.update and hollow.update
   function update(dt, { P, eye, way, hands, vr, others, me, ear, scale = 1 }) {

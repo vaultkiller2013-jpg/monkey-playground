@@ -2,6 +2,7 @@
 // Everything here says where things stand and what is solid. town.js draws it and runs the game in it. u and w are metres from its middle.
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n)), lerp = (a, b, t) => a + (b - a) * t, smooth = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
+import { moved } from './fast.js';
 export const O = { x: 430, z: 0, r: 150, edge: 180, lid: 60, sky: 78 }; // its middle, how far you can walk, how far it reaches, how high you can get, and how high up you fall from
 export const FALL = { on: false }; // while you fall out of the sky, there is no roof over the world
 export const inTown = (x, z, m = 0) => Math.abs(x - O.x) < O.edge + m && Math.abs(z - O.z) < O.edge + m;
@@ -92,7 +93,7 @@ const RAILS = FENCES.flatMap(f => [-1, 0, 1].map(k => { const l = PIECE / 3, x =
 const POSTS = Array.from({ length: 48 }, () => ({ ...box(0, -99, 0, 0, -99, 0), low: true })); // low: the camera looks over it
 export const NEAR = 5, POOL = Array.from({ length: NEAR * PARTS.length }, () => box(0, -99, 0, 0, -99, 0));
 const last = { x: 1e9, z: 1e9 }; export function bring(x, z) { // puts them around this spot
-  if (Math.hypot(x - last.x, z - last.z) < 2) return; last.x = x; last.z = z; const list = inTown(x, z) ? HOUSES.map(h => [Math.hypot(h.x - x, h.z - z), h]).sort((a, b) => a[0] - b[0]).slice(0, NEAR) : [];
+  if (Math.hypot(x - last.x, z - last.z) < 2) return; last.x = x; last.z = z; if (inTown(x, z)) moved(); const list = inTown(x, z) ? HOUSES.map(h => [Math.hypot(h.x - x, h.z - z), h]).sort((a, b) => a[0] - b[0]).slice(0, NEAR) : [];
   { const l = inTown(x, z) ? RAILS.map(r => [Math.hypot(r.x - x, r.z - z), r]).filter(q => q[0] < 9).sort((a, b) => a[0] - b[0]) : []; POSTS.forEach((b, i) => { if (!l[i]) { b.y0 = b.y1 = -99; return; } const { x0, x1, y0, y1, z0, z1 } = l[i][1]; Object.assign(b, { x0, x1, y0, y1, z0, z1 }); }); }
   for (let n = 0; n < NEAR; n++) PARTS.forEach((p, i) => { const b = POOL[n * PARTS.length + i], h = list[n]?.[0] < 24 ? list[n][1] : null; if (!h) { b.y0 = b.y1 = -99; return; } const [a, c] = fromHouse(h, p.x0, p.z0), [d, e] = fromHouse(h, p.x1, p.z1); Object.assign(b, { x0: Math.min(a, d), x1: Math.max(a, d), z0: Math.min(c, e), z1: Math.max(c, e), y0: h.y + p.y0, y1: h.y + p.y1, sound: p.sound }); });
 }

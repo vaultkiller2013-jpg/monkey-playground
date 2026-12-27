@@ -3,6 +3,7 @@
 // The map is a grid of squares of 3 metres. Each is a wall, a dry deck, shallow water you wade through, or a deep basin you swim in.
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n)), lerp = (a, b, t) => a + (b - a) * t;
 
+import { moved } from './fast.js';
 export const CELL = 3, N = 32, O = { x: 430, z: 300, r: CELL * N / 2 }; // the size of a square, how many there are each way, their middle, and how far they reach from it
 export const X0 = O.x - O.r, Z0 = O.z - O.r;
 export const inPool = (x, z, m = 0) => Math.abs(x - O.x) < O.r + m && Math.abs(z - O.z) < O.r + m;
@@ -70,7 +71,7 @@ const PARTS = [...WALLS, ...merge((i, j) => grid[j][i] === DECK ? 1 : null, (_, 
 { const c = CHAIR; PARTS.push(box(c.x - .5, DRY, c.z - .5, c.x + .5, 2.1, c.z + .5, 'wood')); }
 export const POOL = Array.from({ length: 44 }, () => box(0, -99, 0, 0, -99, 0));
 const last = { x: 1e9, z: 1e9 }; export function bring(x, z) {
-  if (Math.hypot(x - last.x, z - last.z) < 1.5) return; last.x = x; last.z = z; const far = b => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)), l = inPool(x, z) ? PARTS.map(b => [far(b), b]).filter(q => q[0] < 13).sort((a, b) => a[0] - b[0]) : [];
+  if (Math.hypot(x - last.x, z - last.z) < 1.5) return; last.x = x; last.z = z; if (inPool(x, z)) moved(); const far = b => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)), l = inPool(x, z) ? PARTS.map(b => [far(b), b]).filter(q => q[0] < 13).sort((a, b) => a[0] - b[0]) : [];
   POOL.forEach((b, i) => { if (!l[i]) { b.y0 = b.y1 = -99; return; } const { x0, y0, z0, x1, y1, z1, sound } = l[i][1]; Object.assign(b, { x0, y0, z0, x1, y1, z1, sound }); });
 }
 export function solids() {
