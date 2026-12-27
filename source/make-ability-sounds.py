@@ -77,6 +77,11 @@ def tear(sec):  # thread by thread, until a seam gives way
     t = clock(sec); x = band(noise(t), 900, 6000) * (.25 + .75 * (np.sin(2 * np.pi * (28 * t + 40 * t ** 2)) > .1)) * np.clip(t / .02, 0, 1)
     return x * np.clip((sec - t) / .06, 0, 1) * (.4 + .6 * t / sec)
 
+def call(sec):  # someone whistles for a bird: a note that swoops up, and a longer one that falls
+    t = clock(sec); f = np.interp(t, [0, .07, .26, .30, .44, .56, .80, .95], [1350, 1500, 2350, 2400, 1900, 2250, 1650, 1450]); ph = 2 * np.pi * np.cumsum(f * (1 + .006 * np.sin(2 * np.pi * 6 * t))) / SR
+    loud = np.interp(t, [0, .03, .22, .29, .40, .45, .72, .95], [0, .9, 1, 0, 0, 1, .8, 0]); return (np.sin(ph) + .05 * np.sin(2 * ph) + .16 * band(noise(t), 1300, 3600)) * loud
+
+save('call1', call(1.0), .6)
 save('beam1', beam(2.6)); save('thunder1', thunder(1.7)); save('ice1', ice(1.7), .7); save('shatter1', shatter(1)); save('poof1', poof(.6, 150)); save('poof2', poof(.65, 125))
 save('shot1', shot(.5, 95)); save('shot2', shot(.55, 82)); save('reload1', reload(), .5); save('void1', void(9.8), .8); save('bonk1', bonk(330)); save('bonk2', bonk(395))
 save('pop1', pop(260)); save('pop2', pop(330)); save('tear1', tear(.34)); save('tear2', tear(.42))
