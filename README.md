@@ -28,6 +28,20 @@ The striped door in the lobby's west wall opens when you come close. Behind it i
 
 Everyone in a room shares the key and the doors. If the one who carries it leaves, it goes back. When everybody has left Sector B, the huge door shuts and the key moves somewhere else. Getting into the vault gives 250 coins once a day. The lobby stays safe: nothing from Sector B comes out.
 
+**Every monster has one ability of its own.** A monster in a level uses his while he chases you, and so do the monsters of the Night Shift. A player who is a monster, through the menu or in Become the Monster, presses R, the yellow button on a phone, or X on the left controller. Each one is announced first, can be dodged, and does not go through walls or into places where that monster cannot get you:
+
+| Monster | Ability | What it does | How to dodge it |
+|---|---|---|---|
+| The Stoker | Fire Trail | A line of fire runs over the floor. Whoever steps in it hops and is slow for a moment | Step aside or jump |
+| The skull monster | Dark Scream | Your screen goes dark for five seconds | Get behind something |
+| Mayday | Siren Shock | A ring of sound runs out over the ground and knocks you down | Jump over it |
+| The Barker | Vanishing Act | He vanishes in confetti and stands somewhere else | Look for the confetti |
+| Rime | Frost Breath | You are in a block of ice for two seconds | Get out from in front of him |
+| The flesh monkey | Pounce | A long leap at the spot where you were | Leave the glowing ring |
+| The lifeguard | Tidal Wave | A wave knocks you over | Step aside |
+
+`skills-plan.js` has the names, times and distances, `skills.js` draws them and decides on your own computer whether one got you, and `hunter.js` decides when a monster uses his. A player's is shared as `ab`. In a headset none of them moves your view: a scream only makes it darker, and the Barker's jump goes dark for a moment. `window.__game.skills` has the test hooks.
+
 **The Stoker** walks around in there: a burnt-out ape with a boiler door in its chest and the fire still lit behind it. It sees best what stands in front of it, and sooner when you shine your lamp at it, and it hears you sprint. When it has seen you it stops and roars, and then it chases whoever is closest on all fours. It is a little faster than you can sprint, and slower after someone in VR, so the roar is your head start: hide in the crawlway, get back to the entry, or climb something high, and it gives up after a while. If it catches you the screen goes dark and you are back in the lobby, without the key. It never goes into the entry, the crawlway, the vault or the lobby. Everyone in a room sees the same one.
 
 It also hears voices. When a player's microphone is on, it walks slowly towards the one it hears best, faster and from further away the louder they are, and it searches there when they go quiet. Alone in Sector B you can switch the microphone on too, with V, the button or the left thumbstick. Only the loudness is used: nothing is recorded, and in a room the others get a number from 0 to 100.
@@ -150,6 +164,8 @@ A vent in the back wall of the lobby opens for owners and admins. Type a passcod
 The board in the room behind the vent picks the tag you wear: your own title, one below it, or none.
 
 The mod menu is in the same room: fly, platforms, long arms, speed boost, moon gravity, rainbow fur, a page with all the monsters you can be, the abilities, and a soundboard that everyone in your room hears. Once you have used it there it comes with you: press G or the **Mods** button, or Y on the left controller in VR. On a computer, 1 to 8 play the sounds.
+
+The **Monsters** page is bigger than the others: on the page, on the wall and in your hand in VR (`BIG` and `WALL` in `mods.js`, `#mods.big` in `index.html`). Every button also names the monster's ability.
 
 **Jordan the cockatiel** (`bird.js`) flies round and round low over the jungle, and everyone sees the same bird. **Whistle for Jordan**, at the top of the abilities on the page and at the bottom of them in VR, calls the bird down onto your right shoulder, through the door if you are in the lobby or the coin shop. Press it again and Jordan flies off. With little wrtb's perch on, Jordan takes the left shoulder, and with the lizard on as well, your head. In levels the bird cannot fly to, it comes from close by. One player at a time can have Jordan, and monsters cannot whistle. `ROUND` is the way round, and it rises by itself over trees that stand in the way.
 

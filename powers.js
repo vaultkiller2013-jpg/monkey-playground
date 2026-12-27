@@ -9,6 +9,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { spawnMonkey } from './rig.js';
+import { buildDust } from './dust.js';
 
 export const POWERS = ['dawn', 'thunder', 'frost', 'troop'];
 const REST = { dawn: 3, thunder: 1.5, frost: 3, troop: 7 }; // seconds between two uses, counted from the start
@@ -20,16 +21,8 @@ export function createPowers({ scene, sound, mods, punch, world, floorAt, calm, 
   const play = (name, p, vol, rate = 1) => sound.play(name, { at: p.toArray(), vol, rate });
 
   // ---- light and smoke: small pictures that always face you, drawn as one. They turn see-through close to your eyes
-  const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#ffff'); r.addColorStop(.3, '#fffa'); r.addColorStop(.65, '#fff3'); r.addColorStop(1, '#fff0'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
-  const cloud = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); for (const [x, y, r] of [[64, 66, 40], [40, 72, 25], [88, 74, 26], [50, 46, 24], [80, 46, 25]]) { const s = g.createRadialGradient(x, y - r * .2, r * .3, x, y, r); s.addColorStop(0, '#fff'); s.addColorStop(.75, '#fffd'); s.addColorStop(1, '#fff0'); g.fillStyle = s; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } return new T.CanvasTexture(c); })();
-  function dust(map, most, add) {
-    const plane = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry(); g.index = plane.index; g.setAttribute('position', plane.attributes.position); g.setAttribute('uv', plane.attributes.uv); const at = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4), tint = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4); g.setAttribute('at', at); g.setAttribute('tint', tint); g.instanceCount = 0;
-    const o = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { map: { value: map } }, transparent: true, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, vertexShader: 'attribute vec4 at;attribute vec4 tint;varying vec4 c;varying vec2 u;void main(){u=uv;vec4 p=modelViewMatrix*vec4(at.xyz,1.);c=tint;c.a*=smoothstep(.25,1.3,-p.z);p.xy+=position.xy*at.w;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform sampler2D map;varying vec4 c;varying vec2 u;void main(){vec4 t=texture2D(map,u);gl_FragColor=vec4(c.rgb*t.rgb,c.a*t.a);if(gl_FragColor.a<.004)discard;\n#include <colorspace_fragment>\n}' })); o.frustumCulled = false; o.visible = false; scene.add(o); const list = [];
-    return { add(p, vel, size, color, life, more) { if (list.length >= most) list.shift(); const k = tone.set(color); list.push({ p: p.clone(), v: vel, size, r: k.r, g: k.g, b: k.b, life, t: 0, pull: 0, drag: 0, grow: 0, alpha: 1, ...more }); }, run(dt) {
-      if (!list.length && !o.visible) return; let n = 0; for (let i = list.length - 1; i >= 0; i--) if ((list[i].t += dt) >= list[i].life) list.splice(i, 1); for (const e of list) { e.v.y -= e.pull * dt; if (e.drag) e.v.multiplyScalar(Math.exp(-e.drag * dt)); e.p.addScaledVector(e.v, dt); if (e.to) e.p.lerp(e.to, 1 - Math.exp(-dt * e.home)); const k = e.t / e.life; at.setXYZW(n, e.p.x, e.p.y, e.p.z, e.size * (1 + e.grow * k)); tint.setXYZW(n++, e.r, e.g, e.b, e.alpha * smoothstep(k, 0, .12) * (1 - smoothstep(k, .45, 1))); } g.instanceCount = n; o.visible = n > 0; at.needsUpdate = tint.needsUpdate = true;
-    } };
-  }
-  const tone = new T.Color(), light = dust(dot, 420, true), smoke = dust(cloud, 160, false), many = (n, f) => { for (let i = 0; i < Math.ceil(n * slow); i++) f(i); };
+  const { dot, cloud, dust } = buildDust(scene);
+  const light = dust(dot, 420, true), smoke = dust(cloud, 160, false), many = (n, f) => { for (let i = 0; i < Math.ceil(n * slow); i++) f(i); };
   // a ring that runs out over the ground
   const rings = [], ringShape = new T.RingGeometry(.72, 1, 64, 3).rotateX(-Math.PI / 2); { const at = ringShape.attributes.position, col = []; for (let i = 0; i < at.count; i++) { const k = Math.sin(Math.PI * clamp((Math.hypot(at.getX(i), at.getZ(i)) - .72) / .28, 0, 1)); col.push(k, k, k); } ringShape.setAttribute('color', new T.Float32BufferAttribute(col, 3)); } // soft on both sides
   function ring(p, color, size, life = .5) { let r = rings.find(r => !r.o.visible); if (!r) { r = { o: new T.Mesh(ringShape, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: T.AdditiveBlending, side: T.DoubleSide })) }; scene.add(r.o); rings.push(r); } r.t = 0; r.life = life; r.size = size; r.o.position.copy(p); r.o.position.y += .06; { const h = (x, z) => floorAt(p.x + x, p.z + z, p.y + .4), n = Y.set(h(-.7, 0) - h(.7, 0), 1.4, h(0, -.7) - h(0, .7)); if (n.y > Math.hypot(n.x, n.z)) r.o.quaternion.setFromUnitVectors(UP, n.normalize()); else r.o.quaternion.identity(); } // it lies along the slope
@@ -176,11 +169,13 @@ float a=k*mix(.25,1.,smoothstep(0.,.9,f))*mix(EDGE,1.,s)*smoothstep(.35,1.6,d)*(
       else if (!k.hit) for (const f of foes) if (f?.hit && f.model?.root?.visible && KIND[k.kind].touch(k, f.pos)) { k.hit = true; f.hit(P.pos); }
       if (k.kind === 'troop') for (const e of k.list) if (!e.gone && k.t > .35 && all.some(p => p !== P.pos && Math.hypot(e.p.x - p.x, e.p.z - p.z) < .6 && Math.abs(e.p.y - p.y) < 1.2)) leave(k, e);
     }
-    if (S.ice > 0) { S.ice -= dt; punch.S.safe = Math.max(punch.S.safe, .2); if (!ok) S.ice = 0; else if (S.ice <= 0) { S.ice = 0; punch.S.safe = 0; punch.knock(S.by.x, S.by.z, P); } }
+    if (S.ice > 0) { S.ice -= dt; punch.S.safe = Math.max(punch.S.safe, .2); if (!ok) { S.ice = 0; S.thaw = false; } else if (S.ice <= 0) { S.ice = 0; punch.S.safe = 0; if (S.thaw) punch.S.safe = 1.5; else punch.knock(S.by.x, S.by.z, P); S.thaw = false; } }
     encase('me', P.pos, S.ice > 0, dt, vr); for (const [id, o] of others) encase(id, o.monkey ? c.copy(o.monkey.root.position).setY(floorAt(o.monkey.root.position.x, o.monkey.root.position.z, o.monkey.root.position.y + .1)) : c, o.last?.ic === 1 && !!o.monkey && !o.hidden, dt); for (const [id, k] of blocks) if (id !== 'me' && !others.has(id)) { scene.remove(k.o); blocks.delete(id); }
     light.run(dt); smoke.run(dt); crystals(dt); for (const r of rings) if (r.o.visible) { r.t += dt; const u = r.t / r.life; r.o.scale.setScalar(.1 + r.size * (1 - (1 - Math.min(u, 1)) ** 2)); r.o.material.opacity = .75 * (1 - smoothstep(u, .2, 1)); r.o.visible = u < 1; }
     for (let i = bolts.length - 1; i >= 0; i--) { const e = bolts[i]; e.t += dt; const u = e.t / e.life; e.o.material.uniforms.k.value = smoothstep(e.t, 0, .07) * (1 - smoothstep(u, .25, 1)) * (calm ? .5 : 1); if (u > 1) { scene.remove(e.o); e.o.geometry.dispose(); e.o.material.dispose(); bolts.splice(i, 1); } }
   }
   function shoot(k, pos, way) { k.stage = 1; k.t1 = k.t; k.pos.copy(pos); k.way.copy(way).normalize(); k.far = reach(k.pos, k.way, DAWN.far); play('bang', pos, .5); ring(c.copy(pos).setY(floorAt(pos.x, pos.z, pos.y)), 0xffb040, 2, .6); }
-  return { S, running, blocks, armed, ready, fire, still, pose, update, wait: () => S.rest, share: () => S.sent?.note ?? null, frozen: () => S.ice > 0 ? 1 : null };
+  // Rime's breath (skills.js) uses the same ice. It lets go of you without a tumble
+  function chill(way, secs, me, P, vr) { S.ice = secs; S.thaw = true; S.by = way.clone(); S.cold = vr ? null : me.arms.map(m => ({ p: m.target.clone().sub(P.pos), d: m.dir.clone(), n: m.nor.clone() })); }
+  return { S, chill, running, blocks, armed, ready, fire, still, pose, update, wait: () => S.rest, share: () => S.sent?.note ?? null, frozen: () => S.ice > 0 ? 1 : null };
 }

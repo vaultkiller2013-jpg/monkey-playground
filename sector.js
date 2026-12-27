@@ -8,6 +8,9 @@ import { plan, ART, LIGHT, S as AREA, ROOMS, WAYS, GATE, LOCK, KEYS, EYES, STEAM
 import light from './sector-light.js';
 import { createHunter, safe } from './hunter.js';
 import { createSkins, PACE, NAMES, REAL } from './skin.js';
+import { SKILLS } from './skills-plan.js';
+
+const coarse = matchMedia('(pointer:coarse)').matches;
 import { inHollow } from './hollow-plan.js';
 import { inPines } from './pines-plan.js';
 export { inSector };
@@ -138,7 +141,7 @@ export function createSector({ B, H, skull, scene, sound, wallet, calm, los, onG
   const skins = createSkins({ kinds: { stoker: H, skull, siren, flesh, guard, ...(barker ? { barker } : {}), ...(yeti ? { yeti } : {}) }, scene, sound, los, calm, floor }), beasts = [], seen = new Set(), ghosts = [], prey = [], far = v(); let peak = 0;
   const worn = m => !!m.arms[0].curls; // someone in a headset
   function dressed(dt, { P, eye, way, vr, others, me, ear }) {
-    seen.clear(); ghosts.length = prey.length = 0; const K = skins.S, on = beast(); beasts.length = 0; if (on !== K.on) { K.on = on; me.setColor(...(on ? skins.fur(on) : colors())); if (on && !hush()) tell(`You are ${NAMES[on]}. Touch monkeys in the levels to catch them`, true); } K.roar = Math.max(0, K.roar - dt);
+    seen.clear(); ghosts.length = prey.length = 0; const K = skins.S, on = beast(); beasts.length = 0; if (on !== K.on) { K.on = on; me.setColor(...(on ? skins.fur(on) : colors())); if (on && !hush()) tell(`You are ${NAMES[on]}. ${vr ? 'X on the left' : coarse ? 'The yellow button' : 'R'}: ${SKILLS[on].name}`, true); } K.roar = Math.max(0, K.roar - dt);
     for (const [id, o] of others) if (o.monkey && !o.hidden) { const { mk, mw, my, mf, mp, mz, zy } = o.last ?? {}, is = n => Number.isInteger(n) && n > 0; o.beast = is(zy) ? 'yeti' : is(mz) ? 'barker' : is(mp) ? 'guard' : is(mf) ? 'flesh' : is(my) ? 'siren' : is(mw) ? 'skull' : is(mk) ? 'stoker' : ''; o.stoker = !!o.beast; if (!o.stoker) prey.push({ pos: o.monkey.root.position, held: o.last?.mg === 1 || o.last?.hg === 1 || o.last?.wg === 1 || o.last?.fg === 1 || o.last?.lg === 1 || o.last?.zg === 1 }); } else { o.stoker = false; o.top = 0; } if (!on) prey.push({ pos: P.pos, held: S.held });
     const cull = p => inHollow(p.x, p.z) ? inHollow(P.pos.x, P.pos.z) : inPines(p.x, p.z) ? inPines(P.pos.x, P.pos.z) : inSector(p.x, p.z) ? S.in || S.k > 0 : !S.shut && !inHollow(P.pos.x, P.pos.z) && !inPines(P.pos.x, P.pos.z);
     for (const [id, o] of others) if (o.stoker) { seen.add(id); const m = o.monkey, p = m.root.position, y = m.root.rotation.y + m.bones.head.rotation.y; far.set(Math.sin(y) * 4, 1.2 - Math.tan(m.bones.head.rotation.x) * 4, Math.cos(y) * 4).add(p); skins.pose(id, dt, { kind: o.beast, monkey: m, yaw: m.root.rotation.y, look: far, mouth: m.mouth, rev: { stoker: o.last.mk, skull: o.last.mw, siren: o.last.my, flesh: o.last.mf, guard: o.last.mp, barker: o.last.mz, yeti: o.last.zy }[o.beast], show: cull(p), ear: eye, prey }); const bd = skins.bodies.get(id); if (!bd) continue; const B1 = bd.M, mayday = o.beast === 'siren', high = mayday || o.beast === 'flesh', g = { id, pos: worn(m) && !skins.stands(id, o.beast) ? p : B1.pos, size: B1.size, claws: worn(m) && mayday ? [0, 1].map(i => B1.tip(i, new T.Vector3())) : null }; o.top = high ? B1.pos.y + 2.32 * B1.size + .15 : 0; beasts.push(g); if (inSector(p.x, p.z)) ghosts.push(g); }
