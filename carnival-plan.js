@@ -3,32 +3,39 @@
 // The ground inside the lot is flat (height 0): it is a paved fairground, fenced all round, so nothing here goes up or down.
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n)), lerp = (a, b, t) => a + (b - a) * t, smooth = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-export const O = { x: 300, z: 300, r: 40, edge: 46, lid: 20 };   // its middle, how far you can walk, how far the fence reaches, and how high you can get
+export const O = { x: 300, z: 300, r: 58, edge: 64, lid: 20 };   // its middle, how far you can walk, how far the fence reaches, and how high you can get
 const X = u => O.x + u, Z = w => O.z + w;
-export const PARKED = { x: X(8), z: Z(31), yaw: Math.PI, from: Z(43.6) };          // where the truck from Level 3 parks, and where it drives in, through a gap in the fence
-export const inLane = (x, z, m = 0) => z > Z(24) && Math.abs(x - PARKED.x) < 2.7 + m;
+export const PARKED = { x: X(8), z: Z(49), yaw: Math.PI, from: Z(61.6) };          // where the truck from Level 3 parks, and where it drives in, through a gap in the fence
+export const inLane = (x, z, m = 0) => z > Z(42) && Math.abs(x - PARKED.x) < 2.7 + m;
 export const inCarnival = (x, z, m = 0) => Math.hypot(x - O.x, z - O.z) < O.edge + m;
 export const inLot = (x, z, m = 0) => Math.hypot(x - O.x, z - O.z) < O.r + m;
 export function keepIn(p) { const x = p.x - O.x, z = p.z - O.z, r = Math.hypot(x, z); p.y = Math.min(p.y, O.lid); if (r > O.r) { p.x = O.x + x * O.r / r; p.z = O.z + z * O.r / r; } }
 export const height = () => 0;
 
 // ---- the midway runs south (where you come in) to north (the exit gate). The places along it
-export const ARCH = { x: O.x, z: Z(34), w: 4.2, h: 4.6 };                           // the entrance arch, at the south edge
-export const TICKET = { x: X(-7.7), z: Z(26), w: 1.5, d: 1.3, h: 2.6 };             // the ticket booth by the entrance. Safe inside
-export const CAROUSEL = { x: X(-18), z: Z(2), r: 6.2, h: 5.4, horses: 8 };          // the merry-go-round, on the west
-export const WHEEL = { x: X(19), z: Z(-4), r: 11.5, h: 25, cars: 10 };              // the Ferris wheel, on the east. The tall landmark
-export const FUNHOUSE = { x: O.x, z: Z(-26), w: 7, d: 5.5, h: 5.2, door: 1.1 };     // the funhouse, at the north end. Safe inside
-export const GEN = { x: X(13), z: Z(22), w: 1.8, d: 1.4, h: 2.2 };                  // the generator shed, near the entrance
-export const TRAILER = { x: X(-24), z: Z(-20), turn: -0.5, w: 1.3, l: 3.2, h: 2.5 }; // the staff trailer, in the north-west corner
-export const EXIT = { x: O.x, z: Z(-37), w: 3.4, h: 3.8 };                          // the exit gate, behind the funhouse. Opens when the carnival is lit
-export const LAIR = { x: X(2), z: Z(-14) };                                          // where the Barker waits, up the midway
+export const ARCH = { x: O.x, z: Z(52), w: 4.2, h: 4.6 };                           // the entrance arch, at the south edge
+export const TICKET = { x: X(-7.7), z: Z(44), w: 1.5, d: 1.3, h: 2.6 };             // the ticket booth by the entrance. Safe inside
+export const CAROUSEL = { x: X(-26), z: Z(4), r: 7.6, h: 5.8, horses: 10 };          // the merry-go-round, on the west
+export const WHEEL = { x: X(37), z: Z(-4), r: 11.5, h: 25, cars: 10 };              // the Ferris wheel, on the east. The tall landmark. Keep it 21 m inside O.r and 27 m inside O.edge: its way down the mountain (wheel.js) is worked out from that
+export const FUNHOUSE = { x: O.x, z: Z(-38), w: 7, d: 5.5, h: 5.2, door: 1.1 };     // the funhouse, at the north end. Safe inside
+export const GEN = { x: X(16), z: Z(37), w: 1.8, d: 1.4, h: 2.2 };                  // the generator shed, near the entrance
+export const TRAILER = { x: X(-36), z: Z(-30), turn: -0.5, w: 1.3, l: 3.2, h: 2.5 }; // the staff trailer, in the north-west corner
+export const EXIT = { x: O.x, z: Z(-55), w: 3.4, h: 3.8 };                          // the exit gate, behind the funhouse. Opens when the carnival is lit
+export const LAIR = { x: X(2), z: Z(-22) };                                          // where the Barker waits, up the midway
 
-// The booths that line the midway: ring toss, hoops, darts, striker, duck pond. a,b: where; turn: which way it faces
+// The big tops: eight-sided circus tents you can walk through, with a doorway to the east and one to the west. r: from the middle to a wall, h: how high the walls are, top: the peak
+export const TOPS = [{ x: X(-31), z: Z(28), r: 8.5, h: 3.3, top: 9.6, door: 1.7, hue: [.86, .07, .08] }, { x: X(27), z: Z(-34), r: 8.5, h: 3.3, top: 9.6, door: 1.7, hue: [.08, .22, .72] }];
+export const roofAt = (t, k) => t.h + (t.top - t.h) * (1 - k) ** 1.45;                // how high the cloth hangs, k: 0 at the peak, 1 above the walls
+// The small round sideshow tents, laced shut
+export const SIDES = [[27, 15, 2.6, 1], [35, 25, 2.9, 2], [-44, 9, 2.8, 3], [-21, -19, 2.7, 1], [-15, -46, 2.8, 2], [22, 44, 2.4, 3]].map(([u, w, r, hue]) => ({ x: X(u), z: Z(w), r, h: 2.5, top: 5.2, hue }));
+
+// The stalls that line the midway: ring toss, hoops, darts, striker, duck pond. a,b: where; turn: which way it faces
+export const STALL = { R: 1.5, H: 2.5, top: 4.3, eave: .3 }; // half its width, how high its walls and its peak are, and how far the roof sticks out
 export const BOOTHS = [
-  { x: X(-9), z: Z(16), turn: Math.PI / 2, kind: 'ring' }, { x: X(9), z: Z(16), turn: -Math.PI / 2, kind: 'hoop' },
-  { x: X(-11), z: Z(8), turn: Math.PI / 2, kind: 'dart' }, { x: X(10.5), z: Z(9), turn: -Math.PI / 2, kind: 'duck' },
-  { x: X(-8), z: Z(-8), turn: Math.PI / 2, kind: 'striker' }, { x: X(8), z: Z(-10), turn: -Math.PI / 2, kind: 'bottle' },
-  { x: X(-7.4), z: Z(-17), turn: 0, kind: 'cotton' }, { x: X(7.4), z: Z(-17), turn: 0, kind: 'popcorn' },
+  { x: X(-10), z: Z(31), turn: Math.PI / 2, kind: 'ring' }, { x: X(10), z: Z(28), turn: -Math.PI / 2, kind: 'hoop' },
+  { x: X(-10), z: Z(18), turn: Math.PI / 2, kind: 'dart' }, { x: X(10), z: Z(15), turn: -Math.PI / 2, kind: 'duck' },
+  { x: X(-10), z: Z(-9), turn: Math.PI / 2, kind: 'striker' }, { x: X(10), z: Z(-9), turn: -Math.PI / 2, kind: 'bottle' },
+  { x: X(-10), z: Z(-27), turn: 0, kind: 'cotton' }, { x: X(10), z: Z(-27), turn: 0, kind: 'popcorn' },
 ];
 
 // The four switches to throw. Light all four and the exit gate opens. Each sits on a thing you have to walk up to
@@ -43,7 +50,7 @@ export const PRIZE = 600; // coins for lighting the carnival and reaching the ex
 
 // Lamps: where, how strong, their color and how they burn. 0 steady, 1 like a fire, 2 failing/flicker, 3 slowly on and off
 const WARM = [1, .62, .26], WHITE = [.92, .95, 1], RED = [1, .18, .10], PINK = [1, .32, .62], GREEN = [.3, 1, .4], GOLD = [1, .72, .2], BLUE = [.3, .6, 1];
-export const HANG = [13, -2, -17]; // where a lamp hangs over the midway, on a wire from one pole to the other
+export const HANG = [28, 9, -9, -26]; // where a lamp hangs over the midway, on a wire from one pole to the other
 export const LAMPS = [
   [ARCH.x - ARCH.w, ARCH.h, ARCH.z, 2.0, GOLD, 2, [0, -.3, -.5]], [ARCH.x + ARCH.w, ARCH.h, ARCH.z, 2.0, GOLD, 2, [0, -.3, -.5]], [ARCH.x, ARCH.h + .7, ARCH.z, 2.2, RED, 3, [0, .3, 0]],
   [TICKET.x, TICKET.h + .2, TICKET.z, 1.3, WARM, 0, [0, .3, 0]],
@@ -51,14 +58,15 @@ export const LAMPS = [
   [WHEEL.x, WHEEL.r + 1.6, WHEEL.z, 3.4, BLUE, 3, [0, -.3, 0]], [WHEEL.x, 2.4, WHEEL.z + WHEEL.r, 1.6, WHITE, 0],
   [FUNHOUSE.x, FUNHOUSE.h + .3, FUNHOUSE.z + FUNHOUSE.d + .2, 2.2, GREEN, 2, [0, -.3, -.3]], [FUNHOUSE.x, FUNHOUSE.h - .45, FUNHOUSE.z, 2.2, PINK, 1, [0, -.4, 0]],
   [GEN.x, GEN.h + .2, GEN.z, 1.0, WARM, 2, [0, .3, 0]], [EXIT.x, EXIT.h + .1, EXIT.z, 1.8, GREEN, 3, [0, -.2, .55]],
-  ...HANG.map((w, i) => [O.x, 3.6, Z(w), 1.4, [GOLD, WARM, RED][i], 2, [0, -.25, 0]]),
-  ...BOOTHS.map((b, i) => [b.x, 2.3, b.z, 1.1, [WARM, PINK, GOLD, GREEN, RED, BLUE][i % 6], 2, [0, -.35, 0]]),
+  ...HANG.map((w, i) => [O.x, 3.6, Z(w), 1.4, [GOLD, WARM, PINK, RED][i], 2, [0, -.25, 0]]),
+  ...TOPS.map(t => [t.x, 5, t.z, 3.2, GOLD, 1, [0, -.3, 0]]),
+  ...BOOTHS.map((b, i) => [b.x, 2.4, b.z, 1.1, [WARM, PINK, GOLD, GREEN, RED, BLUE][i % 6], 2, [0, -.35, 0]]),
 ];
 
 // Poles that carry the string lights down the midway, each side
-export const POLES = []; for (let w = 28; w >= -18; w -= 7.5) { POLES.push({ x: X(-5.2), z: Z(w), h: 4.4 }); POLES.push({ x: X(5.2), z: Z(w), h: 4.4 }); }
-export const FLAG = { x: X(-10.6), z: Z(30.5), h: 7 };                                // the tall flag pole by the entrance
-export const BOARD = { x: X(3.1), z: Z(28.4), turn: -.18, y: 1.5, size: 1.7 };        // the notice board with the map, right of the path as you come in
+export const POLES = []; for (let w = 46; w >= -30; w -= 7.5) { POLES.push({ x: X(-5.2), z: Z(w), h: 4.4 }); POLES.push({ x: X(5.2), z: Z(w), h: 4.4 }); }
+export const FLAG = { x: X(-10.6), z: Z(48.5), h: 7 };                                // the tall flag pole by the entrance
+export const BOARD = { x: X(3.1), z: Z(46.4), turn: -.18, y: 1.5, size: 1.7 };        // the notice board with the map, right of the path as you come in
 // The strings of bulbs between the tops of the poles, as [from, to]
 export const STRINGS = []; for (let i = 2; i < POLES.length; i += 2) { STRINGS.push([POLES[i - 2], POLES[i]]); STRINGS.push([POLES[i - 1], POLES[i + 1] || POLES[i - 1]]); }
 
@@ -86,22 +94,23 @@ export const beyond = (x, z) => Math.hypot(x - O.x, z - O.z) > O.r - 1.5;
 
 // Things that stand about at the edges. c: a crate (s is half its size), b: a barrel, h: a bale of hay. turn: which way it lies
 export const PROPS = [
-  ['c', -30, 20, .3], ['b', 30, 18], ['h', -32, -6, 1.1], ['c', 31, -10, .8], ['c', 32.1, -9.2, 2.1, .45], ['h', -20, 30, .5], ['b', 22, 28], ['c', -31, -20, 1.3], ['c', -30, -21.2, .2, .45], ['h', 28.6, -23, 2.4], ['b', -15.2, 32.2],
-  ['c', 14, 33, .5], ['h', 34, 4, 1.7], ['b', -33, 8], ['c', -24.6, -28.4, 2], ['h', 24.6, -28.4, .8], ['b', -36, 2], ['c', 34.6, -15.4, 1.2], ['c', 34.9, -14, .4, .45], ['h', -13, 32, .15], ['b', 12, 31],
-].map(([kind, u, w, turn = 0, s = .6]) => ({ kind, x: X(u), z: Z(w), turn, s }));
+  ['c', -30, 20, .3], ['b', 30, 18], ['h', -32, -6, 1.1], ['c', 31, -10, .8], ['c', 31.9, -9.3, 2.1, .45], ['h', -20, 30, .5], ['b', 22, 28], ['c', -31, -20, 1.3], ['c', -30.3, -20.9, .2, .45], ['h', 28.6, -23, 2.4], ['b', -15.2, 32.2],
+  ['c', 14, 33, .5], ['h', 34, 4, 1.7], ['b', -33, 8], ['c', -24.6, -28.4, 2], ['h', 24.6, -28.4, .8], ['b', -36, 2], ['c', 34.6, -15.4, 1.2], ['c', 34.85, -14.25, .4, .45], ['h', -13, 32, .15], ['b', 12, 31],
+].map(([kind, u, w, turn = 0, s = .6]) => ({ kind, x: X(u * 1.45), z: Z(w * 1.45), turn, s }));
 // The horses of the merry-go-round. up: how high it is in its gallop
 export const HORSES = Array.from({ length: CAROUSEL.horses }, (_, i) => { const a = i / CAROUSEL.horses * 6.2832; return { x: CAROUSEL.x + Math.cos(a) * (CAROUSEL.r - 1.4), z: CAROUSEL.z + Math.sin(a) * (CAROUSEL.r - 1.4), turn: a + Math.PI / 2, up: i % 2 ? .35 : 0 }; });
 export const STEP = .52, onRide = (x, z) => Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) < CAROUSEL.r; // the floor of the merry-go-round
 
 // ---- everything solid, in the shapes world.js uses (boxes, posts that you can climb, planks, rods). Each one follows what carnival.js draws, so when you change one, change the other:
 // whatever is only here is an invisible thing to bump into, and whatever is only there can be walked through
+export const FENCE = 104; // posts in the fence
 export function solids() {
   const boxes = [], posts = [], planks = [], rods = [], box = (x0, y0, z0, x1, y1, z1, sound = 'wood') => boxes.push({ x0, x1, y0, y1, z0, z1, sound }), post = (x, z, r, top) => posts.push({ x, z, r, top, climbTo: 0 }), rod = (a, b, r) => rods.push([a, b, r]), ball = (x, y, z, r) => rod([x - .01, y, z], [x + .01, y, z], r);
   // a box that belongs to something standing at o and turned by o.turn. A quarter turn is still a plain box, anything else becomes a thick plank
   const on = (o, x, y, z) => { const c = Math.cos(o.turn), s = Math.sin(o.turn); return [o.x + x * c + z * s, y, o.z - x * s + z * c]; };
   const part = (o, x0, y0, z0, x1, y1, z1, sound = 'wood') => { if (Math.abs(Math.sin(o.turn * 2)) < 1e-6) { const a = on(o, x0, y0, z0), b = on(o, x1, y1, z1); box(Math.min(a[0], b[0]), y0, Math.min(a[2], b[2]), Math.max(a[0], b[0]), y1, Math.max(a[2], b[2]), sound); } else planks.push([on(o, (x0 + x1) / 2, y1, z0 + .03), on(o, (x0 + x1) / 2, y1, z1 - .03), x1 - x0, { t: y1 - y0, sound }]); };
   // the fence all round the lot, higher than you can climb
-  for (let i = 0; i < 72; i++) { const a = i / 72 * 6.2832; if (!inLane(O.x + Math.cos(a) * O.r, O.z + Math.sin(a) * O.r)) post(O.x + Math.cos(a) * (O.r + .4), O.z + Math.sin(a) * (O.r + .4), .12, 2.4); }
+  for (let i = 0; i < FENCE; i++) { const a = i / FENCE * 6.2832; if (!inLane(O.x + Math.cos(a) * O.r, O.z + Math.sin(a) * O.r)) post(O.x + Math.cos(a) * (O.r + .4), O.z + Math.sin(a) * (O.r + .4), .12, 2.4); }
   // the entrance arch, and the frames of the two doors to the lobby
   { const { x, z, w, h } = ARCH; for (const s of [-1, 1]) box(x + s * w - .22, 0, z - .22, x + s * w + .22, h, z + .22, 'metal'); box(x - w - .3, h, z - .3, x + w + .3, h + .6, z + .3, 'metal'); }
   for (const d of [DOORS.home, DOORS.exit]) { for (const s of [-1, 1]) post(d.x + s * (d.half + .15), d.z, .13, GATE + .2); box(d.x - d.half, GATE, d.z - .1, d.x + d.half, GATE + .2, d.z + .1); }
@@ -122,12 +131,19 @@ export function solids() {
   // the merry-go-round: a round floor, a thick middle post, thin poles, the horses, and a roof of slanted boards
   { const { x, z, r, h } = CAROUSEL; post(x, z, r, STEP); post(x, z, .47, 1.2); post(x, z, .42, 2.8); post(x, z, .34, h + .4); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; post(x + Math.cos(a) * (r - .3), z + Math.sin(a) * (r - .3), .06, h - .4); }
     for (const o of HORSES) { const u = o.up; post(o.x, o.z, .05, h - .5); part(o, -.6, u + .5, -.19, .5, u + 1.62, .19); part(o, .3, u + 1.5, -.14, .98, u + 2.2, .14); }
-    for (let i = 0; i < 20; i++) { const a = (i + .5) / 20 * 6.2832, R = (r + .3) * Math.cos(Math.PI / 20), at = k => [x + Math.cos(a) * R * k, h + 1.3 - 1.6 * k, z + Math.sin(a) * R * k]; planks.push([at(.45), at(1), 2 * (r + .3) * Math.sin(Math.PI / 20), { t: .06 }], [at(.04), at(.45), (r + .3) * Math.sin(Math.PI / 20), { t: .06 }]); } }
+    for (let i = 0; i < 20; i++) { const a = (i + .5) / 20 * 6.2832, R = (r + .3) * Math.cos(Math.PI / 20), at = k => [x + Math.cos(a) * R * k, h + 1.4 - 1.7 * k, z + Math.sin(a) * R * k]; planks.push([at(.45), at(1), 2 * (r + .3) * Math.sin(Math.PI / 20), { t: .06 }], [at(.04), at(.45), (r + .3) * Math.sin(Math.PI / 20), { t: .06 }]); } }
   // the Ferris wheel: four legs and two braces up to the hub, two rims, the spokes, and the cars
   { const { x, z, r, cars } = WHEEL, c = r + 2.2, rim = (i, f) => { const a = i / cars * 6.2832; return [x + Math.cos(a) * r, c + Math.sin(a) * r, z + f]; }; for (const f of [-1, 1]) { for (const s of [-1, 1]) rod([x + s * r * .6, 0, z + f * 2.4], [x, c, z + f * .35], .19); rod([x - r * .34, c * .52, z + f * 1.45], [x + r * .34, c * .52, z + f * 1.45], .08); } rod([x, c, z - .3], [x, c, z + .3], .5);
     for (let i = 0; i < cars; i++) { for (const f of [-.6, .6]) { rod(rim(i, f), rim(i + 1, f), .085); rod([x, c, z + f * .4], rim(i, f), .05); } const [u, v] = rim(i, 0), o = { x: u, z, turn: 0 }, e = v - 1.45, bit = (x0, y0, z0, x1, y1, z1) => { const m = (x0 + x1) / 2; planks.push([[o.x + m, y1, z + z0 + .03], [o.x + m, y1, z + z1 - .03], x1 - x0, { t: y1 - y0, sound: 'metal' }]); }; bit(-.5, e, -.55, .5, e + .12, .55); bit(-.5, e, -.55, .5, v - .4, -.45); bit(-.5, e, -.55, -.4, v - .75, .55); bit(.4, e, -.55, .5, v - .75, .55); } }
   // the booths: three walls, a counter, a shelf, a board over the front, and an awning
-  for (const b of BOOTHS) { const R = 1.1, H = 2.4; part(b, -R, 0, -R, R, H, -R + .16); part(b, -R, 0, -R, -R + .16, H, R); part(b, R - .16, 0, -R, R, H, R); part(b, -R, 1.98, R - .22, R, H, R); part(b, -R + .08, 0, R - .42, R - .08, 1, R - .05); part(b, -R + .16, 1.42, -R, R - .16, 1.54, -R + .62); part(b, -R - .3, H + .22, -R - .3, R + .3, H + .36, -R - .12); planks.push([on(b, 0, H + .27, -R - .3), on(b, 0, H - .3, R + .7), 2 * R + .68, { t: .05 }]); }
+  for (const b of BOOTHS) { const { R, H, top, eave } = STALL, E = R + eave; part(b, -R, 0, -R, R, H, -R + .16); part(b, -R, 0, -R, -R + .16, H, R); part(b, R - .16, 0, -R, R, H, R); part(b, -R, 2.05, R - .22, R, H, R); part(b, -R + .08, 0, R - .45, R - .08, 1, R - .05); part(b, -R + .16, 1.42, -R, R - .16, 1.54, -R + .62);
+    for (const [u, w] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const at = (k, y) => on(b, u * E * k, y, w * E * k); planks.push([at(1, H), at(.5, (H + top) / 2 - .12), 1.5 * E, { t: .06 }], [at(.5, (H + top) / 2 - .12), at(.05, top), .6 * E, { t: .06 }]); } planks.push([on(b, 0, H, E), on(b, 0, H - .35, E + .8), 2 * E, { t: .05 }]); }
+  // the big tops: walls with two doorways, the king pole, four quarter poles, the ring, the benches and the cloth above
+  for (const o of TOPS) { const { x, z, r, h, top, door } = o, s = r * Math.tan(Math.PI / 8), c = .09; for (const e of [-1, 1]) { box(x - s, 0, z + e * r - c, x + s, h, z + e * r + c); for (const q of [-1, 1]) box(x + e * r - c, 0, Math.min(z + q * door, z + q * s), x + e * r + c, h, Math.max(z + q * door, z + q * s)); box(x + e * r - c, 2.6, z - door, x + e * r + c, h, z + door);
+      for (const q of [-1, 1]) for (let i = 1; i < 14; i++) post(x + e * lerp(r, s, i / 14), z + q * lerp(s, r, i / 14), .27, h); }
+    post(x, z, .16, top); for (const a of [-1, 1]) for (const b of [-1, 1]) post(x + a * 3.7, z + b * 3.7, .08, 5); for (const e of [-1, 1]) for (const k of [0, 1]) box(x - 2.6, 0, Math.min(z + e * (5.7 + k * .9), z + e * (6.6 + k * .9)), x + 2.6, .45 + k * .45, Math.max(z + e * (5.7 + k * .9), z + e * (6.6 + k * .9)));
+    for (let i = 0; i < 16; i++) { const a = (i + .5) / 16 * 6.2832, R = r + .5, at = k => [x + Math.cos(a) * R * k, roofAt(o, k), z + Math.sin(a) * R * k]; for (const [p, q] of [[1, .66], [.66, .33], [.33, .04]]) planks.push([at(p), at(q), 2 * R * p * Math.tan(Math.PI / 16), { t: .06 }]); } }
+  for (const o of SIDES) { post(o.x, o.z, o.r, o.h); post(o.x, o.z, o.r * .5, (o.h + o.top) / 2 - .2); post(o.x, o.z, .12, o.top); }
   // the exit gate's posts. Its bars are in carnival.js, because they move
   { const { x, z, w, h } = EXIT; for (const s of [-1, 1]) box(x + s * w - .22, 0, z - .22, x + s * w + .22, h, z + .22, 'metal'); box(x - w - .3, h, z - .3, x + w + .3, h + .5, z + .3, 'metal'); }
   // the switches, the poles along the midway, the lamps on poles of their own, and the flag pole
@@ -141,14 +157,14 @@ export function solids() {
 export const BLOCKS = [
   ...HORSES.map(h => ({ x: h.x, z: h.z, r: .5 })), ...[-1, 1].flatMap(s => [...[-1, 1].map(f => ({ x: WHEEL.x + s * (WHEEL.r * .6 - .4), z: WHEEL.z + f * 2.3, r: .6 })), { x: WHEEL.x + s * 3.55, z: WHEEL.z, r: .9 }]), { x: GEN.x, z: GEN.z, r: 1.6 },
   { x: TICKET.x, z: TICKET.z, r: 1.6 }, ...[-1.7, 0, 1.7].map(k => ({ x: PARKED.x, z: PARKED.z + k, r: 1.1 })), { x: BOARD.x, z: BOARD.z, r: .9 }, ...PROPS.map(p => ({ x: p.x, z: p.z, r: p.kind === 'h' ? .8 : .7 })),
-  ...BOOTHS.map(b => ({ x: b.x, z: b.z, r: 1.7 })),
+  ...BOOTHS.map(b => ({ x: b.x, z: b.z, r: 2.2 })), ...SIDES.map(o => ({ x: o.x, z: o.z, r: o.r + .3 })), ...TOPS.flatMap(o => [-1, 1].map(e => ({ x: o.x, z: o.z + e * 6.6, r: 1.2 }))),
 ];
 
 // Where the Barker walks his rounds, up and down the midway and around the rides
 export const ROUNDS = [
-  [0, 28], [-5, 20], [5, 18], [-9, 14], [9, 14], [0, 10], [-10.6, 3.6], [13, 2], [-18, 10.4], [0, 0], [19, -1.6], [0, -8],
-  [-6, -12], [6, -12], [0, -16], [-10, -20], [10, -20], [10, -31], [-14, -18], [14, -14], [11, 10], [-11, 18],
+  [0, 46], [-5, 38], [5, 36], [-6, 24], [6, 22], [0, 14], [-16, 6], [14, 4], [-26, 15], [0, 0], [37, .5], [22, -2],
+  [-20, 28], [-29, 26], [-42, 28], [-6, -16], [6, -16], [0, -23], [-12, -35], [12, -34], [25, -32], [38, -34], [12, -48], [-26, -28], [22, -16], [20, 26], [-18, 38], [-38, -4],
 ].map(([u, w]) => ({ x: X(u), z: Z(w), y: 0 }));
 
 // Where his eyes shine from the dark between the stalls
-export const EYES = [[-14, 1.5, 10], [14, 1.4, 6], [0, 1.5, -6], [-10, 1.4, -14], [10, 1.5, -16], [-16, 1.4, -4], [16, 1.5, -10], [-2, 1.5, 20]].map(([u, y, w]) => [X(u), y, Z(w)]);
+export const EYES = [[-16, 1.5, 21], [17, 1.4, 21], [0, 1.5, -14], [-16, 1.4, -14], [16, 1.5, -20], [-36, 1.4, -14], [44, 1.5, -18], [-20, 1.5, 40]].map(([u, y, w]) => [X(u), y, Z(w)]);
