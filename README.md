@@ -108,7 +108,7 @@ Once you have finished Level 3, by driving away in the truck, you arrive in Leve
 
 Once you have finished Level 4, you are in Level 5: the wheel lies broken in the snow behind the cabin and one of its cars in the camp, and you have a few seconds before anything can catch you. Its portal in the portal room is open from then on too. It is a snowed-in camp high in the mountains at night (`frost-plan.js` is the map, `frost.js` draws it and runs the game in it). Owners and admins can always use the portal. By the portal you arrive in a warm cabin. Around a frozen lake lie a ship stuck in the ice, a crashed plane, an ice cave and a lookout hill, with a dead cable car station on the far side.
 
-**The goal.** Light the four beacons, so that the cable car can find its way up. Touch any fire to light your torch, and carry the flame to a beacon before it burns out (`TORCH` seconds, faster in a storm). A lit beacon is a fire of its own, where you can light the torch again. When all four burn, the cable car comes. Step in and you ride out: 750 coins once a day, and you are back in the lobby. Everyone in a room shares the beacons and the storm. When everyone has left, the beacons go out again.
+**The goal.** Light the four beacons, so that the cable car can find its way up. Touch any fire to light your torch, and carry the flame to a beacon before it burns out (`TORCH` seconds, faster in a storm). A lit beacon is a fire of its own, where you can light the torch again. When all four burn, the cable car comes. Step in and you ride out: 750 coins once a day, and the car takes you down to the desert (below). Everyone in a room shares the beacons and the storm. When everyone has left, the beacons go out again.
 
 **The cold.** Away from a fire you slowly get colder, much faster in a storm, and frost creeps in from the edges of what you see. A fire, a burning beacon or the cabin warms you up. If you freeze, you wake up in the cabin and the beacons stay lit.
 
@@ -117,6 +117,14 @@ Once you have finished Level 4, you are in Level 5: the wheel lies broken in the
 **Be Rime** is a mod for owners and admins (`skin.js`), on the mod menu's Monsters page.
 
 `source/make-yeti.py` sculpts him and makes `yeti-model.js` on the shared monster skeleton, `hunter.js` thinks for him and `dressYeti` lights his eyes. `window.__game.frost` has the test hooks. Like Level 4, the whole level is loaded lazily and fails safe.
+
+## The desert: Dusty Flats
+
+A quick stop between Level 5 and Level 6, with no monster in it (`desert-plan.js` is the map, `desert.js` draws it and runs the game in it). The cable car of Frostfall Pass glides down to a station on the edge of a sunny desert. A rocket stands on a pad in the middle, but its tank is empty.
+
+**The goal.** Find the three red fuel cans and pour them in at the pump beside the rocket, one at a time. They lie in three of the seven places in `HIDES`, others on every visit, and vultures circle over one of them. With all three in, stand in the yellow ring. The rocket waits for your friends (`crew.js`), and then up to four monkeys fly on to Moonbase Echo: 250 coins once a day. Everyone in a room shares the cans and the rocket. When everyone has left, the cans are hidden again somewhere else. A portal beside the station goes back to the lobby.
+
+`window.__game.desert` has the test hooks. If the desert cannot load, the cable car goes to the lobby as before.
 
 ## Level 6: Moonbase Echo
 

@@ -229,7 +229,7 @@ export async function buildFrost(scene, sector, { renderer, coarse, wreck }) {
 }
 
 // ---- the game on the pass
-export function createFrost({ B, scene, sector, sound, wallet, calm, go, loud, speaking, done = () => {} }) { // done: you got out
+export function createFrost({ B, scene, sector, sound, wallet, calm, go, loud, speaking, done = () => {}, onward = () => false }) { // done: you got out. onward: the cable car takes you down to the desert, or false when that is closed
   const S = { in: false, bits: 0, rev: 0, goal: '', held: false, empty: 0, door: '', t: 0, paid: '', thrown: false, warned: false, torch: 0, warm: 1, storm: 0, ride: 0, frozen: false, hand: 1, grace: 0 }, { U, H } = B, boxes = B.solids.boxes, tmp = v(), at = v(), tip = v(), who = [], ghosts = [], others2 = new Map(), self = { id: '', pos: v(), vr: false, safe: false, lamp: false, voice: 0 }; let t = 0, hands2 = [], calmT = null, was2 = '', told = 0, coldT = 0, gust = 0, crackT = 3;
   const OUT = .45, BACK = 1, MOST = 1e6, count = n => BEACONS.reduce((a, _, i) => a + (n >> i & 1), 0), tell = text => sector.tell(text, true);
   // Trunks and rocks hide you as well as walls do, hills too, and in a storm nobody sees far
@@ -242,13 +242,13 @@ export function createFrost({ B, scene, sector, sound, wallet, calm, go, loud, s
   function catches(i) { const b = BEACONS[i], p = [b.x, b.fire, b.z]; if (S.in) { sound.play('boing', { at: p, vol: 0 }); sound.play('poof', { at: p, vol: .9, rate: .6, to: 'sector', ref: 7 }); setTimeout(() => S.in && sound.play('horn', { at: p, vol: .35, rate: .55, to: 'sector', ref: 10 }), 350); } if (hunter.S.host && S.in) hunter.lure(b); }
   function put(bits) { const was = S.bits; S.rev = S.rev % MOST + 1; S.bits = bits; news(was); }
   function news(was) { BEACONS.forEach((_, i) => { if (S.bits >> i & 1 && !(was >> i & 1)) catches(i); }); if (S.in && S.bits !== was) { if (S.bits === ALL) { sound.play('siren', { at: [STATION.x, 4, STATION.z], vol: .5, rate: .8, to: 'sector', ref: 12 }); tell('All the beacons burn! The cable car is coming. RUN to the station!'); } else if (S.bits) { const i = BEACONS.findIndex((_, i) => S.bits >> i & 1 && !(was >> i & 1)); if (i >= 0) tell(`Fire at ${BEACONS[i].at}! ${count(S.bits)} of ${BEACONS.length}. Rime saw it!`); } } }
-  function prize() { done(); const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-frost') === d; if (!had) localStorage.setItem('monkey-frost', d); } catch { had = S.paid === d; } if (had || S.paid === d) { tell('You got out of Frostfall Pass!'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You got out of Frostfall Pass! +${PRIZE} coins. Next: Level 6`); }
+  function prize(on) { const next = on ? 'Next stop: the desert!' : 'Next: Level 6'; done(); const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-frost') === d; if (!had) localStorage.setItem('monkey-frost', d); } catch { had = S.paid === d; } if (had || S.paid === d) { tell(`You got out of Frostfall Pass! ${next}`); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You got out of Frostfall Pass! +${PRIZE} coins. ${next}`); }
 
   // ---- the ways out: the portal in the cabin and the cable car. The way in is the portal room
   const into = (d, p) => Math.abs((p.x - d.x) * d.dx + (p.z - d.z) * d.dz) < .34 && Math.abs((p.x - d.x) * d.dz - (p.z - d.z) * d.dx) < d.half && p.y < 1.6;
   function doors(dt, P) {
     if (!S.door && !S.held && S.in) { const k = into(DOORS.home, P.pos) ? 'home' : S.bits === ALL && S.ride >= 1 && !sector.skins.S.on && Math.hypot(P.pos.x - DOCK.x, P.pos.z - DOCK.z) < DOCK.r && P.pos.y > STATION.y - .3 && P.pos.y < 3 ? 'car' : ''; if (k) { S.door = k; S.t = 0; sound.play(k === 'car' ? 'unlock' : 'creak', { vol: .5 }); } }
-    if (S.door) { const was = S.t; S.t += dt; if (was < OUT && S.t >= OUT) { const e = DOORS.lobby; go(v(e.x, 0, e.z), Math.atan2(e.dx, e.dz)); S.in = false; if (S.door === 'car') prize(); } if (S.t > OUT + BACK) S.door = ''; }
+    if (S.door) { const was = S.t; S.t += dt; if (was < OUT && S.t >= OUT) { const e = DOORS.lobby, car = S.door === 'car', on = car && onward(); if (!on) go(v(e.x, 0, e.z), Math.atan2(e.dx, e.dz)); S.in = false; if (car) prize(on); } if (S.t > OUT + BACK) S.door = ''; }
     const k = !S.door ? 0 : S.t < OUT ? smoothstep(S.t, 0, OUT * .9) : 1 - smoothstep(S.t, OUT + .12, OUT + BACK); veils(k);
   }
   let faint = 0; function veils(k) { k = Math.max(k, faint); B.veil.visible = k > 0; B.veil.material.uniforms.k.value = k; }

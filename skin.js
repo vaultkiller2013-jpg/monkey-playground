@@ -10,6 +10,7 @@ import { inPool } from './pool-plan.js';
 import { inPines, inForest, GIANT } from './pines-plan.js';
 import { inCarnival } from './carnival-plan.js';
 import { inFrost } from './frost-plan.js';
+import { inDesert } from './desert-plan.js';
 import { inMoon } from './moon-plan.js';
 
 const v = () => new T.Vector3(), near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -25,7 +26,7 @@ export const REAL = ['skull', 'siren', 'flesh', 'guard', 'barker', 'yeti', 'nobo
 export function createSkins({ kinds, scene, sound, los, calm, floor }) {
   const real = (id, kind) => REAL.includes(kind) || !!kind && S.embody(id), stands = (id, kind) => kind === 'siren' || S.embody(id); // embody(id): the monster of a round (rounds.js). It is really you in VR, whichever one it is, and it stands up and walks with the thumbstick
   const bodies = new Map(), tmp = v(), tmp2 = v(), eyes = v(), q = new T.Quaternion(), S = { on: '', rev: 1, roar: 0, size: 1, big: 1, tips: [null, null], roof: () => 1e9, rides: () => false, takes: new Map(), embody: () => false }; // big: how big you are, roof(x, z, y): the height of the ceiling above a spot, rides(id): sits in the truck, takes: what each monster reaches for now (plush.js), on: which monster you are, or ''
-  const place = p => inSector(p.x, p.z) || inHollow(p.x, p.z) || inPines(p.x, p.z) || inCarnival(p.x, p.z) || inFrost(p.x, p.z) || inMoon(p.x, p.z) ? 'sector' : 'sfx';
+  const place = p => inSector(p.x, p.z) || inHollow(p.x, p.z) || inPines(p.x, p.z) || inCarnival(p.x, p.z) || inFrost(p.x, p.z) || inDesert(p.x, p.z) || inMoon(p.x, p.z) ? 'sector' : 'sfx';
   const low = p => WAYS.some(([ax, a, b, q, t, h]) => h < 2.5 && (ax === 'x' ? p.x > a - .4 && p.x < b + .4 && Math.abs(p.z - q - t / 2) < 1 : p.z > a - .4 && p.z < b + .4 && Math.abs(p.x - q - t / 2) < 1)) || p.x > -13.7 && p.x < -11.5 && p.z > 31.2;
   function get(id, kind) {
     if (!kinds[kind]) return null; // a monster whose level failed to build: being it does nothing
