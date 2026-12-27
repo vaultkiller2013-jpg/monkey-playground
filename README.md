@@ -44,6 +44,7 @@ Everyone in a room shares the key and the doors. If the one who carries it leave
 | Mayday | Siren Shock | A ring of sound runs out over the ground and knocks you down | Jump over it |
 | The Barker | Vanishing Act | He vanishes in confetti and stands somewhere else | Look for the confetti |
 | Rime | Frost Breath | You are in a block of ice for two seconds | Get out from in front of him |
+| Major Nobody | Gravity Well | Gravity turns over inside a violet ring: you are thrown up, and slow for a moment | Get out of the ring |
 | The flesh monkey | Pounce | A long leap at the spot where you were | Leave the glowing ring |
 | The lifeguard | Tidal Wave | A wave knocks you over | Step aside |
 
@@ -117,6 +118,16 @@ Once you have finished Level 4, you are in Level 5: the wheel lies broken in the
 
 `source/make-yeti.py` sculpts him and makes `yeti-model.js` on the shared monster skeleton, `hunter.js` thinks for him and `dressYeti` lights his eyes. `window.__game.frost` has the test hooks. Like Level 4, the whole level is loaded lazily and fails safe.
 
+## Level 6: Moonbase Echo
+
+An abandoned base on the moon (`moon-plan.js` is the map, `moon.js` draws it and runs the game in it). Its portal in the portal room opens when you have finished Level 5, and owners and admins can always use it. You arrive in a glass dome, the only place Major Nobody cannot enter. Out in the big crater are a rocket on its pad, a broken greenhouse, a crashed saucer, a giant dish on a tower, a crystal cave, an old lander and a rover.
+
+**The goal.** Bring the four power cells to the rack in front of the rocket, one at a time. One is in the greenhouse, one on the saucer, one up in the big dish and one in the cave. Touch a cell to carry it. With all four in, stand in the yellow ring beside the rocket. It waits for your friends like the truck and the Ferris wheel do (`crew.js`), and then up to four monkeys fly home in its glass nose: 1,000 coins once a day. In a headset the moon sinks away while your seat stays still. Everyone in a room shares the cells, the meteors and the rocket. When everyone has left, the cells go back.
+
+**The moon.** Outside you weigh `PULL` of what you weigh at home, so you jump almost four metres high, and the yellow pads throw you higher. The air in your tank lasts `AIR` seconds. A green tank or the dome fills it, and without air you wake up in the dome. Every `ROUND` seconds a **meteor shower** comes: get under a roof, or stay out of the red rings, because a hit costs a quarter of your air.
+
+**Major Nobody** is a space suit that walks by itself, with nobody in it. When he catches you, you are back in the dome and your cell is back where it was. The cells already in the rack stay there. **Be Major Nobody** is a mod for owners and admins (`skin.js`). `source/make-nobody.py` sculpts him and makes `nobody-model.js`, and `dressNobody` in `hunter.js` lights his eyes. `window.__game.moon` has the test hooks. Like Level 4, the level fails safe.
+
 ## The gamemode portal and Night Shift
 
 The violet **GAME MODES** portal beside the Christmas tree leads to the game modes room (`hub-plan.js` is the plan of it, `night-room.js` draws it). Night Shift starts there. The boarded door to Become the Monster is on its right-hand wall, and there is room on the walls for the doors of later modes.
@@ -162,7 +173,7 @@ The quiet places lie out of reach under the hills east of the jungle, and the to
 
 ## The portal room
 
-The purple portal in the lobby, between the snack machine and Sector B, leads to a hall with a portal to Level 1, Level 2, Level 3, Level 4, Level 5 and Dreamcore. It is the only shortcut: Sector B's entry has just a sign that points to it. Each one is chained up until you have got to that level by yourself, and the ones to Level 4 and Level 5 until you have finished the level before, and the note on it says how. The first time you come back after that, its chains break. What you unlocked is saved in your browser. Owners and admins can go through all of them, like the other doors.
+The purple portal in the lobby, between the snack machine and Sector B, leads to a hall with a portal to Level 1, Level 2, Level 3, Level 4, Level 5, Level 6 and Dreamcore. It is the only shortcut: Sector B's entry has just a sign that points to it. Each one is chained up until you have got to that level by yourself, and the ones to Level 4, Level 5 and Level 6 until you have finished the level before, and the note on it says how. The first time you come back after that, its chains break. What you unlocked is saved in your browser. Owners and admins can go through all of them, like the other doors.
 
 `guide.js` shows where to go. Someone who has never been in Level 1 sees a trail of arrows on the lobby's floor, up to the striped door, and the line `Go through the striped door to start Level 1`. In VR a card appears above your left hand whenever you look at that hand. It says what there is to do where you are, and in the lobby how to unlock the next portal.
 

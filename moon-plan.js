@@ -81,13 +81,13 @@ export const beyond = (x, z) => Math.hypot(x - O.x, z - O.z) > O.r - 1.2;
 
 // Boulders, sown the same way every time
 let seed = 1969; const R = (a = 0, b = 1) => { seed = seed * 16807 % 2147483647; return a + (b - a) * seed / 2147483647; };
-const room = (x, z, m) => !inHab(x, z, 3 + m) && Math.hypot(x - PAD.x, z - PAD.z) > PAD.r + 3 + m && !inGreen(x, z, 2.4 + m) && Math.hypot(x - SAUCER.x, z - SAUCER.z) > 8 + m && Math.hypot(x - DISH.x, z - DISH.z) > 6 + m && !inCave(x, z, 3.2 + m) && Math.hypot(x - ROVER.x, z - ROVER.z) > 3.4 + m && Math.hypot(x - LANDER.x, z - LANDER.z) > 3.6 + m && Math.hypot(x - LAIR.x, z - LAIR.z) > 3 + m && PANELS.every(p => Math.hypot(x - p.x, z - p.z) > 3.4 + m) && [...TANKS, ...LIFTS].every(p => Math.hypot(x - p.x, z - p.z) > 1.8 + m) && Math.abs(x - O.x) + (z < O.z ? 9 : 0) > 2 + m && Math.hypot(x - FLAG.x, z - FLAG.z) > 1.5 + m;
+const room = (x, z, m) => !inHab(x, z, 3 + m) && Math.hypot(x - PAD.x, z - PAD.z) > PAD.r + 3 + m && !inGreen(x, z, 2.4 + m) && Math.hypot(x - SAUCER.x, z - SAUCER.z) > 8 + m && Math.hypot(x - DISH.x, z - DISH.z) > 7.4 + m && !inCave(x, z, 3.2 + m) && Math.hypot(x - ROVER.x, z - ROVER.z) > 3.4 + m && Math.hypot(x - LANDER.x, z - LANDER.z) > 3.6 + m && Math.hypot(x - LAIR.x, z - LAIR.z) > 3 + m && PANELS.every(p => Math.hypot(x - p.x, z - p.z) > 3.4 + m) && [...TANKS, ...LIFTS].every(p => Math.hypot(x - p.x, z - p.z) > 1.8 + m) && Math.abs(x - O.x) + (z < O.z ? 9 : 0) > 2 + m && Math.hypot(x - FLAG.x, z - FLAG.z) > 1.5 + m;
 export const ROCKS = []; for (let i = 0; i < 1500 && ROCKS.length < 46; i++) { const a = R(0, TAU), d = Math.sqrt(R(.02, 1)) * 45.5, x = O.x + Math.cos(a) * d, z = O.z + Math.sin(a) * d, r = R(.45, 1) ** 1.4 * 1.7; if (room(x, z, r * .7) && ROCKS.every(q => Math.hypot(q.x - x, q.z - z) > q.r + r + 1.1)) ROCKS.push({ x, z, r, h: r * R(.75, 1.3), spin: R(0, 9) }); }
 
 // A dome with eight sides: { a: the way out through each side, open: no wall there }
 export const sides = (o, open = []) => Array.from({ length: 8 }, (_, i) => ({ i, dx: Math.sin(i * TAU / 8), dz: Math.cos(i * TAU / 8), open: open.includes(i) })); // 0 is south, 2 east, 4 north, 6 west
 export const HAB_OPEN = [4], GREEN_OPEN = [2, 7];
-export const STEPS = [[3.6, 1.6, 1.5], [2.2, -3.2, 2.9], [-3.1, -2.2, 4.4], [-3.4, 2.2, 5.8]].map(([a, b, y]) => ({ x: DISH.x + a, z: DISH.z + b, y, r: .95 })); // the round platforms up to the dish
+export const STEPS = [[3.6, 1.6, 1.5], [2.2, -3.2, 2.9], [-4.7, -3.3, 4.4], [-5, 3.2, 5.8]].map(([a, b, y]) => ({ x: DISH.x + a, z: DISH.z + b, y, r: .95 })); // the round platforms up to the dish
 
 // ---- everything solid, in the shapes world.js uses. Each one follows what moon.js draws, so when you change one, change the other
 export function solids() {
