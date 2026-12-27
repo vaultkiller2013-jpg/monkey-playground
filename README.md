@@ -143,6 +143,16 @@ What the crew made is multiplied by the night and the twist and goes into your p
 
 In a headset the time, the loot and the jobs float over your left hand, and touching a thing with a hand is enough. `night-plan.js` has every number and decides what a night is made of from one number (the seed), so that everyone in a room gets the same night. `night.js` runs it. Nobody is in charge: the newest night wins, and what is done stays done. To add a job, a twist or a kind of loot, add a line to its list in `night-plan.js` (a new job also needs its model in `night-room.js`).
 
+## The recording studio
+
+The black portal with the film strip in the lobby's east wall leads to the **recording studio**, where players film videos of the game. Stand on the red cross, pick one of 12 backdrops and one of four lights, and press RECORD. The big camera follows you, the screen over it shows what it sees, and the large screen by the sofa plays the videos you made. Everyone in the room sees the same backdrop and light.
+
+The camera also works everywhere else in the game. On a computer C opens it and K records and stops, on a phone there is a **Camera** button, and in a headset clicking the right thumbstick holds a remote with a small screen over your left hand (while you have a hammer, that click still belongs to the hammer). It has six places to be: Tripod (in a headset you can grab it and put it anywhere), Follow, Selfie, Drone, My view, and Stage in the studio. There are five looks, three lenses, and a wide and a tall shape. A video is at most 5 minutes, or 3 in a headset.
+
+Videos and photos go on a **shelf** of 12, in this browser on this device. They are not sent anywhere. **Save** puts one in the downloads and **Share** hands it to another app, where the browser can do that. When someone films, the others in the room see their camera with a red light and are told once. The voices of other players are never in a video, and your own only is if you switch on **My voice**.
+
+`film.js` is the camera: it draws the game a second time from another place (`shoot`), reads that picture back and hands it to the browser's own video recorder, with the game's sound. A slow device gets a smaller picture. `film-page.js` is the panel on the page, `film-shelf.js` the shelf, `studio-plan.js` says where everything in the studio stands, and `studio-room.js` draws it. To add a backdrop, put a wide picture of 1600 by 720 with its horizon three quarters of the way down in `studio/`, and add a line to `SETS`. The six pictures that are not painted in code were taken in the game's own levels.
+
 ## Become the Monster
 
 **Closed for now.** Its door is boarded up. It is in the game modes room, behind the gamemode portal. Set `OPEN` to `true` at the top of `arena-plan.js` to open it again.

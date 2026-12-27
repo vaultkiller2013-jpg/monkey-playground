@@ -8,6 +8,7 @@ import { NOISE, soft as cushion } from './dream.js';
 import { F1, F2 } from './panel.js';
 import { OPEN, DOOR, BACK, OUTS } from './arena-plan.js';
 import { HUB_BACK, HUB_SHOW } from './hub-plan.js';
+import { STUDIO_DOOR, STUDIO_BACK } from './studio-plan.js';
 import { XMAS } from './xmas-plan.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp, smoothstep } = T.MathUtils, TAU = Math.PI * 2, TOP = 4.7, MID = 1.485; // the ceiling you see, and where the padlock hangs
@@ -128,12 +129,12 @@ export function createPortals({ B, sound, staff, tell, go, ways, here, busy = ()
   function update(dt, { P, vr, held, riding = false }) {
     if (!B.calm) B.uT.value += dt; const t = B.uT.value, was = S.in; S.in = inPortals(P.pos.x, P.pos.z); B.uSee.value = vr ? 0 : 1; B.group.visible = S.in; asked -= dt; const at = here(); if (at) reach(at);
     if (news.length && !riding && (newsT -= dt) <= 0) { const k = news.shift(), l = LEVELS.find(l => l.key === k); newsT = 5; sound.play('unlock', { vol: .5 }); tell(`${l.name[0] + l.name.slice(1).toLowerCase()} is unlocked in the portal room!`); }
-    if (!S.gate && !held) for (const d of S.in ? [...LEVELS, HOME] : [LOBBY, DOOR, BACK, HUB_BACK, HUB_SHOW, ...OUTS]) { // DOOR: the gamemode portal, into the game modes room. HUB_SHOW: from there into the theatre of Become the Monster. The others lead back to the lobby
+    if (!S.gate && !held) for (const d of S.in ? [...LEVELS, HOME] : [LOBBY, DOOR, STUDIO_DOOR, BACK, HUB_BACK, HUB_SHOW, STUDIO_BACK, ...OUTS]) { // DOOR: the gamemode portal, into the game modes room. HUB_SHOW: from there into the theatre of Become the Monster. The others lead back to the lobby
       if (!into(d, P.pos)) continue; if (OUTS.includes(d) && busy()) continue; /* night.js minds these doors during a night */ if (d === HUB_SHOW && !OPEN) { if (asked <= 0) { asked = 5; sound.play('buzz', { vol: .25 }); tell('Become the Monster is closed for now'); } continue; } if (d.key && !may(d.key)) { if (asked <= 0) { asked = 3; sound.play('jingle', { vol: .6 }); sound.play('buzz', { vol: .25 }); tell(`Locked. ${d.how.join(' ')}`); const D = B.doors.find(D => D.l === d); D.shake = 1; } continue; }
       if (d.key === 'dream') { ways.dream(); break; } // it has a fade of its own
       S.gate = d; S.t = 0; B.veil.material.uniforms.c.value.set(d.b).multiplyScalar(d.key ? .25 : .8); sound.play('chime', { vol: .3, rate: d.key ? .5 : .7 }); break;
     }
-    if (S.gate) { const past = S.t, d = S.gate; S.t += dt; if (past < OUT && S.t >= OUT) { S.t = OUT; if (d === LOBBY) go(v(ARRIVE.x, 0, ARRIVE.z), ARRIVE.yaw); else if (d === DOOR) ways.hub(); else if (d === HUB_SHOW) ways.show(); else if (d === BACK || d === HUB_BACK || OUTS.includes(d)) ways.door(); else if (d === HOME) go(v(LOBBY.x + LOBBY.dx * 1.3, 0, LOBBY.z), turnOf(LOBBY)); else ways[d.key](); S.in = inPortals(P.pos.x, P.pos.z); B.group.visible = S.in; } else if (S.t >= OUT + FADE) S.gate = null; }
+    if (S.gate) { const past = S.t, d = S.gate; S.t += dt; if (past < OUT && S.t >= OUT) { S.t = OUT; if (d === LOBBY) go(v(ARRIVE.x, 0, ARRIVE.z), ARRIVE.yaw); else if (d === DOOR) ways.hub(); else if (d === STUDIO_DOOR) ways.studio(); else if (d === STUDIO_BACK) ways.film(); else if (d === HUB_SHOW) ways.show(); else if (d === BACK || d === HUB_BACK || OUTS.includes(d)) ways.door(); else if (d === HOME) go(v(LOBBY.x + LOBBY.dx * 1.3, 0, LOBBY.z), turnOf(LOBBY)); else ways[d.key](); S.in = inPortals(P.pos.x, P.pos.z); B.group.visible = S.in; } else if (S.t >= OUT + FADE) S.gate = null; }
     const k = !S.gate ? 0 : S.t < OUT ? smoothstep(S.t, 0, OUT * .9) : 1 - smoothstep(S.t, OUT + .12, OUT + FADE); B.veil.visible = k > 0; B.veil.material.uniforms.k.value = k;
     if (!S.in) { first = 0; if (was) for (const D of B.doors) if (D.fall >= 0) D.fall = 9; return; }
 
@@ -149,6 +150,6 @@ export function createPortals({ B, sound, staff, tell, go, ways, here, busy = ()
     const p = B.motes.geometry.attributes.position; B.motes.home.forEach((m, i) => { const D = B.doors[m.i], l = D.l; if (D.open < .5) { p.setXYZ(i, 0, -9, 0); return; } const u = ((B.calm ? 0 : t) * .11 + m.k) % 1, x = m.x * (1 - .35 * u), z = .1 + m.z * u, y = (m.y + u * .5) % l.h; p.setXYZ(i, l.x - O.x + l.dz * x + l.dx * z, y, l.z - O.z - l.dx * x + l.dz * z); }); p.needsUpdate = true;
   }
   function light({ soft, sun, fill, scene }) { soft.color.setHex(0xfff0d2); soft.groundColor.setHex(0x8a8f78); soft.intensity = 1.9; sun.intensity = 0; fill.intensity = .8; const f = scene.fog; f.color.setHex(0x0c1c1a); f.near = 30; f.far = 60; }
-  const leave = () => { if (S.gate) return; S.gate = BACK; S.t = 0; B.veil.material.uniforms.c.value.set(BACK.b).multiplyScalar(.8); sound.play('chime', { vol: .3, rate: .7 }); }; // from a game mode to the lobby, from wherever you are
+  const leave = (from = BACK) => { if (S.gate) return; S.gate = from; S.t = 0; B.veil.material.uniforms.c.value.set(BACK.b).multiplyScalar(.8); sound.play('chime', { vol: .3, rate: .7 }); }; // from a game mode to the lobby, from wherever you are
   return { S, update, light, reach, may, leave };
 }

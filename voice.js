@@ -84,5 +84,5 @@ export function createVoice({ me, net, sound, monkey, onChange }) {
       if (o.monkey) o.monkey.mouth = l?.src && !muted.has(id) ? l.level : 0;
     }
   }
-  return { S, asks, update, toggle, prime, links, muted, get output() { return bus; }, level: id => links.get(id)?.level ?? 0, mute };
+  return { get stream() { return mic?.stream ?? null; }, S, asks, update, toggle, prime, links, muted, get output() { return bus; }, level: id => links.get(id)?.level ?? 0, mute };
 }
