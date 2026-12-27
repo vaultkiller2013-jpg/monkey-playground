@@ -68,7 +68,7 @@ The gate of Level 2 leads to a truck stop beside a road through a big forest of 
 
 ## Level 4: the carnival
 
-Once you have finished Level 3, by driving away in the truck, its portal in the portal room opens and takes you to an abandoned carnival on a lot at night (`carnival-plan.js` is the map, `carnival.js` draws it and runs the game in it). Owners and admins can always use the portal. A carousel, a tall wheel, a funhouse, a ring of game booths and a string of dead bulbs stand dark on a round midway inside a chain-link fence, with a locked exit gate on the far side and a staff trailer off in the corner.
+Once you have finished Level 3, by driving away in the truck, its portal in the portal room opens and takes you to an abandoned carnival on a lot at night (`carnival-plan.js` is the map, `carnival.js` draws it and runs the game in it). Owners and admins can always use the portal. A carousel, a tall wheel, a funhouse, a ring of game booths and a string of dead bulbs stand dark on a round midway inside a chain-link fence, with a locked exit gate on the far side and a staff trailer off in the corner. An old organ plays in the merry-go-round (`organ.js`, from notes, as the radio does): slow and droning without power, and as it should once you have thrown its switch.
 
 **The goal.** The power is out. Four breaker switches are hidden around the lot: one on the midway's main pole, and one each by the carousel, the wheel and the funhouse. Throw all four and the lights come up in waves as each zone powers on, the exit gate lifts, and you run out through it: 600 coins once a day, and you are back in the lobby. Everyone in a room shares the switches and the gate. When everyone has left, the breakers trip again.
 
@@ -124,6 +124,8 @@ The quiet places lie out of reach under the hills east of the jungle, and the to
 ## The portal room
 
 The purple portal in the lobby, between the snack machine and Sector B, leads to a hall with a portal to Level 1, Level 2, Level 3, Level 4 and Dreamcore. It is the only shortcut: Sector B's entry has just a sign that points to it. Each one is chained up until you have got to that level by yourself, and the one to Level 4 until you have finished Level 3, and the note on it says how. The first time you come back after that, its chains break. What you unlocked is saved in your browser. Owners and admins can go through all of them, like the other doors.
+
+`guide.js` shows where to go. Someone who has never been in Level 1 sees a trail of arrows on the lobby's floor, up to the striped door, and the line `Go through the striped door to start Level 1`. In VR a card appears above your left hand whenever you look at that hand. It says what there is to do where you are, and in the lobby how to unlock the next portal.
 
 `portals-plan.js` says where everything is, `portals.js` draws the room and runs the locks, and `portals/` holds the pictures you see in the portals. `frames.js` makes the textured frames, also those of the white portals and of the doors between the levels. To add a portal, add a line to `LEVELS` with a free wall, a frame and a picture. `window.__game.portals` has the test hooks.
 
@@ -259,7 +261,7 @@ Uses [three.js](https://threejs.org) and [PeerJS](https://peerjs.com), both unde
 
 ## Older headsets
 
-A Quest 2 gets a lighter game by itself, and the corner of the page then says `light mode`: a smaller picture, less grass and fur, simpler trees, a smaller mirror and half the leaves. The Quest Pro and older Pico headsets get it too. The Quest 3 and 3S, computers and phones are not changed by it. `device.js` decides from the browser's name (`LITE`), and `?lite=1` or `?lite=0` at the end of the address tries either one anywhere. `cull.js` leaves out what walls hide while you are in the lobby or the shop, and tiny things far away. Give new places the `light` flag in `game.js`, and keep what one picture draws under about a million triangles there.
+A Quest 2 gets a lighter game by itself, and the corner of the page then says `light mode`: a smaller picture, less grass and fur, simpler trees, a smaller mirror and half the leaves. The Quest Pro and older Pico headsets get it too. The Quest 3 and 3S, computers and phones are not changed by it. `device.js` decides from the browser's name (`LITE`), and `?lite=1` or `?lite=0` at the end of the address tries either one anywhere. `cull.js` leaves out what walls hide while you are in the lobby or the shop, and tiny things far away. Every headset uses it, also the Quest 3 and 3S. In VR those also get simpler models for your own monkey, your friends, the baby, little wrtb and the doll in the shop. Give new places the `light` flag in `game.js`, and keep what one picture draws under about a million triangles there.
 
 **Enter VR** asks the headset for VR before anything else. Never put a question or a wait in front of it: headsets only allow VR right after a press. The microphone therefore has its own button on the title screen, and joining a room inside VR does not ask for it. If VR does not start, the title screen says why.
 

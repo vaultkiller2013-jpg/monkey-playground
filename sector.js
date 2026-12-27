@@ -125,7 +125,7 @@ export function createSector({ B, H, skull, scene, sound, wallet, calm, los, onG
   const put = (stage, spot = S.spot) => { S.rev = S.rev % MOST + 1; S.stage = stage; S.spot = spot; S.lost = 0; if (stage !== 1) S.mine = false; };
   const next = () => (S.spot + 1 + S.rev % (n - 1)) % n; // somewhere else, and the same for everyone in the room
   const goals = () => skins.S.on ? `You are ${NAMES[skins.S.on]}. Catch the monkeys!` : S.stage === 2 ? S.vault ? 'The door in the vault leads to Level 2' : 'The huge door is open!' : S.stage === 1 ? S.mine ? 'You have the key! Unlock the huge door' : 'A friend has the key. Go to the huge door' : 'Find the key hidden in Sector B';
-  function tell(text, always) { S.goal = text; S.note = 6; const g = B.board.getContext('2d'); g.clearRect(0, 0, 768, 128); g.fillStyle = '#0b0d0ed8'; g.beginPath(); g.roundRect(4, 14, 760, 100, 26); g.fill(); g.font = `400 40px ${F1}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd21f'; g.fillText(text, 384, 66, 724); B.boardT.needsUpdate = true; onGoal(S.in || always ? text : ''); if (always) S.after = 6; }
+  function tell(text, always) { S.goal = text; S.note = 6; const g = B.board.getContext('2d'); g.clearRect(0, 0, 768, 128); g.fillStyle = '#0b0d0ed8'; g.beginPath(); g.roundRect(4, 14, 760, 100, 26); g.fill(); g.font = `400 40px ${F1}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd21f'; g.fillText(text, 384, 66, 724); B.boardT.needsUpdate = true; onGoal(S.in || always ? text : ''); S.after = S.in || always ? 6 : 0; }
   function say() { if (S.after > 0) return; onGoal(S.in ? S.goal : ''); } // Level 2 has a new goal to show
   function prize() { // once a day
     const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-vault') === d; if (!had) localStorage.setItem('monkey-vault', d); } catch { had = S.paid; } if (had || S.paid === d) { tell('You opened the vault! Level 2 is through the wooden door'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You opened the vault! +${PRIZE} coins. Level 2 is through the wooden door`);
@@ -185,7 +185,7 @@ export function createSector({ B, H, skull, scene, sound, wallet, calm, los, onG
   }
   // eye, way: your lamp. hands: in VR, where your hands are. carry(holder): where the key hangs on whoever has it.
   function update(dt, { P, eye, way, hands, vr, others, me, ear, scale = 1 }) {
-    if (S.after > 0 && (S.after -= dt) <= 0 && !S.in) onGoal('');
+    if (S.after > 0 && (S.after -= dt) <= 0) { if (S.in) S.goal = goals(); onGoal(S.in ? S.goal : ''); } // news makes way for what there is to do
     t += dt; const was = S.in; S.in = inSector(P.pos.x, P.pos.z) && P.pos.y < AREA.top; S.vault = S.in && P.pos.z > 52.6 && P.pos.x < ROOMS.vault.x1 + .3; let near = false, anyone = S.in; const door = (x, z, r) => Math.hypot(x - D.x, Math.max(0, Math.abs(z - 29.5) - .9)) < r, r = wasNear ? FAR : NEAR;
     if (door(P.pos.x, P.pos.z, r) && P.pos.y < 3) near = true; const mates = []; for (const o of others.values()) if (o.monkey && !o.hidden) { const p = o.monkey.root.position; if (p.y < 3 && door(p.x, p.z, r)) near = true; if (inSector(p.x, p.z)) { anyone = true; if (!o.stoker) mates.push(o.monkey); } }
     if (near !== wasNear) { sound.play('slide', { at: [D.x, 1.2, 29.5], vol: .6, to: 'sfx', ref: 2 }); wasNear = near; } S.k = clamp(S.k + (near ? dt : -dt) / .8, 0, 1);

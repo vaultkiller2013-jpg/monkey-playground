@@ -1,4 +1,4 @@
-// For older headsets: leaves out what you would not see anyway.
+// For headsets: leaves out what you would not see anyway.
 // - Inside the lobby or the shop, the jungle is only drawn where a door, window or skylight lets you see it.
 // - Things made of tiny parts, like garlands, leaves and the hats in the shop, are only drawn when you are not far from them.
 import * as T from 'three';
