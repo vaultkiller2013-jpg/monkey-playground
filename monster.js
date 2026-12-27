@@ -17,7 +17,9 @@ const FLESH = { file: () => import('./flesh-model.js'), arm: [[.50, .36], [.56, 
 const GUARD = { file: () => import('./guard-model.js'), arm: [[.50, .36], [.56, .60]], leg: [[.19, .02], [.32, -.18]], hips: [.98, .66], back: [-.12, -.42], pitch: [.05, .80], stride: 1.05, wrist: .072, hang: [.50, .54, .10], palm: [.05, -1.42], flat: true, knee: .30, jaw: .60 };
 // The Barker of Level 4's carnival (source/make-carnival.py) stands on the same skeleton as the Stoker, so he is held and moved the same way
 const BARKER = { file: () => import('./carnival-model.js'), arm: [[.50, .40], [.34, .86]], leg: [[.24, .02], [.27, -.10]], hips: [1.0, .86], back: [-.16, -.40], pitch: [.02, .62], stride: 1, wrist: .185, hang: [.58, .62, .20], palm: [.15, .55], flat: false, knee: .22, jaw: .62 };
-const KINDS = { stoker: STOKER, skull: SKULL, siren: MAYDAY, flesh: FLESH, guard: GUARD, barker: BARKER };
+// Rime, the yeti of Level 5 (source/make-yeti.py). hair: the color of his long fur
+const YETI = { file: () => import('./yeti-model.js'), arm: [[.54, .38], [.42, .84]], leg: [[.25, .02], [.30, -.12]], hips: [1.0, .86], back: [-.12, -.38], pitch: [.04, .60], stride: 1.05, wrist: .165, hang: [.62, .60, .22], palm: [.15, .55], flat: false, knee: .24, jaw: .60, hair: [.80, .87, .96] };
+const KINDS = { stoker: STOKER, skull: SKULL, siren: MAYDAY, flesh: FLESH, guard: GUARD, barker: BARKER, yeti: YETI };
 
 // Returns a function that makes one: the one that hunts, and one for every player who is the Stoker. They share the shape and the pictures.
 export async function buildMonster(U, kind = 'stoker') {
@@ -26,17 +28,17 @@ export async function buildMonster(U, kind = 'stoker') {
   g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setAttribute('normal', new T.BufferAttribute(arr('nor', Int8Array), 3, true)); g.setAttribute('skinIndex', new T.BufferAttribute(arr('bone', Uint8Array), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(arr('weight', Uint8Array), 4, true)); g.setIndex(new T.BufferAttribute(arr('idx', Uint16Array), 1));
   const [color, normal, glow] = await Promise.all([picture(D.color, true), picture(D.normal), picture(D.glow)]);
   return () => {
-  const mine = { uQ: { value: v(0, -9, 0) }, uQc: { value: new T.Color(0) }, uN: { value: normal }, uE: { value: glow }, uHeat: { value: 1 }, uEye: { value: 1 }, uSun: { value: [v(0, 1, 0), v(0, 1, 0)] }, uSunC: { value: [new T.Color(0), new T.Color(0)] }, uShow: { value: 1 } };
+  const mine = { uQ: { value: v(0, -9, 0) }, uQc: { value: new T.Color(0) }, uN: { value: normal }, uE: { value: glow }, uHeat: { value: 1 }, uEye: { value: 1 }, uSun: { value: [v(0, 1, 0), v(0, 1, 0)] }, uSunC: { value: [new T.Color(0), new T.Color(0)] }, uShow: { value: 1 }, uHair: { value: new T.Color(...(KINDS[kind].hair ?? [.060, .050, .048])) } };
   const mat = new T.MeshBasicMaterial({ map: color, side: T.DoubleSide });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, mine);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying mat3 vTurn;varying vec3 vHair;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vTurn=mat3(modelMatrix)*mat3(skinMatrix);vHair=vec3(normal);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW;varying mat3 vTurn;varying vec3 vHair;uniform sampler2D uN,uE;uniform vec3 uL[2],uD[2],uP,uC,uSun[2],uSunC[2],uQ,uQc;uniform float uK[2],uAll,uHeat,uEye,uShow;
+      varying vec3 vW;varying mat3 vTurn;varying vec3 vHair;uniform sampler2D uN,uE;uniform vec3 uL[2],uD[2],uP,uC,uSun[2],uSunC[2],uQ,uQc;uniform float uK[2],uAll,uHeat,uEye,uShow;uniform vec3 uHair;
       vec3 beam(vec3 at,vec3 way,float k,vec3 n,vec3 e,float shine){vec3 q=vW-at;float r=length(q);q/=r;float c=dot(q,way),l=max(dot(n,-q)*.85+.15,0.);return vec3(1.,.92,.76)*k*(.72*smoothstep(.7,.96,c)+.28*smoothstep(-.1,.85,c))*(l+shine*pow(max(dot(n,normalize(e-q)),0.),24.))/(1.+.05*r*r);}`)
       .replace('#include <map_fragment>', `
       bool hair=vMapUv.x<-.5;vec4 tx=texture2D(map,vMapUv);vec3 n,skin=tx.rgb;float hot=0.;
-      if(hair){skin=vec3(.060,.050,.048)*vMapUv.y*vMapUv.y;n=vHair;if(!gl_FrontFacing)n=-n;}else{n=texture2D(uN,vMapUv).xyz*2.-1.;hot=texture2D(uE,vMapUv).r;}
+      if(hair){skin=uHair*vMapUv.y*vMapUv.y;n=vHair;if(!gl_FrontFacing&&uHair.r<.5)n=-n;}else{n=texture2D(uN,vMapUv).xyz*2.-1.;hot=texture2D(uE,vMapUv).r;}
       n=normalize(vTurn*n);diffuseColor.rgb=skin;`)
       .replace('#include <opaque_fragment>', `
       vec3 e=normalize(cameraPosition-vW);float gloss=hair?.5:.18+.5*smoothstep(.25,.7,skin.r);vec3 lit=vec3(.010,.013,.017);

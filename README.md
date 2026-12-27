@@ -78,6 +78,20 @@ Once you have finished Level 3, by driving away in the truck, its portal in the 
 
 `source/make-carnival.py` sculpts him and makes `carnival-model.js` on the shared monster skeleton, `hunter.js` thinks for him and `dressBarker` lights his eyes and grin. `window.__game.carnival` has the test hooks. The whole level is loaded lazily and fails safe: if anything in it cannot build, the carnival is simply absent and the rest of the game is untouched.
 
+## Level 5: Frostfall Pass
+
+Once you have finished Level 4, by running out through the carnival's exit gate, its portal in the portal room opens and takes you to a snowed-in camp high in the mountains at night (`frost-plan.js` is the map, `frost.js` draws it and runs the game in it). Owners and admins can always use the portal. You arrive in a warm cabin. Around a frozen lake lie a ship stuck in the ice, a crashed plane, an ice cave and a lookout hill, with a dead cable car station on the far side.
+
+**The goal.** Light the four beacons, so that the cable car can find its way up. Touch any fire to light your torch, and carry the flame to a beacon before it burns out (`TORCH` seconds, faster in a storm). A lit beacon is a fire of its own, where you can light the torch again. When all four burn, the cable car comes. Step in and you ride out: 750 coins once a day, and you are back in the lobby. Everyone in a room shares the beacons and the storm. When everyone has left, the beacons go out again.
+
+**The cold.** Away from a fire you slowly get colder, much faster in a storm, and frost creeps in from the edges of what you see. A fire, a burning beacon or the cabin warms you up. If you freeze, you wake up in the cabin and the beacons stay lit.
+
+**Rime** the yeti walks the pass. He sees a burning torch from far away, but in a **storm**, which blows for `STORM` of every `ROUND` seconds, he can hardly see or hear you. So wait by a fire, or cross in the storm and freeze. He cannot get into the cabin. The lake is ice, so you slide on it. When he catches you, you are back in the cabin and the beacons stay lit.
+
+**Be Rime** is a mod for owners and admins (`skin.js`), on the mod menu's Monsters page.
+
+`source/make-yeti.py` sculpts him and makes `yeti-model.js` on the shared monster skeleton, `hunter.js` thinks for him and `dressYeti` lights his eyes. `window.__game.frost` has the test hooks. Like Level 4, the whole level is loaded lazily and fails safe.
+
 ## The gamemode portal and Night Shift
 
 The violet **GAME MODES** portal beside the Christmas tree leads to the game modes room (`hub-plan.js` is the plan of it, `night-room.js` draws it). Night Shift starts there. The boarded door to Become the Monster is on its right-hand wall, and there is room on the walls for the doors of later modes.
@@ -123,7 +137,7 @@ The quiet places lie out of reach under the hills east of the jungle, and the to
 
 ## The portal room
 
-The purple portal in the lobby, between the snack machine and Sector B, leads to a hall with a portal to Level 1, Level 2, Level 3, Level 4 and Dreamcore. It is the only shortcut: Sector B's entry has just a sign that points to it. Each one is chained up until you have got to that level by yourself, and the one to Level 4 until you have finished Level 3, and the note on it says how. The first time you come back after that, its chains break. What you unlocked is saved in your browser. Owners and admins can go through all of them, like the other doors.
+The purple portal in the lobby, between the snack machine and Sector B, leads to a hall with a portal to Level 1, Level 2, Level 3, Level 4, Level 5 and Dreamcore. It is the only shortcut: Sector B's entry has just a sign that points to it. Each one is chained up until you have got to that level by yourself, and the ones to Level 4 and Level 5 until you have finished the level before, and the note on it says how. The first time you come back after that, its chains break. What you unlocked is saved in your browser. Owners and admins can go through all of them, like the other doors.
 
 `guide.js` shows where to go. Someone who has never been in Level 1 sees a trail of arrows on the lobby's floor, up to the striped door, and the line `Go through the striped door to start Level 1`. In VR a card appears above your left hand whenever you look at that hand. It says what there is to do where you are, and in the lobby how to unlock the next portal.
 

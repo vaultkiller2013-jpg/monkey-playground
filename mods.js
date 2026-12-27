@@ -20,6 +20,7 @@ export const MODS = [
   ['siren', 'Be Mayday', ['You are the real siren monster, three monkeys tall, and a giant in Level 3. R roars. Touch monkeys to eat them', 'Walk with the left stick, A jumps. His long arms and claws are your own. X on the left roars']],
   ['guard', 'Be the lifeguard', ['You are the lifeguard of the flooded pool in dreamcore. R blows your whistle. Touch monkeys in the water to catch them', 'You are the lifeguard of the pool. His long arms are your own. X on the left blows the whistle']],
   ['barker', 'Be the Barker', ['You are the Barker of Level 4. R roars. Touch monkeys to catch them in the carnival', 'His long arms and gloved hands are your own. X on the left roars']],
+  ['yeti', 'Be Rime', ['You are Rime, the yeti of Level 5. R roars. Touch monkeys to catch them on the mountain', 'His long white arms are your own. X on the left roars']],
 ];
 // Abilities are switched on like mods, one at a time, on a page of their own. What they do is in a file each.
 export const ABILITIES = [['punch', 'Slingshot punch', ['F or a click throws a fist that stretches up to 7 metres', 'Point a hand and pull its trigger, or pinch']],
@@ -34,7 +35,7 @@ export const ABILITIES = [['punch', 'Slingshot punch', ['F or a click throws a f
   ['frost', 'Frost Garden', ['F or a click sends ice over the ground that freezes players', 'Point a hand and pull its trigger, or pinch. Ice runs that way']],
   ['troop', 'Monkey Troop', ['F or a click calls four copies of you. They chase the nearest players', 'Point a hand and pull its trigger, or pinch. Four copies of you run']]], PAGES = ['Mods', 'Sounds', 'Abilities', 'Monsters', 'Admin cosmetics'];
 export const SOUNDS = [['horn', 'Air horn'], ['boing', 'Boing'], ['toot', 'Fart'], ['trombone', 'Sad trombone'], ['laser', 'Laser'], ['rimshot', 'Ba dum tss'], ['siren', 'Siren'], ['hoot', 'Monkey']];
-export const BEASTS = ['stoker', 'skull', 'siren', 'flesh', 'guard', 'barker']; // the monsters you can be, one at a time. They have a page of their own
+export const BEASTS = ['stoker', 'skull', 'siren', 'flesh', 'guard', 'barker', 'yeti']; // the monsters you can be, one at a time. They have a page of their own
 export const WORN = Object.keys(ITEMS).filter(id => ITEMS[id].admin); // the admin cosmetics, on a page of their own
 export const TESTED = ['stoker', 'skull']; // the monsters that beta testers can be too
 const SWITCHES = [...MODS, ...ABILITIES], W = 980, H = 700, SMALL = .4, PLATE = .04, REST = 350; // screen pixels, the size of the copy you carry, how thick a platform is, and the least time between two sounds

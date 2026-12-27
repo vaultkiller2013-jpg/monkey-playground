@@ -259,7 +259,7 @@ export async function buildCarnival(scene, sector, { renderer, coarse }) {
 function zoneOf(x, z) { if (Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) < CAROUSEL.r + 3) return 1; if (Math.hypot(x - WHEEL.x, z - WHEEL.z) < WHEEL.r + 4) return 2; if (Math.hypot(x - FUNHOUSE.x, z - FUNHOUSE.z) < FUNHOUSE.w + 5 && z < O.z - 10) return 3; return 0; }
 
 // ---- the game in the carnival
-export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud, speaking }) {
+export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud, speaking, done = () => {} }) { // done: you got out
   const S = { in: false, bits: 0, rev: 0, lift: 0, goal: '', held: false, empty: 0, door: '', t: 0, fresh: false, paid: '', thrown: false, warned: false, been: false }, { U, H } = B, boxes = [...B.solids.boxes, B.gateBox], tmp = v(), at = v(), who = [], ghosts = [], others2 = new Map(), self = { id: '', pos: v(), vr: false, safe: false, lamp: false, voice: 0 }; let t = 0, asked = 0, hands2 = [];
   const tint = new T.Color(), OUT = .45, BACK = 1, MOST = 1e6, count = n => SWITCHES.reduce((a, _, i) => a + (n >> i & 1), 0), tell = text => sector.tell(text, true);
   const done3 = () => { try { return localStorage.getItem('monkey-level3') === '1'; } catch { return S.been3; } };
@@ -269,7 +269,7 @@ export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud
   function throwIt(i) { const sw = SWITCHES[i], g = B.switches[i]; if (S.in) { sound.play('clank', { at: [sw.x, sw.y, sw.z], vol: .8, rate: 1.1, to: 'sector', ref: 6 }); setTimeout(() => S.in && sound.play('unlock', { at: [sw.x, sw.y, sw.z], vol: .5, rate: 1, to: 'sector', ref: 6 }), 220); } if (hunter.S.host && S.in) hunter.lure({ x: sw.x, z: sw.z }); }
   function put(bits) { const was = S.bits; S.rev = S.rev % MOST + 1; S.bits = bits; news(was); }
   function news(was) { SWITCHES.forEach((_, i) => { if (S.bits >> i & 1 && !(was >> i & 1)) throwIt(i); }); if (S.in && S.bits !== was) { if (S.bits === ALL) { sound.play('horn', { at: [EXIT.x, 2, EXIT.z], vol: .7, rate: .9, to: 'sector', ref: 10 }); tell('The carnival is lit! The EXIT gate is open. RUN!'); } else if (S.bits) tell(`${count(S.bits)} of ${SWITCHES.length} switches. The Barker heard that!`); } }
-  function prize() { const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-carnival') === d; if (!had) localStorage.setItem('monkey-carnival', d); } catch { had = S.paid === d; } if (had || S.paid === d) { tell('You got out of the carnival!'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You got out of the carnival! +${PRIZE} coins`); }
+  function prize() { done(); const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-carnival') === d; if (!had) localStorage.setItem('monkey-carnival', d); } catch { had = S.paid === d; } if (had || S.paid === d) { tell('You got out of the carnival!'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You got out of the carnival! +${PRIZE} coins. Next: Level 5`); }
 
   // ---- the doors. The way in is the portal room. home: the arch, the plain way back. exit: the lit gate, pays the prize. back: the staff trailer
   const may = (k, d) => { if (d.staff) return done3() || staff.S.in; if (d.locked) return S.bits === ALL; return true; };
@@ -283,7 +283,7 @@ export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud
 
   function update(dt, { P, eye, way, hands, vr, others, me, ear }) {
     t += dt; const was = S.in; S.in = inCarnival(P.pos.x, P.pos.z); doors(dt, P); S.in = inCarnival(P.pos.x, P.pos.z);
-    sector.S.wild = S.in; sector.S.foe = S.in ? hunter : null; hands2 = vr ? hands : []; const beast = !!sector.skins.S.on;
+    sector.S.wild ||= S.in; if (S.in) sector.S.foe = hunter; hands2 = vr ? hands : []; const beast = !!sector.skins.S.on;
     who.length = ghosts.length = 0; const mates = [];
     if (S.in && !beast) { self.id = hunter.S.me; self.pos.copy(P.pos); self.vr = vr; self.voice = loud(); self.safe = safe(P.pos.x, P.pos.z); tmp.copy(hunter.pos).setY(1.2).sub(eye).normalize(); self.lamp = tmp.dot(way) > .9; who.push(self); }
     for (const [id, o] of others) if (o.monkey && !o.hidden && !o.stoker) { const p = o.monkey.root.position; if (!inCarnival(p.x, p.z)) continue; mates.push(o.monkey); let q = others2.get(id); if (!q) others2.set(id, q = { id, pos: v() }); q.pos.copy(p); q.vr = !!o.monkey.arms[0].curls; q.safe = safe(p.x, p.z); q.lamp = false; const n = o.last?.vl; q.voice = Number.isFinite(n) ? clamp(n / 100, 0, 1) : 0; who.push(q); }

@@ -10,6 +10,7 @@ import { inPines } from './pines-plan.js';
 import { inTown } from './town-plan.js';
 import { inArenas } from './arena-plan.js';
 import { inCarnival } from './carnival-plan.js';
+import { inFrost } from './frost-plan.js';
 
 const { clamp, lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), ease = (dt, r) => 1 - Math.exp(-dt * r), turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const ROAM = 0, LISTEN = 1, CHECK = 2, ROAR = 3, CHASE = 4, SEARCH = 5, STRETCH = 6, GRAB = 7, LEAVE = 8, REEL = 9, CREEP = 10;
@@ -93,7 +94,7 @@ export async function buildHunter(scene, B, { kind = 'stoker', map = SECTOR, dre
 const at1 = v(), at2 = v();
 // moon, night: what shines on it in the forests of Level 2 and Level 3, which hollow.js and pines.js work out
 function shone(H, b, dt, los) {
-  const { M } = b, pos = M.pos; if (H.show && inArenas(pos.x, pos.z)) { H.show(b, dt, los); return; } if (inHollow(pos.x, pos.z) && H.moon) { H.moon(b, dt); return; } if (inPines(pos.x, pos.z) && H.night) { H.night(b, dt); return; } if (inTown(pos.x, pos.z) && H.town) { H.town(b, dt); return; } if (inCarnival(pos.x, pos.z) && H.carny) { H.carny(b, dt); return; }
+  const { M } = b, pos = M.pos; if (H.show && inArenas(pos.x, pos.z)) { H.show(b, dt, los); return; } if (inHollow(pos.x, pos.z) && H.moon) { H.moon(b, dt); return; } if (inPines(pos.x, pos.z) && H.night) { H.night(b, dt); return; } if (inTown(pos.x, pos.z) && H.town) { H.town(b, dt); return; } if (inCarnival(pos.x, pos.z) && H.carny) { H.carny(b, dt); return; } if (inFrost(pos.x, pos.z) && H.frost) { H.frost(b, dt); return; }
   // The baked light only knows the walls, so the two lamps that reach it best shine on it from where they hang. Outside Sector B it is simply day
   b.sunT -= dt; if (b.sunT < 0) { b.sunT = .15; const mid = at1.copy(pos).setY(pos.y + 1.4), dark = inSector(pos.x, pos.z), top = dark ? H.lamps.map(l => ({ l, k: l.power / (1 + ((l.x - mid.x) ** 2 + (l.y - mid.y) ** 2 + (l.z - mid.z) ** 2) * .16) })).sort((a, b) => b.k - a.k).filter((q, i) => i < 6 && los(mid, at2.set(q.l.x, q.l.y - .25, q.l.z))) : []; b.suns.forEach((s, i) => { const q = top[i]; if (!dark) { s.c.setRGB(...(i ? [.55, .6, .65] : [1.9, 1.8, 1.6])); s.way.set(...(i ? [-.4, .5, -.7] : [.5, .75, .4])).normalize(); return; } s.c.setRGB(...(q ? q.l.c : [0, 0, 0])).multiplyScalar(q ? q.k * .22 : 0); if (q) s.way.set(q.l.x, q.l.y, q.l.z).sub(mid).normalize(); }); }
   b.suns.forEach((s, i) => { M.look.uSun.value[i].lerp(s.way, ease(dt, 5)); M.look.uSunC.value[i].lerp(s.c, ease(dt, 5)); });
@@ -143,18 +144,24 @@ export function dressBarker(H, b, dt, ear, los) {
   M.spot('head', M.look.uQ.value, 0, .04, .175); M.look.uQc.value.setRGB(1, .12, .10).multiplyScalar(.5 * (.4 + .6 * hot));
 }
 
+// Rime, the yeti of Level 5: two pale blue lights in the shadow of his brow. They are always there, so in a snowstorm they are the first you see of him
+export function dressYeti(H, b, dt, ear, los) {
+  const { M } = b, show = b.group.visible = M.root.visible; M.look.uQc.value.setScalar(0); if (!show) return; shone(H, b, dt, los); shadow(b); b.shade.position.y += .03; for (const s of b.smoke) s.visible = false; b.sparks.visible = false; const hot = smoothstep(M.now.heat, .5, 1.1);
+  for (const e of b.eyes) { M.spot('head', e.position, e.side * .062, .092, .16); e.material.color.setHex(0x9fe4ff); e.scale.setScalar((.045 + .05 * hot) * (1 + .05 * Math.min(24, at1.copy(e.position).distanceTo(ear)))); at2.set(0, 0, 1).transformDirection(M.B.head.matrixWorld); e.visible = !b.inside; e.material.opacity = clamp(at2.dot(at1.copy(ear).sub(e.position).normalize()) * 1.8, 0, 1) * (.45 + .5 * hot); }
+}
+
 export function createHunter({ H, U, sound, calm, los, tell }) {
-  const { map } = H, { area: AREA, lair: LAIR, rounds: ROUNDS, safe, tight, keys: [MO, MG, MB] } = map, { sight: SIGHT, ears: EARS, tired: TIRED, seen: SEEN, wide: WIDE, vr: SLOW = IN_VR } = { ...SENSES, ...map.tune }, giant = H.main.M.size > 1, eats = giant && !map.leaves, mild = () => map.mild?.() ?? 0, close = eats ? 1.8 : giant ? 1.25 : .85, below = () => giant ? map.height(pos.x, pos.z) : 0; let lure = null;
+  const { map } = H, { area: AREA, lair: LAIR, rounds: ROUNDS, safe, tight, keys: [MO, MG, MB] } = map, { sight: SIGHT, ears: EARS, tired: TIRED, seen: SEEN, wide: WIDE, vr: SLOW = IN_VR } = { ...SENSES, ...map.tune }, giant = H.main.M.size > 1, hilly = giant || !!map.uneven, eats = giant && !map.leaves, mild = () => map.mild?.() ?? 0, close = eats ? 1.8 : giant ? 1.25 : .85, below = () => hilly ? map.height(pos.x, pos.z) : 0; let lure = null;
   const { M, paths } = H, w = M.want, S = { on: false, away: false, players: [], voices: false, hitT: 0, grabAt: v(), state: ROAM, t: 0, host: true, me: '', target: '', held: 0, chased: false, near: 99, fear: 0, caught: 0, out: false, rest: 0 }, pos = v(), look = v(), last = v(), eye = v(), tmp = v(), tmp2 = v(), minds = new Map(), news = new Map(); w.calm = calm;
   let yaw = 0, path = null, job = null, plan = 0, wait = 0, seq = 0, empty = 0, lostFor = 0, spots = [], quietT = 0, breathT = 2, scrapeT = 12, chaseT = 0, sprint = 0, aim = null, told = 0, immune = 0;
   const go = (state, t = 0) => { S.state = state; S.t = 0; wait = t; path = job = null; plan = 0; };
-  function reset() { pos.set(LAIR[0], 0, LAIR[1]); yaw = -Math.PI / 2; M.place(pos.x, 0, pos.z, yaw); go(ROAM, 22); S.target = ''; S.rest = 0; quietT = 0; minds.clear(); S.caught = 0; } reset();
+  function reset() { pos.set(LAIR[0], 0, LAIR[1]); yaw = -Math.PI / 2; M.place(pos.x, 0, pos.z, yaw); go(ROAM, 22); S.target = ''; S.rest = 0; quietT = 0; minds.clear(); S.caught = 0; S.out = false; } reset();
   const say = (name, vol, o = {}) => { if (S.hear) sound.play(map.voice?.[name] ?? name, { at: M.spot('head', tmp2).toArray(), vol, to: 'sector', ref: 3 * WIDE, ...o }); };
   M.onStep = (p, speed, arm) => { if (!S.hear || !M.root.visible) return; const d = p.distanceTo(S.ear) / WIDE; sound.play('monster_step', { at: [p.x, p.y, p.z], vol: (arm ? .3 : .5) + Math.min(.4, speed * .09), rate: (arm ? 1.12 : 1) * (eats ? .72 : giant ? .82 : 1), to: 'sector', ref: 3 * WIDE }); if (d < 7) S.thump?.((1 - d / 7) * .5); };
 
   // ---- walking. It turns before it runs, and slows down in corners
   function walk(dt, to, speed) {
-    plan -= dt; if (to && giant) to = { x: to.x, y: 0, z: to.z }; /* the ground here goes up and down */ if (!to) { sprint += (0 - sprint) * ease(dt, 7); return true; } if (paths.clear(pos, to, S.state === CHASE && Math.hypot(to.x - pos.x, to.z - pos.z) < 2.5 ? 1.5 : 0)) { path = { points: [{ x: to.x, y: pos.y > 1.6 ? map.deck : 0, z: to.z }], end: 0 }; job = null; } else { if (!job && (!path || plan < 0)) job = paths.begin(pos, to); if (job) { const found = job(THINK); if (found !== undefined) { path = found; job = null; plan = S.state === CHASE ? .45 : 2.5; } else if (!path) { sprint += (0 - sprint) * ease(dt, 7); return false; } } } // until it knows a new way it goes on along the old one
+    plan -= dt; if (to && hilly) to = { x: to.x, y: 0, z: to.z }; /* the ground here goes up and down */ if (!to) { sprint += (0 - sprint) * ease(dt, 7); return true; } if (paths.clear(pos, to, S.state === CHASE && Math.hypot(to.x - pos.x, to.z - pos.z) < 2.5 ? 1.5 : 0)) { path = { points: [{ x: to.x, y: pos.y > 1.6 ? map.deck : 0, z: to.z }], end: 0 }; job = null; } else { if (!job && (!path || plan < 0)) job = paths.begin(pos, to); if (job) { const found = job(THINK); if (found !== undefined) { path = found; job = null; plan = S.state === CHASE ? .45 : 2.5; } else if (!path) { sprint += (0 - sprint) * ease(dt, 7); return false; } } } // until it knows a new way it goes on along the old one
     if (!path?.points.length) return true; const p = path.points[0], dx = p.x - pos.x, dz = p.z - pos.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), off = turn(want - yaw); yaw += clamp(off, -dt * (3 + speed * 1.2), dt * (3 + speed * 1.2)); const k = speed * clamp(1.35 - Math.abs(off) * .85, .12, 1); sprint += (k - sprint) * ease(dt, k > sprint ? 3 : 7);
     const m = Math.min(d, sprint * dt), y0 = pos.y; if (d > .001) { pos.x += dx / d * m; pos.z += dz / d * m; pos.y = d > .05 && Math.abs(p.y - y0) > .01 ? y0 + (p.y - y0) * m / d : p.y; } if (d - m < .08) { path.points.shift(); if (!path.points.length) return true; } return false;
   }
@@ -194,8 +201,8 @@ export function createHunter({ H, U, sound, calm, los, tell }) {
         if (chaseT > TIRED) { go(LEAVE); break; } speed *= (hunt.vr ? SLOW : 1) * (chaseT < 1 ? .85 : 1) * (chaseT > TIRED - 5 ? .8 : 1); to = last; look.copy(hunt.pos); look.y += .5; const flat = Math.hypot(hunt.pos.x - pos.x, hunt.pos.z - pos.z), up = hunt.pos.y - pos.y - below(); if (flat < close && Math.abs(up) < (giant ? 7 : HIGH)) speed = 0;
         if (!giant && flat < 2.6 && up > HIGH - .1 && (!path || path.end > 1 || Math.abs((path.up ?? 0) - pos.y) < 1 && path.points.length < 2)) { sprint *= .5; go(STRETCH); } break;
       }
-      case STRETCH: if (!hunt || hunt.safe) { go(SEARCH); break; } look.copy(hunt.pos); look.y += .4; face(dt, hunt.pos, 4); if (hunt.pos.y - pos.y < HIGH - .3 || Math.hypot(hunt.pos.x - pos.x, hunt.pos.z - pos.z) > 4) { go(CHASE); chaseT = 6; } else if (S.t > 6.5) { S.rest = 14; go(LEAVE); } break; // you are too high up for it
-      case SEARCH: if (!spots?.length) { if (S.t > .1 && spots) { S.rest = 4; spots = null; go(ROAM, .5); aim = null; quietT = 20; break; } spots = [{ x: last.x, y: last.y > Math.min(2.6, map.deck - .5) ? 3.2 : 0, z: last.z }, ...[...ROUNDS].sort((a, b) => Math.hypot(a.x - last.x, a.z - last.z) - Math.hypot(b.x - last.x, b.z - last.z)).slice(0, 4).sort(() => Math.random() - .5).slice(0, 2)].map(p => paths.point(p.x, p.z, p.y > 1 ? 1 : 0)).filter(Boolean); if (!spots.length) { go(ROAM); break; } }
+      case STRETCH: if (!hunt || hunt.safe) { go(SEARCH); break; } look.copy(hunt.pos); look.y += .4; face(dt, hunt.pos, 4); if (hunt.pos.y - pos.y - below() < HIGH - .3 || Math.hypot(hunt.pos.x - pos.x, hunt.pos.z - pos.z) > 4) { go(CHASE); chaseT = 6; } else if (S.t > 6.5) { S.rest = 14; go(LEAVE); } break; // you are too high up for it
+      case SEARCH: if (!spots?.length) { if (S.t > .1 && spots) { S.rest = 4; spots = null; go(ROAM, .5); aim = null; quietT = 20; break; } spots = [{ x: last.x, y: !hilly && last.y > Math.min(2.6, map.deck - .5) ? 3.2 : 0, z: last.z }, ...[...ROUNDS].sort((a, b) => Math.hypot(a.x - last.x, a.z - last.z) - Math.hypot(b.x - last.x, b.z - last.z)).slice(0, 4).sort(() => Math.random() - .5).slice(0, 2)].map(p => paths.point(p.x, p.z, p.y > 1 ? 1 : 0)).filter(Boolean); if (!spots.length) { go(ROAM); break; } }
         if (wait > 0) { wait -= dt; if (wait <= 0) spots.shift(); } else to = spots[0]; break;
       case GRAB: if (hunt && apart(hunt) < 9) face(dt, hunt.pos, 9); if (S.t > (eats ? 3.5 : 1.7)) { S.rest = 20; quietT = 0; go(LEAVE); } break;
       case LEAVE: if (!aim) { const l = ROUNDS.map(p => ({ p, s: Math.min(map.leaves ? 40 : 24, far(p, true)) + Math.random() * 5 - (map.leaves ? Math.max(0, Math.hypot(p.x - pos.x, p.z - pos.z) - 55) : 0) })).sort((a, b) => b.s - a.s); aim = paths.point(l[0].p.x, l[0].p.z, l[0].p.y > 1 ? 1 : 0); path = job = null; } to = aim; if (S.t > 30) aim = null, go(ROAM); break;
@@ -217,7 +224,7 @@ export function createHunter({ H, U, sound, calm, los, tell }) {
   function update(dt, { inside: present, visible, who, ear, vr, me, players }) { // me: you, unless you are the Stoker. players: others who are
     S.hitT = Math.max(0, S.hitT - dt); S.players = players; S.away = players.length > 0 || present && !me;
     if (S.caught) { const end = S.long ? 2.9 : 1.4; S.caught += dt; if (S.caught > end && !S.out) S.out = true; if (S.caught > end + 1) { S.caught = 0; S.out = false; immune = 4; } }
-    const now = performance.now(); S.present = present; S.ear = ear; S.hear = present && visible; M.floor = map.crawls || giant ? map.height : null; immune = Math.max(0, immune - dt); 
+    const now = performance.now(); S.present = present; S.ear = ear; S.hear = present && visible; M.floor = map.crawls || hilly ? map.height : null; immune = Math.max(0, immune - dt); 
     // whoever in here comes first in the list moves it. Someone whose game has gone quiet, such as a tab in the background, is passed over
     let first = false, lead = null; for (const [id, n] of news) { const fresh = n.m && now - n.at < 1500; if (n.here && now - n.alive < 1500 && id < S.me) { n.since ||= now; if (fresh || now - n.since < 2000) first = true; } else n.since = 0; if (fresh && (!lead || id < lead[0])) lead = [id, n]; }
     
