@@ -12,7 +12,7 @@ import { swirl } from './portals.js';
 import { seatAt } from './pines-plan.js';
 import { createCrew, buildCount, FULL } from './crew.js';
 import { breakable } from './roadblock.js';
-import { HUB, START, STALL, SNAP, FENCE, OVER, LANDED, HITS, rolling, rim, seatOf, floor, buildMountain, AIR as OUTSIDE } from './wheel.js';
+import { HUB, START, STALL, SNAP, FENCE, OVER, LANDED, HITS, rolling, rim, seatOf, floor, hang, falling, CUT, FALL, LOOK, CRASHED, buildMountain, AIR as OUTSIDE } from './wheel.js';
 
 export { PRIZE };
 const F1 = '"Lilita One", Nunito, "Arial Black", sans-serif', F2 = 'Nunito, "Trebuchet MS", Verdana, sans-serif';
@@ -242,6 +242,7 @@ export async function buildCarnival(scene, sector, { renderer, coarse, cab }) {
   for (const [k, p] of piles) { const m = p.mesh(k[1] === 'm' || k.startsWith('wm') || k.startsWith('cm') || k.startsWith('wr') ? metalM : woodM); group.add(m); build.push(m); }
 
   // ---- the night sky over the lot: deep purple, a scatter of stars, a thin far glow
+  const lone = new T.InstancedMesh(cars10.geometry, wheelM, 1); lone.setMatrixAt(0, M4.makeTranslation(0, 1.32, -.08)); lone.setColorAt(0, new T.Color(1, 1, 1)); lone.frustumCulled = false; lone.visible = false; group.add(lone); // the car you fall in, in a headset
   const sky = new T.Mesh(new T.SphereGeometry(160, 20, 14), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
     void main(){vec3 n=normalize(d);float u=max(n.y,0.);vec3 c=mix(vec3(.030,.016,.045),vec3(.015,.010,.030),pow(u,.5));c+=vec3(.12,.05,.02)*pow(1.-u,6.)*.6;vec3 g=floor(n*160.);float t=h(g);c+=vec3(.6,.6,.75)*step(.9972,t)*smoothstep(.05,.4,u)*(.3+.7*fract(t*813.));
     vec3 mo=normalize(vec3(-.55,.5,-.66));float md=dot(n,mo);float mk=smoothstep(.9972,.9988,md);c+=vec3(.86,.86,.78)*mk*(.8-.25*h(floor(n*220.)));c+=vec3(.5,.52,.64)*pow(max(md,0.),70.)*.22;gl_FragColor=vec4(c,1.);
@@ -260,7 +261,7 @@ export async function buildCarnival(scene, sector, { renderer, coarse, cab }) {
   H.carny = (b, dt) => { const { M } = b, p = M.pos; b.sunT -= dt; if (b.sunT < 0) { b.sunT = .12; let near = null, d = 10; for (const l of lamps) { if (l.on < .1) continue; const q = Math.hypot(l.x - p.x, l.z - p.z); if (q < d) { d = q; near = l; } } b.suns[0].way.set(.3, .8, -.4).normalize(); b.suns[0].c.setRGB(...NIGHT).multiplyScalar(.22); if (near) { b.suns[1].way.set(near.x - p.x, near.y - p.y - .6, near.z - p.z).normalize(); b.suns[1].c.copy(near.hue).multiplyScalar(near.on * 2.2 / (1 + d * d * .4)); } else { b.suns[1].way.set(-.4, .5, -.6).normalize(); b.suns[1].c.setRGB(...NIGHT).multiplyScalar(.12); } } b.suns.forEach((s, i) => { const e = 1 - Math.exp(-dt * 7); M.look.uSun.value[i].lerp(s.way, e); M.look.uSunC.value[i].lerp(s.c, e); }); };
 
   const own = [group, sky, veil, H.veil, H.main.M.root, H.main.group];
-  return { group, U, mine, H, gate, gateBox, lamps, switches, lights, sky, wheelG, rotor, cars: cars10, fence, truck, count, mountain, wreck: { ring: wheelG.ring, car: cars10.geometry }, veil, board, uT, own, solids: S0, sector, grown: [], wheelM, spiralM, spinDiscs, mist };
+  return { group, U, mine, H, gate, gateBox, lamps, switches, lights, sky, wheelG, rotor, cars: cars10, loose: lone, fence, truck, count, mountain, wreck: { ring: wheelG.ring, car: cars10.geometry }, veil, board, uT, own, solids: S0, sector, grown: [], wheelM, spiralM, spinDiscs, mist };
 }
 
 // which ride a lamp belongs to, so a switch lights its own corner. -1 is the midway (lit by the main breaker)
@@ -273,7 +274,7 @@ export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud
   const done3 = () => { try { return localStorage.getItem('monkey-level3') === '1'; } catch { return S.been3; } };
   const los = (a, b) => { if (between(boxes, a, b, 0)) return false; const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1e-6; for (const p of B.solids.posts) { const u = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / l2, 0, 1); if (u > .02 && u < .98 && lerp(a.y, b.y, u) < p.top && Math.hypot(a.x + dx * u - p.x, a.z + dz * u - p.z) < p.r) return false; } return true; };
   const hunter = createHunter({ H, U, sound, calm, los, tell: text => tell(text) }), pulse = (k, ms = 40) => { for (const h of hands2) try { h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {}); } catch { /* no rumble */ } }; hunter.S.thump = pulse;
-  const goals = () => sector.skins.S.on ? 'You are the Barker. Catch the monkeys!' : S.ride ? S.ride.kind === 1 ? 'Hold on! Here is the carnival' : S.ride.u > SNAP ? 'The wheel broke off! HOLD ON!' : S.ride.u > STALL ? 'What was that noise?' : 'Enjoy the view!' : S.bits === ALL ? crew.goal || 'The carnival is lit! Ride the Ferris wheel' : `Throw the switches to light the carnival: ${count(S.bits)} of ${SWITCHES.length}`;
+  const goals = () => sector.skins.S.on ? 'You are the Barker. Catch the monkeys!' : S.ride ? S.ride.kind === 1 ? 'Hold on! Here is the carnival' : S.ride.u > LANDED ? 'CRASH!' : S.ride.u > SNAP ? 'The wheel broke off! HOLD ON!' : S.ride.u > STALL ? 'What was that noise?' : 'Enjoy the view!' : S.bits === ALL ? crew.goal || 'The carnival is lit! Ride the Ferris wheel' : `Throw the switches to light the carnival: ${count(S.bits)} of ${SWITCHES.length}`;
   function throwIt(i) { const sw = SWITCHES[i], g = B.switches[i]; if (S.in) { sound.play('clank', { at: [sw.x, sw.y, sw.z], vol: .8, rate: 1.1, to: 'sector', ref: 6 }); setTimeout(() => S.in && sound.play('unlock', { at: [sw.x, sw.y, sw.z], vol: .5, rate: 1, to: 'sector', ref: 6 }), 220); } if (hunter.S.host && S.in) hunter.lure({ x: sw.x, z: sw.z }); }
   function put(bits) { const was = S.bits; S.rev = S.rev % MOST + 1; S.bits = bits; news(was); }
   function news(was) { SWITCHES.forEach((_, i) => { if (S.bits >> i & 1 && !(was >> i & 1)) throwIt(i); }); if (S.in && S.bits !== was) { if (S.bits === ALL) { sound.play('horn', { at: [WHEEL.x, 2, WHEEL.z], vol: .7, rate: .9, to: 'sector', ref: 10 }); tell('The carnival is lit! Get to the Ferris wheel. RUN!'); } else if (S.bits) tell(`${count(S.bits)} of ${SWITCHES.length} switches. The Barker heard that!`); } }
@@ -289,7 +290,7 @@ export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud
   }
   // ---- the rides. 1: the truck comes in from the road and parks. 2: the Ferris wheel. Those in one ride sit where they really are, so everyone sees them there; only when the wheel has come off, the map moves instead of them
   const atWheel = p => Math.hypot(p.x - WHEEL.x, p.z - WHEEL.z - 2.4) < 3.3 && p.y < 2.5, crew = createCrew({ at: atWheel, here: p => inCarnival(p.x, p.z), keys: ['cl', 'cc'], board: (seat, list) => begin(2, seat, list), noun: 'Ferris wheel', step: 'Ride the wheel' });
-  const IN = .5, DRIVE = 3.6, theirs = new Map(), wheelAt = { x: 0, y: 0, turn: 0, v: 0 }, truckAt = { x: PARKED.x, z: PARKED.z, yaw: PARKED.yaw }, shift = v();
+  const IN = .5, DRIVE = 3.6, theirs = new Map(), wheelAt = { x: 0, y: 0, turn: 0, v: 0, lean: 0 }, carAt = v(), hue = new T.Color(), truckAt = { x: PARKED.x, z: PARKED.z, yaw: PARKED.yaw }, shift = v();
   function begin(kind, seat, list) { if (S.ride || seat < 0) return; S.ride = { kind, seat, t: 0, u: -1, crew: new Set(list), shake: 0, n: 0 }; if (kind === 2) sound.play('chime', { vol: .3 }); }
   function drive(seat, list) { begin(1, seat, list); parkAt(0); const q = seatAt(seat, truckAt); S.seat = { pos: v(q.x, q.y, q.z), yaw: PARKED.yaw, driver: seat === 0, ride: true }; go(S.seat.pos, PARKED.yaw); S.in = true; return true; } // from Level 3
   const parkAt = u => { const k = 1 - clamp(u / DRIVE, 0, 1); truckAt.z = lerp(PARKED.z, PARKED.from, k * k); truckAt.v = 2 * k * (PARKED.from - PARKED.z) / DRIVE; };
@@ -300,33 +301,39 @@ export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud
       if (r.u > DRIVE + .5) { S.ride = S.seat = null; go(v(PARKED.x + (r.seat % 2 ? 1 : -1) * 1.9, 0, PARKED.z - 1.2 + (r.seat > 1 ? 2 : 0)), Math.PI); tell(goals()); } return 0;
     }
     if (!r.on && r.t < IN) { S.seat ??= { pos: P.pos.clone(), yaw: P.yaw, still: true }; return smoothstep(r.t, 0, IN * .9); }
-    if (!r.on) { r.on = true; r.soft = vr || calm; r.cut = SNAP + (calm ? .25 : 1.6); r.end = r.soft ? r.cut + 2 : LANDED; S.seat = { pos: seatOf(r.seat, 0, v()), yaw: 0, ride: true }; go(S.seat.pos, 0); }
-    r.u = r.t - IN; rolling(r.u, wheelAt); seatOf(r.seat, wheelAt.turn, S.seat.pos);
+    if (!r.on) { r.on = true; r.soft = calm; r.vr = vr && !calm; r.cut = SNAP + .25; r.end = r.soft ? r.cut + 2 : CRASHED; S.seat = { pos: seatOf(r.seat, 0, v()), yaw: 0, ride: true }; go(S.seat.pos, 0); }
+    r.u = r.t - IN; if (!r.soft && !r.fell && r.u >= CUT) { r.fell = true; r.t += FALL - CUT; r.u += FALL - CUT; if (r.vr) { S.seat.yaw = LOOK; S.seat.n = 1; falling(r.u, carAt); S.seat.pos.set(HUB.x - 4, HUB.y, carAt.z); go(S.seat.pos, LOOK); } play('snow', { vol: .7, rate: .7 }); } // the cut, to where you fall
+    rolling(r.u, wheelAt); if (r.vr && r.fell) { falling(r.u, carAt); shift.set(carAt.x - S.seat.pos.x, carAt.y - S.seat.pos.y, 0); } else { shift.set(r.u > SNAP ? wheelAt.x : 0, r.u > SNAP ? wheelAt.y : 0, 0); hang(wheelAt, shift, seatOf(r.seat, wheelAt.turn, S.seat.pos)); }
     if (past(START)) play('clank', { vol: .6, rate: .6 }); for (const k of [2.6, 4.4, 6]) if (past(k)) play('creak', { vol: .3, rate: .6 });
     if (past(STALL)) { r.shake = .5; play('bang', { vol: .6, rate: .6 }); play('groan', { vol: .6, rate: .7 }); pulse(.6, 150); } if (past(STALL + 1)) { play('creak', { vol: .8, rate: .45 }); play('zap', { vol: .6 }); }
     if (past(SNAP)) { r.shake = 1; play('bang', { vol: 1, rate: .7 }); play('tear', { vol: .9, rate: .5 }); play('shatter', { vol: .6, rate: .6 }); pulse(1, 300); }
     if (past(SNAP + .5)) { r.shake = .8; play('bang', { vol: .9, rate: .5 }); pulse(.8, 200); } if (past(FENCE) && !r.soft) { r.shake = .7; play('bang', { vol: .8, rate: 1 }); play('tear', { vol: .8, rate: .8 }); }
-    if (r.soft && !calm) for (const k of [.4, .9, 1.5]) if (past(r.cut + k)) { play('bang', { vol: .7, rate: .6 + k * .1 }); pulse(.6, 120); } // what you do not see, you still hear
+    if (!r.soft && past(LANDED)) { r.shake = 1.6; play('bang', { vol: 1, rate: .45 }); play('poof', { vol: 1, rate: .5 }); play('shatter', { vol: .7, rate: .5 }); play('snow', { vol: 1, rate: .4 }); pulse(1, 400); } if (!r.soft && past(LANDED + .7)) play('groan', { vol: .9, rate: .5 }); if (!r.soft && past(LANDED + 1.5)) { r.shake = 1; play('bang', { vol: .9, rate: .6 }); play('poof', { vol: .8, rate: .7 }); pulse(.7, 200); } // the wheel hits the drift, leans, and falls into it
     while (!r.soft && r.n < HITS.length && r.u >= HITS[r.n].t) { const k = HITS[r.n++].k; r.shake = Math.max(r.shake, k); play('bang', { vol: .4 + .5 * k, rate: .55 }); play('snow', { vol: .8, rate: .5 }); }
-    if (past(r.end - .12)) { play('bang', { vol: .9, rate: .5 }); play('poof', { vol: .9, rate: .5 }); pulse(1, 300); }
+    if (r.soft && past(r.end - .12)) { play('bang', { vol: .9, rate: .5 }); play('poof', { vol: .9, rate: .5 }); pulse(1, 300); }
     if (r.u >= r.end) { S.ride = S.seat = null; S.after = 1; S.white = !r.soft; if (!onward?.(r.seat)) { const e = DOORS.lobby; go(v(e.x, 0, e.z), Math.atan2(e.dx, e.dz)); } prize(true); S.in = inCarnival(P.pos.x, P.pos.z); return 1; }
-    return Math.max(1 - smoothstep(r.t, IN + .1, IN + .9), r.soft ? smoothstep(r.u, r.cut - .4, r.cut) : smoothstep(r.u, r.end - .16, r.end));
+    return Math.max(1 - smoothstep(r.t, IN + .1, IN + .9), r.soft ? smoothstep(r.u, r.cut - .4, r.cut) : Math.max(smoothstep(r.u, r.end - .5, r.end - .05), r.vr ? r.fell ? 1 - smoothstep(r.u, FALL + .1, FALL + .6) : smoothstep(r.u, CUT - .2, CUT - .02) : 0));
   }
   // Where the truck and the wheel are for you to see: by your own ride, or by that of somebody else
-  const M4 = new T.Matrix4(), hung = v(); function stage(dt, ear) {
+  const M4 = new T.Matrix4(), hung = v(), none = v(); function stage(dt, ear) {
     const mine = S.ride; let one = null, two = null; for (const q of theirs.values()) { q.u += dt; if (q.kind === 1) one = q; else if (q.kind === 2) two = q; }
     if (mine?.kind !== 1) parkAt(one ? one.u : 99); if (B.truck) { B.truck.position.z = truckAt.z; for (const w of B.truck.wheels) w.rotation.x = (PARKED.z - truckAt.z) / -.4; }
-    const u = mine?.kind === 2 ? mine.u : two ? two.u : -1; rolling(u < 0 ? 0 : u, wheelAt); if (u < 0) wheelAt.turn = 0; const off = u > SNAP, away = off && mine?.kind === 2; shift.set(away ? wheelAt.x : 0, away ? wheelAt.y : 0, 0);
-    B.group.position.copy(shift).negate(); B.mine.uShift.value.copy(shift); B.wheelG.position.set(HUB.x + wheelAt.x, HUB.y + wheelAt.y, HUB.z); B.rotor.rotation.z = wheelAt.turn; if (u !== S.wasU) { S.wasU = u; for (let i = 0; i < WHEEL.cars; i++) { rim(i, wheelAt.turn, hung).sub(HUB); const sway = calm || u < 0 ? 0 : (off ? .22 : .04) * Math.sin(t * 2.6 + i * 1.3); B.cars.setMatrixAt(i, M4.makeRotationZ(sway).setPosition(hung)); } B.cars.instanceMatrix.needsUpdate = true; }
-    if (u > FENCE) { if (!B.fence.S.broken) B.fence.smash(11); } else B.fence.mend(); B.fence.update(dt); B.mountain.update(dt, t, away ? wheelAt : null, tmp.copy(ear).add(shift), calm); S.off = away; S.air = away ? smoothstep(u, FENCE - .5, OVER + 1) : 0;
+    const u = mine?.kind === 2 ? mine.u : two ? two.u : -1; rolling(u < 0 ? 0 : u, wheelAt); if (u < 0) wheelAt.turn = 0; const off = u > SNAP, away = off && mine?.kind === 2, fell = away && mine.vr && mine.fell; if (!away) shift.set(0, 0, 0); wheelAt.sx = shift.x; wheelAt.sy = shift.y;
+    B.group.position.copy(shift).negate(); B.mine.uShift.value.copy(shift); hang(wheelAt, none, B.wheelG.position.copy(HUB)); B.wheelG.rotation.x = wheelAt.lean; const lost = fell ? (WHEEL.cars + 7 - mine.seat) % WHEEL.cars : -1; B.loose.visible = fell; if (fell) { if (!mine.dyed) { mine.dyed = true; B.cars.getColorAt(lost, hue); B.loose.setColorAt(0, hue); B.loose.instanceColor.needsUpdate = true; } B.loose.position.copy(S.seat.pos).add(shift); B.loose.rotation.y = S.seat.yaw; } B.rotor.rotation.z = wheelAt.turn; if (u !== S.wasU) { S.wasU = u; for (let i = 0; i < WHEEL.cars; i++) { rim(i, wheelAt.turn, hung).sub(HUB); const sway = calm || u < 0 ? 0 : (off ? .22 : .04) * Math.sin(t * 2.6 + i * 1.3); B.cars.setMatrixAt(i, i === lost ? M4.makeScale(0, 0, 0) : M4.makeRotationZ(sway).setPosition(hung)); } B.cars.instanceMatrix.needsUpdate = true; }
+    if (u > FENCE) { if (!B.fence.S.broken) B.fence.smash(11); } else B.fence.mend(); B.fence.update(dt); B.mountain.update(dt, t, away || mine?.on && mine.u < .08 ? wheelAt : null, /* also for a moment while it is still dark, so that it does not stutter when the wheel breaks off */ tmp.copy(ear).add(shift), calm, u - LANDED, fell ? carAt : null); S.off = away; S.air = away ? smoothstep(u, FENCE - .5, OVER + 1) : 0;
   }
   // The camera on a computer or a phone
+  const CLOSE = OVER + 2, BELOW = LANDED - 2, CRASH = rolling(CRASHED, {});
   const camAt = v(), lookAt = v(); function film(cam) {
     const r = S.ride; if (!r || !S.seat || S.seat.still) return; const wide = cam.aspect < .8 ? 1.5 : 1; if (r.kind === 1) { cam.position.set(PARKED.x + 5.4 * wide, 2.3, PARKED.z - 6.5 * wide); cam.lookAt(truckAt.x, 1, truckAt.z - .6); return; }
-    const u = r.u, q = S.seat.pos, a = smoothstep(u, 1.2, 5), b = smoothstep(u, STALL - .2, STALL + 1.2), c = smoothstep(u, SNAP + .15, SNAP + 1.7), d = smoothstep(u, r.end - 3.2, r.end - .3);
+    const u = r.u, q = S.seat.pos, a = smoothstep(u, 1.2, 5), b = smoothstep(u, STALL - .2, STALL + 1.2), c = smoothstep(u, SNAP + .15, SNAP + 1.7), d = 0;
     camAt.set(lerp(q.x + 1.5, q.x + 4.6, a), lerp(q.y + 1.1, q.y + 2.6, a), q.z + lerp(4.2, 8.5, a) * wide); camAt.lerp(at.set(q.x + 1.2, q.y + 1.3, q.z + 3.6 * wide), b * (1 - c)); lookAt.set(q.x, q.y + .5, q.z).lerp(HUB, .16 * a * (1 - b));
     camAt.lerp(at.set(HUB.x - lerp(9, 17, S.air || 0), HUB.y + lerp(1, 7, S.air || 0), HUB.z + 31 * wide), c * (1 - .35 * d)); lookAt.lerp(at.set(HUB.x + 3, HUB.y - 2.5, HUB.z), c);
-    at.copy(camAt).add(shift); if (S.off) camAt.y = Math.max(camAt.y, floor(at) + 2 - shift.y); if (!calm && r.shake) { camAt.y += Math.sin(t * 67) * .16 * r.shake; camAt.x += Math.sin(t * 59) * .12 * r.shake; } cam.position.copy(camAt); cam.lookAt(lookAt);
+    if (r.fell && !r.vr) { // three pictures: over the edge, you in your car, and the crash
+      if (u > CLOSE && u <= BELOW) { camAt.set(q.x + 2.3, q.y + 1.3, q.z + 3.7 * wide); lookAt.set(q.x - .2, q.y + .45, q.z); }
+      if (u > BELOW) { at.set(HUB.x + CRASH.x + 15, 0, HUB.z + 21 * wide); at.y = floor(at) + 3.2; camAt.copy(at).sub(shift); lookAt.set(HUB.x, HUB.y - lerp(4, 2, smoothstep(u, BELOW, LANDED)), HUB.z); }
+    }
+    at.copy(camAt).add(shift); if (S.off) camAt.y = Math.max(camAt.y, floor(at) + (u > CLOSE && u <= BELOW ? .7 : 2) - shift.y); if (!calm && r.shake) { camAt.y += Math.sin(t * 67) * .16 * r.shake; camAt.x += Math.sin(t * 59) * .12 * r.shake; } cam.position.copy(camAt); cam.lookAt(lookAt);
   }
   // The hands of somebody in a ride. sx: 1 left, -1 right
   function grip(i, sx, out, dir, nor) {
@@ -337,11 +344,11 @@ export function createCarnival({ B, sector, sound, wallet, staff, calm, go, loud
 
   function update(dt, { P, eye, way, hands, vr, others, me, ear }) {
     t += dt; const was = S.in; S.in = inCarnival(P.pos.x, P.pos.z); let dark = doors(dt, P); S.in = inCarnival(P.pos.x, P.pos.z); dark = Math.max(dark, riding(dt, P, vr)); if (S.after > 0) { S.after = Math.max(0, S.after - dt * .7); dark = Math.max(dark, smoothstep(S.after, 0, .9)); }
-    { const q = B.veil.material.uniforms, r = S.ride; q.k.value = dark; q.rim.value = r?.on && r.soft && !calm ? .96 * smoothstep(r.u, SNAP - .3, SNAP + .5) : 0; B.veil.visible = dark > 0 || q.rim.value > 0; if (S.after > 0 && S.white || r?.on && !r.soft && r.u > SNAP) q.c.value.set(.52, .60, .72); else q.c.value.set(.006, .004, .010); }
+    { const q = B.veil.material.uniforms, r = S.ride; q.k.value = dark; q.rim.value = r?.on && r.vr ? .7 * smoothstep(r.u, SNAP - .3, SNAP + .5) * (1 - smoothstep(r.u, LANDED + .3, LANDED + 1.2)) : 0; B.veil.visible = dark > 0 || q.rim.value > 0; if (S.after > 0 && S.white || r?.on && !r.soft && r.u > LANDED + 1.3) q.c.value.set(.52, .60, .72); else q.c.value.set(.006, .004, .010); }
     sector.S.wild ||= S.in; if (S.in) sector.S.foe = hunter; hands2 = vr ? hands : []; const beast = !!sector.skins.S.on;
     who.length = ghosts.length = 0; const mates = [];
     if (S.in && !beast) { self.id = hunter.S.me; self.pos.copy(P.pos); self.vr = vr; self.voice = loud(); self.safe = !!S.ride || crew.S.in || safe(P.pos.x, P.pos.z); tmp.copy(hunter.pos).setY(1.2).sub(eye).normalize(); self.lamp = tmp.dot(way) > .9; who.push(self); }
-    for (const [id, o] of others) { const r = theirs.get(id); if (!r) { o.sit = null; continue; } if (r.kind === 1) { const q = seatAt(r.seat, truckAt); r.at.set(q.x, q.y, q.z); } else seatOf(r.seat, wheelAt.turn, r.at); o.sit = r.kind === 2 && r.u < .1 ? null : r.at; }
+    for (const [id, o] of others) { const r = theirs.get(id); if (!r) { o.sit = null; continue; } if (r.kind === 1) { const q = seatAt(r.seat, truckAt); r.at.set(q.x, q.y, q.z); } else hang(wheelAt, shift, seatOf(r.seat, wheelAt.turn, r.at)); o.sit = r.kind === 2 && r.u < .1 ? null : r.at; }
     for (const [id, o] of others) if (o.monkey && !o.hidden && !o.stoker) { const p = o.monkey.root.position; if (!inCarnival(p.x, p.z)) continue; const away = theirs.get(id); if (S.off && !S.ride?.crew.has(id) || !S.off && away?.kind === 2 && away.u > SNAP) { o.monkey.root.visible = false; if (o.tag) o.tag.visible = false; } mates.push(o.monkey); let q = others2.get(id); if (!q) others2.set(id, q = { id, pos: v() }); q.pos.copy(p); q.vr = !!o.monkey.arms[0].curls; q.safe = safe(p.x, p.z) || !!away || S.bits === ALL && atWheel(p); q.lamp = false; const n = o.last?.vl; q.voice = Number.isFinite(n) ? clamp(n / 100, 0, 1) : 0; who.push(q); }
     for (const g of sector.beasts) if (inCarnival(g.pos.x, g.pos.z)) ghosts.push(g);
     if (S.in && speaking() && !S.warned && !beast) { S.warned = true; tell('Your microphone is on. The Barker can hear you!'); }

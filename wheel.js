@@ -11,7 +11,7 @@ const ROLL = WHEEL.r + 1.45, EDGE = O.x + O.edge - .6, BERM = 1.55; // how far t
 
 // ---- the mountainside, east of the lot. d: metres past the edge, l: metres to the north of where the wheel falls
 const steep = d => { if (d < 1.2) return 0; const cliff = -7 * smoothstep(d, 1.2, 7), s = Math.max(0, d - 5.5), e = Math.max(0, d - 100), f = Math.min(e, 30); return cliff - .7 * (Math.min(s, 94.5) + f - f * f / 60); }, hump = (d, a, h, w) => h * Math.exp(-(((d - a) / w) ** 2));
-export function slope(d, l) { const off = smoothstep(Math.abs(l), 5, 13), wall = Math.max(0, Math.abs(l) - 15); return BERM + steep(d) + hump(d, 52, 2.6, 7) + hump(d, 82, 3, 7) + (off * (2.6 * n3(d * .09, 3, l * .09) + 1.1 * n3(d * .24, 8, l * .24)) + .034 * wall ** 1.6) * smoothstep(d, 0, 20); }
+export function slope(d, l) { const off = smoothstep(Math.abs(l), 5, 13), wall = Math.max(0, Math.abs(l) - 15); return BERM + steep(d) + hump(d, 52, 2.6, 7) + hump(d, 82, 3, 7) + 4.6 * Math.exp(-(((d - 141) / 6) ** 2) - ((l - 3) / 9) ** 2) + (off * (2.6 * n3(d * .09, 3, l * .09) + 1.1 * n3(d * .24, 8, l * .24)) + .034 * wall ** 1.6) * smoothstep(d, 0, 20); }
 const lot = x => clamp((Math.abs(x - O.x) - O.r) * .5, 0, 1.6), ground = x => x < EDGE ? lot(x) : slope(x - EDGE, 0);
 export function floor(p) { const d = p.x - EDGE; return d < 0 ? Math.min(1.6, Math.max(0, (Math.hypot(p.x - O.x, p.z - O.z) - O.r) * .5)) : slope(d, WHEEL.z - p.z); }
 
@@ -24,11 +24,22 @@ const STEP = 1 / 60, PATH = []; export const HITS = []; { let x = HUB.x, y = HUB
   if (down) { y = g; const along = (a + b * m) / k, into = (b - a * m) / k; if (into < -2 && i - last > 14) { HITS.push({ t: SNAP + i * STEP, k: Math.min(1, -into / 11) }); last = i; } const s = Math.min(along * (into < -2 ? .95 : .9995), 21), h = into < -2 ? Math.min(-into * .3, 3.6) : 0; a = (s - h * m) / k; b = (s * m + h) / k; }
   turn -= Math.hypot(a, down ? b : 0) / ROLL * STEP; PATH.push([x - HUB.x, y - HUB.y, turn, Math.hypot(a, b)]); } }
 const when = x => SNAP + PATH.findIndex(p => p[0] + HUB.x >= x) * STEP;
-export const FENCE = when(O.x + O.r - ROLL * .72), OVER = when(EDGE - 2), LANDED = SNAP + PATH.length * STEP; // when it goes through the fence, over the edge, and into the snow at the bottom
+export const FENCE = when(O.x + O.r - ROLL * .72), OVER = when(EDGE - 2), LANDED = SNAP + PATH.length * STEP, CRASHED = LANDED + 2.9; // when it goes through the fence, over the edge, into the snowdrift at the bottom, and when it lies still there
 // Where the wheel is u seconds after the ride began: how far it has come, how far it has turned, and how fast it goes
-export function rolling(u, out) { if (u < SNAP) { out.x = out.y = 0; out.v = 0; out.turn = up(u) + (u > STALL ? .016 * Math.sin((u - STALL) * 9) * Math.exp(-(u - STALL) * 1.3) : 0); return out; } const p = PATH[Math.min(PATH.length - 1, Math.floor((u - SNAP) / STEP))]; [out.x, out.y, out.turn, out.v] = p; return out; }
+export function rolling(u, out) { out.lean = 0; if (u < SNAP) { out.x = out.y = 0; out.v = 0; out.turn = up(u) + (u > STALL ? .016 * Math.sin((u - STALL) * 9) * Math.exp(-(u - STALL) * 1.3) : 0); return out; } const p = PATH[Math.min(PATH.length - 1, Math.floor((u - SNAP) / STEP))]; [out.x, out.y, out.turn, out.v] = p;
+  if (u > LANDED) { const e = u - LANDED, k = 1 - Math.exp(-e / .42), go = p[3] * .42 * k, a = Math.max(0, e - .35), f = Math.min(1, a / 1.15) ** 2; out.x += go; out.y -= 2.3 * k; out.turn -= go / ROLL; out.v *= 1 - k; out.lean = -.42 * (f < 1 ? f : 1 - .13 * Math.abs(Math.sin((a - 1.15) * 7)) * Math.exp(-(a - 1.15) * 3.2)); } return out; } // it ploughs into the drift, sinks in and tips over
 const CARS = WHEEL.cars, TAU = 6.2832; export const rim = (i, turn, out = v()) => { const a = i / CARS * TAU + turn; return out.set(HUB.x + Math.cos(a) * WHEEL.r, HUB.y + Math.sin(a) * WHEEL.r, HUB.z); };
 export const seatOf = (k, turn, out) => { rim(7 - k, turn, out); out.y -= 1.32; out.z += .08; return out; }; // where the one in seat k sits. The first car is the one at the bottom, and the others are ahead of it
+
+// Where something is that hangs at (x, y) from the middle of the wheel, now that the wheel leans. shift: how far the map has been moved
+export function hang(at, shift, out) { const c = Math.cos(at.lean), s = Math.sin(at.lean), x = out.x - HUB.x, y = out.y - HUB.y, z = out.z - HUB.z; return out.set(HUB.x + x + at.x - shift.x, HUB.y + at.y - shift.y + (y + ROLL) * c - z * s - ROLL, HUB.z + (y + ROLL) * s + z * c); }
+
+// ---- the fall, as you see it in a headset: your car has come off and falls beside the wheel, straight and evenly, because a seat that goes round with the wheel would make you sick. Also worked out once
+export const CUT = SNAP + 1.3, FALL = FENCE - .3, BESIDE = 9, LOOK = Math.PI / 2 + .42; // when it cuts away from the top, where in the trip it goes on, how far beside the wheel you fall, and which way you look
+const CAR = (() => { const T0 = FALL - 2, n = Math.ceil((CRASHED + 2 - T0) / STEP), xs = [], ys = [], w = {}; for (let i = 0; i < n; i++) { const u = T0 + i * STEP; rolling(Math.max(SNAP, u), w); const x = HUB.x + w.x - 9; let y = -1e9; for (let k = -3; k <= 3; k++) y = Math.max(y, x + k < EDGE ? ground(x + k) : slope(x + k - EDGE, -BESIDE)); xs.push(x); ys.push(y); }
+  const G = Array.from({ length: 81 }, (_, i) => Math.exp(-(((i - 40) / 24) ** 2))), sum = G.reduce((a, b) => a + b), soft = (a, i) => { let s = 0; for (let k = 0; k < 81; k++) s += G[k] * a[clamp(i + k - 40, 0, n - 1)]; return s / sum; };
+  return { T0, at: xs.map((_, i) => { const u = T0 + i * STEP, x = soft(xs, i), e = smoothstep(u, LANDED - .9, LANDED + .8), y = soft(ys, i) + lerp(5 + 8 * (1 - smoothstep(u, FALL - .4, OVER + 1.2)), .2, e); return [x, lerp(y, slope(x - EDGE, -BESIDE) + .2, smoothstep(u, LANDED + .3, LANDED + 1.2))]; }) }; })();
+export function falling(u, out) { const f = clamp((u - CAR.T0) / STEP, 0, CAR.at.length - 1.001), i = Math.floor(f), a = CAR.at[i], b = CAR.at[i + 1]; return out.set(lerp(a[0], b[0], f - i), lerp(a[1], b[1], f - i), HUB.z + BESIDE); }
 
 // ---- drawing the mountainside
 export function buildMountain({ group, glow, coarse }) {
@@ -57,16 +68,18 @@ export function buildMountain({ group, glow, coarse }) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); const n = f.attributes.normal, p = f.attributes.position, c = [], lo = v(AIR.r, AIR.g, AIR.b); for (let i = 0; i < p.count; i++) { const s = Math.abs(n.getX(i) * .5 + n.getZ(i) * .62 + n.getY(i) * .5), k = smoothstep(p.getY(i), -30, 34), b = .035 + .16 * s; c.push(lerp(lo.x, b * .62, k), lerp(lo.y, b * .82, k), lerp(lo.z, b * 1.22, k)); } f.setAttribute('color', new T.Float32BufferAttribute(c, 3)); const m = new T.Mesh(f, new T.MeshBasicMaterial({ vertexColors: true, fog: false, side: T.DoubleSide })); m.frustumCulled = false; side.add(m); return m; })();
   // Snow in the air, and the snow the wheel throws up
   const N = coarse ? 260 : 520, fg = new T.BufferGeometry(); fg.setAttribute('position', new T.BufferAttribute(new Float32Array(N * 3), 3)); const flakes = new T.Points(fg, new T.PointsMaterial({ map: glow, color: 0xdfeaf8, size: .11, transparent: true, opacity: .8, depthWrite: false, fog: false })); flakes.frustumCulled = false; side.add(flakes); const homes = Array.from({ length: N }, () => [R(0, 40), R(0, 24), R(0, 40)]);
-  const puffs = Array.from({ length: 16 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: glow, color: 0xc4d4ea, transparent: true, opacity: 0, depthWrite: false })); s.life = 1; s.vel = v(); side.add(s); return s; }); let next = 0, puffT = 0;
+  const cloud = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), k = g.createRadialGradient(32, 32, 0, 32, 32, 32); k.addColorStop(0, '#fff'); k.addColorStop(.45, '#ffffffc0'); k.addColorStop(1, '#ffffff00'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
+  const puffs = Array.from({ length: 48 }, () => { const s = new T.Sprite(new T.SpriteMaterial({ map: cloud, color: 0xd2deef, transparent: true, opacity: 0, depthWrite: false })); s.life = 1; s.vel = v(); side.add(s); return s; }); let next = 0, puffT = 0;
   const wrap = (a, n) => ((a % n) + n) % n;
 
   // p: where the wheel is (rolling), eye: where you look from, in the map's own space. Without p it is all put away
-  function update(dt, t, p, eye, calm) {
+  function update(dt, t, p, eye, calm, crash, car) { // crash: seconds since it hit the drift. car: where your own car hits the snow, if you fall in one
     side.visible = !!p; if (!p) { for (const s of puffs) { s.life = 1; s.material.opacity = 0; } return; }
-    const d = HUB.x + p.x - EDGE, show = smoothstep(d, -24, 4), low = HUB.y + p.y - ROLL; uAt.value.copy(HUB); peaks.position.set(eye.x, Math.min(0, eye.y + 40), eye.z); peaks.material.color.setScalar(lerp(.2, 1, show)); flakes.material.opacity = .8 * show;
+    const d = HUB.x + p.x - EDGE, show = smoothstep(d, -24, 4), low = HUB.y + p.y - ROLL; uAt.value.set(HUB.x + p.x - (p.sx ?? p.x), HUB.y + p.y - (p.sy ?? p.y), HUB.z); peaks.position.set(eye.x, Math.min(0, eye.y + 40), eye.z); peaks.material.color.setScalar(lerp(.2, 1, show)); flakes.material.opacity = .8 * show;
     const a = fg.attributes.position; homes.forEach(([x, y, z], i) => a.setXYZ(i, eye.x + wrap(x + (calm ? 0 : t * .8) - eye.x, 40) - 20, eye.y + wrap(y - (calm ? 0 : t * 1.4) - eye.y, 24) - 12, eye.z + wrap(z - eye.z, 40) - 20)); a.needsUpdate = true;
-    puffT -= dt; if (d > 2 && puffT < 0 && !calm && low - ground(HUB.x + p.x) < 2.2) { puffT = .05; const s = puffs[next = (next + 1) % puffs.length]; s.life = 0; s.position.set(HUB.x + p.x - R(0, 4), low + 1, HUB.z + R(-1.4, 1.4)); s.vel.set(p.v * .25, R(2, 5) - p.v * .12, R(-3, 3)); }
-    for (const s of puffs) if (s.life < 1) { s.life = Math.min(1, s.life + dt * 1.1); s.position.addScaledVector(s.vel, dt); s.scale.setScalar(2.2 + 8 * s.life); s.material.opacity = .4 * (1 - s.life); }
+    puffT -= dt; if (!(crash > 0) && d > 2 && puffT < 0 && !calm && low - ground(HUB.x + p.x) < 2.2) { puffT = .05; const s = puffs[next = (next + 1) % puffs.length]; s.life = s.big = 0; s.position.set(HUB.x + p.x - R(0, 4), low + 1, HUB.z + R(-1.4, 1.4)); s.vel.set(p.v * .25, R(2, 5) - p.v * .12, R(-3, 3)); }
+    if (crash > 0 && crash < 1.9 && puffT < 0) { puffT = .016; const two = car && next % 2, big = crash < .8 || crash > 1.45, s = puffs[next = (next + 1) % puffs.length]; if (big) { s.life = 0; s.big = two ? .5 : 1; s.position.set(two ? car.x + R(1, 4) : HUB.x + p.x + R(-7, 9), two ? car.y + .2 : low + R(1, 4), two ? car.z + R(-3, 3) : HUB.z + R(-3, 5) - (crash > 1.4 ? 5 : 0)); s.vel.set(R(-7, 12), R(6, 17) * (two ? .35 : 1), R(-9, 11)); } }
+    for (const s of puffs) if (s.life < 1) { s.life = Math.min(1, s.life + dt * 1.1); if (s.big) s.vel.y -= 13 * dt * s.big; s.position.addScaledVector(s.vel, dt); s.scale.setScalar((2.2 + 8 * s.life) * (1 + .5 * (s.big || 0))); s.material.opacity = (s.big ? .8 : .3) * (1 - s.life); }
   }
   return { side, update };
 }
