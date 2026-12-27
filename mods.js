@@ -36,7 +36,8 @@ export const ABILITIES = [['punch', 'Slingshot punch', ['F or a click throws a f
   ['frost', 'Frost Garden', ['F or a click sends ice over the ground that freezes players', 'Point a hand and pull its trigger, or pinch. Ice runs that way']],
   ['troop', 'Monkey Troop', ['F or a click calls four copies of you. They chase the nearest players', 'Point a hand and pull its trigger, or pinch. Four copies of you run']]], PAGES = ['Mods', 'Sounds', 'Abilities', 'Monsters', 'Admin cosmetics'];
 // The owner's own powers. They are switched on in the owner menu (banmenu.js) and nobody else has them, not even admins.
-export const OWNED = [['quake', 'Quake', ['F or a click shakes the ground, and then your punch cracks the air', 'Hold a trigger until your fist shakes, and punch! Or point and let go']]];
+export const OWNED = [['quake', 'Quake', ['F or a click shakes the ground, and then your punch cracks the air', 'Hold a trigger until your fist shakes, and punch! Or point and let go']],
+  ['jet', 'Jet', ['W flies, A and D steer, Space goes up, Shift goes down. F or a click BOOSTS', 'Left stick flies and steers, right stick goes up and down. A trigger BOOSTS. X gets you out']]]; // jet.js
 export const SOUNDS = [['horn', 'Air horn'], ['boing', 'Boing'], ['toot', 'Fart'], ['trombone', 'Sad trombone'], ['laser', 'Laser'], ['rimshot', 'Ba dum tss'], ['siren', 'Siren'], ['hoot', 'Monkey']];
 export const BEASTS = ['stoker', 'skull', 'siren', 'flesh', 'guard', 'barker', 'yeti']; // the monsters you can be, one at a time. They have a page of their own
 export const WORN = Object.keys(ITEMS).filter(id => ITEMS[id].admin); // the admin cosmetics, on a page of their own
@@ -89,7 +90,7 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
     const now = performance.now(); if (now - S.at < REST) return true; S.at = now; S.rev = S.rev % 1e6 + 1; S.last = b.sound; sound.play(SOUNDS[b.sound][0], { vol: .8 }); return true;
   }
   // One of the owner's powers, on or off. Returns what to tell them
-  function power(k) { const m = OWNED.find(m => m[0] === k); if (!m || staff.S.rank !== 'owner') return ''; on[k] = !on[k]; if (on[k]) for (const o of [...able, ...owned, ...BEASTS]) if (o !== k) on[o] = false; dirty = true; api.onChange?.(); return on[k] ? m[2][S.vr ? 1 : 0] : m[1] + ' is off'; }
+  function power(k) { const m = OWNED.find(m => m[0] === k); if (!m || staff.S.rank !== 'owner') return ''; on[k] = !on[k]; if (on[k]) for (const o of [...able, ...owned, ...BEASTS]) if (o !== k) on[o] = false; dirty = true; api.onChange?.(); return on[k] ? k === 'jet' && coarse && !S.vr ? 'The stick flies and steers. Hold Up to climb, and tap Boost to go really fast' : m[2][S.vr ? 1 : 0] : m[1] + ' is off'; }
   // Beta testers carry a smaller menu: see mine(). They equip it at the equip station in the coin shop.
   let was = ''; function rights() { const now = staff.tester ? staff.able ? 'some' : 'none' : 'all'; if (now === was) return; const first = !was; was = now; if (now === 'all') { if (!first) turn(0); return; } S.taken = now === 'some'; if (!S.taken) S.carry = false; for (const k in on) on[k] = false; turn(2); }
   function strip() { for (const k in on) on[k] = false; plates.forEach((_, i) => clear(i)); S.taken = S.carry = S.shifted = false; S.fur = null; onPaint(); dirty = true; api.onChange?.(); } // the owner took your perms

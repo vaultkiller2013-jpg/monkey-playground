@@ -25,11 +25,11 @@ const CLIPS = {
   drip: 3, glug: 2, clank: 3, tick: 2, reel: 2, coin: 1, chime: 1, hello: 3, giggle: 3, sigh: 2,
   trill: 2, tweet: 3, whistle: 2, chirrup: 2, owl: 2, frog: 2, hoot: 3, rustle: 2,
   horn: 1, buzz: 1, boing: 2, toot: 3, trombone: 1, laser: 2, rimshot: 1, siren: 1, // the soundboard
-  shot: 2, reload: 1, void: 1, bonk: 2, beam: 1, thunder: 1, ice: 1, shatter: 1, poof: 2, quake: 1, crack: 1, pop: 2, tear: 2, call: 1, // abilities, and the whistle for Jordan (bird.js)
+  shot: 2, reload: 1, void: 1, bonk: 2, beam: 1, thunder: 1, ice: 1, shatter: 1, poof: 2, quake: 1, crack: 1, boom: 1, pop: 2, tear: 2, call: 1, // abilities, and the whistle for Jordan (bird.js)
   snow: 4, ...(XMAS && { sleigh: 2 }),
 };
 // Loops: how many seconds until they come round.
-const LOOPS = { stream: 14, rush: 10, room: 14, cooler: 10, fan: 10, wind: 20, bugs: 24, steam: 1.7, gloom: 30, howl: 27, heart: 4.6196, hunt: 24, truck: 6 };
+const LOOPS = { stream: 14, rush: 10, room: 14, cooler: 10, fan: 10, wind: 20, bugs: 24, steam: 1.7, gloom: 30, howl: 27, heart: 4.6196, hunt: 24, truck: 6, jet: 6 };
 // Sector B and its monster: these load last, as nobody starts there.
 const DARK = { slide: 2, grind: 1, unlock: 1, thunk: 2, zap: 3, jingle: 3, groan: 3, creak: 4, bang: 3, scurry: 3, whisper: 3, monster_step: 3, monster_breath: 3, monster_growl: 3, monster_sniff: 2, monster_roar: 2, monster_catch: 2, monster_scrape: 3, wail: 2, crackle: 3 };
 const PACK = 2; // raise this when a file in sounds/ changes, so browsers fetch the new one
@@ -180,6 +180,7 @@ export function createSound({ me, world, water }) {
       { const at = [clamp(P.pos.x, -40, 40), RIVER, riverZ(P.pos.x)]; if (!N.beds.stream) { if (bank.stream) { N.river = place(at, N.jungle, 2.6, 1.7); bed('stream', 'stream', .5, N.river); } } else move(N.river, at); } // the river is heard from its nearest point
       ease(N.wet.gain, .32 * smooth(mix.lobby, .5, 1)); fright(mix.sector); if (S.truck > 0) bed('truck', 'truck', 0, N.master); if (N.beds.truck) { ease(N.beds.truck.gain, S.truck > 0 ? .22 + .2 * S.truck : 0, .35); ease(N.beds.truck.source.playbackRate, .7 + .75 * (S.truck || 0), .5); } // the ride to the gas station
       if (S.motor) bed('motor', 'truck', 0, N.master); if (N.beds.motor) { ease(N.beds.motor.gain, S.motor ? S.motor[0] : 0, .2); if (S.motor) ease(N.beds.motor.source.playbackRate, S.motor[1], .25); } // the nearest tractor: how loud it is and how fast it turns
+      if (S.jet) bed('jet', 'jet', 0, N.master); if (N.beds.jet) { ease(N.beds.jet.gain, S.jet ? S.jet[0] : 0, .25); if (S.jet) ease(N.beds.jet.source.playbackRate, S.jet[1], .2); } // and the nearest jet
      
       // your ears: at the monkey, facing the way you look
       const L = ac.listener, e = cam.matrixWorld.elements, head = vr.S.on ? vr.S.head : P.pos, y = head.y + (vr.S.on ? 0 : .7);

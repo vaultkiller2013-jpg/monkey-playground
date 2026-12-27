@@ -96,3 +96,15 @@ save('beam1', beam(2.6)); save('thunder1', thunder(1.7)); save('ice1', ice(1.7),
 save('shot1', shot(.5, 95)); save('shot2', shot(.55, 82)); save('reload1', reload(), .5); save('void1', void(9.8), .8); save('bonk1', bonk(330)); save('bonk2', bonk(395))
 save('pop1', pop(260)); save('pop2', pop(330)); save('tear1', tear(.34)); save('tear2', tear(.42))
 save('quake1', quake(1.9), .8); save('crack1', crack(2.6), .9)
+
+def jet(sec, extra=.4):  # a jet engine: a deep roar, hot air that rushes, and a thin whine on top. The noise is folded over its own end, so the loop has no seam
+    n, x = int(sec * SR), int(1.0 * SR); t = clock(sec + 1.0); air = 1.3 * band(noise(t), 50, 320) + .75 * band(noise(t), 300, 1500) + .22 * band(noise(t), 2200, 7000); k = np.linspace(0, 1, x) ** .5
+    loop = air[:n].copy(); loop[:x] = air[:x] * k + air[n:n + x] * k[::-1]; c = clock(sec); w = lambda f: np.sin(2 * np.pi * round(f * sec) / sec * c)
+    loop = loop / np.abs(loop).max() + .035 * w(1480) + .02 * w(2220) * (1 + .3 * w(3)) + .09 * w(74); return np.concatenate([loop, loop[:int(extra * SR)]])
+
+def boom(sec):  # the boost: a double bang like a plane that breaks the sound barrier, and a roar that rolls away
+    t = clock(sec); x = 0
+    for at, k in ((.0, 1), (.11, .8)): d = np.clip(t - at, 0, None); x = x + (t >= at) * k * (1.5 * np.sin(2 * np.pi * (36 * d + 3 * (1 - np.exp(-d * 16)))) * np.exp(-d * 6) + .9 * band(noise(t), 120, 3500) * np.exp(-d * 26))
+    return np.tanh(1.4 * (x + .8 * band(noise(t), 60, 700) * np.clip(t / .1, 0, 1) * np.exp(-t * 1.9))) * np.clip((sec - t) / .5, 0, 1)
+
+save('jet1', jet(6), .7); save('boom1', boom(2.4), .9)

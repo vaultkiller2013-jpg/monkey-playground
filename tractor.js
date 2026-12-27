@@ -3,6 +3,7 @@
 // How it bumps into things is in move() in game.js, and vr.js puts you on the seat in a headset.
 import * as T from 'three';
 import { kit } from './cosmetics.js';
+import { JET } from './jet.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), PI = Math.PI, TAU = PI * 2, { clamp, lerp } = T.MathUtils, calm = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches;
 export const SEAT = { y: .53, z: -.25 }, GIRTH = .46, TALL = 1.55, ROOFED = 1.8; // where a monkey sits, measured from the ground in the middle, and how much room the tractor takes, without a roof and with one
@@ -82,7 +83,7 @@ export function createTractor(paint = 'red') {
     for (const w of wings) { w.side.scale.set(w.s * big, big, big); w.arm.rotation.set(0, (1 - o) * .9, .12 + (1 - o) * .9 + Math.sin(a) * size); w.tip.rotation.set(0, (1 - o) * 1.9, -.1 + Math.sin(a - .95) * size * .8); }
   }
   function tick(dt, monkey) {
-    const r = monkey?.ride; root.visible = !!r; if (!r) { S.seen = false; S.open = 0; return; } const body = monkey.root, yaw = r.yaw ?? body.rotation.y, sn = Math.sin(yaw), cs = Math.cos(yaw);
+    const r = monkey?.ride?.jet ? null : monkey?.ride; root.visible = !!r; if (!r) { S.seen = false; S.open = 0; return; } const body = monkey.root, yaw = r.yaw ?? body.rotation.y, sn = Math.sin(yaw), cs = Math.cos(yaw);
     if (r.at) at.copy(r.at); else { at.copy(body.position); at.x -= sn * SEAT.z; at.z -= cs * SEAT.z; at.y -= SEAT.y; } let h = null; if (floor && !r.flat) { h = floor(at.x, at.z, at.y + .3); if (!r.at && !r.wings && Math.abs(h - at.y) < .45) at.y = h; }
     if (!S.seen || was.distanceTo(at) > 3) { was.copy(at); S.v = S.vy = 0; } if (dt > 0) S.v += (((at.x - was.x) * sn + (at.z - was.z) * cs) / dt - S.v) * (1 - Math.exp(-dt * 12)); if (dt > 0) S.vy += (clamp((at.y - was.y) / dt, -6, 6) - S.vy) * (1 - Math.exp(-dt * 6)); was.copy(at); r.v = S.v; S.t += dt; flap(dt, r); const e = S.seen ? 1 - Math.exp(-dt * 9) : 1; S.seen = true;
     let pitch = 0, roll = 0; if (h !== null && Math.abs(h - at.y) < .3) { const f = (x, z) => clamp(floor(at.x + cs * x + sn * z, at.z - sn * x + cs * z, at.y + .3) - at.y, -.3, .3); pitch = -Math.atan2(f(0, .5) - f(0, -.32), .82); roll = Math.atan2(f(.36, 0) - f(-.36, 0), .72); } else if (S.open > 0) { pitch = clamp(-S.vy * .05, -.16, .16) * S.open; roll = (r.steer ?? 0) * clamp(Math.abs(S.v) / 5, 0, 1) * .16 * S.open; } S.pitch += (clamp(pitch, -.32, .32) - S.pitch) * e; S.roll += (clamp(roll, -.25, .25) - S.roll) * e; S.steer += ((r.steer ?? 0) - S.steer) * (1 - Math.exp(-dt * 10));
@@ -100,26 +101,33 @@ export function grip(at, yaw, steer, sx, out, dir, nor) {
 
 // ---- your own
 const TOP = { plain: 4.6, fast: 7, back: 2.3, level: 5.2, air: 7 }; // metres a second. air: with wings. level: no faster than this where a monster could chase you
-export const cleanRide = r => Array.isArray(r) && (r.length === 3 || r.length === 4 && r[3] === 1) && (r[0] === null || Number.isFinite(r[0])) && Number.isFinite(r[1]) && Number.isInteger(r[2]) ? [r[0] === null ? null : r[0] % TAU, clamp(r[1], -1, 1), r[2], r[3] ?? 0] : null; // what another player says about theirs
-export function createRide({ P, monkey, sound, may, why, inLevel, onChange, mayFly }) {
-  const S = { on: false, n: 0, yaw: 0, steer: 0, speed: 0, horn: 0, gas: 0, wings: false, rise: 0, soft: false, leave: false }; let hornAt = -1e9;
-  function set(on) {
-    if (on === S.on) return false; if (on && !may()) { why(); return false; } S.on = on; S.wings = S.soft = S.leave = false; if (on) { S.n++; S.yaw = P.yaw; S.speed = S.steer = S.gas = 0; P.vel.x = P.vel.z = 0; if (P.mode === 'climb') P.mode = 'air'; P.tree = null; monkey.ride = { yaw: S.yaw, steer: 0, at: P.pos }; sound.play('clank', { vol: .35, rate: 1.3 }); } else { monkey.ride = null; sound.play('thunk', { vol: .3 }); } onChange(); return true;
+export const cleanRide = r => Array.isArray(r) && (r.length === 3 || r.length === 4 && (r[3] === 1 || r[3] === 2)) && (r[0] === null || Number.isFinite(r[0])) && Number.isFinite(r[1]) && Number.isInteger(r[2]) ? [r[0] === null ? null : r[0] % TAU, clamp(r[1], -1, 1), r[2], r[3] ?? 0] : null; // what another player says about theirs. The last number: 1 is a tractor with wings, and 2 is the owner's jet, where the third number counts the boosts
+export function createRide({ P, monkey, sound, may, why, inLevel, onChange, mayFly, limit }) {
+  const S = { on: false, n: 0, yaw: 0, steer: 0, speed: 0, horn: 0, gas: 0, wings: false, rise: 0, soft: false, leave: false, jet: false, burn: 0, wait: 0 }; let hornAt = -1e9;
+  function set(on, jet = false) {
+    if (on === S.on) return false; if (on && !may(jet)) { why(jet); return false; } S.on = on; if (on) S.jet = jet; S.burn = S.wait = 0; S.wings = S.soft = S.leave = false; if (on) { S.n++; S.yaw = P.yaw; S.speed = S.steer = S.gas = 0; P.vel.x = P.vel.z = 0; if (P.mode === 'climb') P.mode = 'air'; P.tree = null; monkey.ride = { yaw: S.yaw, steer: 0, at: P.pos, jet, count: S.horn }; if (jet) S.rise = .8; sound.play('clank', { vol: .35, rate: 1.3 }); } else { monkey.ride = null; sound.play('thunk', { vol: .3 }); } onChange(); S.jet = on && jet; return true;
   }
   // The wings, which only the owner has. rise: it lifts off by itself for a moment. soft: with the wings away it glides down. leave: you get off as soon as it has landed
   function wings(on = !S.wings) {
-    if (!S.on || on === S.wings || on && !mayFly()) return false; S.wings = monkey.ride.wings = on; S.leave = false; S.rise = on ? 1 : 0; S.soft = !on; sound.play('poof', { vol: .4, rate: on ? 1.1 : .85 }); sound.play('rustle', { vol: .45, rate: .7 }); onChange(); return true;
+    if (!S.on || S.jet || on === S.wings || on && !mayFly()) return false; S.wings = monkey.ride.wings = on; S.leave = false; S.rise = on ? 1 : 0; S.soft = !on; sound.play('poof', { vol: .4, rate: on ? 1.1 : .85 }); sound.play('rustle', { vol: .45, rate: .7 }); onChange(); return true;
   }
   function toggle() { if (!S.on || P.mode !== 'air' || !S.wings && !S.soft) return set(!S.on); wings(false); S.leave = true; return true; }
+  // The jet: it speeds up and slows down smoothly, and turns wide when it is fast. limit() in game.js says how fast it may go here, and which way to turn before the edge of the map
+  function fly(dt, gas, steer, slow) {
+    const k = slow ? JET.vr : JET, { most, turn } = limit(slow); S.wait = Math.max(0, S.wait - dt); S.burn = Math.max(0, S.burn - dt); const top = Math.min(most, S.burn > 0 ? k.boost : k.top), want = S.burn > 0 ? top : gas < 0 ? gas * (S.speed > 1 ? 0 : JET.back) : gas * top, rate = (S.speed > want ? S.speed > most ? 60 : gas < 0 ? 34 : 9 : S.burn > 0 ? 42 : 17) * dt; S.speed += clamp(want - S.speed, -rate, rate); S.gas = S.burn > 0 ? 1 : Math.abs(gas);
+    S.steer += (clamp(steer + turn, -1, 1) - S.steer) * (1 - Math.exp(-dt * 6)); S.yaw -= S.steer * (slow ? .9 : 2.1) * dt; P.vel.x = Math.sin(S.yaw) * S.speed; P.vel.z = Math.cos(S.yaw) * S.speed; monkey.ride.yaw = S.yaw; monkey.ride.steer = S.steer; monkey.ride.calm = slow;
+  }
+  function boost() { if (!S.jet || S.wait > 0) return false; S.burn = JET.burn; S.wait = JET.burn + JET.wait; S.horn = S.horn % 1e6 + 1; monkey.ride.count = S.horn; return true; }
   const honk = p => sound.play('horn', { at: [p.x, p.y + .7, p.z], vol: .45, rate: 1.25, ref: 5 });
   return {
-    S, set, honk, wings, toggle, off: () => set(false), horn() { const now = performance.now(); if (!S.on || now - hornAt < 900) return; hornAt = now; S.horn = S.horn % 1e6 + 1; honk(P.pos); },
+    S, set, honk, wings, toggle, boost, off: () => set(false), horn() { const now = performance.now(); if (!S.on || S.jet || now - hornAt < 900) return; hornAt = now; S.horn = S.horn % 1e6 + 1; honk(P.pos); },
     // gas and steer go from -1 to 1. slow: how sharply it turns in a headset
     drive(dt, gas, steer, fast, pace, slow) {
+      if (S.jet) { fly(dt, gas, steer, slow); return; }
       const top = gas < 0 ? TOP.back : (inLevel() ? Math.min(TOP.level, fast ? TOP.fast : TOP.plain) : S.wings ? TOP.air : fast ? TOP.fast : TOP.plain) * pace, want = gas * top, rate = (Math.abs(want) < Math.abs(S.speed) || want * S.speed < 0 ? 8 : 4.2) * pace * dt; S.speed += clamp(want - S.speed, -rate, rate); S.gas = Math.abs(gas);
       S.steer += (clamp(steer, -1, 1) - S.steer) * (1 - Math.exp(-dt * 7)); S.yaw -= S.steer * (slow ? .9 : 1.9) * (S.wings ? clamp(Math.abs(S.speed) / 1.6, .6, 1) : clamp(Math.abs(S.speed) / 1.6, 0, 1) * Math.sign(S.speed)) * dt; /* in the air it also turns on the spot */ P.vel.x = Math.sin(S.yaw) * S.speed; P.vel.z = Math.cos(S.yaw) * S.speed; monkey.ride.yaw = S.yaw; monkey.ride.steer = S.steer;
     },
     bumped() { S.speed = P.vel.x * Math.sin(S.yaw) + P.vel.z * Math.cos(S.yaw); }, // walls take the speed away
-    share: vr => S.on ? [vr ? Math.round(S.yaw % TAU * 1000) / 1000 : null, Math.round(S.steer * 20) / 20, S.horn, ...(S.wings ? [1] : [])] : null,
+    share: vr => S.on ? [vr ? Math.round(S.yaw % TAU * 1000) / 1000 : null, Math.round(S.steer * 20) / 20, S.horn, ...(S.jet ? [2] : S.wings ? [1] : [])] : null,
   };
 }
