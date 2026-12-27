@@ -251,7 +251,7 @@ Kicks and bans are signed with a key that only the owner's passcode opens, and e
 
 ## Coins and the coin shop
 
-You get 100 coins the first time you open the game each day. The coin shop is straight across the bridge. It is built like the facility, with its light worked out ahead of time. It sells hats, glasses, wings and more for 100 to 2,000 coins. Pick something and the monkey on the turntable tries it on. The equip station next to it puts on what you own, one thing in each place. Everyone in your room sees what you wear. On a computer or phone, press E or the button on the page, or click the screens.
+You get 100 coins the first time you open the game each day. The coin shop is straight across the bridge. It is built like the facility, with its light worked out ahead of time. It sells hats, glasses, wings and more for 100 to 2,000 coins, and companions for 3,000 (below). Pick something and the monkey on the turntable tries it on. The equip station next to it puts on what you own, one thing in each place. Everyone in your room sees what you wear. On a computer or phone, press E or the button on the page, or click the screens.
 
 In the room behind the vent, owners and admins have a **+1000 coins** button, and the owner has a button that unlocks every cosmetic.
 
@@ -261,7 +261,15 @@ The owner can also **give cosmetics and bundles away** at the coin shop's screen
 
 Coins and cosmetics are saved in your browser only. Another device starts from nothing, and someone who knows how can change their own numbers, so coins should never be worth real money.
 
-To add a cosmetic, add a line to `ITEMS` in `cosmetics.js`. `wallet.js` keeps the coins, `shop.js` builds the shop and its screens, `shop-page.js` is the panel on the page, and `shop-plan.js` says where everything stands. After changing `shop-plan.js`, run `node source/bake-facility.mjs shop` to work out the light in `shop-light.js` again. The galaxy and glass skins are drawn in `rig.js`.
+To add a cosmetic, add a line at the end of `ITEMS` in `cosmetics.js`. `wallet.js` keeps the coins, `shop.js` builds the shop and its screens, `shop-page.js` is the panel on the page, and `shop-plan.js` says where everything stands. After changing `shop-plan.js`, run `node source/bake-facility.mjs shop` to work out the light in `shop-light.js` again. The galaxy and glass skins are drawn in `rig.js`.
+
+### Companions
+
+The **Pets** tab sells five companions for 3,000 coins each: a tiger, a floating goldfish, a baby elephant, a dog and a cat. One at a time follows you, everywhere: through doors, across the river and into every level. It sits down when you stand still, looks at you, and likes to be petted (click or tap it, or touch its head in VR). Send it home or call another one at the coin shop or the equip station. It waits while you are a monster, in the jet, or on a ride.
+
+**Only you can see your companion.** `solo: true` in `ITEMS` keeps it out of what the game tells other players (`seen` in `cosmetics.js`). The owner menu does list who owns which one, like everything else.
+
+`companion.js` moves and draws them, and `KINDS` at its top says how each one behaves. Their shapes are in `companion-model.js`. To change one, edit `source/make-companions.mjs` and run `node source/make-companions.mjs`. New things in `ITEMS` must go at the end of the list.
 
 ### Admin cosmetics
 

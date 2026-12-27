@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { spawnMonkey } from './rig.js';
 import { createPet } from './pet.js';
 import { createTractor } from './tractor.js';
+import { companionBody, whenLoaded } from './companion.js';
 import { K as K_, mark, surfaced } from './materials.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = v(0, 1, 0), PI = Math.PI, TAU = PI * 2;
@@ -41,7 +42,7 @@ const banana = (k, x, y, z, s, r) => { const g = new T.TorusGeometry(.07 * s, .0
 const crownPts = (k, n, hi, lo, R) => k.sheet((u, t) => { const a = (u + 1) * PI, q = Math.abs((u + 1) / 2 * n % 1 - .5) * 2, y = lo + (hi - lo) * q; return [Math.sin(a) * R * (1 + .12 * (1 - t)), .82 + y * (1 - t), Math.cos(a) * R * (1 + .12 * (1 - t))]; }, GOLD, 0xd99a12, n * 6, 3);
 
 // slot: one thing at a time in each. price: in coins. usd: a bundle, which is not for sale yet.
-const hat = (name, price, make) => ({ name, slot: 'hat', price, make }), face = (name, price, make) => ({ name, slot: 'face', price, make }), neck = (name, price, make) => ({ name, slot: 'neck', price, make }), back = (name, price, make) => ({ name, slot: 'back', price, make }), wrist = (name, price, make) => ({ name, slot: 'wrist', price, make });
+const hat = (name, price, make) => ({ name, slot: 'hat', price, make }), face = (name, price, make) => ({ name, slot: 'face', price, make }), neck = (name, price, make) => ({ name, slot: 'neck', price, make }), back = (name, price, make) => ({ name, slot: 'back', price, make }), wrist = (name, price, make) => ({ name, slot: 'wrist', price, make }), friend = name => ({ name, slot: 'friend', price: 3000, solo: true, how: `Your ${name.toLowerCase()} is with you now. Only you can see it` });
 export const ITEMS = {
   // ---- hats
   party: hat('Party hat', 100, k => { k.cyl(.004, .098, .25, 0, .985, 0, (x, y, z) => [0xff4f8b, 0xffd21f, 0x35b6ff][((Math.floor((Math.atan2(x, z) / TAU + 1) * 6 + (y - .86) * 14)) % 3 + 3) % 3], 'm', [], 36, 14); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; k.ball(.02, .02, .02, Math.sin(a) * .1, .865, Math.cos(a) * .1, i % 2 ? WHITE : 0xffd21f, 'm', [], 10); } k.ball(.034, .034, .034, 0, 1.11, 0, WHITE, 'm', [], 12); }),
@@ -107,10 +108,13 @@ export const ITEMS = {
   og: { name: 'OG bundle', gives: 'OG badge', slot: 'badge', usd: 2.99 },
   galaxy: { name: 'Galaxy bundle', gives: 'Galaxy skin', slot: 'skin', usd: 1.99, look: 1 }, // look: how rig.js draws the body
   glass: { name: 'Glass bundle', gives: 'Glass skin', slot: 'skin', usd: 1.99, look: 2 },
+  // ---- the companions (companion.js). solo: only you can see it, so the other players are never told that you have it on. New things go at the end of this list: a player's things are sent to the owner by their place in it
+  tiger: friend('Tiger'), goldfish: friend('Floating goldfish'), elephant: friend('Baby elephant'), dog: friend('Dog'), cat: friend('Cat'),
 };
 export const slotOf = id => ITEMS[id].slot, tabOf = id => ITEMS[id].admin ? 'admin' : ITEMS[id].usd ? 'bundle' : ITEMS[id].slot;
 export const onTag = id => ['title', 'badge', 'creator'].includes(ITEMS[id].slot), STAFFED = Object.keys(ITEMS).filter(id => ITEMS[id].admin && !ITEMS[id].owner), TESTERS = STAFFED.filter(id => ITEMS[id].beta), RIDES = Object.keys(ITEMS).filter(id => ITEMS[id].slot === 'ride'); // drawn on the name tag, what every owner and admin has, what every beta tester has, and what you can drive
-export const TABS = [['hat', 'Hats'], ['face', 'Face'], ['neck', 'Neck'], ['back', 'Back'], ['wrist', 'Wrists'], ['bundle', 'Bundles'], ['admin', 'Admin']];
+export const TABS = [['hat', 'Hats'], ['face', 'Face'], ['neck', 'Neck'], ['back', 'Back'], ['wrist', 'Wrists'], ['friend', 'Pets'], ['bundle', 'Bundles'], ['admin', 'Admin']];
+export const seen = ids => ids.filter(id => !ITEMS[id].solo); // what the other players may know that you wear
 export const inTab = tab => Object.keys(ITEMS).filter(id => tabOf(id) === tab).sort((a, b) => (ITEMS[a].price ?? 0) - (ITEMS[b].price ?? 0));
 
 const BONES = { hat: ['head'], face: ['head'], neck: ['chest'], back: ['chest'], perch: ['chest'], wrist: ['foreArmL', 'foreArmR'] }, ELBOW = [.355, .215, -.015], WRIST = [.525, 0, 0], made = new Map();
@@ -150,11 +154,17 @@ export function pictures(renderer) {
   const out = {}, scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, .01, 20), sun = new T.DirectionalLight(0xfff4e0, 2.8), src = renderer.domElement, q = renderer.getPixelRatio(), n = Math.min(160, src.width, src.height); sun.position.set(1, 2, 2.5); scene.add(new T.HemisphereLight(0xffffff, 0xb0a890, 2.2), sun); scene.background = new T.Color(0xf3e4c0);
   const shoot = g => { renderer.setViewport(0, 0, n / q, n / q); renderer.setScissor(0, 0, n / q, n / q); renderer.setScissorTest(true); renderer.render(scene, cam); g.drawImage(src, 0, src.height - n, n, n, 0, 0, 160, 160); };
   for (const id in ITEMS) {
+    if (ITEMS[id].solo) { if (n) friendPicture(id); continue; }
     const c = out[id] = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); if (!ITEMS[id].make && !ITEMS[id].model && !ITEMS[id].look) { reward(id, g); continue; } if (!n) continue;
     if (ITEMS[id].look) { const m = spawnMonkey(4); m.setLook(ITEMS[id].look); scene.add(m.root); m.root.updateMatrixWorld(true); m.face(0); cam.position.set(.5, .82, 1.75); cam.lookAt(0, .69, 0); sun.position.set(1, 2, 2.5); scene.background.set(ITEMS[id].look > 1 ? 0x17596b : 0x1d1450); shoot(g); scene.remove(m.root); m.dispose(); scene.background.set(0xf3e4c0); continue; } // on a dark card, so that both stand out
     if (ITEMS[id].admin && ITEMS[id].slot !== 'ride') { const m = spawnMonkey(4); dress(m, [id]); scene.add(m.root); m.root.updateMatrixWorld(true); m.face(0); if (ITEMS[id].slot === 'pet') { cam.position.set(1.25, 1.0, 1.05); cam.lookAt(.16, .6, 0); } else if (ITEMS[id].slot === 'perch') { cam.position.set(-.8, 1.1, 1.05); cam.lookAt(-.1, .57, 0); } else { cam.position.set(.32, .78, 1.45); cam.lookAt(0, .69, .05); } sun.position.set(1, 2, 2.5); shoot(g); scene.remove(m.root); dress(m, []); m.dispose(); continue; } // worn by a monkey, so that you see what it is
     const group = new T.Group(), only = ITEMS[id].slot === 'wrist' ? build(id).slice(0, 1) : build(id); for (const parts of only) for (const p of parts) group.add(new T.Mesh(...p)); const live = ITEMS[id].model?.(); if (live) { live.root.visible = true; group.add(live.root); } scene.add(group); group.updateMatrixWorld(true); const s = new T.Box3().setFromObject(group).getBoundingSphere(new T.Sphere()), a = ITEMS[id].slot === 'back' ? PI - .45 : ITEMS[id].model ? .8 : .38, d = s.radius / Math.sin(12 * PI / 180) * (!live ? .92 : ITEMS[id].beta ? .64 : .53); if (live) s.center.y -= s.radius * (ITEMS[id].beta ? .06 : .24); // its smoke counts in the size, above it
     cam.position.set(s.center.x + Math.sin(a) * d * .95, s.center.y + d * .3, s.center.z + Math.cos(a) * d * .95); cam.lookAt(s.center); sun.position.set(Math.sin(a + .5), 1.2, Math.cos(a + .5)); shoot(g); scene.remove(group); live?.free();
   }
-  renderer.setScissorTest(false); renderer.setViewport(0, 0, src.width / q, src.height / q); return out;
+  const done = () => { renderer.setScissorTest(false); renderer.setViewport(0, 0, src.width / q, src.height / q); }; done(); return out;
+  // The companions are loaded later than the rest, and get their pictures then
+  function friendPicture(id) {
+    const c = out[id] = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#f3e4c0'; g.fillRect(0, 0, 160, 160);
+    whenLoaded(() => { const b = companionBody(id, 6), fish = b.K.fish, h = b.height, r = fish ? .17 : id === 'elephant' ? .36 : h * 1.02, y = fish ? 0 : h * .92, a = fish ? 1.15 : .62; scene.add(b.root); b.root.updateMatrixWorld(true); scene.background.set(0xf3e4c0); cam.position.set(Math.sin(a) * r * 4.4, y + r * 1.1, Math.cos(a) * r * 4.4); cam.lookAt(0, y, fish ? -.03 : h * .22); sun.position.set(1.2, 2, 2.5); const xr = renderer.xr.enabled, target = renderer.getRenderTarget(); renderer.xr.enabled = false; renderer.setRenderTarget(null); if (!renderer.xr.isPresenting) shoot(g); renderer.xr.enabled = xr; renderer.setRenderTarget(target); scene.remove(b.root); b.free(); done(); });
+  }
 }

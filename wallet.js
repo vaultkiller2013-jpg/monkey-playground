@@ -1,6 +1,6 @@
 // Your coins, what you own and what you wear. It is all kept in this browser, because the game has no accounts and no server.
 // So another browser starts from nothing, and someone who knows how can change their own numbers. Never let coins stand for real money.
-import { ITEMS, slotOf } from './cosmetics.js';
+import { ITEMS, slotOf, seen } from './cosmetics.js';
 
 export const DAILY = 100, GIFT = 1000, MOST = 9999999;
 const KEY = 'monkey-shop', today = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
@@ -9,7 +9,7 @@ function clean(o) {
   const s = fresh(); if (!o || typeof o !== 'object') return s; if (Number.isFinite(o.coins)) s.coins = Math.min(MOST, Math.max(0, Math.floor(o.coins))); if (/^\d{4}-\d\d-\d\d$/.test(o.day)) s.day = o.day;
   if (Array.isArray(o.owned)) s.owned = [...new Set(o.owned.filter(known))]; if (Array.isArray(o.gone)) s.gone = [...new Set(o.gone.filter(known))]; for (const id of Object.values(o.wear ?? {})) if (known(id) && s.owned.includes(id)) s.wear[slotOf(id)] = id; return s;
 }
-export const cleanWear = a => { const w = {}; if (Array.isArray(a)) for (const id of a.slice(0, 12)) if (known(id)) w[slotOf(id)] = id; return Object.values(w); }; // what another player says they wear
+export const cleanWear = a => { const w = {}; if (Array.isArray(a)) for (const id of a.slice(0, 12)) if (known(id)) w[slotOf(id)] = id; return seen(Object.values(w)); }; // what another player says they wear
 
 export function createWallet({ onChange, now = () => new Date() }) {
   let S = fresh(), kept = true; const read = () => { try { const t = localStorage.getItem(KEY); return clean(t && JSON.parse(t)); } catch { return null; } };
