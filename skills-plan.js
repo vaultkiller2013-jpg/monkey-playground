@@ -8,6 +8,7 @@ export const SKILLS = {
   siren: { name: 'Siren Shock', wind: 1.1, after: 1.1, near: 5, far: 19, cool: [14, 19], rest: 9, hint: 'Jump over the ring!', say: 'sends out a ring of sound. Who does not jump over it falls down' },
   barker: { name: 'Vanishing Act', wind: .8, after: .75, near: 5, far: 16, cool: [13, 18], rest: 6, hint: 'He is gone! Look for the confetti', say: 'vanishes in confetti and stands somewhere else' },
   yeti: { name: 'Frost Breath', wind: .85, after: 1.2, near: 2.5, far: 7.5, cool: [14, 19], rest: 8, hint: 'He breathes in! Get away from in front of him', say: 'breathes ice that freezes everyone in front of him' },
+  nobody: { name: 'Gravity Well', wind: 1.05, after: 1, near: 3, far: 14, cool: [13, 18], rest: 8, hint: 'Gravity is breaking! Get out of the violet ring', say: 'tears a hole in gravity. Whoever stands in the ring is thrown up and falls slowly' },
   flesh: { name: 'Pounce', wind: .8, after: .45, near: 5, far: 13, cool: [11, 16], rest: 5, hint: 'He is going to jump! Get off the red ring', say: 'leaps far ahead, and the landing knocks everyone over' },
   guard: { name: 'Tidal Wave', wind: .95, after: 1.2, near: 4, far: 12, cool: [14, 19], rest: 8, hint: 'A wave! Swim out of its way', say: 'throws a big wave that knocks everyone over' },
 };

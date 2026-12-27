@@ -4,6 +4,7 @@
 //   Mayday        a ring of sound runs out over the ground. Jump over it, or it knocks you down
 //   the Barker    vanishes in confetti and steps out of another cloud, on your other side
 //   Rime          breathes ice. Whoever stands in it is in a block of ice for a moment (powers.js draws that)
+//   Major Nobody  a ring where you stand, in which gravity turns over and throws you up. Step out of it
 //   flesh monkey  a leap at the spot where you were
 //   the lifeguard a wave that knocks you over
 // Every one is announced first, and every one can be dodged. A wall protects you, and so does every place that is safe in the level.
@@ -17,7 +18,7 @@ import { SKILLS, LEAP, stage } from './skills-plan.js';
 
 const { clamp, lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), rnd = (a = 1, b = -a) => b + Math.random() * (a - b), pick = a => a[Math.random() * a.length | 0];
 const READY = .4; // seconds a player who is a monster needs to get ready
-const FIRE = { far: 12, speed: 10, stay: 2.4, wide: .75, slow: 2.6, pace: .5 }, DARK = { far: 15, secs: 5, most: .86 }, RING = { far: 17, speed: 9, high: .45, wide: .55 }, BREATH = { far: 8, speed: 13, wide: .5, secs: 1, ice: 2 }, WAVE = { far: 14, speed: 8.5, half: 1.9, high: 1.7 }, STEP = 8, SLAM = 2; // distances in metres, speeds in metres a second
+const FIRE = { far: 12, speed: 10, stay: 2.4, wide: .75, slow: 2.6, pace: .5 }, DARK = { far: 15, secs: 5, most: .86 }, RING = { far: 17, speed: 9, high: .45, wide: .55 }, BREATH = { far: 8, speed: 13, wide: .5, secs: 1, ice: 2 }, WAVE = { far: 14, speed: 8.5, half: 1.9, high: 1.7 }, STEP = 8, SLAM = 2, WELL = { wide: 2.7, ahead: 4.5, secs: 1.1, up: 7, slow: 1.8 }; // distances in metres, speeds in metres a second
 const PARTY = [0xff4d6d, 0xffd21f, 0x3ec6ff, 0x6fe08a, 0xc47bff, 0xffffff];
 
 export function createSkills({ scene, sound, mods, punch, powers, world, floorAt, calm, coarse, skins, tell }) {
@@ -91,6 +92,13 @@ vec3 deepc=vec3(.02,.20,.30),lit=vec3(.10,.55,.62);float g=.35+.65*abs(normalize
       run(k, dt) { if (k.t < BREATH.secs) { mouth(k, c); const m = b.copy(c), out = 1 - smoothstep(k.t, BREATH.secs * .7, BREATH.secs); for (let n = often(dt, 120 * out); n--;) { const s = rnd(BREATH.wide), w = v().copy(k.way).multiplyScalar(Math.cos(s)).addScaledVector(k.side, Math.sin(s)); w.y = rnd(.12, -.28) - (m.y - k.pos.y - .8) / BREATH.far; smoke.add(a.copy(m), w.multiplyScalar(BREATH.speed * rnd(1.15, .8)), rnd(.42, .22) * k.big, pick([0xffffff, 0xd4efff, 0xaadcff]), rnd(.72, .45), { drag: .9, grow: 3.4, alpha: .5 }); } for (let n = often(dt, 45 * out); n--;) { const s = rnd(BREATH.wide), w = v().copy(k.way).multiplyScalar(Math.cos(s)).addScaledVector(k.side, Math.sin(s)).multiplyScalar(BREATH.speed); w.y = rnd(1, -2); light.add(m, w, rnd(.12, .05), 0x9fe0ff, .75, { pull: 2 }); } } return k.t < BREATH.secs + .4; },
       touch(k, P) { a.copy(P.pos).sub(k.pos); const up = a.y; a.y = 0; const d = a.length(); return k.t < BREATH.secs && d < Math.min(BREATH.far, .8 + k.t * BREATH.speed) && Math.abs(up) < 2.2 && (d < .9 || a.dot(k.way) / d > Math.cos(BREATH.wide)) && open(k.pos, P); },
       hit(k, P, vr) { powers.chill(k.way, BREATH.ice, me, P, vr); },
+    },
+    nobody: {
+      wind(k, dt, u) { k.c ??= (k.to ?? v().copy(k.pos).addScaledVector(k.way, WELL.ahead)).clone(); if (!k.to) k.c.copy(k.pos).addScaledVector(k.way, WELL.ahead); k.c.y = floorAt(k.c.x, k.c.z, k.c.y + 1); if (!k.o) { k.o = [hoops.take(), hoops.take()]; play('whisper', k.c, .8, .5, 6); play('beam', k.c, .3, .5); } hoop(k.o[0], k.c, WELL.wide, .35, .6 + .8 * u, 0x9a4cff); hoop(k.o[1], k.c, Math.max(.05, WELL.wide * (1 - (k.t * 1.4) % 1)), .2, .5 * u, 0xd6b0ff); for (let n = often(dt, 26 * u); n--;) { const w = rnd(6.28, 0), r = WELL.wide * Math.sqrt(rnd(1, 0)); light.add(a.set(k.c.x + Math.cos(w) * r, k.c.y + .05, k.c.z + Math.sin(w) * r), v(0, rnd(1.2, .3), 0), rnd(.10, .05), 0xb48aff, .8); } },
+      go(k) { k.c ??= k.pos.clone().addScaledVector(k.way, WELL.ahead); k.o ??= [hoops.take(), hoops.take()]; play('beam', k.c, .9, .4, 8); play('bang', k.c, .5, .5, 7); for (let i = 0; i < 70 * few; i++) { const w = rnd(6.28, 0), r = WELL.wide * Math.sqrt(rnd(1, 0)); light.add(a.set(k.c.x + Math.cos(w) * r, k.c.y + rnd(.4, 0), k.c.z + Math.sin(w) * r), v(0, rnd(9, 3), 0), rnd(.18, .06), pick([0xb070ff, 0x7a3cff, 0xf0e0ff]), rnd(1.2, .6), { drag: .8 }); if (i % 4 === 0) smoke.add(a, v(rnd(.4), rnd(4, 1.5), rnd(.4)), .5, 0x6a5a86, 1.2, { drag: 1, grow: 1.6, alpha: .4 }); } },
+      run(k, dt) { const u = k.t / WELL.secs, on = 1 - smoothstep(u, .5, 1); hoop(k.o[0], k.c, WELL.wide, .5 + 3.2 * smoothstep(u, 0, .4), 1.3 * on, 0x9a4cff); hoop(k.o[1], k.c, WELL.wide * (.2 + .7 * u), 2 * on, on, 0xd6b0ff); if (u < 1) return true; for (const o of k.o) o.visible = false; return false; },
+      touch(k, P) { return k.t < .35 && Math.hypot(P.pos.x - k.c.x, P.pos.z - k.c.z) < WELL.wide && Math.abs(P.pos.y - k.c.y) < 1.6; },
+      hit(k, P, vr) { S.slow = WELL.slow; sound.play('boing', { vol: .4, rate: .6 }); if (vr) { S.dark = 1.6; S.most = .5; } else { P.tree = null; P.vel.y = WELL.up; P.mode = 'air'; } }, // in a headset you stay where you are: it only gets darker, and you are slow
     },
     flesh: {
       wind(k, dt, u) { if (k.to) { k.o ??= hoops.take(); hoop(k.o, k.to, lerp(2.6, 1.1, u), .3, .5 + .7 * u, 0xff2a20); } if (!k.said) { k.said = true; play('monster_growl', k.pos, .9, .7, 6); } for (let n = often(dt, 18); n--;) smoke.add(a.copy(k.pos).add(b.set(rnd(.8), .05, rnd(.8))), v(rnd(1), rnd(.5, .1), rnd(1)), .35, 0x8a6a5e, .7, { grow: 1.4, alpha: .4 }); }, // a red ring closes where he will land

@@ -11,6 +11,7 @@ import { inTown } from './town-plan.js';
 import { inArenas } from './arena-plan.js';
 import { inCarnival } from './carnival-plan.js';
 import { inFrost } from './frost-plan.js';
+import { inMoon } from './moon-plan.js';
 import { SKILLS, LEAP, HOP, stage } from './skills-plan.js';
 
 const { clamp, lerp, smoothstep } = T.MathUtils, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), ease = (dt, r) => 1 - Math.exp(-dt * r), turn = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -96,7 +97,7 @@ export async function buildHunter(scene, B, { kind = 'stoker', map = SECTOR, dre
 const at1 = v(), at2 = v();
 // moon, night: what shines on it in the forests of Level 2 and Level 3, which hollow.js and pines.js work out
 function shone(H, b, dt, los) {
-  const { M } = b, pos = M.pos; if (H.show && inArenas(pos.x, pos.z)) { H.show(b, dt, los); return; } if (inHollow(pos.x, pos.z) && H.moon) { H.moon(b, dt); return; } if (inPines(pos.x, pos.z) && H.night) { H.night(b, dt); return; } if (inTown(pos.x, pos.z) && H.town) { H.town(b, dt); return; } if (inCarnival(pos.x, pos.z) && H.carny) { H.carny(b, dt); return; } if (inFrost(pos.x, pos.z) && H.frost) { H.frost(b, dt); return; }
+  const { M } = b, pos = M.pos; if (H.show && inArenas(pos.x, pos.z)) { H.show(b, dt, los); return; } if (inHollow(pos.x, pos.z) && H.moon) { H.moon(b, dt); return; } if (inPines(pos.x, pos.z) && H.night) { H.night(b, dt); return; } if (inTown(pos.x, pos.z) && H.town) { H.town(b, dt); return; } if (inCarnival(pos.x, pos.z) && H.carny) { H.carny(b, dt); return; } if (inFrost(pos.x, pos.z) && H.frost) { H.frost(b, dt); return; } if (inMoon(pos.x, pos.z) && H.lunar) { H.lunar(b, dt); return; }
   // The baked light only knows the walls, so the two lamps that reach it best shine on it from where they hang. Outside Sector B it is simply day
   b.sunT -= dt; if (b.sunT < 0) { b.sunT = .15; const mid = at1.copy(pos).setY(pos.y + 1.4), dark = inSector(pos.x, pos.z), top = dark ? H.lamps.map(l => ({ l, k: l.power / (1 + ((l.x - mid.x) ** 2 + (l.y - mid.y) ** 2 + (l.z - mid.z) ** 2) * .16) })).sort((a, b) => b.k - a.k).filter((q, i) => i < 6 && los(mid, at2.set(q.l.x, q.l.y - .25, q.l.z))) : []; b.suns.forEach((s, i) => { const q = top[i]; if (!dark) { s.c.setRGB(...(i ? [.55, .6, .65] : [1.9, 1.8, 1.6])); s.way.set(...(i ? [-.4, .5, -.7] : [.5, .75, .4])).normalize(); return; } s.c.setRGB(...(q ? q.l.c : [0, 0, 0])).multiplyScalar(q ? q.k * .22 : 0); if (q) s.way.set(q.l.x, q.l.y, q.l.z).sub(mid).normalize(); }); }
   b.suns.forEach((s, i) => { M.look.uSun.value[i].lerp(s.way, ease(dt, 5)); M.look.uSunC.value[i].lerp(s.c, ease(dt, 5)); });
@@ -150,6 +151,13 @@ export function dressBarker(H, b, dt, ear, los) {
 export function dressYeti(H, b, dt, ear, los) {
   const { M } = b, show = b.group.visible = M.root.visible; M.look.uQc.value.setScalar(0); if (!show) return; shone(H, b, dt, los); shadow(b); b.shade.position.y += .03; for (const s of b.smoke) s.visible = false; b.sparks.visible = false; const hot = smoothstep(M.now.heat, .5, 1.1);
   for (const e of b.eyes) { M.spot('head', e.position, e.side * .062, .092, .16); e.material.color.setHex(0x9fe4ff); e.scale.setScalar((.045 + .05 * hot) * (1 + .05 * Math.min(24, at1.copy(e.position).distanceTo(ear)))); at2.set(0, 0, 1).transformDirection(M.B.head.matrixWorld); e.visible = !b.inside; e.material.opacity = clamp(at2.dot(at1.copy(ear).sub(e.position).normalize()) * 1.8, 0, 1) * (.45 + .5 * hot); }
+}
+
+// Major Nobody of Level 6: there is nobody behind the cracked glass, only two violet lights that float where the eyes should be
+export function dressNobody(H, b, dt, ear, los) {
+  const { M } = b, show = b.group.visible = M.root.visible; if (!show) { M.look.uQc.value.setScalar(0); return; } shone(H, b, dt, los); shadow(b); b.shade.position.y += .03; for (const s of b.smoke) s.visible = false; b.sparks.visible = false; const hot = smoothstep(M.now.heat, .5, 1.1);
+  for (const e of b.eyes) { M.spot('head', e.position, e.side * .062, .05 + .008 * Math.sin(M.t * 2.3 + e.side), .17); e.material.color.setHex(0xb070ff); e.scale.setScalar((.05 + .055 * hot) * (1 + .05 * Math.min(24, at1.copy(e.position).distanceTo(ear)))); at2.set(0, 0, 1).transformDirection(M.B.head.matrixWorld); e.visible = !b.inside; e.material.opacity = clamp(at2.dot(at1.copy(ear).sub(e.position).normalize()) * 1.8, 0, 1) * (.5 + .45 * hot); }
+  M.spot('head', M.look.uQ.value, 0, .04, .22); M.look.uQc.value.setRGB(.55, .22, 1).multiplyScalar(.35 + .9 * hot);
 }
 
 let star = null; function starPic() { // a yellow star with a dark edge, drawn once
@@ -230,7 +238,7 @@ export function createHunter({ H, U, sound, calm, los, tell }) {
   }
   // What everyone sees of it. skills.js draws it and decides whether it got you
   function perform() {
-    if (S.state !== CAST) { if (cast && !S.cast) cast.stop(); cast = null; S.cast = false; return; } const at = aimed.copy(pos).setY(pos.y + below()), spot = H.kind === 'barker' || H.kind === 'flesh' ? tmp2.set(look.x, hilly ? map.height(look.x, look.z) : 0, look.z) : null; way3.set(look.x - pos.x, 0, look.z - pos.z); if (way3.lengthSq() < .01) way3.set(Math.sin(yaw), 0, Math.cos(yaw)); way3.normalize();
+    if (S.state !== CAST) { if (cast && !S.cast) cast.stop(); cast = null; S.cast = false; return; } const at = aimed.copy(pos).setY(pos.y + below()), spot = H.kind === 'barker' || H.kind === 'flesh' || H.kind === 'nobody' ? tmp2.set(look.x, hilly ? map.height(look.x, look.z) : 0, look.z) : null; way3.set(look.x - pos.x, 0, look.z - pos.z); if (way3.lengthSq() < .01) way3.set(Math.sin(yaw), 0, Math.cos(yaw)); way3.normalize();
     if (!cast) { if (!skill || !S.hear) return; cast = stage.begin(H.kind, { pos: at, way: way3, to: spot, M, mine: () => S.prey }) ?? { go() {}, aim() {}, stop() {} }; } else if (!S.cast) cast.aim(way3);
     if (!S.cast && S.t >= skill.wind) { S.cast = true; cast.go(at, way3, spot); if (H.kind === 'barker' && S.host) { const to = v(look.x, 0, look.z); pos.copy(to); const q = S.target === S.me ? S.prey : null; if (q) yaw = Math.atan2(q.pos.x - pos.x, q.pos.z - pos.z); M.place(pos.x, below(), pos.z, yaw); } }
   }
@@ -283,7 +291,7 @@ export function createHunter({ H, U, sound, calm, los, tell }) {
   function castPose() {
     const u = smoothstep(S.t, 0, skill.wind * .8), out = smoothstep(S.t, skill.wind - .05, skill.wind + .12), k = H.kind, roof = eats && tight(pos); w.heat = 1.35; w.look = look; w.sniff = w.tall = w.low = w.reach = 0; if (!roof) w.four = map.crawls ? .5 : 0; w.jaw = .2 + .8 * out;
     if (k === 'stoker') { w.tall = .8 * u * (1 - out); w.sniff = .75 * out; w.jaw = .9; } // he rears up and slams the floor
-    else if (k === 'skull') { w.four = lerp(w.four, .15, out); w.sniff = .5 * u * (1 - out); } else if (k === 'siren') { if (!roof) w.sniff = .5 * u * (1 - out); w.jaw = .3 + .7 * Math.max(out, u * .5); } else if (k === 'barker') { w.tall = .7 * u * (1 - out); w.jaw = .7; } else if (k === 'yeti') { w.tall = .6 * u * (1 - out); w.sniff = .3 * out; w.jaw = .35 + .65 * out; }
+    else if (k === 'skull') { w.four = lerp(w.four, .15, out); w.sniff = .5 * u * (1 - out); } else if (k === 'siren') { if (!roof) w.sniff = .5 * u * (1 - out); w.jaw = .3 + .7 * Math.max(out, u * .5); } else if (k === 'barker') { w.tall = .7 * u * (1 - out); w.jaw = .7; } else if (k === 'nobody') { w.tall = .9 * u * (1 - .6 * out); w.jaw = .3 + .7 * u; } else if (k === 'yeti') { w.tall = .6 * u * (1 - out); w.sniff = .3 * out; w.jaw = .35 + .65 * out; }
     else if (k === 'flesh') { w.four = 1; w.low = .7 * u * (1 - out); w.jaw = .9; } else if (k === 'guard') { w.tall = 1 * u * (1 - out); w.reach = out * (1 - smoothstep(S.t, skill.wind + .6, skill.wind + 1)); if (out) w.grab.set(pos.x + Math.sin(yaw) * 2, pos.y + below() + 1.4, pos.z + Math.cos(yaw) * 2); }
   }
   // Mayday walks upright with long slow strides, and goes down on all fours where there is a roof. He bends down for you, lifts you up to his horn and swallows you (meal in monster.js)
