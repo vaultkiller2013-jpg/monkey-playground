@@ -3,7 +3,7 @@
 // The passcodes are not in here: this page is public, so it only holds fingerprints that cannot be turned back into them.
 // To set or change one, run source/set-passcode.mjs. Everyone who used the old one then has to type the new one.
 // This works in the game itself. It cannot stop someone who rewrites the game in their own browser.
-const PRINTS = { owner: '904b609d98e38741ad1c33dd37623d8100bab1c83af929e0d3e925b2ba93419e', admin: '9ec5a39b60564f11576ab0116df85fc05eb0e9ee0e5e9a50f9dba74c46c08b9b', tester: '835c27b3771a81e0abdb0813c2d5e6e20512748a1640952f8bc8c172ed6638ef' };
+const PRINTS = { owner: '904b609d98e38741ad1c33dd37623d8100bab1c83af929e0d3e925b2ba93419e', admin: '', tester: '' };
 // The key pair behind kicks and bans. sign: the public half, for checking. box: the private half, locked with the owner's passcode.
 export const SEAL = { sign: 'BPRhMsATLQqsd6wQAwBGzGg-h7E8c26MQOeV70EZYlUGNZLrkRaGjm06DUIURMOXcYMvhlOqZz-WT-qUWZV82Zs', box: 'Qh_UWJWn9b3QtnLX.CIj_zFa7LyJv4Rx42TI83knp9Kn9zl1JE9615FTyIRJtXN6seNAKU7M4IE6SUIb84MgOWKIKAt0XAdOccd2YRsxQO_mLsEmearyxXgJXiozcByEtqBVZMRURVp4jIF66wKYQBVMNxkw4kBoa3aIKMvt_hOC74udJx9_5X-ydLI-mQw3H9JN3rn6O6O0tI9_7j6jlyvP3gowXbg' };
 export const TITLES = { owner: ['OWNER', '#ffd21f'], admin: ['ADMIN', '#ff8a5c'], tester: ['BETA TEST', '#7fd4ff'] }, VENT_OPENS = ['owner', 'admin']; // best first
