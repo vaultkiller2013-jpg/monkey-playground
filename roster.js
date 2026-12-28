@@ -8,7 +8,7 @@ import { K, surfaced } from './materials.js';
 
 export const STAND = { x: -6.3, y: .65, z: 23.74, w: 1.44, h: 1.08 }; // the middle of its screen, in front of the bench under the safe zone sign
 const W = 1200, H = 900, ROWS = 12, TOP = 104, STEP = 62, SMALL = .36, LEFT = 5 * 60e3, FULL = 12; // LEFT: how long someone who left can still be reported
-const BUTTONS = [...Array.from({ length: ROWS }, (_, i) => [{ do: 'mute', i, x: 742, y: TOP + i * STEP + 4, w: 206, h: 54 }, { do: 'report', i, x: 962, y: TOP + i * STEP + 4, w: 216, h: 54 }]).flat(), ...WHY.map((_, i) => ({ do: 'why', i, x: 200, y: 250 + i * 140, w: 800, h: 116 })), { do: 'back', x: 400, y: 700, w: 400, h: 90 }];
+const BUTTONS = [...Array.from({ length: ROWS }, (_, i) => [{ do: 'mute', i, x: 742, y: TOP + i * STEP + 4, w: 206, h: 54 }, { do: 'report', i, x: 962, y: TOP + i * STEP + 4, w: 216, h: 54 }]).flat(), ...WHY.map((_, i) => ({ do: 'why', i, x: 200, y: 250 + i * 140, w: 800, h: 116 })), { do: 'block', x: 200, y: 700, w: 390, h: 90 }, { do: 'back', x: 610, y: 700, w: 390, h: 90 }];
 
 export function createRoster({ scene, world, net, staff, voice, reports, wallet, me, sound, say }) {
   const S = { list: [], carry: false, ask: null, note: '', noteT: 0, busy: false }, P = screen(W, H, STAND.w, STAND.h, BUTTONS), wall = P.mesh(), small = new T.Group(); wall.position.set(STAND.x, STAND.y, STAND.z); scene.add(wall, small);
@@ -21,8 +21,9 @@ export function createRoster({ scene, world, net, staff, voice, reports, wallet,
   const gone = new Map(), last = new Map(); let code = '';
   function people() {
     const n = net.state, count = new Map(); for (const p of n.players) count.set(p.name, (count.get(p.name) ?? 0) + 1);
-    const here = n.players.map(p => { const o = p.me ? null : net.others.get(p.id); return { ...p, id: p.me ? 'me' : p.id, here: true, title: p.me ? staff.S.tag : o?.title ?? '', key: count.get(p.name) > 1 && p.device ? '#' + p.device.slice(0, 4) : '', muted: !p.me && voice().muted.has(p.id), loud: (p.me ? voice().S.level : voice().muted.has(p.id) ? 0 : voice().level(p.id)) > .12 }; });
-    return [...here, ...[...gone.values()].slice(0, Math.max(0, ROWS - here.length))];
+    const here = n.players.filter(p => p.me || !net.blocks.has(p.device)).map(p => { const o = p.me ? null : net.others.get(p.id); return { ...p, id: p.me ? 'me' : p.id, here: true, title: p.me ? staff.S.tag : o?.title ?? '', key: count.get(p.name) > 1 && p.device ? '#' + p.device.slice(0, 4) : '', muted: !p.me && voice().muted.has(p.id), loud: (p.me ? voice().S.level : voice().muted.has(p.id) ? 0 : voice().level(p.id)) > .12 }; });
+    const left = [...gone.values()].filter(p => !net.blocks.has(p.device)), shut = [...net.blocks].reverse().map(([device, name]) => ({ id: 'b' + device, name, device, fur: '#6b6b6b', title: '', key: '', here: false, blocked: true, muted: true, loud: false }));
+    return [...here, ...left, ...shut].slice(0, ROWS);
   }
   function follow() { // notices who came and who left
     const n = net.state, now = Date.now(); if (n.code !== code) { code = n.code; gone.clear(); last.clear(); S.ask = null; S.note = ''; if (code) reports.wake(); }
@@ -32,7 +33,8 @@ export function createRoster({ scene, world, net, staff, voice, reports, wallet,
 
   // ---- the two buttons
   function note(text, bad) { S.note = text; S.noteT = 9; say(text); if (bad) sound.play('buzz', { vol: .4 }); draw(); api.onChange?.(); }
-  function mute(p) { if (!p || p.me || !p.here) return; voice().mute(p.id); note(p.name + (voice().muted.has(p.id) ? ' is muted. Only you stop hearing them' : ' is not muted any more')); }
+  function block(p, yes = true) { S.ask = null; if (!p || p.me) return; if (!net.block(p.device || p.id, p.name, yes)) return; gone.delete(p.device); note(yes ? `${p.name} is blocked. You won't see or hear them again` : `${p.name} is not blocked any more`); }
+  function mute(p) { if (p?.blocked) { block(p, false); return; } if (!p || p.me || !p.here) return; voice().mute(p.id); note(p.name + (voice().muted.has(p.id) ? ' is muted. Only you stop hearing them' : ' is not muted any more')); }
   function ask(p) { S.ask = p && !p.me ? { ...p } : null; S.note = ''; draw(); api.onChange?.(); }
   async function report(p, why) {
     if (!p || S.busy) return ''; S.busy = true; const how = await reports.send({ why, name: p.name, device: p.device, room: net.state.code, by: me.name, f: p.f ?? reports.facts(p.id, p.title), star: wallet.owns('creator') }); S.busy = false; S.ask = null;
@@ -45,20 +47,20 @@ export function createRoster({ scene, world, net, staff, voice, reports, wallet,
   function draw() {
     const { g } = P, n = net.state, list = n.code ? people() : [], asking = !!S.ask; S.list = list; g.fillStyle = '#10251a'; g.fillRect(0, 0, W, H); g.fillStyle = '#1d3b2a'; g.fillRect(0, 0, W, 90);
     left(g, 'LEADERBOARD', 26, 48, `400 60px ${F1}`, '#ffd21f'); if (n.code) { label(g, '', 0, 0, `400 44px ${F1}`, '#f7ecd4'); g.textAlign = 'right'; g.fillText(`ROOM ${n.code}   ${n.players.length}/${FULL}`, W - 26, 49, 680); }
-    for (const b of BUTTONS) { const p = list[b.i]; b.off = b.do === 'why' || b.do === 'back' ? !asking : asking || !p || p.me || b.do === 'mute' && !p.here; }
-    if (asking) { label(g, `Why are you reporting ${S.ask.name}?`, W / 2, 160, `400 54px ${F1}`, '#fff8e6', 1120); label(g, 'Only the owner of the game will see your report.', W / 2, 212, `800 30px ${F2}`, '#cfe0d2', 1120); }
+    for (const b of BUTTONS) { const p = list[b.i]; b.off = ['why', 'back', 'block'].includes(b.do) ? !asking : asking || !p || p.me || (p.blocked ? b.do !== 'mute' : b.do === 'mute' && !p.here); }
+    if (asking) { label(g, `Report or block ${S.ask.name}?`, W / 2, 160, `400 54px ${F1}`, '#fff8e6', 1120); label(g, 'Only the owner sees a report. Block: you never see or hear them again.', W / 2, 212, `800 30px ${F2}`, '#cfe0d2', 1120); }
     else if (!n.code) { label(g, 'You are not in a room', W / 2, 400, `400 64px ${F1}`, '#f7ecd4'); label(g, 'Join one on the computer, and everyone in it is listed here.', W / 2, 470, `800 34px ${F2}`, '#cfe0d2', 1120); }
     else list.forEach((p, i) => {
       const y = TOP + i * STEP, mid = y + STEP / 2; g.globalAlpha = p.here ? 1 : .55; g.fillStyle = i % 2 ? '#173223' : '#1b3a29'; g.fillRect(16, y + 1, W - 32, STEP - 2); g.fillStyle = '#0008'; g.beginPath(); g.roundRect(28, y + 11, 40, 40, 10); g.fill(); g.fillStyle = p.fur; g.beginPath(); g.roundRect(31, y + 14, 34, 34, 8); g.fill();
       let x = 84 + left(g, p.name, 84, mid + 2, `800 38px ${F2}`, p.muted ? '#ff9a8a' : '#fff', 330) + 14; const t = TITLES[p.title]; if (t) { g.font = `800 23px ${F2}`; const w = g.measureText(t[0]).width + 20; g.fillStyle = t[1]; g.beginPath(); g.roundRect(x, mid - 17, w, 34, 9); g.fill(); label(g, t[0], x + w / 2, mid + 1, `800 23px ${F2}`, '#2a1a0c'); x += w + 12; }
-      const small = p.me ? 'YOU' : !p.here ? 'LEFT' : p.key; if (small) x += left(g, small, x, mid + 2, `800 25px ${F2}`, '#a9c4b0', 100) + 12; if (p.loud) for (let j = 0; j < 3; j++) { g.fillStyle = '#6fe08a'; g.fillRect(x + j * 10, mid + 10 - j * 7, 7, 8 + j * 7); } g.globalAlpha = 1;
+      const small = p.me ? 'YOU' : p.blocked ? 'BLOCKED' : !p.here ? 'LEFT' : p.key; if (small) x += left(g, small, x, mid + 2, `800 25px ${F2}`, '#a9c4b0', 100) + 12; if (p.loud) for (let j = 0; j < 3; j++) { g.fillStyle = '#6fe08a'; g.fillRect(x + j * 10, mid + 10 - j * 7, 7, 8 + j * 7); } g.globalAlpha = 1;
     });
     for (const b of BUTTONS) if (!b.off) {
-      const p = list[b.i], [text, c, ink] = b.do === 'mute' ? p.muted ? ['UNMUTE', '#ffd21f', '#24160c'] : ['MUTE', '#2f7fd6', '#fff'] : b.do === 'report' ? ['REPORT', '#c23a2c', '#fff'] : b.do === 'why' ? [...WHY[b.i], '#fff'] : ['CANCEL', '#f7ecd4', '#4a2f1e']; slab(g, b, c, b.do === 'why' ? 22 : 12); label(g, text, b.x + b.w / 2, b.y + b.h / 2 + 2, `400 ${b.do === 'why' ? 60 : b.do === 'back' ? 46 : 34}px ${F1}`, ink);
+      const p = list[b.i], [text, c, ink] = b.do === 'block' ? ['BLOCK', '#24160c', '#fff'] : b.do === 'mute' ? p.blocked ? ['UNBLOCK', '#ffd21f', '#24160c'] : p.muted ? ['UNMUTE', '#ffd21f', '#24160c'] : ['MUTE', '#2f7fd6', '#fff'] : b.do === 'report' ? ['REPORT', '#c23a2c', '#fff'] : b.do === 'why' ? [...WHY[b.i], '#fff'] : ['CANCEL', '#f7ecd4', '#4a2f1e']; slab(g, b, c, b.do === 'why' ? 22 : 12); label(g, text, b.x + b.w / 2, b.y + b.h / 2 + 2, `400 ${b.do === 'why' ? 60 : b.do === 'back' || b.do === 'block' ? 46 : 34}px ${F1}`, ink);
     }
     const foot = S.note || (n.code && !asking && n.players.length < 2 ? 'Nobody else is here yet' : ''); if (foot) label(g, foot, W / 2, 873, `800 30px ${F2}`, '#ffd21f', 1150); P.tex.needsUpdate = true;
   }
-  function press(i) { const b = BUTTONS[i]; if (!b || b.off) return false; sound.play('tick', { vol: .5 }); if (b.do === 'why') report(S.ask, b.i); else if (b.do === 'back') ask(null); else { const p = S.list[b.i]; /* as it was drawn, so that nobody slips under your finger */ b.do === 'mute' ? mute(p) : ask(p); } return true; }
+  function press(i) { const b = BUTTONS[i]; if (!b || b.off) return false; sound.play('tick', { vol: .5 }); if (b.do === 'why') report(S.ask, b.i); else if (b.do === 'back') ask(null); else if (b.do === 'block') block(S.ask); else { const p = S.list[b.i]; /* as it was drawn, so that nobody slips under your finger */ b.do === 'mute' ? mute(p) : ask(p); } return true; }
 
   const near = p => Math.hypot(p.x - STAND.x, p.z - STAND.z); let t = 0, was = '';
   function update(dt, p, open) { // open: the list on the page is showing
@@ -68,5 +70,5 @@ export function createRoster({ scene, world, net, staff, voice, reports, wallet,
   document.fonts?.load?.('400 40px "Lilita One"').then(draw).catch(() => {}); draw();
   // the screen on the stand and the one you carry. skip: the hand that carries it
   function touch(id, tip, skip) { let hit = false; for (const [k, m, size] of [['w', wall, 1], ['s', small, small.scale.x]]) { if (m === small && (!small.visible || skip)) { P.forget(id + k); continue; } hit = press(P.touch(id + k, m, size, tip)) || hit; } return hit; }
-  const api = { S, wall, small, SMALL, near, people, mute, ask, report, sent, note, draw, update, press, touch, BUTTONS, click: uv => press(P.hit(uv)) }; return api;
+  const api = { S, wall, small, SMALL, near, people, mute, block, ask, report, sent, note, draw, update, press, touch, BUTTONS, click: uv => press(P.hit(uv)) }; return api;
 }

@@ -36,7 +36,7 @@ export function createP2P(options = {}) {
 
     function serve(c) { // we are the host and someone knocked
       const k = c.peer; let key = null;
-      c.on('open', () => { if (links.size >= MAX - 1) { send(c, { full: 1 }); setTimeout(() => c.close(), 400); return; } links.set(k, c); c.at = Date.now(); send(c, { hi: 1, d: 1, all: [[me, mine, { base, k, q }], ...[...table].map(([id, e]) => [id, e.p, { base: e.base, k: e.k, q: e.q }])] }); });
+      c.on('open', () => { if (room.locked || links.size >= MAX - 1) { send(c, room.locked ? { full: 1, lock: 1 } : { full: 1 }); setTimeout(() => c.close(), 400); return; } links.set(k, c); c.at = Date.now(); send(c, { hi: 1, d: 1, all: [[me, mine, { base, k, q }], ...[...table].map(([id, e]) => [id, e.p, { base: e.base, k: e.k, q: e.q }])] }); });
       let n = 0, from = Date.now(), wild = 0; // a program that floods the room is cut off. The game itself sends about twenty messages a second
       c.on('data', m => { const t = Date.now(); if (t - from > 1000) { wild = n > FLOOD ? wild + 1 : 0; n = 0; from = t; if (wild > 2) { c.bye(); c.close(); return; } } if (++n > FLOOD) return;
         if (links.get(k) === c && m?.o) { const o = order(m.o), now = Date.now(); if (o && now - (c.said || 0) > 250) { c.said = now; all({ o }, c); room.onOrder?.(o); } return; } if (links.get(k) !== c || !m || typeof m.i !== 'string' || m.i.length > 40 || m.i === me) return; if (key && key !== m.i || !key && table.has(m.i)) return; if (m.d === 1) c.fast = true; c.at = Date.now(); if (!learn(m)) return; key = c.who = m.i; rebuild(); tellAll(m.f ? { i: key, f: m.f, k: m.k, q: m.q } : { i: key, p: m.p, k: m.k, q: m.q }, c); });
@@ -55,18 +55,18 @@ export function createP2P(options = {}) {
         const stop = code => { clearTimeout(t); if (good) { if (peer === p) { shut(); again(); } } else { p.destroy(); no(fail(code)); } };
         p.on('error', e => { if (!good) stop(e.type === 'peer-unavailable' ? 'no-host' : 'upstream_error'); }); c.on('close', () => stop('no-host')); c.on('error', () => stop('no-host'));
         c.on('data', m => {
-          if (!m || typeof m !== 'object') return; seen = Date.now(); if (m.o) { const o = order(m.o); if (o) room.onOrder?.(o); return; } if (m.full) { stop('full'); return; }
+          if (!m || typeof m !== 'object') return; seen = Date.now(); if (m.o) { const o = order(m.o); if (o) room.onOrder?.(o); return; } if (m.full) { stop(m.lock ? 'locked' : 'full'); return; }
           if (m.hi && Array.isArray(m.all) && !good) { good = true; clearTimeout(t); host = c; c.fast = m.d === 1; for (const [id, p, e] of m.all.slice(0, MAX).filter(Array.isArray)) if (typeof id === 'string' && id !== me && small(p)) table.set(id, small(e?.base) && count(e.q) ? { p, base: e.base, k: e.k, q: e.q } : { p, base: null, q: -1 }); settle(p); share(true); ok(); return; }
           if (typeof m.x === 'string') { if (table.delete(m.x)) rebuild(); } else if (typeof m.i === 'string' && m.i !== me && (table.has(m.i) || table.size < MAX) && learn(m)) rebuild();
         });
       });
     }
-    async function connect(tries) { let last; for (let i = 0; i < tries && !gone; i++) { try { await attempt(); return; } catch (e) { last = e; if (e.code === 'full') throw e; await wait(300 + Math.random() * 900 + i * 300); } } if (!gone) throw last; }
+    async function connect(tries) { let last; for (let i = 0; i < tries && !gone; i++) { try { await attempt(); return; } catch (e) { last = e; if (e.code === 'full' || e.code === 'locked') throw e; await wait(300 + Math.random() * 900 + i * 300); } } if (!gone) throw last; }
     async function again() { if (busy || gone || !wasIn) return; busy = true; await wait(Math.random() * 700); try { await connect(12); } catch (e) { if (!gone) { end(); for (const f of errors) f({ code: e.code === 'full' ? 'full' : 'upstream_error', message: '' }); } } busy = false; }
     const beat = setInterval(() => { if (!on) return; const now = Date.now(); share(true); if (host) { if (now - seen > QUIET) { shut(); again(); } } else { for (const c of [...links.values()]) if (now - c.at > QUIET) { c.bye(); c.close(); } } }, 2000); // also runs while the tab is in the background
     const end = () => { gone = true; clearInterval(beat); removeEventListener('pagehide', end); shut(); if (live === room) live = null; };
     const room = {
-      name, me, quick: true, onCall: null, get peer() { return on ? peer : null; }, peers: () => list, connected: () => on, onPeers(fn, bad) { if (bad) errors.add(bad); return () => errors.delete(bad); }, leave: async () => end(),
+      name, me, quick: true, locked: false, get hosting() { return on && !host; }, /* the one who runs the room can lock it */ onCall: null, get peer() { return on ? peer : null; }, peers: () => list, connected: () => on, onPeers(fn, bad) { if (bad) errors.add(bad); return () => errors.delete(bad); }, leave: async () => end(),
       onOrder: null, order(o) { host ? send(host, { o }) : all({ o }); }, // pass a signed ban list on to everyone
       drop(who) { for (const c of [...links.values()]) if (c.who === who) { c.bye(); c.close(); } }, // the host can close someone's connection
       async presence(patch) { mine = { ...mine, ...patch }; for (const k in mine) if (mine[k] === null) delete mine[k]; rebuild(); if (on) share(); },

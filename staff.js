@@ -1,4 +1,4 @@
-// Titles. The owner types a passcode on the keypad by the vent, and this browser then remembers it for good. Admins and beta testers have no
+// Titles. The owner types a passcode on the page that opens with #owner behind the game's address, and this browser then remembers it for good. Admins and beta testers have no
 // passcode: the owner picks them in the owner menu, and their player id is then on the owner's signed list (bans.js).
 // Owners and admins may also use the vent. Beta testers may use the abilities and be two of the monsters, once they equip their menu in the coin shop. A title without a fingerprint cannot be had yet.
 // The passcodes are not in here: this page is public, so it only holds fingerprints that cannot be turned back into them.
@@ -49,7 +49,7 @@ export function createStaff({ onChange }) {
     equip(on = !S.menu) { if (S.rank !== 'tester') return false; S.menu = on; try { localStorage.setItem(MENU, on ? '1' : ''); } catch { /* until the page closes */ } onChange(); return true; },
     wear(tag) { if (!S.rank || !may(tag)) return false; S.tag = tag; try { localStorage.setItem(TAG, tag); } catch { /* until the page closes */ } onChange(); return true; },
     async signIn(raw) {
-      const pass = cleanPass(raw); if (S.busy || !pass) return false; if (!globalThis.crypto?.subtle) { S.error = 'NEEDS HTTPS'; return false; }
+      const pass = cleanPass(raw); if (S.busy || !pass) return false; if (barred) { S.error = 'PERMS REMOVED'; return false; } /* no code works for someone whose perms were taken */ if (!globalThis.crypto?.subtle) { S.error = 'NEEDS HTTPS'; return false; }
       let ok = ''; S.busy = true; S.error = ''; try { const key = await stretch(pass); ok = await check(key); if (ok === 'new') { try { localStorage.setItem(KEY, key); localStorage.removeItem(TAG); } catch { /* remembered until the page closes */ } } else if (!ok) S.error = 'WRONG CODE'; if (ok && barred && real !== 'owner') { ok = ''; S.error = 'PERMS REMOVED'; } } catch { S.error = 'TRY AGAIN'; } S.busy = false; return !!ok;
     },
   };

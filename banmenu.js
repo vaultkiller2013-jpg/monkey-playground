@@ -14,8 +14,8 @@ import { WHY, ago } from './reports.js';
 import { OWNED } from './mods.js';
 import { K, surfaced } from './materials.js';
 
-const W = 1000, H = 860, ROWS = 5, CARDS = 4, THINGS = 8, SURE = 5, SMALL = .4, OFF = '#4a3030', KEYS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM', '1234567890'].flatMap((r, j) => [...r].map((c, i) => ({ do: 'key', k: c, x: 20 + i * 96, y: 556 + j * 74, w: 88, h: 66 })));
-const PLAYERS = [...Array.from({ length: ROWS }, (_, i) => [{ do: 'kick', i, x: 600, y: 180 + i * 62, w: 150, h: 54 }, { do: 'manage', i, x: 760, y: 180 + i * 62, w: 220, h: 54 }]).flat(), { do: 'page', k: -1, x: 20, y: 494, w: 150, h: 54 }, { do: 'page', k: 1, x: 830, y: 494, w: 150, h: 54 }, ...KEYS, { do: 'key', k: '<', x: 20 + 9 * 96, y: 630, w: 88, h: 66 }, { do: 'key', k: '', x: 20 + 7 * 96, y: 704, w: 280, h: 66 }];
+const W = 1000, H = 860, ROWS = 5, CARDS = 4, THINGS = 8, SURE = 5, SMALL = .4, OFF = '#4a3030', KEYS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM', '1234567890'].flatMap((r, j) => [...r].map((c, i) => ({ do: 'key', k: c, x: 20 + i * 96, y: 552 + j * 61, w: 88, h: 54 })));
+const PLAYERS = [...Array.from({ length: ROWS }, (_, i) => [{ do: 'kick', i, x: 600, y: 180 + i * 62, w: 150, h: 54 }, { do: 'manage', i, x: 760, y: 180 + i * 62, w: 220, h: 54 }]).flat(), { do: 'page', k: -1, x: 20, y: 494, w: 150, h: 54 }, { do: 'page', k: 1, x: 830, y: 494, w: 150, h: 54 }, ...KEYS, { do: 'key', k: '<', x: 20 + 9 * 96, y: 613, w: 88, h: 54 }, { do: 'key', k: '', x: 20 + 7 * 96, y: 674, w: 280, h: 54 }, { do: 'copy', x: 800, y: 796, w: 180, h: 54 }];
 const REPORTS = [...Array.from({ length: CARDS }, (_, i) => [{ do: 'kick', i, x: 640, y: 116 + i * 162, w: 150, h: 66 }, { do: 'ban', i, x: 802, y: 116 + i * 162, w: 170, h: 66 }, { do: 'done', i, x: 640, y: 192 + i * 162, w: 332, h: 58 }]).flat(), { do: 'page', k: -1, x: 20, y: 780, w: 150, h: 62 }, { do: 'page', k: 1, x: 830, y: 780, w: 150, h: 62 }];
 const cell = i => ({ x: 20 + i % 4 * 244, y: 214 + (i / 4 | 0) * 88, w: 228, h: 78 }); // one player: how long to ban them, kick, unban, and what to take
 const PLAYER = [{ do: 'back', x: 800, y: 106, w: 180, h: 66 }, ...LENGTHS.map((days, i) => ({ do: 'days', days, ...cell(i) })), { do: 'kick', ...cell(10) }, { do: 'unban', ...cell(11) }, ...['admin', 'tester', 'perms', 'wipe'].map((k, i) => ({ do: k, x: 20 + i * 244, y: 526, w: 228, h: 78 })), ...Array.from({ length: THINGS }, (_, i) => ({ do: 'item', i, x: 20 + i % 4 * 244, y: 652 + (i / 4 | 0) * 66, w: 228, h: 58 })), { do: 'page', k: -1, x: 20, y: 792, w: 150, h: 54 }, { do: 'page', k: 1, x: 830, y: 792, w: 150, h: 54 }];
@@ -24,7 +24,7 @@ for (const b of PLAYERS) b.on = 'list'; for (const b of REPORTS) b.on = 'reports
 const POWERS = OWNED.map(([k], i) => ({ do: 'power', k, on: 'powers', x: 20, y: 200 + i * 190, w: 960, h: 172 }));
 const BUTTONS = [{ do: 'tab', k: '', x: 20, y: 16, w: 160, h: 72 }, { do: 'tab', k: 'reports', x: 188, y: 16, w: 196, h: 72 }, { do: 'tab', k: 'powers', x: 392, y: 16, w: 160, h: 72 }, ...PLAYERS, ...REPORTS, ...PLAYER, ...POWERS, ...KINDS.map((k, i) => ({ do: 'hammer', k, x: 564 + i * 210, y: 16, w: 202, h: 72 }))];
 
-export function createBanMenu({ scene, world, bans, reports, net, hammers, mods, sound, say }) {
+export function createBanMenu({ scene, world, bans, reports, net, hammers, mods, sound, say, copy }) {
   const S = { tab: '', q: '', page: 0, note: '', busy: false, who: null, sure: 0, carry: false } /* who: the player you manage. sure: until when a second press takes all their items */, P = screen(W, H, BANS.w, BANS.h, BUTTONS), wall = P.mesh(), small = new T.Group(); wall.position.set(BANS.x, BANS.y, BANS.z); scene.add(wall, small);
   const back = new T.Mesh(new T.BoxGeometry(BANS.w + .05, BANS.h + .05, .034), surfaced(new T.MeshStandardMaterial({ color: 0x4a2f1e, roughness: .6 }), { kind: K.wood })); back.position.set(BANS.x, BANS.y, BANS.z - .02); scene.add(back); const box = { x0: BANS.x - BANS.w / 2 - .025, x1: BANS.x + BANS.w / 2 + .025, y0: BANS.y - BANS.h / 2 - .025, y1: BANS.y + BANS.h / 2 + .025, z0: BANS.z - .04, z1: BANS.z, sound: 'metal', touch: true }, tall = [box.y0, box.y1]; world.boxes.push(box);
   small.add(P.mesh(), new T.Mesh(new T.BoxGeometry(BANS.w + .05, BANS.h + .05, .04), back.material)); small.children[1].position.z = -.022; small.scale.setScalar(SMALL); small.visible = false;
@@ -66,10 +66,12 @@ export function createBanMenu({ scene, world, bans, reports, net, hammers, mods,
     const left = (s, x, y, font, c, max) => { label(g, '', 0, 0, font, c); g.textAlign = 'left'; g.fillText(s, x, y, max); }, list = people(S.q), pages = Math.max(1, Math.ceil(list.length / ROWS)); S.page = Math.min(S.page, pages - 1); const rows = list.slice(S.page * ROWS, (S.page + 1) * ROWS);
     g.fillStyle = '#fff8e6'; g.beginPath(); g.roundRect(20, 104, 960, 62, 14); g.fill(); left(S.q || 'Search a name', 40, 137, `800 36px ${F2}`, S.q ? '#24160c' : '#7a6a58', 900);
     hammerKeys(); for (const b of PLAYERS) {
-      const p = rows[b.i]; if (b.do === 'key') { slab(g, b, b.k === '<' ? '#c4613a' : '#f7ecd4', 12); label(g, { '<': '←', '': 'CLEAR' }[b.k] ?? b.k, b.x + b.w / 2, b.y + 35, `400 40px ${F1}`, b.k === '<' ? '#fff8e6' : '#4a2f1e'); }
+      const p = rows[b.i]; if (b.do === 'key') { slab(g, b, b.k === '<' ? '#c4613a' : '#f7ecd4', 12); label(g, { '<': '←', '': 'CLEAR' }[b.k] ?? b.k, b.x + b.w / 2, b.y + 29, `400 36px ${F1}`, b.k === '<' ? '#fff8e6' : '#4a2f1e'); }
+      else if (b.do === 'copy') { slab(g, b, '#5d8a3c', 12); label(g, 'COPY', b.x + 90, b.y + 29, `400 34px ${F1}`, '#fff8e6'); }
       else if (b.do === 'page') { const can = b.k < 0 ? S.page > 0 : S.page < pages - 1; if (can) { slab(g, b, '#5d8a3c', 12); label(g, b.k < 0 ? 'BACK' : 'MORE', b.x + 75, b.y + 29, `400 32px ${F1}`, '#fff8e6'); } }
       else if (p && b.do === 'kick' && p.here) { slab(g, b, '#2f7fd6', 12); label(g, 'KICK', b.x + 75, b.y + 29, `400 34px ${F1}`, '#fff'); } else if (p && b.do === 'manage') { slab(g, b, '#d02f2f', 12); label(g, 'MANAGE', b.x + 110, b.y + 29, `400 34px ${F1}`, '#fff'); }
     }
+    left('YOUR PLAYER ID', 24, 808, `800 20px ${F2}`, '#ffd21f', 400); left(bans.S.id, 24, 836, `800 38px ui-monospace, Consolas, monospace`, '#fff', 760);
     rows.forEach((p, i) => { const y = 180 + i * 62; left(p.name, 28, y + 20, `800 32px ${F2}`, '#fff', 400); left(status(p) + (p.key ? '  #' + p.key : ''), 28, y + 45, `800 21px ${F2}`, p.banned ? '#ff9a8a' : p.here ? '#8fdc7a' : '#cdbfae', 560); });
     if (!list.length) label(g, S.q ? 'No player with that name' : 'Nobody here yet. Join a room first', W / 2, 330, `800 34px ${F2}`, '#f7ecd4', 900); label(g, S.note || (pages > 1 ? `Page ${S.page + 1} of ${pages}` : ''), W / 2, 522, `800 28px ${F2}`, '#ffd21f', 620); P.tex.needsUpdate = true;
   }
@@ -102,7 +104,7 @@ export function createBanMenu({ scene, world, bans, reports, net, hammers, mods,
     if (!b || !bans.isOwner()) return !!b; sound.play('tick', { vol: .5 }); if (b.off) return true; if (b.do === 'tab') { S.who = null; S.tab = b.k; S.page = 0; S.note = ''; draw(); if (b.k === 'reports') reports.seen(); api.onChange?.(); return true; }
     if (b.do === 'power') { S.note = mods.power(b.k); draw(); api.onChange?.(); return true; }
     if (b.on === 'player') { const p = managed(), id = S.rows[b.i]; if (b.do !== 'wipe' && S.sure) { S.sure = 0; S.note = ''; } if (b.do === 'back') manage(null); else if (b.do === 'days') ban(p, b.days); else if (b.do === 'unban') unban(p); else if (b.do === 'kick') kick(p); else if (b.do === 'perms') perms(p); else if (b.do === 'admin' || b.do === 'tester') grant(p, b.do); else if (b.do === 'wipe') wipe(p); else if (b.do === 'item') strip(p, id); else S.page = Math.max(0, S.page + b.k); draw(); return true; }
-    if (b.do === 'guard') { watchful(); return true; }
+    if (b.do === 'guard') { watchful(); return true; } if (b.do === 'copy') { copy(bans.S.id); return true; }
     if (b.do === 'done') { const r = S.rows[b.i]; if (r) reports.done(r.id); draw(); api.onChange?.(); return true; } const p = b.i == null ? null : b.on === 'reports' ? S.rows[b.i] && accused(S.rows[b.i]) : people(S.q)[S.page * ROWS + b.i];
     if (b.do === 'key') { S.q = b.k === '' ? '' : b.k === '<' ? S.q.slice(0, -1) : cleanName(S.q + b.k); S.page = 0; S.note = ''; } else if (b.do === 'page') S.page = Math.max(0, S.page + b.k); else if (b.do === 'hammer') hammers.take(hammers.S.kind === b.k ? '' : b.k); else if (b.do === 'kick') kick(p); else { manage(p); return true; } draw(); return true;
   }

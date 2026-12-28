@@ -44,13 +44,13 @@ export function createNet({ guard, scene, me, getPose, onChange, shells, baby, w
     const code = cleanCode(raw); await ready; if (!lobby || code.length < 3 || state.status === 'joining') return false;
     leave(); const me2 = ++turn; state.status = 'joining'; state.error = ''; let next = null, own = false; // the 2: copies from before version 114 believe whoever says that they are the owner, so they meet in rooms of their own
     try { next = await lobby.join('jungle2-' + code.toLowerCase()); }
-    catch (e) { if (e?.code === 'not_permitted') { next = lobby; own = true; } else if (e?.code === 'full') state.error = 'That room is full. Try another code.'; else state.error = ['not_granted', 'revoked'].includes(e?.code) ? 'You need an invite to this game to play online.' : 'Could not join. Try again in a moment.'; } // no named rooms here: share the lobby and sort by code
+    catch (e) { if (e?.code === 'not_permitted') { next = lobby; own = true; } else if (e?.code === 'locked') state.error = 'That room is locked. Ask its maker to unlock it.'; else if (e?.code === 'full') state.error = 'That room is full. Try another code.'; else state.error = ['not_granted', 'revoked'].includes(e?.code) ? 'You need an invite to this game to play online.' : 'Could not join. Try again in a moment.'; } // no named rooms here: share the lobby and sort by code
     if (me2 !== turn) return false; state.status = 'ready'; if (!next) { onChange('bad'); return false; }
     room = next; shared = own; state.code = code; joinedAt = performance.now(); offAt = 0; backAt = -1e9; sent = 0; baby.join(); wrtb.join(); bird.join(); radio.join(); sector.join();
     const here = room; trial = bans.out ? performance.now() + 3000 : 0; if ('onOrder' in room) room.onOrder = o => bans.take(o).then(ok => { if (ok) refresh(); }); room.onPeers(() => {}, () => { if (room === here) { room = null; clear(); baby.leave(); wrtb.leave(); bird.leave(); sector.leave(); state.code = ''; state.error = 'The connection closed. Join again.'; refresh(); onChange('leave'); } });
     push(); refresh(); onChange('join'); return true;
   }
-  const make = () => { const r = crypto.getRandomValues(new Uint32Array(4)); return join([...r].map(n => LETTERS[n % LETTERS.length]).join('')); };
+  const make = () => { const r = crypto.getRandomValues(new Uint32Array(6)); return join([...r].map(n => LETTERS[n % LETTERS.length]).join('')); };
   function clear() { for (const o of others.values()) drop(o); others.clear(); guard.leave(); broken.clear(); mods.leave(); kicked.clear(); proofs.clear(); proof = order = thanks = null; proofFor = ''; trial = 0; giving?.done(''); }
   function leave() { turn++; if (room) { if (shared) quiet(room.presence({ fc: null, st: null, r: null, p: null, t: null, b: null, bh: null, lz: null, wh: null, wr: null, jh: null, jr: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, ow: null, or: null, gf: null, gg: null, rq: null, rk: null, bg: null, gp: null, au: null, hm: null, pn: null, nv: null, sl: null, gn: null, dm: null, bk: null, pw: null, ic: null, hx: null, rp: null, rd: null, sk: null, sf: null, cq: null, mo: null, mg: null, mb: null, mk: null, mw: null, my: null, mf: null, mp: null, lo: null, lg: null, lb: null, pp: null, wo: null, wg: null, wb: null, ws: null, tb: null, tg: null, tl: null, tc: null, cl: null, cc: null, cr: null, tr: null, ho: null, hg: null, hb: null, hs: null, vl: null, cy: null, rn: null, rj: null, rv: null, mz: null, zo: null, zg: null, zb: null, zs: null, zt: null, zy: null, nq: null, nw: null, no: null, ng: null, nb: null, ab: null, ut: null, ua: null, qo: null, qg: null, qb: null, qs: null, qt: null, qr: null, qy: null, ql: null, qc: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); wrtb.leave(); bird.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
   function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), au: null, ...baby.share(), ...wrtb.share(), ...bird.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, pn: null, nv: null, sl: null, gn: null, dm: null, bk: null, pw: null, ic: null, hx: null, rp: null, rd: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
@@ -83,6 +83,7 @@ export function createNet({ guard, scene, me, getPose, onChange, shells, baby, w
     if (typeof pr.rq === 'string' && q.report !== pr.rq && q.device && bans.isOwner()) { q.report = pr.rq; reports.take(pr.rq, q.device); } const k2 = pr.rk?.s; if (typeof k2 === 'string' && q.receipt !== k2) { q.receipt = k2; reports.heard(pr.rk); } // reports for the owner, and the owner's receipts (reports.js)
     guard.meet(id, pr, q.device, place(id)); if (!kicked.has(id) && guard.isOut(id, q.device, now)) return true; // caught by the anti-cheat
     const banned = !!q.device && bans.banned(q.device), k = kicked.get(id); if (banned && !k) kicked.set(id, { at: now, ban: true }); else if (k?.ban && !banned) kicked.delete(id); // the owner lifted it
+    if (blocks.has(q.device || id)) { if (room.hosting && now - (q.blocked ??= now) > 1500) room.drop?.(id); return true; } // you blocked them. If you run the room, they are out of it too
     if (!kicked.has(id)) return false; if (now - kicked.get(id).at > 1500) room.drop?.(id); return true;
   }
   // ---- gifts from the owner. Signed like a kick, and made out to one browser's id, so nobody else can send or take one
@@ -100,6 +101,10 @@ export function createNet({ guard, scene, me, getPose, onChange, shells, baby, w
     if (here === room) sendOff(m.ban ? sentence() : 'The owner kicked you out of that room.');
   }
   const sentence = () => { const at = bans.ends(bans.S.id); return `The owner has banned you from playing in rooms${at === Infinity ? '' : ' until ' + new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`; };
+  // ---- blocking: you never see or hear them again, by their player id. Kept in this browser
+  const BLOCKS = 'monkey-blocked', blocks = new Map(); try { for (const [d, name] of JSON.parse(localStorage.getItem(BLOCKS)) ?? []) if (typeof d === 'string') blocks.set(d, cleanName(name) || 'MONKEY'); } catch { /* nobody yet */ }
+  function block(device, name, yes = true) { if (!device) return false; blocks.delete(device); if (yes) blocks.set(device, cleanName(name) || 'MONKEY'); while (blocks.size > 200) blocks.delete(blocks.keys().next().value); try { localStorage.setItem(BLOCKS, JSON.stringify([...blocks].filter(([d]) => d.length === 22))); } catch { /* until the page closes */ } for (const q of proofs.values()) q.blocked = undefined; refresh(); return true; }
+  const lock = (on = !room?.locked) => { if (!room?.hosting) return false; room.locked = !!on; refresh(); return true; }; // nobody new gets in
   function sendOff(why) { leave(); state.error = why; onChange('out'); }
   async function kick(id, ban = false) { // the owner's own copy obeys the order too
     if (!room || !others.has(id)) return false; const signed = await bans.write({ k: 'kick', room: state.code, to: id, ...(ban ? { ban: 1 } : {}) }); if (!signed || !room) return false; order = { signed, until: performance.now() + 5000 }; push(); await obey(signed); return true;
@@ -134,7 +139,7 @@ export function createNet({ guard, scene, me, getPose, onChange, shells, baby, w
     if (mineId && (proofFor !== mineId || bans.time() - provedAt > RENEW)) { if (proofFor !== mineId) proof = null; proofFor = mineId; const t = provedAt = bans.time(), what = place(mineId); bans.prove(`id|${what}|${t}`).then(p => { if (p && proofFor === mineId && place(mineId) === what) proof = { ...p, t }; }); }
     for (const f of [() => baby.hear(told, mineId), () => wrtb.hear(told, mineId, others), () => bird.hear(told, mineId, others), () => radio.hear(told), () => sector.hear(told, mineId), () => mods.hear(told, others)]) safely(f); if (changed) refresh();
   }
-  return { state, get id() { return proofFor; }, kick, ban, bar, grant, wipe, watchful, gift, join, make, leave, update, refresh, others, get room() { return room; } };
+  return { state, get id() { return proofFor; }, kick, ban, bar, grant, wipe, watchful, gift, block, blocks, lock, get hosting() { return !!room?.hosting; }, get locked() { return !!room?.hosting && room.locked; }, join, make, leave, update, refresh, others, get room() { return room; } };
 }
 
 const FINE = i => i < 3 || i > 13 && i < 34 && (i - 14) % 10 < 3; // the numbers that say where something is need more digits than the ones that say how it is turned

@@ -208,7 +208,7 @@ The purple portal in the lobby, between the snack machine and Sector B, leads to
 
 ## The vent, titles and the mod menu
 
-A vent in the back wall of the lobby opens for owners and admins. Type a passcode on the keypad beside it once, and that browser is remembered. The passcode also gives you a title above your name: OWNER, ADMIN or BETA TEST. Beta testers cannot open the vent or use the mods. They equip their beta menu, and put their tag on or off, at the equip station in the coin shop. After that G, the **Beta menu** button, or Y on the left controller in VR opens a menu with the abilities, the whistle for Jordan, two monsters (the Stoker and the skull monster, see `TESTED` in `mods.js`) and the beta cosmetics. A beta tester who is a monster catches monkeys like anyone else, but only owners and admins can pull off heads. While you are near the keypad, other players are not told where you are, so nobody can watch you type.
+A vent in the back wall of the lobby is there for the owner and admins only, who are known by their player id. Everyone else sees and touches a plain wall (`cover` in `vent.js`). There is no keypad. The owner signs in once per browser with `#owner` at the end of the address, and gives others their title in the owner menu: ADMIN or BETA TEST. Someone whose perms were removed cannot sign in with any code. Beta testers cannot open the vent or use the mods. They equip their beta menu, and put their tag on or off, at the equip station in the coin shop. After that G, the **Beta menu** button, or Y on the left controller in VR opens a menu with the abilities, the whistle for Jordan, two monsters (the Stoker and the skull monster, see `TESTED` in `mods.js`) and the beta cosmetics. A beta tester who is a monster catches monkeys like anyone else, but only owners and admins can pull off heads.
 
 The board in the room behind the vent picks the tag you wear: your own title, one below it, or none.
 
@@ -258,17 +258,20 @@ Kicks and bans are signed with a key that only the owner's passcode opens, and e
 
 **The anti-cheat** is in `guard.js`. There is no server, so every copy of the game checks the other players by itself:
 
-- **Player ids.** Each browser has a key pair, and its id is a fingerprint of the public half. Seeing an id does not help anyone to use it, because every proof is signed with the private half, for this room and this visit, and says when it was made. Whoever has not proved an id after eight seconds is not seen or heard. The owner menu shows ids and copies them.
+- **Player ids.** Each browser has a key pair, and its id is a fingerprint of the public half. Seeing an id does not help anyone to use it, because every proof is signed with the private half, for this room and this visit, and says when it was made. Whoever has not proved an id after eight seconds is not seen or heard. The owner menu shows ids and copies them, and everyone finds their own on the leaderboard page (P).
 - **Titles.** Admins and beta testers have no passcode. The owner picks them in the owner menu (**Make admin**, **Make beta tester**), and their id goes on the owner's signed list (`ranks` in `bans.js`). The owner's own badge is signed with the key that the owner's passcode opens. With ids in `OWNERS` in `staff.js`, an order also needs the signature of one of those devices, and a stolen passcode is worth nothing.
 - **Signed powers.** Whatever needs a title (`SIGNED`) is signed again and again while it is used, so the host of a room, who passes it on, cannot add to it, and a recording is worthless after half a minute. Everything else that a player says about these things is left out before the rest of the game hears it (`clean`).
 - **Floods and broken data.** The host cuts off whoever sends more than 90 messages a second (`p2p.js`), and data that makes no sense cannot stop the game (`net.js`).
 - **Receipts.** A gift from the owner is kept with its signature, and others only see a bundle or admin cosmetic with one. Gifts from before version 112 have none: the owner is told when someone wears such a thing, and can give it again.
 - **Moves.** Without a badge nobody can run faster than `LIMIT` for long, hang in the air in the jungle or the lobby, jump about, or have a clock that runs too fast. Whoever does it twice within a minute is not seen or heard for five minutes by the players who noticed, and the owner gets a report. The owner goes on seeing them. After a power that shoves people nobody is judged for six seconds.
+- **Blocking.** **Report** on the leaderboard also has **Block**: you do not see or hear that player any more, in any room, until you unblock them (`monkey-blocked` in the browser's storage). Nobody who is blocked by the host gets into their room.
+- **Locked rooms.** Whoever made the room can press **Lock room** in the Room window of the computer, and nobody new gets in. New room codes have six letters.
+- **Names.** A name that pretends to be staff, such as 0WNER, is shown as MONKEY unless its player has a title.
 - **Coins.** `wallet.js` seals the numbers in the browser's storage. Someone who only edits them gets the old ones back.
 
 It never bans by itself. The button **Anti-cheat is on** in the owner menu, and on its Reports page, switches it off for everyone. A new power that is shared with others must be added to the lists at the top of `guard.js`, or nobody will see it move people without blame. Someone who rewrites their own game can still give themselves coins and things that coins buy, and cheat a little within the limits.
 
-`staff.js` holds only fingerprints of the passcodes. Set the owner's with `node source/set-passcode.mjs owner`. Admins and testers have none. The lock works in the game itself. Someone who rewrites the game in their own browser can get past it, but others do not see a title without a badge. Keep nothing secret in there. `vent.js` is the vent and keypad, and `mods.js` is the menu.
+`staff.js` holds only fingerprints of the passcodes. Set the owner's with `node source/set-passcode.mjs owner`. Admins and testers have none. The lock works in the game itself. Someone who rewrites the game in their own browser can get past it, but others do not see a title without a badge. Keep nothing secret in there. `vent.js` is the vent, and `mods.js` is the menu.
 
 ## Coins and the coin shop
 
