@@ -11,6 +11,8 @@ export const SKILLS = {
   nobody: { name: 'Gravity Well', wind: 1.05, after: 1, near: 3, far: 14, cool: [13, 18], rest: 8, hint: 'Gravity is breaking! Get out of the violet ring', say: 'tears a hole in gravity. Whoever stands in the ring is thrown up and falls slowly' },
   flesh: { name: 'Pounce', wind: .8, after: .45, near: 5, far: 13, cool: [11, 16], rest: 5, hint: 'He is going to jump! Get off the red ring', say: 'leaps far ahead, and the landing knocks everyone over' },
   guard: { name: 'Tidal Wave', wind: .95, after: 1.2, near: 4, far: 12, cool: [14, 19], rest: 8, hint: 'A wave! Swim out of its way', say: 'throws a big wave that knocks everyone over' },
+  // the owner's own (OWNED in mods.js). No level has one, so only a player ever does this
+  undertow: { name: 'Tractor Beam', wind: .6, after: 0, near: 0, far: 0, cool: [1e9, 1e9], rest: 5.5, hint: 'A tractor beam! Get behind something', say: 'drags everyone in the light of its lantern' },
 };
 export const LEAP = .65, HOP = 3; // the flesh monkey's jump: how many seconds, and how high
 

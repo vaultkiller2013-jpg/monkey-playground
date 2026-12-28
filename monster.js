@@ -21,7 +21,9 @@ const BARKER = { file: () => import('./carnival-model.js'), arm: [[.50, .40], [.
 const YETI = { file: () => import('./yeti-model.js'), arm: [[.54, .38], [.42, .84]], leg: [[.25, .02], [.30, -.12]], hips: [1.0, .86], back: [-.12, -.38], pitch: [.04, .60], stride: 1.05, wrist: .165, hang: [.62, .60, .22], palm: [.15, .55], flat: false, knee: .24, jaw: .60, hair: [.80, .87, .96] };
 // Major Nobody of Level 6 (source/make-nobody.py): an empty space suit. hair: the crystals that grow out of it. cold: its glow is violet instead of orange
 const NOBODY = { ...YETI, file: () => import('./nobody-model.js'), hair: [.62, .30, 1.0], cold: 1 };
-const KINDS = { stoker: STOKER, skull: SKULL, siren: MAYDAY, flesh: FLESH, guard: GUARD, barker: BARKER, yeti: YETI, nobody: NOBODY };
+// Undertow, the owner's own giant from the deep sea (source/make-undertow.py): short legs, heavy arms and a lantern on a stalk
+const UNDERTOW = { file: () => import('./undertow-model.js'), arm: [[.48, .30], [.50, .54]], leg: [[.19, .02], [.30, -.16]], hips: [.97, .66], back: [-.06, -.36], pitch: [.06, .85], stride: .85, wrist: .065, hang: [.52, .60, .12], palm: [.05, -1.42], flat: true, knee: .25, jaw: .62, grasp: .17 };
+const KINDS = { stoker: STOKER, skull: SKULL, siren: MAYDAY, flesh: FLESH, guard: GUARD, barker: BARKER, yeti: YETI, nobody: NOBODY, undertow: UNDERTOW };
 
 // Returns a function that makes one: the one that hunts, and one for every player who is the Stoker. They share the shape and the pictures.
 export async function buildMonster(U, kind = 'stoker') {

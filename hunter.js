@@ -76,7 +76,15 @@ export function buildPaths(B, map = SECTOR) {
 
 // kind: which monster (monster.js). B: the place it lives in, with its lamps
 export async function buildHunter(scene, B, { kind = 'stoker', map = SECTOR, dress = dressUp } = {}) {
-  const make = await buildMonster(B.U, kind), paths = buildPaths(B, map); const tex = (stops, w = 64) => { const c = document.createElement('canvas'); c.width = c.height = w; const g = c.getContext('2d'), k = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); stops.forEach(([a, s]) => k.addColorStop(a, s)); g.fillStyle = k; g.fillRect(0, 0, w, w); return new T.CanvasTexture(c); };
+  const body = await bodies(B.U, kind), paths = buildPaths(B, map), main = body(B.group);
+  // everything goes dark when it has you. Drawn straight over the picture, so it covers both eyes in a headset
+  const veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { k: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float k;void main(){gl_FragColor=vec4(.012,.008,.006,k);}', transparent: true, depthTest: false, depthWrite: false })); veil.frustumCulled = false; veil.renderOrder = 99; veil.visible = false; scene.add(veil);
+  return { M: main.M, main, body, scene, paths, lamps: B.lamps3, veil, map, dress, kind };
+}
+// A monster that lives nowhere and is only ever a player: it takes its light from H, one that does (undertow in game.js)
+export async function buildGuest(H, U, kind, dress) { return Object.assign(Object.create(H), { body: await bodies(U, kind), dress, kind }); }
+async function bodies(U, kind) {
+  const make = await buildMonster(U, kind); const tex = (stops, w = 64) => { const c = document.createElement('canvas'); c.width = c.height = w; const g = c.getContext('2d'), k = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); stops.forEach(([a, s]) => k.addColorStop(a, s)); g.fillStyle = k; g.fillRect(0, 0, w, w); return new T.CanvasTexture(c); };
   const glow = tex([[0, '#fff'], [.25, '#ffffff70'], [1, '#ffffff00']]), puff = tex([[0, '#ffffffb0'], [.6, '#ffffff40'], [1, '#ffffff00']]), dark = tex([[0, '#000000c8'], [.45, '#00000080'], [1, '#00000000']]);
   // One of them with its eyes, smoke, sparks and shadow
   function body(parent) {
@@ -87,12 +95,10 @@ export async function buildHunter(scene, B, { kind = 'stoker', map = SECTOR, dre
     const shade = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: dark, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); group.add(shade); group.visible = false;
     return { M, group, eyes, smoke, sparks, shade, suns: [0, 1].map(() => ({ way: v(0, 1, 0), c: new T.Color(0) })), sunT: 0, free() { parent.remove(M.root, group); for (const o of [...eyes, ...smoke, sparks, shade]) o.material.dispose(); sg.dispose(); shade.geometry.dispose(); M.mesh.material.dispose(); M.mesh.skeleton.dispose(); } };
   }
-  const main = body(B.group);
-  // everything goes dark when it has you. Drawn straight over the picture, so it covers both eyes in a headset
-  const veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { k: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float k;void main(){gl_FragColor=vec4(.012,.008,.006,k);}', transparent: true, depthTest: false, depthWrite: false })); veil.frustumCulled = false; veil.renderOrder = 99; veil.visible = false; scene.add(veil);
-  return { M: main.M, main, body, scene, paths, lamps: B.lamps3, veil, map, dress, kind };
+  return body;
 }
 
+export const LANTERN = [0, .283, .315]; // where Undertow's lamp hangs, measured from the bone of its head
 // ---- how a Stoker looks where it stands: lamps, eyes, smoke, sparks and shadow
 const at1 = v(), at2 = v();
 // moon, night: what shines on it in the forests of Level 2 and Level 3, which hollow.js and pines.js work out
@@ -122,6 +128,13 @@ export function dressFlesh(H, b, dt, ear, los) {
   const { M } = b, k = M.size, show = b.group.visible = M.root.visible; M.look.uQc.value.setScalar(0); if (!show) return; shone(H, b, dt, los); shadow(b); b.shade.scale.multiplyScalar(k * .8); b.shade.position.y += .03; b.sparks.visible = false; const hot = lerp(.55, 1, smoothstep(M.now.heat, .8, 1.25)), dust = b.puff || 0;
   for (const s of b.smoke) { s.visible = dust > .01; if (!s.visible) continue; const a = s.i * 2.4, r = (1.1 - dust) * 2.6 + .4; s.position.set(M.pos.x + Math.cos(a) * r, M.pos.y + .5 + (s.i % 4) * .9 * k * .6, M.pos.z + Math.sin(a) * r); s.scale.setScalar(1.6 + (1 - dust) * 2.2); s.material.color.setHex(0x6b4a48); s.material.opacity = .55 * dust; }
   for (const e of b.eyes) { M.spot('head', e.position, e.side * .062, .085, .17); e.material.color.setHex(0xffa060); e.scale.setScalar(.05 * k * (1 + .05 * Math.min(40, at1.copy(e.position).distanceTo(ear)))); at2.set(0, 0, 1).transformDirection(M.B.head.matrixWorld); e.visible = !b.inside; e.material.opacity = clamp(at2.dot(at1.copy(ear).sub(e.position).normalize()) * 1.8, 0, 1) * hot * .9; }
+}
+
+// Undertow (the owner's own) carries a lantern on a stalk, which gets brighter while it pulls. want.heat above 1.4 is the beam (skills.js)
+export function dressUndertow(H, b, dt, ear, los) {
+  const { M } = b, show = b.group.visible = M.root.visible, k = M.size; if (!show) { M.look.uQc.value.setScalar(0); return; } shone(H, b, dt, los); shadow(b); b.shade.scale.multiplyScalar(k * .85); b.shade.position.y += .03 * (k - 1); for (const s of b.smoke) s.visible = false; b.sparks.visible = false;
+  b.pull = (b.pull ?? 0) + ((b.beam ? 1 : 0) - (b.pull ?? 0)) * ease(dt, 5); const [lamp, halo] = b.eyes, on = .7 + .3 * b.pull; for (const [e, size, k1] of [[lamp, .26, .75], [halo, .8, .22]]) { M.spot('head', e.position, ...LANTERN); e.material.color.setHex(0xffc058); e.visible = !b.inside; e.scale.setScalar(size * k * (1 + .7 * b.pull) * (1 + .008 * Math.min(60, at1.copy(ear).distanceTo(e.position)))); e.material.opacity = k1 * on * (.94 + .06 * Math.sin(M.t * 2.1)); }
+  M.spot('head', M.look.uQ.value, ...LANTERN); M.look.uQc.value.setRGB(1, .66, .24).multiplyScalar(b.inside ? 0 : .8 + 1.4 * b.pull);
 }
 
 // Mayday has one amber lamp on top of his head that blinks slowly, and something glows deep in his horn when it opens
