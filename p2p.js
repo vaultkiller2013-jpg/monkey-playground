@@ -12,7 +12,7 @@ const count = n => Number.isInteger(n) && n >= 0;
 const changes = (from, to) => { const f = {}; for (const k in to) if (to[k] !== from[k] && JSON.stringify(to[k]) !== JSON.stringify(from[k])) f[k] = to[k]; for (const k in from) if (!(k in to)) f[k] = null; return f; };
 const merge = (from, f) => { const p = { ...from, ...f }; for (const k in f) if (f[k] === null) delete p[k]; return p; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-let library; const load = () => library ??= new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = 'lib/peerjs.min.js'; s.onload = ok; s.onerror = () => { library = null; no(fail('upstream_error')); }; document.head.append(s); });
+let library; export const load = () => library ??= new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = 'lib/peerjs.min.js'; s.onload = ok; s.onerror = () => { library = null; no(fail('upstream_error')); }; document.head.append(s); });
 
 export function createP2P(options = {}) {
   let live = null; // the room this page is in

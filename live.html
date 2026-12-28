@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ST. Monk's live</title><meta name="robots" content="noindex"><link rel="icon" href="brand/emblem.svg">
+<!-- The live picture of the game, for OBS or any other streaming app. The game sends it from stream.js. Once a picture is there, nothing else is on this page. The code is never shown, because this page may be on a stream. -->
+<style>
+@font-face{font-family:"Lilita One";src:url(fonts/lilita-one.woff2) format("woff2");font-display:swap}@font-face{font-family:Nunito;font-weight:200 700;src:url(fonts/nunito-600.woff2) format("woff2");font-display:swap}@font-face{font-family:Nunito;font-weight:701 1000;src:url(fonts/nunito-800.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;height:100%;background:#0d1a12;color:#fff;font:600 18px/1.45 Nunito,Verdana,sans-serif;overflow:hidden}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}main{position:fixed;inset:0;overflow:auto;display:flex;padding:24px}
+#card{margin:auto;width:min(560px,100%);text-align:center}#card img{width:112px;height:112px}h1{margin:8px 0 6px;font:400 40px/1.1 "Lilita One",Nunito,sans-serif;color:#ffd21f;text-shadow:0 3px 0 #0007}p{margin:0 0 14px}
+form{display:flex;gap:10px;justify-content:center;margin:18px 0}input{width:230px;height:60px;border:0;border-radius:14px;background:#f7ecd4;color:#2b1c12;font:400 32px/1 "Lilita One",Nunito,sans-serif;letter-spacing:.12em;text-align:center;text-transform:uppercase}
+button{min-height:48px;padding:0 20px;border:0;border-radius:14px;background:#ffd21f;color:#2b1c12;font:800 18px/1 Nunito,sans-serif;cursor:pointer;box-shadow:0 3px 0 #0006}button.quiet{background:#dfe3ee}:focus-visible{outline:3px solid #fff;outline-offset:3px}
+ol{margin:22px auto 0;padding:16px 20px 16px 42px;max-width:480px;text-align:left;border-radius:14px;background:#ffffff14;border-top:4px solid #ffd21f}li{margin:4px 0}#wrong{color:#ffb4a8;min-height:1.45em;margin:0}
+#tools{position:fixed;left:0;right:0;bottom:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}.awake #tools,#tools:focus-within{opacity:1;pointer-events:auto}.live:not(.awake){cursor:none}#hear{position:fixed;left:50%;top:24px;transform:translateX(-50%)}
+@media(prefers-reduced-motion:reduce){#tools{transition:none}}
+</style>
+<script type="importmap">{"imports":{"./stream.js":"./stream.js?v=110","./p2p.js":"./p2p.js?v=110"}}</script>
+</head><body>
+<video id="v" playsinline hidden></video>
+<main id="m"><div id="card"><img src="brand/emblem.svg" alt=""><h1 id="head">Go live with ST. Monk's</h1><p id="text" role="status">Type the code that the camera in the game shows you.</p>
+<form id="f" autocomplete="off"><input id="code" maxlength="6" autocapitalize="characters" spellcheck="false" aria-label="Live code" placeholder="CODE"><button>Watch</button></form><p id="wrong" role="alert"></p>
+<ol id="how"><li>In the game, open the camera. In VR, click the right thumbstick.</li><li>Press <b>GO LIVE</b> and read the code.</li><li>Type it here.</li></ol></div></main>
+<button id="hear" hidden>Turn the sound on</button>
+<div id="tools" hidden><button id="copy">Copy link for OBS</button><button id="full" class="quiet">Full screen</button><button id="other" class="quiet">Other code</button></div>
+<script type="module">
+import { createWatch, tidy, good } from './stream.js';
+const $ = i => document.getElementById(i), KEY = 'monkey-live-watch', V = $('v'); let watch = null, code = '', state = '';
+const SAY = { waiting: ['Waiting for the game', 'The picture starts by itself as soon as you press GO LIVE in the game.'], ended: ['Waiting for the game', 'The live camera is off. The picture comes back by itself when you go live again.'], lost: ['Waiting for the game', 'The connection was lost. It tries again by itself.'], offline: ['No connection', 'Check the internet. It tries again by itself.'], full: ['Too many screens', 'Three screens are watching already. Close one of them.'] };
+function show(s) { state = s; const on = s === 'live'; document.body.classList.toggle('live', on); $('m').hidden = on; V.hidden = !on; $('tools').hidden = !code; $('f').hidden = $('how').hidden = !!code; if (!on) $('hear').hidden = true; if (!on && SAY[s]) [$('head').textContent, $('text').textContent] = SAY[s]; }
+async function play(stream) { if (V.srcObject === stream) return; V.srcObject = stream; V.muted = false; try { await V.play(); } catch (e) { if (e.name !== 'NotAllowedError' || V.srcObject !== stream) return; V.muted = true; $('hear').hidden = false; V.play().catch(() => {}); } }
+function begin(c) { watch?.stop(); code = c; try { localStorage.setItem(KEY, c); } catch { /* type it again next time */ } watch = createWatch({ code: c, options: window.PEER_OPTIONS, onState: show, onStream: play }); window.watch = watch; }
+$('f').onsubmit = e => { e.preventDefault(); const c = tidy($('code').value); if (!good(c)) { $('wrong').textContent = 'A code has 6 letters and numbers. It never has an I, L, O, 0 or 1.'; return; } $('wrong').textContent = ''; $('code').value = ''; begin(c); };
+$('hear').onclick = () => { V.muted = false; $('hear').hidden = true; }; $('full').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}); };
+$('other').onclick = () => { watch?.stop(); watch = null; code = ''; try { localStorage.removeItem(KEY); } catch { /* nothing kept */ } history.replaceState(null, '', location.pathname + location.search); V.srcObject = null; show(''); $('head').textContent = 'Go live with ST. Monk\'s'; $('text').textContent = 'Type the code that the camera in the game shows you.'; $('code').focus(); };
+$('copy').onclick = async () => { const link = `${location.origin}${location.pathname}#${code}`; try { await navigator.clipboard.writeText(link); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Could not copy'; } setTimeout(() => { $('copy').textContent = 'Copy link for OBS'; }, 2000); };
+let t = 0; for (const k of ['pointermove', 'pointerdown', 'keydown']) addEventListener(k, () => { document.body.classList.add('awake'); clearTimeout(t); t = setTimeout(() => document.body.classList.remove('awake'), 2500); });
+addEventListener('hashchange', () => { const c = tidy(location.hash); if (good(c) && c !== code) begin(c); });
+{ let c = tidy(location.hash); if (!good(c)) try { c = tidy(localStorage.getItem(KEY)); } catch { c = ''; } if (good(c)) begin(c); else { show(''); $('code').focus(); } }
+</script></body></html>
