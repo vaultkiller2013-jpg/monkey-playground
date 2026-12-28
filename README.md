@@ -249,7 +249,7 @@ The owner has an **owner menu**, which nobody else can open or see: press O or t
 
 - **Ban** them for 1 to 7, 14 or 30 days, or for good. A ban that has an end stops by itself, and until then the player reads when that is. Unban ends it sooner. A banned player is kept out of rooms.
 - **Kick** them. A kicked player may join again.
-- **Remove perms**: they are no longer an admin or beta tester, lose the mods, the vent, the tag and the cosmetics that came with it, and their passcode does not work any more. **Give perms back** undoes it.
+- **Remove perms**: they are no longer an admin or beta tester, lose the mods, the vent, the tag and the cosmetics that came with it, **Make admin** or **Make beta tester** gives them back.
 - **Remove all items**, which asks for a second press because it cannot be undone, or press one item to take only that one. Coins stay. Single items need the player in your room. Everything else also works when they are away, and reaches them the next time they join a room with someone who has the new list.
 
 The menu also hands you the **kick hammer** and the **ban hammer**, which bans for good: press F or click to swing on a computer, or hold the right trigger and swing in VR, where clicking the right stick puts the hammer away.
@@ -258,14 +258,17 @@ Kicks and bans are signed with a key that only the owner's passcode opens, and e
 
 **The anti-cheat** is in `guard.js`. There is no server, so every copy of the game checks the other players by itself:
 
-- **Badges.** A title, the abilities, the jet, being a monster outside the game modes and the staff cosmetics only count with a badge that the owner's key has signed for that one browser. Everything else that a player says about these is left out before the rest of the game hears it (`clean`). The owner's game makes its own badge. An admin or beta tester gets theirs by itself, once, the first time they are in a room with the owner after typing the passcode, and keeps it. Until then the others do not see their title or powers. A new passcode ends the badges that came with the old one.
+- **Player ids.** Each browser has a key pair, and its id is a fingerprint of the public half. Seeing an id does not help anyone to use it, because every proof is signed with the private half, for this room and this visit, and says when it was made. Whoever has not proved an id after eight seconds is not seen or heard. The owner menu shows ids and copies them.
+- **Titles.** Admins and beta testers have no passcode. The owner picks them in the owner menu (**Make admin**, **Make beta tester**), and their id goes on the owner's signed list (`ranks` in `bans.js`). The owner's own badge is signed with the key that the owner's passcode opens. With ids in `OWNERS` in `staff.js`, an order also needs the signature of one of those devices, and a stolen passcode is worth nothing.
+- **Signed powers.** Whatever needs a title (`SIGNED`) is signed again and again while it is used, so the host of a room, who passes it on, cannot add to it, and a recording is worthless after half a minute. Everything else that a player says about these things is left out before the rest of the game hears it (`clean`).
+- **Floods and broken data.** The host cuts off whoever sends more than 90 messages a second (`p2p.js`), and data that makes no sense cannot stop the game (`net.js`).
 - **Receipts.** A gift from the owner is kept with its signature, and others only see a bundle or admin cosmetic with one. Gifts from before version 112 have none: the owner is told when someone wears such a thing, and can give it again.
 - **Moves.** Without a badge nobody can run faster than `LIMIT` for long, hang in the air in the jungle or the lobby, jump about, or have a clock that runs too fast. Whoever does it twice within a minute is not seen or heard for five minutes by the players who noticed, and the owner gets a report. The owner goes on seeing them. After a power that shoves people nobody is judged for six seconds.
 - **Coins.** `wallet.js` seals the numbers in the browser's storage. Someone who only edits them gets the old ones back.
 
 It never bans by itself. The button **Anti-cheat is on** in the owner menu, and on its Reports page, switches it off for everyone. A new power that is shared with others must be added to the lists at the top of `guard.js`, or nobody will see it move people without blame. Someone who rewrites their own game can still give themselves coins and things that coins buy, and cheat a little within the limits.
 
-`staff.js` holds only fingerprints of the passcodes. Set one with `node source/set-passcode.mjs admin` (or `owner`, `tester`). The lock works in the game itself. Someone who rewrites the game in their own browser can get past it, but others do not see a title without a badge. Keep nothing secret in there. `vent.js` is the vent and keypad, and `mods.js` is the menu.
+`staff.js` holds only fingerprints of the passcodes. Set the owner's with `node source/set-passcode.mjs owner`. Admins and testers have none. The lock works in the game itself. Someone who rewrites the game in their own browser can get past it, but others do not see a title without a badge. Keep nothing secret in there. `vent.js` is the vent and keypad, and `mods.js` is the menu.
 
 ## Coins and the coin shop
 

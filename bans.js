@@ -5,7 +5,7 @@
 // player who meets it keeps and passes on (net.js), so it still holds when the owner is away. The same signed list says when a
 // ban ends, whose perms (their title and all that comes with it) are gone, and whose items were all taken away, and when.
 // None of this can stop a banned player from clearing the browser's data, using another device, or rewriting the game.
-import { SEAL, SIGN, HASH, pack, unpack } from './staff.js';
+import { OWNERS, SEAL, SIGN, HASH, pack, unpack } from './staff.js';
 import { cleanName } from './os.js';
 
 const GUARD = {}, MOST = 400, FEW = 100, MET = 100, DAY = 864e5, ID = /^[\w-]{22}$/, bytes = s => new TextEncoder().encode(s), subtle = globalThis.crypto?.subtle; // subtle is missing on pages without https
@@ -18,7 +18,7 @@ const times = o => new Map(Object.entries(o && typeof o === 'object' ? o : {}).f
 
 // onList: a newer list has arrived, or the game has started
 export function createBans({ staff, onList }) {
-  const S = { id: '', at: 0, list: new Set(), until: new Map(), no: new Set(), wipe: new Map(), order: null, guard: true, met: new Map(Array.isArray(load('monkey-met')) ? load('monkey-met') : []) }; // list: the banned ids, until: when a ban ends, for those that do, no: whose perms are gone, wipe: whose items were taken, and when, guard: whether the anti-cheat (guard.js) is on, at: when it was signed, order: the signed list itself. met: the owner's own notes, id to { name, at }
+  const S = { id: '', at: 0, list: new Set(), until: new Map(), no: new Set(), wipe: new Map(), order: null, guard: true, ranks: new Map(), met: new Map(Array.isArray(load('monkey-met')) ? load('monkey-met') : []) }; // list: the banned ids, until: when a ban ends, for those that do, no: whose perms are gone, wipe: whose items were taken, and when, ranks: who is an admin or beta tester, guard: whether the anti-cheat (guard.js) is on, at: when it was signed, order: the signed list itself. met: the owner's own notes, id to { name, at }
   let mine = null, boss = null, key = '', hands = Promise.resolve(); const isOwner = () => staff.S.rank === 'owner';
 
   // ---- this browser's own id
@@ -28,31 +28,34 @@ export function createBans({ staff, onList }) {
     catch { const pair = await subtle.generateKey(SIGN, true, ['sign', 'verify']); mine = pair.privateKey; key = pack(await subtle.exportKey('raw', pair.publicKey)); store('monkey-device', { p: pack(await subtle.exportKey('pkcs8', mine)), k: key }); }
     S.id = await idOf(key); const saved = load('monkey-bans'); if (!saved || !await accept(saved)) onList?.();
   })().catch(() => {});
+  // The time that everyone agrees on: a proof says when it was made, and some computers have a wrong clock. The page's own server says how far off this one is
+  let off = 0; globalThis.fetch?.('manifest.webmanifest', { method: 'HEAD', cache: 'no-store' }).then(r => { const t = Date.parse(r.headers.get('date')); if (t && Math.abs(t - Date.now()) > 5000) off = t - Date.now(); }).catch(() => {}); const time = () => Math.round(Date.now() + off);
   const prove = async what => { await ready; return mine ? { k: key, s: pack(await subtle.sign(HASH, mine, bytes(what))) } : null; };
   // Whose id this is, or '' if they cannot prove it.
   async function whose(proof, what) { try { return await subtle.verify(HASH, await publicKey(proof.k), unpack(proof.s), bytes(what)) ? await idOf(proof.k) : ''; } catch { return ''; } }
 
   // ---- the owner's orders: { o: what it says, s: the signature }
-  async function read(order) { try { return await subtle.verify(HASH, boss, unpack(order.s), bytes(order.o)) ? JSON.parse(order.o) : null; } catch { return null; } }
-  async function write(what) { const o = JSON.stringify(what); return isOwner() && staff.keys ? { o, s: pack(await subtle.sign(HASH, staff.keys.sign, bytes(o))) } : null; }
+  // A signature has three parts: the one of the owner's key, and the key and the signature of the device it was written on, which has to be one of the owner's (OWNERS)
+  async function read(order) { try { const [s, k, d] = order.s.split('.'); if (!await subtle.verify(HASH, boss, unpack(s), bytes(order.o))) return null; if (OWNERS.length && !OWNERS.includes(await whose({ k, s: d }, 'owner' + order.o))) return null; return JSON.parse(order.o); } catch { return null; } }
+  async function write(what) { const o = JSON.stringify(what); if (!isOwner() || !staff.keys) return null; const d = await prove('owner' + o); return d && { o, s: [pack(await subtle.sign(HASH, staff.keys.sign, bytes(o))), d.k, d.s].join('.') }; }
   async function accept(order) { // only a newer list than the one we have counts, so an old one cannot be played back
-    const m = await read(order); if (m?.k !== 'bans' || !(m.at > S.at) || !Array.isArray(m.list)) return false; S.at = m.at; S.list = ids(m.list); S.until = times(m.until); S.no = ids(m.no); S.wipe = times(m.wipe); S.guard = m.guard !== 0; S.order = { o: order.o, s: order.s }; store('monkey-bans', S.order); onList?.(); return true;
+    const m = await read(order); if (m?.k !== 'bans' || !(m.at > S.at) || !Array.isArray(m.list)) return false; S.at = m.at; S.list = ids(m.list); S.until = times(m.until); S.no = ids(m.no); S.wipe = times(m.wipe); S.guard = m.guard !== 0; S.ranks = new Map(Object.entries(m.ranks && typeof m.ranks === 'object' ? m.ranks : {}).filter(([k, r]) => ID.test(k) && ['admin', 'tester'].includes(r))); S.order = { o: order.o, s: order.s }; store('monkey-bans', S.order); onList?.(); return true;
   }
   const take = order => ready.then(() => accept(order));
   const ends = id => S.until.get(id) ?? Infinity, banned = id => S.list.has(id) && Date.now() < ends(id);
   // Change the list and sign it again. One change at a time. Bans that are over are left out.
   const change = (id, f) => hands = hands.then(async () => {
-    await ready; if (id !== GUARD && (!ID.test(id) || id === S.id)) return false; const n = { guard: S.guard, list: new Set([...S.list].filter(banned)), until: new Map(S.until), no: new Set(S.no), wipe: new Map(S.wipe) }; f(n);
-    for (const [k, most] of [['list', MOST], ['no', FEW], ['wipe', FEW]]) while (n[k].size > most) n[k].delete(n[k].keys().next().value); for (const k of n.until.keys()) if (!n.list.has(k)) n.until.delete(k);
-    const order = await write({ k: 'bans', at: Math.max(Date.now(), S.at + 1), list: [...n.list], until: Object.fromEntries(n.until), no: [...n.no], wipe: Object.fromEntries(n.wipe), ...(n.guard ? {} : { guard: 0 }) }); return !!order && accept(order);
+    await ready; if (id !== GUARD && (!ID.test(id) || id === S.id)) return false; const n = { guard: S.guard, ranks: new Map(S.ranks), list: new Set([...S.list].filter(banned)), until: new Map(S.until), no: new Set(S.no), wipe: new Map(S.wipe) }; f(n);
+    for (const [k, most] of [['list', MOST], ['no', FEW], ['wipe', FEW], ['ranks', FEW]]) while (n[k].size > most) n[k].delete(n[k].keys().next().value); for (const k of n.until.keys()) if (!n.list.has(k)) n.until.delete(k);
+    const order = await write({ k: 'bans', at: Math.max(Date.now(), S.at + 1), list: [...n.list], until: Object.fromEntries(n.until), no: [...n.no], wipe: Object.fromEntries(n.wipe), ...(n.ranks.size ? { ranks: Object.fromEntries(n.ranks) } : {}), ...(n.guard ? {} : { guard: 0 }) }); return !!order && accept(order);
   }).catch(() => false);
   // Put someone on the list, for some days or for good (0), or take them off.
   const ban = (id, yes = true, days = 0) => change(id, n => { n.list.delete(id); n.until.delete(id); if (!yes) return; n.list.add(id); if (days) n.until.set(id, Date.now() + days * DAY); });
-  const bar = (id, yes = true) => change(id, n => { n.no.delete(id); if (yes) n.no.add(id); }), wipe = id => change(id, n => { n.wipe.delete(id); n.wipe.set(id, Math.max(Date.now(), (S.wipe.get(id) ?? 0) + 1)); });
+  const bar = (id, yes = true) => change(id, n => { n.no.delete(id); n.ranks.delete(id); if (yes) n.no.add(id); }), grant = (id, rank) => change(id, n => { n.no.delete(id); n.ranks.delete(id); if (rank) n.ranks.set(id, rank); }) /* makes someone an admin or a beta tester */, wipe = id => change(id, n => { n.wipe.delete(id); n.wipe.set(id, Math.max(Date.now(), (S.wipe.get(id) ?? 0) + 1)); });
   const watchful = on => change(GUARD, n => { n.guard = on; }); // the anti-cheat, on or off for everyone who has the list
   function meet(id, name) { // the owner's device notes who it met, to find them in the menu later
-    if (!isOwner() || !id || id === S.id) return; S.met.delete(id); S.met.set(id, { name: cleanName(name) || 'MONKEY', at: Date.now() }); for (const k of S.met.keys()) { if (S.met.size <= MET) break; if (!banned(k) && !S.no.has(k)) S.met.delete(k); } store('monkey-met', [...S.met]);
+    if (!isOwner() || !id || id === S.id) return; S.met.delete(id); S.met.set(id, { name: cleanName(name) || 'MONKEY', at: Date.now() }); for (const k of S.met.keys()) { if (S.met.size <= MET) break; if (!banned(k) && !S.no.has(k) && !S.ranks.has(k)) S.met.delete(k); } store('monkey-met', [...S.met]);
   }
   const nonce = () => pack(crypto.getRandomValues(new Uint8Array(9)));
-  return { S, ready, nonce, prove, whose, read, write, take, ban, bar, wipe, watchful, meet, isOwner, banned, ends, barred: id => S.no.has(id), get out() { return !!S.id && banned(S.id) && !isOwner(); } };
+  return { S, ready, time, nonce, prove, whose, read, write, take, ban, bar, grant, wipe, watchful, meet, isOwner, banned, ends, barred: id => S.no.has(id), get out() { return !!S.id && banned(S.id) && !isOwner(); } };
 }

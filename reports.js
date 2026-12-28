@@ -16,11 +16,11 @@ const whole = (n, most) => Number.isFinite(n) ? Math.min(most, Math.max(0, Math.
 async function secret(mine, theirs, eph, use) {
   const bits = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: theirs }, mine, 256)), all = new Uint8Array([...bits, ...bytes('monkey report'), ...eph]); return subtle.importKey('raw', await subtle.digest('SHA-256', all), 'AES-GCM', false, [use]);
 }
-export async function lock(what) {
+async function lock(what) {
   const pair = await subtle.generateKey(CURVE, true, ['deriveBits']), eph = new Uint8Array(await subtle.exportKey('raw', pair.publicKey)), iv = crypto.getRandomValues(new Uint8Array(12)), boss = await subtle.importKey('raw', unpack(SEAL.sign), CURVE, false, []);
   return [eph, iv, await subtle.encrypt({ name: 'AES-GCM', iv }, await secret(pair.privateKey, boss, eph, 'encrypt'), bytes(JSON.stringify(what)))].map(pack).join('.');
 }
-export async function unlock(text, key) {
+async function unlock(text, key) {
   const [eph, iv, shut] = text.split('.').map(unpack); return JSON.parse(new TextDecoder().decode(await subtle.decrypt({ name: 'AES-GCM', iv }, await secret(key, await subtle.importKey('raw', eph, CURVE, false, []), eph, 'decrypt'), shut)));
 }
 

@@ -4,7 +4,7 @@
 // What a player shares is sent whole every now and then (p). In between only what changed since then is sent (f), because
 // the host passes everything on to everyone and the upload of a home connection is soon full.
 // k says which whole one the changes belong to, and q counts up, so that a message that comes late is not mistaken for news.
-const MAX = 12, QUIET = 7000, WHOLE = 1500, BIG = 4000, CROWDED = 6000, LONGEST = 40000;
+const MAX = 12, QUIET = 7000, WHOLE = 1500, BIG = 4000, CROWDED = 6000, LONGEST = 40000, FLOOD = 90;
 const small = p => !!p && typeof p === 'object' && !Array.isArray(p) && JSON.stringify(p).length <= BIG;
 const order = m => typeof m?.o === 'string' && typeof m.s === 'string' && m.o.length + m.s.length <= LONGEST ? { o: m.o, s: m.s } : null; // a signed ban list, see bans.js
 const fail = code => Object.assign(new Error(code), { code });
@@ -37,7 +37,9 @@ export function createP2P(options = {}) {
     function serve(c) { // we are the host and someone knocked
       const k = c.peer; let key = null;
       c.on('open', () => { if (links.size >= MAX - 1) { send(c, { full: 1 }); setTimeout(() => c.close(), 400); return; } links.set(k, c); c.at = Date.now(); send(c, { hi: 1, d: 1, all: [[me, mine, { base, k, q }], ...[...table].map(([id, e]) => [id, e.p, { base: e.base, k: e.k, q: e.q }])] }); });
-      c.on('data', m => { if (links.get(k) === c && m?.o) { const o = order(m.o), now = Date.now(); if (o && now - (c.said || 0) > 250) { c.said = now; all({ o }, c); room.onOrder?.(o); } return; } if (links.get(k) !== c || !m || typeof m.i !== 'string' || m.i.length > 40 || m.i === me) return; if (key && key !== m.i || !key && table.has(m.i)) return; if (m.d === 1) c.fast = true; c.at = Date.now(); if (!learn(m)) return; key = c.who = m.i; rebuild(); tellAll(m.f ? { i: key, f: m.f, k: m.k, q: m.q } : { i: key, p: m.p, k: m.k, q: m.q }, c); });
+      let n = 0, from = Date.now(), wild = 0; // a program that floods the room is cut off. The game itself sends about twenty messages a second
+      c.on('data', m => { const t = Date.now(); if (t - from > 1000) { wild = n > FLOOD ? wild + 1 : 0; n = 0; from = t; if (wild > 2) { c.bye(); c.close(); return; } } if (++n > FLOOD) return;
+        if (links.get(k) === c && m?.o) { const o = order(m.o), now = Date.now(); if (o && now - (c.said || 0) > 250) { c.said = now; all({ o }, c); room.onOrder?.(o); } return; } if (links.get(k) !== c || !m || typeof m.i !== 'string' || m.i.length > 40 || m.i === me) return; if (key && key !== m.i || !key && table.has(m.i)) return; if (m.d === 1) c.fast = true; c.at = Date.now(); if (!learn(m)) return; key = c.who = m.i; rebuild(); tellAll(m.f ? { i: key, f: m.f, k: m.k, q: m.q } : { i: key, p: m.p, k: m.k, q: m.q }, c); });
       const bye = () => { if (links.get(k) !== c) return; links.delete(k); if (key && table.delete(key)) { rebuild(); all({ x: key }); } }; c.on('close', bye); c.on('error', bye); c.bye = bye;
     }
     const settle = p => { peer = p; mine = { ...mine, v: p.id }; on = true; p.on('call', c => room.onCall ? room.onCall(c) : c.close()); rebuild(); }; // v tells the others where to send voice calls
