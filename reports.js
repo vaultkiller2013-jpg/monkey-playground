@@ -6,6 +6,7 @@ import { SEAL, TITLES, pack, unpack } from './staff.js';
 import { cleanCode, cleanName } from './os.js';
 
 export const WHY = [['HATE SPEECH', '#d02f2f'], ['HACKING', '#8a3fe0'], ['TOXICITY', '#e07a1c']], NAMED = ['hate speech', 'hacking', 'toxicity'];
+export const FOUND = ['ran too fast', 'was flying', 'kept teleporting', 'sped up the game']; // what the anti-cheat found (KINDS in guard.js, in that order)
 const KEPT = 100, EACH = 12, WAITING = 20, LONGEST = 1400, AGAIN = 10 * 60e3, SAME = 60 * 60e3; // reports the owner keeps, how many of them from one player, how many can wait here, how long a locked one may be, how soon you can report someone for the same thing again, and how long the same report is only counted
 const ID = /^[\w-]{22}$/, OWN = /^[\w-]{12}$/, subtle = globalThis.crypto?.subtle, bytes = s => new TextEncoder().encode(s), CURVE = { name: 'ECDH', namedCurve: 'P-256' };
 const load = k => { try { const a = JSON.parse(localStorage.getItem(k)); return Array.isArray(a) ? a : []; } catch { return []; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* until the page closes */ } };
@@ -15,11 +16,11 @@ const whole = (n, most) => Number.isFinite(n) ? Math.min(most, Math.max(0, Math.
 async function secret(mine, theirs, eph, use) {
   const bits = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: theirs }, mine, 256)), all = new Uint8Array([...bits, ...bytes('monkey report'), ...eph]); return subtle.importKey('raw', await subtle.digest('SHA-256', all), 'AES-GCM', false, [use]);
 }
-async function lock(what) {
+export async function lock(what) {
   const pair = await subtle.generateKey(CURVE, true, ['deriveBits']), eph = new Uint8Array(await subtle.exportKey('raw', pair.publicKey)), iv = crypto.getRandomValues(new Uint8Array(12)), boss = await subtle.importKey('raw', unpack(SEAL.sign), CURVE, false, []);
   return [eph, iv, await subtle.encrypt({ name: 'AES-GCM', iv }, await secret(pair.privateKey, boss, eph, 'encrypt'), bytes(JSON.stringify(what)))].map(pack).join('.');
 }
-async function unlock(text, key) {
+export async function unlock(text, key) {
   const [eph, iv, shut] = text.split('.').map(unpack); return JSON.parse(new TextDecoder().decode(await subtle.decrypt({ name: 'AES-GCM', iv }, await secret(key, await subtle.importKey('raw', eph, CURVE, false, []), eph, 'decrypt'), shut)));
 }
 
@@ -31,7 +32,7 @@ export function createReports({ bans, staff, onNew, onSent }) {
   const saveOut = () => store('monkey-reports-out', out), save = () => { S.rev++; store('monkey-reports', box); };
   function clean(r) { // a report is something another browser wrote, so every part of it is checked
     if (!r || typeof r !== 'object' || !OWN.test(r.id) || !WHY[r.why]) return null; const now = Date.now(), f = Array.isArray(r.f) ? r.f : [];
-    return { id: r.id, at: Number.isFinite(r.at) ? Math.min(now, Math.max(0, r.at)) : now, why: r.why, name: cleanName(r.name) || 'MONKEY', device: ID.test(r.device) ? r.device : '', room: cleanCode(r.room), by: cleanName(r.by) || 'MONKEY', from: ID.test(r.from) ? r.from : '', f: [whole(f[0], 60), whole(f[1], 99), Object.hasOwn(TITLES, f[2] ?? '') ? f[2] : ''], n: whole(r.n, 999) || 1, star: r.star === true, seen: r.seen === true };
+    return { id: r.id, at: Number.isFinite(r.at) ? Math.min(now, Math.max(0, r.at)) : now, why: r.why, name: cleanName(r.name) || 'MONKEY', device: ID.test(r.device) ? r.device : '', room: cleanCode(r.room), by: cleanName(r.by) || 'MONKEY', from: ID.test(r.from) ? r.from : '', f: [whole(f[0], 60), whole(f[1], 99), Object.hasOwn(TITLES, f[2] ?? '') ? f[2] : '', whole(f[3], 9)], n: whole(r.n, 999) || 1, star: r.star === true, seen: r.seen === true };
   }
 
   // ---- the last minute of everyone in the room, one second at a time: whether they talked, and how fast they moved. Only numbers
@@ -42,7 +43,7 @@ export function createReports({ bans, staff, onNew, onSent }) {
     for (const [id, o] of others) { const q = past.get(id), p = !o.hidden && o.monkey?.root.position, d = p ? Math.hypot(p.x - q.x, p.z - q.z) / t : 0; q.talk.push(q.loud ? 1 : 0); q.pace.push(d < 40 ? d : 0); /* further than that is a door to another level */ q.loud = false; q.x = p ? p.x : NaN; q.z = p ? p.z : NaN; for (const a of [q.talk, q.pace]) if (a.length > 60) a.shift(); }
   }
   const facts = (id, title = '') => { const q = past.get(id); return [q ? q.talk.reduce((a, b) => a + b, 0) : 0, q ? Math.round(Math.max(0, ...q.pace)) : 0, title]; };
-  const say = r => [r.f[0] ? `Talked ${r.f[0]}s of the last minute` : 'Did not talk in the last minute', `Top speed ${r.f[1]} m/s (sprinting is 5)`, r.f[2] ? `Wore the ${TITLES[r.f[2]][0]} tag` : ''].filter(Boolean).join(' · '); // what the owner reads
+  const say = r => [r.f[3] ? `ANTI-CHEAT: ${FOUND[r.f[3] - 1] ?? 'cheating'}` : '', r.f[0] ? `Talked ${r.f[0]}s of the last minute` : 'Did not talk in the last minute', `Top speed ${r.f[1]} m/s (sprinting is 5)`, r.f[2] ? `Wore the ${TITLES[r.f[2]][0]} tag` : ''].filter(Boolean).join(' · '); // what the owner reads
 
   // ---- sending. Returns 'sent' when the owner reports someone, 'saved', 'again' or ''
   async function send({ why, name, device, room, by, f, star }) {

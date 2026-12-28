@@ -3,19 +3,29 @@
 import { ITEMS, slotOf, seen } from './cosmetics.js';
 
 export const DAILY = 100, GIFT = 1000, MOST = 9999999;
-const KEY = 'monkey-shop', today = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+const KEY = 'monkey-shop', SAFE = 'monkey-shop-safe', LEAP = 5000, today = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 const fresh = () => ({ coins: 0, day: '', owned: [], gone: [], wear: {} }), known = id => typeof id === 'string' && Object.hasOwn(ITEMS, id);
 function clean(o) {
   const s = fresh(); if (!o || typeof o !== 'object') return s; if (Number.isFinite(o.coins)) s.coins = Math.min(MOST, Math.max(0, Math.floor(o.coins))); if (/^\d{4}-\d\d-\d\d$/.test(o.day)) s.day = o.day;
   if (Array.isArray(o.owned)) s.owned = [...new Set(o.owned.filter(known))]; if (Array.isArray(o.gone)) s.gone = [...new Set(o.gone.filter(known))]; for (const id of Object.values(o.wear ?? {})) if (known(id) && s.owned.includes(id)) s.wear[slotOf(id)] = id; return s;
 }
+// A seal over the numbers, so that somebody who only types a bigger one into the browser's storage gets the old one back. It does not stop
+// someone who reads this file. LEAP: how many more coins than in the last sealed copy are believed when there is no seal, which is how versions before this one wrote it.
+const seal = o => { const t = "st monk's coins" + JSON.stringify([o.coins, o.day, o.owned, o.gone, o.wear]); let a = 0x811c9dc5, b = 0x9e3779b9; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c ^ a >>> 7, 0x85ebca6b); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+const parse = k => { const t = localStorage.getItem(k), o = t && JSON.parse(t); return o && typeof o === 'object' ? o : null; }, whole = o => !!o?.z && o.z === seal(o);
 export const cleanWear = a => { const w = {}; if (Array.isArray(a)) for (const id of a.slice(0, 12)) if (known(id)) w[slotOf(id)] = id; return seen(Object.values(w)); }; // what another player says they wear
 
-export function createWallet({ onChange, now = () => new Date() }) {
-  let S = fresh(), kept = true; const read = () => { try { const t = localStorage.getItem(KEY); return clean(t && JSON.parse(t)); } catch { return null; } };
+export function createWallet({ onChange, onFixed = () => {}, now = () => new Date() }) {
+  let S = fresh(), kept = true; 
+  const write = () => { const t = JSON.stringify({ ...S, z: seal(S) }); localStorage.setItem(KEY, t); localStorage.setItem(SAFE, t); };
+  const read = () => { try {
+    const o = parse(KEY); if (!o || whole(o)) return clean(o); let safe = null; try { safe = parse(SAFE); } catch { /* broken too */ } const good = whole(safe) ? clean(safe) : null;
+    if (o.z === undefined) { const s = clean(o); if (!good || s.coins <= good.coins + LEAP) return s; s.coins = good.coins; S = s; write(); onFixed(); return s; }
+    S = good ?? { ...clean(o), coins: 0 }; write(); onFixed(); return S;
+  } catch { return null; } };
   const load = () => { if (kept) S = read() ?? S; }; load();
   // Every change starts from what is stored, so that two open tabs do not undo each other.
-  function change(f) { load(); const ok = f(S); if (ok === false) return false; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { kept = false; /* private window: until the page closes */ } onChange(); return true; }
+  function change(f) { load(); const ok = f(S); if (ok === false) return false; try { write(); } catch { kept = false; /* private window: until the page closes */ } onChange(); return true; }
   addEventListener('storage', e => { if (e.key === KEY) { load(); onChange(); } });
   return {
     get coins() { return S.coins; }, get wear() { return Object.values(S.wear); }, owns: id => S.owned.includes(id), wears: id => S.wear[slotOf(id)] === id, get ride() { return S.wear.ride ?? ''; } /* the tractor you have on */, get count() { return S.owned.length; },

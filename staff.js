@@ -3,14 +3,15 @@
 // The passcodes are not in here: this page is public, so it only holds fingerprints that cannot be turned back into them.
 // To set or change one, run source/set-passcode.mjs. Everyone who used the old one then has to type the new one.
 // This works in the game itself. It cannot stop someone who rewrites the game in their own browser.
-const PRINTS = { owner: '0e0aa0704a86d91e095035450de105fc8964c54b83898c90ba6e5fc32bd17d55', admin: '9ec5a39b60564f11576ab0116df85fc05eb0e9ee0e5e9a50f9dba74c46c08b9b', tester: '835c27b3771a81e0abdb0813c2d5e6e20512748a1640952f8bc8c172ed6638ef' };
+const PRINTS = { owner: '904b609d98e38741ad1c33dd37623d8100bab1c83af929e0d3e925b2ba93419e', admin: '9ec5a39b60564f11576ab0116df85fc05eb0e9ee0e5e9a50f9dba74c46c08b9b', tester: '835c27b3771a81e0abdb0813c2d5e6e20512748a1640952f8bc8c172ed6638ef' };
 // The key pair behind kicks and bans. sign: the public half, for checking. box: the private half, locked with the owner's passcode.
-export const SEAL = { sign: 'BMuGpdomtnlkU4nGA7NbjF6eV6IQsauOyliumCY_DZRkyqRJwHiGzPs1tublhW4sZ4-mRyR9ZKBX09mwj4thrVU', box: 'HFdqDZBrzZG0BcGE.vdkPZFe1IxLonzJPu3OCCiD3xLO2v01-mfYUfqKnOWlfiIm5UNaTJajxwrTDbbOWxRzrRQ-yjv7cVzHuWvU9R9d-anOrMfi4eAXF-X8O5_XuYuEntwghtBnE4yZMam69u6SlN8lxoqPA1qb-xouP__JAqQbq8QHCRje5ILh84CRG6uMSu3kV2SPKrH1xLLTqoX9xDrUv2DmViw' };
+export const SEAL = { sign: 'BPRhMsATLQqsd6wQAwBGzGg-h7E8c26MQOeV70EZYlUGNZLrkRaGjm06DUIURMOXcYMvhlOqZz-WT-qUWZV82Zs', box: 'Qh_UWJWn9b3QtnLX.CIj_zFa7LyJv4Rx42TI83knp9Kn9zl1JE9615FTyIRJtXN6seNAKU7M4IE6SUIb84MgOWKIKAt0XAdOccd2YRsxQO_mLsEmearyxXgJXiozcByEtqBVZMRURVp4jIF66wKYQBVMNxkw4kBoa3aIKMvt_hOC74udJx9_5X-ydLI-mQw3H9JN3rn6O6O0tI9_7j6jlyvP3gowXbg' };
 export const TITLES = { owner: ['OWNER', '#ffd21f'], admin: ['ADMIN', '#ff8a5c'], tester: ['BETA TEST', '#7fd4ff'] }, VENT_OPENS = ['owner', 'admin']; // best first
 export const SALT = 'monkey-playground staff', ROUNDS = 600000, LONG = 12;
 export const cleanPass = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, LONG);
 const KEY = 'monkey-staff', TAG = 'monkey-tag', MENU = 'monkey-menu', BARRED = 'monkey-barred', bytes = s => new TextEncoder().encode(s), hex = b => [...new Uint8Array(b)].map(n => n.toString(16).padStart(2, '0')).join('');
 export const stretch = async pass => hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(SALT), iterations: ROUNDS }, await crypto.subtle.importKey('raw', bytes(pass), 'PBKDF2', false, ['deriveBits']), 256)); // slow on purpose, so trying every passcode takes far too long
+export const badgeMark = rank => PRINTS[rank].slice(0, 12), rankOf = async key => { const p = await print(key); return Object.keys(PRINTS).find(k => PRINTS[k] === p) ?? ''; }; // for the badges of the anti-cheat (guard.js): a new passcode ends the old badges
 export const print = async key => hex(await crypto.subtle.digest('SHA-256', bytes(key)));
 
 // ---- the owner's signing key. Keys and signatures are written as base64url text
@@ -27,18 +28,19 @@ export async function openSeal(key) {
 }
 
 export function createStaff({ onChange }) {
-  let keys = null; const RANKS = Object.keys(TITLES), S = { rank: '', tag: '', in: false, menu: false, busy: false, error: '' };
+  let keys = null, pass = ''; const RANKS = Object.keys(TITLES), S = { rank: '', tag: '', in: false, menu: false, busy: false, error: '' };
   // real: the title of the passcode. barred: the owner took this player's perms (bans.js), so the title does not count until they are given back.
   let real = '', barred = false; try { barred = localStorage.getItem(BARRED) === '1'; } catch { /* private window */ }
   function rule() { S.rank = barred && real !== 'owner' ? '' : real; S.in = VENT_OPENS.includes(S.rank); if (!may(S.tag)) S.tag = ''; }
   // A second passcode can raise your title, never lower it.
-  const check = async key => { const p = await print(key), rank = RANKS.find(k => PRINTS[k] === p); if (!rank) return ''; if (real && RANKS.indexOf(rank) >= RANKS.indexOf(real)) return 'same'; if (rank === 'owner') keys = await openSeal(key).catch(() => null); real = rank; rule(); S.tag = S.rank; onChange(); return 'new'; };
+  const check = async key => { const p = await print(key), rank = RANKS.find(k => PRINTS[k] === p); if (!rank) return ''; if (real && RANKS.indexOf(rank) >= RANKS.indexOf(real)) return 'same'; if (rank === 'owner') keys = await openSeal(key).catch(() => null); real = rank; pass = key; rule(); S.tag = S.rank; onChange(); return 'new'; };
   // The tag you wear above your name: your own title, any below it, or '' for none.
   const may = tag => tag === '' || !!S.rank && RANKS.indexOf(tag) >= RANKS.indexOf(S.rank);
   try { const key = localStorage.getItem(KEY), tag = localStorage.getItem(TAG); if (key) check(key).then(ok => { if (ok && tag !== null && may(tag)) S.tag = tag; if (ok) { S.menu = localStorage.getItem(MENU) === '1'; onChange(); } }).catch(() => {}); } catch { /* private window */ }
   return {
     S, may, get barred() { return barred && real !== 'owner'; },
     bar(on) { if (on === barred) return false; const had = S.rank; barred = on; try { if (on) localStorage.setItem(BARRED, '1'); else localStorage.removeItem(BARRED); } catch { /* until the page closes */ } rule(); if (!on && S.rank && !had) { S.tag = S.rank; try { const tag = localStorage.getItem(TAG); if (tag !== null && may(tag)) S.tag = tag; } catch { /* private window */ } } onChange(); return had !== S.rank; }, // true when your title changed
+    get pass() { return S.rank ? pass : ''; }, // only ever sent locked, to the owner (guard.js)
     get keys() { return keys; }, // the owner's signing key, once the owner has signed in
     get tester() { return S.rank === 'tester'; }, get able() { return S.in || S.rank === 'tester' && S.menu; }, // able: may use the abilities and the menu they are in
     equip(on = !S.menu) { if (S.rank !== 'tester') return false; S.menu = on; try { localStorage.setItem(MENU, on ? '1' : ''); } catch { /* until the page closes */ } onChange(); return true; },

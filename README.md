@@ -256,7 +256,16 @@ The menu also hands you the **kick hammer** and the **ban hammer**, which bans f
 
 Kicks and bans are signed with a key that only the owner's passcode opens, and every copy of the game checks the signature, so other players cannot fake one. Players pass the signed ban list on to each other, so it holds while the owner is away. There is no server, so the menu cannot show or ban people outside your room, and a banned player can come back by clearing the browser's data, using another device or changing their copy of the game. A new owner passcode makes a new key, which ends all bans. The same signed list holds when a ban ends, whose perms are gone and whose items were taken. `bans.js` is the list and the signatures, `banmenu.js` the owner menu, and `hammers.js` the hammers.
 
-`staff.js` holds only fingerprints of the passcodes. Set one with `node source/set-passcode.mjs admin` (or `owner`, `tester`). The lock works in the game itself. Someone who rewrites the game in their own browser can get past it, or give themselves a title, so keep nothing secret in there. `vent.js` is the vent and keypad, and `mods.js` is the menu.
+**The anti-cheat** is in `guard.js`. There is no server, so every copy of the game checks the other players by itself:
+
+- **Badges.** A title, the abilities, the jet, being a monster outside the game modes and the staff cosmetics only count with a badge that the owner's key has signed for that one browser. Everything else that a player says about these is left out before the rest of the game hears it (`clean`). The owner's game makes its own badge. An admin or beta tester gets theirs by itself, once, the first time they are in a room with the owner after typing the passcode, and keeps it. Until then the others do not see their title or powers. A new passcode ends the badges that came with the old one.
+- **Receipts.** A gift from the owner is kept with its signature, and others only see a bundle or admin cosmetic with one. Gifts from before version 112 have none: the owner is told when someone wears such a thing, and can give it again.
+- **Moves.** Without a badge nobody can run faster than `LIMIT` for long, hang in the air in the jungle or the lobby, jump about, or have a clock that runs too fast. Whoever does it twice within a minute is not seen or heard for five minutes by the players who noticed, and the owner gets a report. The owner goes on seeing them. After a power that shoves people nobody is judged for six seconds.
+- **Coins.** `wallet.js` seals the numbers in the browser's storage. Someone who only edits them gets the old ones back.
+
+It never bans by itself. The button **Anti-cheat is on** in the owner menu, and on its Reports page, switches it off for everyone. A new power that is shared with others must be added to the lists at the top of `guard.js`, or nobody will see it move people without blame. Someone who rewrites their own game can still give themselves coins and things that coins buy, and cheat a little within the limits.
+
+`staff.js` holds only fingerprints of the passcodes. Set one with `node source/set-passcode.mjs admin` (or `owner`, `tester`). The lock works in the game itself. Someone who rewrites the game in their own browser can get past it, but others do not see a title without a badge. Keep nothing secret in there. `vent.js` is the vent and keypad, and `mods.js` is the menu.
 
 ## Coins and the coin shop
 

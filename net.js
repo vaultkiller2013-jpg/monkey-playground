@@ -10,6 +10,7 @@ import { cleanRide } from './tractor.js';
 import { cleanWear } from './wallet.js';
 import { createP2P } from './p2p.js';
 import { createMotion } from './motion.js';
+import { CAUGHT, KINDS } from './guard.js';
 
 export const POSE = 34, VR_POSE = POSE + 8, MAX_SHOWN = 11;
 const PUBLIC_ON_WEB = false; // set to true to offer the public jungle on the game's own web page, where players can see each other's IP addresses
@@ -31,10 +32,10 @@ export function drawTag(sprite, { name, title, wear }) {
 // The things a player owns, as one short number in letters, so that the owner can see what there is to take away.
 const ALL = Object.keys(ITEMS); export const packItems = owns => { let n = 0n; ALL.forEach((id, i) => { if (owns(id)) n |= 1n << BigInt(i); }); return n.toString(36); }, readItems = s => { if (typeof s !== 'string' || !/^[0-9a-z]{1,60}$/.test(s)) return []; let n = 0n; for (const c of s) n = n * 36n + BigInt(parseInt(c, 36)); return ALL.filter((_, i) => n >> BigInt(i) & 1n); };
 
-export function createNet({ scene, me, getPose, onChange, shells, baby, wrtb, bird, radio, sector, mods, hidden, title, wear, owned, bans, reports, hammer, punch, nova, slash, pistol, domain, stick, powers, frozen, torn, ripping, ride, onGift, onHorn }) {
+export function createNet({ guard, scene, me, getPose, onChange, shells, baby, wrtb, bird, radio, sector, mods, hidden, title, wear, owned, bans, reports, hammer, punch, nova, slash, pistol, domain, stick, powers, frozen, torn, ripping, ride, onGift, onHorn }) {
   const state = { status: 'connecting', code: '', error: '', players: [], lost: false, open: !!window.claude?.use || PUBLIC_ON_WEB }, others = new Map();
-  let lobby = null, room = null, shared = false, sent = 0, offAt = 0, backAt = -1e9, joinedAt = 0, turn = 0, proof = null, proofFor = '', order = null, told2 = 0, trial = 0, giving = null, thanks = null; const kicked = new Map(), proofs = new Map();
-  const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: mods.S.fur ?? me.fur, s: me.skin, id: proof, bv: bans.S.at || null, ow: owned(), or: order && order.until > performance.now() ? order.signed : null, gf: giving?.signed ?? null, gg: thanks && thanks.until > performance.now() ? thanks.say : null, rq: others.size ? reports.share() : null, rk: reports.receipt() }), quiet = p => p?.catch?.(() => {});
+  let ownerHere = false, lobby = null, room = null, shared = false, sent = 0, offAt = 0, backAt = -1e9, joinedAt = 0, turn = 0, proof = null, proofFor = '', order = null, told2 = 0, trial = 0, giving = null, thanks = null; const kicked = new Map(), proofs = new Map();
+  const mine = () => ({ n: cleanName(me.name) || 'MONKEY', f: mods.S.fur ?? me.fur, s: me.skin, id: proof, bv: bans.S.at || null, ow: owned(), or: order && order.until > performance.now() ? order.signed : null, gf: giving?.signed ?? null, gg: thanks && thanks.until > performance.now() ? thanks.say : null, rq: others.size ? reports.share() : null, rk: reports.receipt(), ...guard.share(wear(), ownerHere) }), quiet = p => p?.catch?.(() => {});
   const refresh = () => { state.players = state.code ? [{ name: cleanName(me.name) || 'MONKEY', fur: me.fur, me: true }, ...[...others].map(([id, o]) => ({ id, name: o.name, fur: o.fur, device: proofs.get(id)?.device ?? '' }))] : []; };
 
   const ready = (async () => { let r = null; if (!window.claude?.use) r = createP2P(window.PEER_OPTIONS); else try { r = await window.claude?.use?.('room') ?? null; } catch { /* treated as unavailable */ } lobby = r; state.status = r ? 'ready' : 'none'; })();
@@ -50,8 +51,8 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, wrtb, bi
     push(); refresh(); onChange('join'); return true;
   }
   const make = () => { const r = crypto.getRandomValues(new Uint32Array(4)); return join([...r].map(n => LETTERS[n % LETTERS.length]).join('')); };
-  function clear() { for (const o of others.values()) drop(o); others.clear(); mods.leave(); kicked.clear(); proofs.clear(); proof = order = thanks = null; proofFor = ''; trial = 0; giving?.done(''); }
-  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ fc: null, st: null, r: null, p: null, t: null, b: null, bh: null, lz: null, wh: null, wr: null, jh: null, jr: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, ow: null, or: null, gf: null, gg: null, rq: null, rk: null, hm: null, pn: null, nv: null, sl: null, gn: null, dm: null, bk: null, pw: null, ic: null, hx: null, rp: null, rd: null, sk: null, sf: null, cq: null, mo: null, mg: null, mb: null, mk: null, mw: null, my: null, mf: null, mp: null, lo: null, lg: null, lb: null, pp: null, wo: null, wg: null, wb: null, ws: null, tb: null, tg: null, tl: null, tc: null, cl: null, cc: null, cr: null, tr: null, ho: null, hg: null, hb: null, hs: null, vl: null, cy: null, rn: null, rj: null, rv: null, mz: null, zo: null, zg: null, zb: null, zs: null, zt: null, zy: null, nq: null, nw: null, no: null, ng: null, nb: null, ab: null, ut: null, ua: null, qo: null, qg: null, qb: null, qs: null, qt: null, qr: null, qy: null, ql: null, qc: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); wrtb.leave(); bird.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
+  function clear() { for (const o of others.values()) drop(o); others.clear(); guard.leave(); ownerHere = false; mods.leave(); kicked.clear(); proofs.clear(); proof = order = thanks = null; proofFor = ''; trial = 0; giving?.done(''); }
+  function leave() { turn++; if (room) { if (shared) quiet(room.presence({ fc: null, st: null, r: null, p: null, t: null, b: null, bh: null, lz: null, wh: null, wr: null, jh: null, jr: null, c: null, m: null, sb: null, pl: null, la: null, hi: null, ti: null, cs: null, id: null, bv: null, ow: null, or: null, gf: null, gg: null, rq: null, rk: null, bg: null, bq: null, bo: null, gp: null, hm: null, pn: null, nv: null, sl: null, gn: null, dm: null, bk: null, pw: null, ic: null, hx: null, rp: null, rd: null, sk: null, sf: null, cq: null, mo: null, mg: null, mb: null, mk: null, mw: null, my: null, mf: null, mp: null, lo: null, lg: null, lb: null, pp: null, wo: null, wg: null, wb: null, ws: null, tb: null, tg: null, tl: null, tc: null, cl: null, cc: null, cr: null, tr: null, ho: null, hg: null, hb: null, hs: null, vl: null, cy: null, rn: null, rj: null, rv: null, mz: null, zo: null, zg: null, zb: null, zs: null, zt: null, zy: null, nq: null, nw: null, no: null, ng: null, nb: null, ab: null, ut: null, ua: null, qo: null, qg: null, qb: null, qs: null, qt: null, qr: null, qy: null, ql: null, qc: null })); else quiet(room.leave()); } room = null; clear(); baby.leave(); wrtb.leave(); bird.leave(); sector.leave(); state.code = ''; state.lost = false; refresh(); onChange(''); }
   function push() { if (!room) return; if (hidden() || trial) { quiet(room.presence({ ...mine(), ...baby.share(), ...wrtb.share(), ...bird.share(), ...radio.share(), ...sector.share(), hi: 1, ti: null, p: null, t: null, sb: null, pl: null, la: null, hm: null, pn: null, nv: null, sl: null, gn: null, dm: null, bk: null, pw: null, ic: null, hx: null, rp: null, rd: null, ...(shared ? { r: state.code } : {}) })); return; } // at the vent's keypad nobody is told where you are
     const p = getPose().map((n, i) => { const k = FINE(i) ? 1000 : 100; return Math.round(n * k) / k; }); quiet(room.presence({ ...mine(), ...baby.share(), ...wrtb.share(), ...bird.share(), ...radio.share(), ...sector.share(), ...mods.share(), ti: title() || null, cs: wear().length ? wear() : null, hm: hammer() || null, pn: punch(), nv: nova(), sl: slash(), gn: pistol(), dm: domain(), bk: stick(), pw: powers(), ic: frozen(), hx: torn(), rp: ripping(), rd: ride(), hi: null, p, t: Math.round(performance.now()), ...(shared ? { r: state.code } : {}) })); }
 
@@ -79,16 +80,17 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, wrtb, bi
     const s = pr.or?.s; if (typeof s === 'string' && q.order !== s) { q.order = s; obey(pr.or); }
     const g = pr.gf?.s; if (typeof g === 'string' && q.gift !== g) { q.gift = g; unwrap(pr.gf); } if (giving?.to === id && Array.isArray(pr.gg) && pr.gg[0] === giving.n) giving.done(pr.gg[1] === 1 ? 'new' : 'had');
     if (typeof pr.rq === 'string' && q.report !== pr.rq && q.device && bans.isOwner()) { q.report = pr.rq; reports.take(pr.rq, q.device); } const k2 = pr.rk?.s; if (typeof k2 === 'string' && q.receipt !== k2) { q.receipt = k2; reports.heard(pr.rk); } // reports for the owner, and the owner's receipts (reports.js)
+    guard.meet(id, pr, q.device); if (!kicked.has(id) && guard.isOut(id, q.device, now)) return true; // caught by the anti-cheat
     const banned = !!q.device && bans.banned(q.device), k = kicked.get(id); if (banned && !k) kicked.set(id, { at: now, ban: true }); else if (k?.ban && !banned) kicked.delete(id); // the owner lifted it
     if (!kicked.has(id)) return false; if (now - kicked.get(id).at > 1500) room.drop?.(id); return true;
   }
   // ---- gifts from the owner. Signed like a kick, and made out to one browser's id, so nobody else can send or take one
   async function gift(id, item, off = false) { // off: take it back. 'new': they got it, or lost it. 'had': nothing changed, 'late': no answer, '': it could not be sent
-    const to = proofs.get(id)?.device, here = room; if (!here || !others.has(id) || !to || giving) return ''; const n = bans.nonce(), signed = await bans.write({ k: 'gift', to, item, n, ...(off ? { off: 1 } : {}) }).catch(() => null); if (!signed || here !== room || giving) return '';
+    const to = proofs.get(id)?.device, here = room; if (!here || !others.has(id) || !to || giving) return ''; const n = bans.nonce(), signed = await bans.write({ k: 'gift', to, item, n, at: Date.now(), ...(off ? { off: 1 } : {}) }).catch(() => null); if (!signed || here !== room || giving) return '';
     return new Promise(ok => { const t = setTimeout(() => giving?.done('late'), 8000); giving = { to: id, n, signed, done(how) { clearTimeout(t); giving = null; ok(how); } }; push(); });
   }
   async function unwrap(signed) {
-    const here = room, m = await bans.read(signed); await bans.ready; if (m?.k !== 'gift' || !here || here !== room || !bans.S.id || m.to !== bans.S.id || typeof m.n !== 'string') return; thanks = { say: [m.n, onGift(m.item, m.off === 1) ? 1 : 0], until: performance.now() + 10000 }; push();
+    const here = room, m = await bans.read(signed); await bans.ready; if (m?.k !== 'gift' || !here || here !== room || !bans.S.id || m.to !== bans.S.id || typeof m.n !== 'string') return; guard.keep(m.item, signed, m.off === 1); thanks = { say: [m.n, onGift(m.item, m.off === 1) ? 1 : 0], until: performance.now() + 10000 }; push();
   }
   async function obey(signed) {
     const here = room, m = await bans.read(signed); if (m?.k !== 'kick' || !here || here !== room || m.room !== state.code || kicked.has(m.to)) return; const o = others.get(m.to), me2 = m.to === proofFor;
@@ -105,27 +107,33 @@ export function createNet({ scene, me, getPose, onChange, shells, baby, wrtb, bi
     if (device && !await bans.ban(device, yes, days)) return false; spread(); if (yes && others.has(id)) await kick(id, !!device); refresh(); return true;
   }
   // Take someone's perms, or give them back, and take all their items. It is on the owner's list, so it also reaches them later.
-  const bar = (device, yes) => bans.bar(device, yes).then(passed), wipe = device => bans.wipe(device).then(passed), passed = ok => { if (ok) { spread(); refresh(); } return ok; };
+  const bar = (device, yes) => bans.bar(device, yes).then(passed), wipe = device => bans.wipe(device).then(passed), watchful = on => bans.watchful(on).then(passed), passed = ok => { if (ok) { spread(); refresh(); } return ok; };
   const spread = () => { const here = room; for (const ms of [0, 300, 800]) setTimeout(() => { if (room === here && bans.S.order) room?.order?.(bans.S.order); }, ms); };
   function gossip(peers, now) { // someone has an older ban list than ours: one of those who have the newest passes it on
     if (!bans.S.at || !room.order || now - told2 < 1500) return; told2 = now; const late = peers.filter(([id, pr]) => !(pr.bv >= bans.S.at) && proofs.get(id)?.tries < 6); if (!late.length) return;
     if (!bans.isOwner() && peers.some(([id, pr]) => pr.bv === bans.S.at && id < proofFor)) return; for (const [id] of late) proofs.get(id).tries++; room.order(bans.S.order);
   }
+  // Someone moves in a way that nobody can. You stop seeing and hearing them for a while, and the owner reads about it. The owner goes on seeing them, to deal with it
+  function caught(id, o, pr, bad, now) {
+    const title = o.title || (Array.isArray(pr.bq) && Object.hasOwn(TITLES, pr.bq[0] ?? '') ? pr.bq[0] : Object.hasOwn(TITLES, pr.ti ?? '') ? pr.ti : ''), claims = guard.claims(pr), out = !claims && !bans.isOwner(), device = proofs.get(id)?.device ?? '', f = reports.facts(id, title); if (bad.fast) f[1] = Math.max(f[1], bad.fast);
+    if (out) guard.hide(id, now); reports.send({ why: 1, name: o.name, device, room: state.code, by: me.name, f: [...f, KINDS.indexOf(bad.kind) + 1], star: false }).catch(() => {}); if (out || bans.isOwner()) onChange('cheat', { ...o, how: CAUGHT[bad.kind], out });
+  }
   function update(dt, cam) {
     if (!room) return; const now = performance.now(), every = shared || !room.quick || others.size > 6 ? 80 : 50; if (now - sent > every - 4) { sent = Math.max(sent + every, now - every); push(); } // the pace stays even when frames do not line up with it
     if (lobby.connected()) { if (offAt) backAt = now; offAt = 0; } else offAt ||= now; const waiting = offAt ? now - offAt < GRACE : now - backAt < BACK; crowd = 1 + Math.max(0, others.size - 3) * .15; if (cam.isCamera) view.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); state.lost = !!offAt && now - offAt > 2000;
-    const seen = new Set(), told = []; let changed = false, mineId = '';
+    const seen = new Set(), told = []; let boss = false; let changed = false, mineId = '';
     for (const p of room.peers()) {
-      if (p.isMe) mineId = p.peer; if (p.sameTab || p.kind === 'agent') continue; const pr = p.presence || {}; if (shared ? pr.r !== state.code : !pr.n) continue; if (vet(p.peer, pr, now)) continue; seen.add(p.peer); told.push([p.peer, pr]);
+      if (p.isMe) { mineId = p.peer; if (guard.shoves(p.presence)) guard.excuse(now); } if (p.sameTab || p.kind === 'agent') continue; const raw = p.presence || {}; if (shared ? raw.r !== state.code : !raw.n) continue; if (vet(p.peer, raw, now)) continue; const pr = guard.clean(p.peer, raw); if (guard.rank(p.peer) === 'owner') boss = true; if (guard.shoved(p.peer, pr)) guard.excuse(now); seen.add(p.peer); told.push([p.peer, pr]);
       let o = others.get(p.peer); if (!o) { others.set(p.peer, o = { motion: createMotion(), name: '', fur: '', skin: '', title: '', wear: [] }); changed = true; if (now - joinedAt > 2500) onChange('join'); }
-      o.barred = bans.barred(proofs.get(p.peer)?.device); if (o.last !== pr) { o.last = pr; o.long = pr.la === 1; { let rd = cleanRide(pr.rd); if (rd && rd[3] !== 2 && !o.wear.some(id => RIDES.includes(id))) rd = null; if (rd && rd[3] !== 2 && o.ride && rd[2] !== o.ride[2] && o.monkey) onHorn(o.monkey.root.position); o.ride = rd; } o.hammer = pr.hm === 1 || pr.hm === 2 ? pr.hm : 0; o.hidden = pr.hi === 1; if (o.hidden) { o.motion.clear(); if (o.monkey) o.monkey.root.visible = o.tag.visible = false; } hear(o, pr, now); }
+      o.barred = bans.barred(proofs.get(p.peer)?.device); if (o.last !== pr) { o.last = pr; o.long = pr.la === 1; { let rd = cleanRide(pr.rd); if (rd && rd[3] !== 2 && !o.wear.some(id => RIDES.includes(id))) rd = null; if (rd && rd[3] !== 2 && o.ride && rd[2] !== o.ride[2] && o.monkey) onHorn(o.monkey.root.position); o.ride = rd; } o.hammer = pr.hm === 1 || pr.hm === 2 ? pr.hm : 0; o.hidden = pr.hi === 1; if (o.hidden) { o.motion.clear(); if (o.monkey) o.monkey.root.visible = o.tag.visible = false; } hear(o, pr, now); if (okPose(pr.p) && Number.isFinite(pr.t)) { const bad = guard.watch(p.peer, pr, now); if (bad) caught(p.peer, o, raw, bad, now); } if (bans.isOwner()) { const k = guard.bareItem(p.peer, raw); if (k) onChange('bare', { ...o, item: k }); } }
     }
+    ownerHere = boss;
     for (const [id, o] of others) if (!seen.has(id) && waiting && !kicked.has(id)) { if (o.last) told.push([id, o.last]); show(o, now, dt, cam); } else if (!seen.has(id)) { drop(o); others.delete(id); changed = true; onChange('leave'); } else show(o, now, dt, cam);
     gossip(told, now); if (!bans.out) trial = 0; else if (!trial) trial = now + 1500; else if (now > trial) { sendOff(sentence()); return; } // someone who was banned waits a moment, in case the owner has lifted it
     if (mineId && proofFor !== mineId) { proofFor = mineId; bans.prove(place(mineId)).then(p => { if (proofFor === mineId) proof = p; }); }
     baby.hear(told, mineId); wrtb.hear(told, mineId, others); bird.hear(told, mineId, others); radio.hear(told); sector.hear(told, mineId); mods.hear(told, others); if (changed) refresh();
   }
-  return { state, get id() { return proofFor; }, kick, ban, bar, wipe, gift, join, make, leave, update, refresh, others, get room() { return room; } };
+  return { state, get id() { return proofFor; }, kick, ban, bar, wipe, watchful, gift, join, make, leave, update, refresh, others, get room() { return room; } };
 }
 
 const FINE = i => i < 3 || i > 13 && i < 34 && (i - 14) % 10 < 3; // the numbers that say where something is need more digits than the ones that say how it is turned
