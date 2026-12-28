@@ -1,5 +1,5 @@
 // The staff vent: a shutter, a screen beside it and a sign. They are only there for the owner and the admins, by their player id (bans.js). Everyone else sees
-// a plain piece of wall in front of them, and bumps into it. The owner types the passcode on a page of its own (#owner behind the address, game.js).
+// a plain piece of wall in front of them, and bumps into it. There is no code: it goes by the player id (staff.js).
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VENT, KEYPAD as K, inVent } from './facility-plan.js';

@@ -7,7 +7,7 @@ export const PORCH = { x0: -3.6, x1: 1.6, z0: 20.6 };
 export const MIRROR = { x0: 1.22, x1: 2.68, y0: .08, y1: 2.04, z: 23.03 };                    // the glass, on the wall beside the door
 export const VENT = { x0: -7.15, x1: -5.95, h: 1.3, z: 38.1, door: 36.14, in: 36.2, room: { x0: -8.7, x1: -4.4, z1: 41.3, h: 2.5 } }; // the staff vent in the back wall: the duct's width and height, where the duct ends, its shutter, and the room behind it
 export const MENU = { x: -6.55, y: .56, z: 41.005, w: .98, h: .7 };                              // the mod menu's screen, on the far wall of that room
-export const KEYPAD = { x: -7.76, y: .56, z: 35.93, w: .8, h: .5 };                             // the passcode keypad's front, beside the vent
+export const KEYPAD = { x: -7.76, y: .56, z: 35.93, w: .8, h: .5 };                             // the front of the screen beside the vent
 export const TAGS = { x: -8.66, y: .52, z: 39.6, w: .8, h: .7 };                                // the board where you pick your tag, on the room's side wall
 export const BANS = { x: -5.4, y: .7, z: 38.145, w: .92, h: .79 };                                // the owner's ban menu, on the room's near wall beside the way in
 export const inVent = (x, z, m = 0) => z > F.z1 + F.wall - m && (z < VENT.z ? x > VENT.x0 - m && x < VENT.x1 + m : x > VENT.room.x0 - m && x < VENT.room.x1 + m && z < VENT.room.z1 + m); // everything past the lobby's wall
@@ -169,7 +169,7 @@ export function plan() {
     soft(m, t - .07, 39.7, .74, .07, .74, { r: .37, b: .02, c: C.brass, ghost: 1, k: 6 }); patches.push(disc(m, t - .15, 39.7, .3)); pipeRing(m, t - .15, 39.7); lamps.push({ x: m, y: t - .17, z: 39.7, r: .3, power: .55 });
     box(MENU.x - .62, 0, MENU.z + .015, MENU.x + .62, 1.04, e, { c: 0xe5d6b8, skip: 'nb', ghost: 1 }); box(MENU.x - .62, 0, MENU.z, MENU.x + .62, .09, MENU.z + .015, { c: C.brown, ghost: 1 }); box(MENU.x - .62, .97, MENU.z, MENU.x + .62, 1.04, MENU.z + .015, { c: C.terra, ghost: 1 }); boxes.push({ x0: MENU.x - .62, y0: 0, z0: MENU.z, x1: MENU.x + .62, y1: 1.04, z1: e, sound: 'metal', touch: true }); // touch: fingers may pass, so pressing never shoves you
     hang('mods', 's', m, 1.42, e, 1.5, .375); hang('club', 'e', p, 1.5, 39.6, 1, 1); rug(m, 39.6, 2, 2, .4, .012, C.terra); rug(m, 39.6, 1.8, 1.8, .32, .017, 0xf0dcb6); sofa(q - .47, 39.5, 1.8, C.mustard, 'w'); crate(p + .06, 0, 40.5, .7); crate(p + .06, 0, 38.2, .5); pot(q - .42, 40.88, .8);
-    // its keypad, frame and sign in the lobby
+    // its screen, frame and sign in the lobby
     { const k = KEYPAD, f = .025; box(k.x - k.w / 2 - f, k.y - k.h / 2 - f, k.z, k.x + k.w / 2 + f, k.y + k.h / 2 + f, z1, { c: C.brass, skip: 'n', ghost: 1 }); boxes.push({ x0: k.x - k.w / 2 - f, y0: k.y - k.h / 2 - f, z0: k.z, x1: k.x + k.w / 2 + f, y1: k.y + k.h / 2 + f, z1, sound: 'metal', touch: true }); }
     for (const [i, j, k, l] of [[a - .08, a, 0, h + .08], [b, b + .08, 0, h + .08], [a, b, h, h + .08]]) box(i, k, z1 - .05, j, l, z1, { c: C.brass, skip: 'nb', ghost: 1 }); hang('vent', 's', m, h + .34, z1, 1.2, .3); boxes.push({ x0: a, y0: 0, z0: VENT.door - .05, x1: b, y1: h, z1: VENT.door + .05, sound: 'metal', vent: true }); // the shutter
   }

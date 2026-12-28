@@ -4,7 +4,9 @@ import { LITE } from './device.js';
 import * as T from 'three';
 import { spawnMonkey } from './rig.js';
 import { cleanCode, cleanName, DEFAULT } from './os.js';
-import { TITLES } from './staff.js';
+import { TITLES, OWNERS } from './staff.js';
+// Copies of the game on another address have rooms of their own, so they never meet the players of the real one. The number changes when older versions should no longer meet newer ones.
+const HOME = 'vaultkiller2013-jpg.github.io', ROOMS = 'jungle3-' + ([HOME, 'localhost'].includes(globalThis.location?.hostname) ? '' : (globalThis.location?.hostname ?? '').replace(/[^a-z0-9]/gi, '').slice(-24) + '-');
 import { ITEMS, onTag, RIDES, dress, drawVip, drawOG, drawCreator } from './cosmetics.js';
 import { cleanRide } from './tractor.js';
 import { cleanWear } from './wallet.js';
@@ -43,7 +45,7 @@ export function createNet({ guard, scene, me, getPose, onChange, shells, baby, w
   async function join(raw) {
     const code = cleanCode(raw); await ready; if (!lobby || code.length < 3 || state.status === 'joining') return false;
     leave(); const me2 = ++turn; state.status = 'joining'; state.error = ''; let next = null, own = false; // the 2: copies from before version 114 believe whoever says that they are the owner, so they meet in rooms of their own
-    try { next = await lobby.join('jungle2-' + code.toLowerCase()); }
+    try { next = await lobby.join(ROOMS + code.toLowerCase()); }
     catch (e) { if (e?.code === 'not_permitted') { next = lobby; own = true; } else if (e?.code === 'locked') state.error = 'That room is locked. Ask its maker to unlock it.'; else if (e?.code === 'full') state.error = 'That room is full. Try another code.'; else state.error = ['not_granted', 'revoked'].includes(e?.code) ? 'You need an invite to this game to play online.' : 'Could not join. Try again in a moment.'; } // no named rooms here: share the lobby and sort by code
     if (me2 !== turn) return false; state.status = 'ready'; if (!next) { onChange('bad'); return false; }
     room = next; shared = own; state.code = code; joinedAt = performance.now(); offAt = 0; backAt = -1e9; sent = 0; baby.join(); wrtb.join(); bird.join(); radio.join(); sector.join();
@@ -76,7 +78,7 @@ export function createNet({ guard, scene, me, getPose, onChange, shells, baby, w
   const place = id => state.code + '|' + id, KEEP = 10 * 60e3, RENEW = 4 * 60e3, SHOW = 8000; // how long a proof counts, how soon you make a new one, and how long someone may stay without one
   function vet(id, pr, now) { // true for someone who was kicked or banned but stays anyway: nobody sees or hears them, and the host hangs up
     const sig = pr.id?.s; let q = proofs.get(id); if (!q) proofs.set(id, q = { since: now, t: 0, sig: '', device: '', order: '', gift: '', report: '', receipt: '', tries: 0 });
-    if (typeof sig === 'string' && q.sig !== sig) { q.sig = sig; const t = pr.id.t; if (Number.isFinite(t) && t >= q.t && Math.abs(bans.time() - t) < KEEP) bans.whose(pr.id, `id|${place(id)}|${t}`).then(d => { if (!d || q.device && q.device !== d) return; q.device = d; q.t = t; bans.meet(d, pr.n); refresh(); }); }
+    if (typeof sig === 'string' && q.sig !== sig) { q.sig = sig; const t = pr.id.t; if (Number.isFinite(t) && t >= q.t && Math.abs(bans.time() - t) < KEEP) bans.whose(pr.id, `id|${place(id)}|${t}`).then(d => { if (!d || q.device && q.device !== d) return; q.device = d; q.t = t; if (OWNERS.includes(d)) reports.aim(pr.id.k); bans.meet(d, pr.n); refresh(); }); }
     if (q.device && bans.time() - q.t > KEEP) { q.device = ''; q.since = now - SHOW; } if (!q.device && now - q.since > SHOW) return true; // nobody plays without a player id
     const s = pr.or?.s; if (typeof s === 'string' && q.order !== s) { q.order = s; obey(pr.or); }
     const g = pr.gf?.s; if (typeof g === 'string' && q.gift !== g) { q.gift = g; unwrap(pr.gf); } if (giving?.to === id && Array.isArray(pr.gg) && pr.gg[0] === giving.n) giving.done(pr.gg[1] === 1 ? 'new' : 'had');

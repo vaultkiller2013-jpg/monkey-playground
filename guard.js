@@ -51,7 +51,7 @@ export function createGuard({ bans, staff, space, where }) {
 
   // ---- the owner's badge: { k: 'badge', to: whose browser }. Admins and beta testers need none, because they are on the owner's list (bans.js)
   const read = async (signed, id) => { if (!order(signed) || !id) return ''; const m = await bans.read(signed); return m?.k === 'badge' && m.to === id ? 'owner' : ''; };
-  let busy = false; async function own() { if (busy || owned || !bans.S.id || !bans.isOwner() || !staff.keys) return; busy = true; try { owned = await bans.write({ k: 'badge', to: bans.S.id }); } catch { /* no crypto here */ } finally { busy = false; } }
+  let busy = false; async function own() { if (busy || owned || !bans.S.id || !bans.isOwner()) return; busy = true; try { owned = await bans.write({ k: 'badge', to: bans.S.id }); } catch { /* no crypto here */ } finally { busy = false; } }
 
   // ---- receipts: the owner's gifts as they were signed (net.js)
   const special = id => !!(ITEMS[id]?.admin || ITEMS[id]?.usd), fits = (rank, id) => STAFF.includes(rank) || rank === 'tester' && !!ITEMS[id].beta;

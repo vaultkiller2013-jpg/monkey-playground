@@ -1,8 +1,8 @@
 // Reports. Any player can report another one from the leaderboard (roster.js), and it ends up in the owner's ban menu (banmenu.js).
-// There is no server, so a report waits in the reporter's browser until they are in a room with the owner. It is locked with the
-// owner's public key first: other players only see that something was sent, not who it is about or why. The owner answers with a signed
+// There is no server, so a report waits in the reporter's browser until they are in a room with the owner. Then it is locked with
+// the public key of the owner's browser, which proves its player id (net.js, aim) first: other players only see that something was sent, not who it is about or why. The owner answers with a signed
 // receipt, and only then is it thrown away. Nothing is recorded: besides the reason it holds a few numbers about the last minute.
-import { SEAL, TITLES, pack, unpack } from './staff.js';
+import { TITLES, pack, unpack } from './staff.js';
 import { cleanCode, cleanName } from './os.js';
 
 export const WHY = [['HATE SPEECH', '#d02f2f'], ['HACKING', '#8a3fe0'], ['TOXICITY', '#e07a1c']], NAMED = ['hate speech', 'hacking', 'toxicity'];
@@ -16,8 +16,8 @@ const whole = (n, most) => Number.isFinite(n) ? Math.min(most, Math.max(0, Math.
 async function secret(mine, theirs, eph, use) {
   const bits = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: theirs }, mine, 256)), all = new Uint8Array([...bits, ...bytes('monkey report'), ...eph]); return subtle.importKey('raw', await subtle.digest('SHA-256', all), 'AES-GCM', false, [use]);
 }
-async function lock(what) {
-  const pair = await subtle.generateKey(CURVE, true, ['deriveBits']), eph = new Uint8Array(await subtle.exportKey('raw', pair.publicKey)), iv = crypto.getRandomValues(new Uint8Array(12)), boss = await subtle.importKey('raw', unpack(SEAL.sign), CURVE, false, []);
+async function lock(what, owner) {
+  const pair = await subtle.generateKey(CURVE, true, ['deriveBits']), eph = new Uint8Array(await subtle.exportKey('raw', pair.publicKey)), iv = crypto.getRandomValues(new Uint8Array(12)), boss = await subtle.importKey('raw', unpack(owner), CURVE, false, []);
   return [eph, iv, await subtle.encrypt({ name: 'AES-GCM', iv }, await secret(pair.privateKey, boss, eph, 'encrypt'), bytes(JSON.stringify(what)))].map(pack).join('.');
 }
 async function unlock(text, key) {
@@ -25,9 +25,9 @@ async function unlock(text, key) {
 }
 
 // onNew: the owner got one. onSent: the owner has yours
-export function createReports({ bans, staff, onNew, onSent }) {
+export function createReports({ bans, onNew, onSent }) {
   const S = { rev: 0 }, told = new Map(), busy = new Set(); // told: when you last reported someone for something
-  let out = load('monkey-reports-out').filter(q => OWN.test(q?.id) && typeof q.x === 'string' && q.x.length <= LONGEST).slice(-WAITING), box = load('monkey-reports').map(clean).filter(Boolean), until = 0, receipt = null, got = [];
+  let out = load('monkey-reports-out').map(clean).filter(Boolean).slice(-WAITING), aimed = '', shut = new Map() /* the waiting ones, locked for the owner who is here */, box = load('monkey-reports').map(clean).filter(Boolean), until = 0, receipt = null, got = [];
   const rank = () => box.sort((a, b) => b.star - a.star || b.at - a.at); rank(); // star: from a content creator. Those are above all others, and are the last to go when the list is full
   const saveOut = () => store('monkey-reports-out', out), save = () => { S.rev++; store('monkey-reports', box); };
   function clean(r) { // a report is something another browser wrote, so every part of it is checked
@@ -45,17 +45,20 @@ export function createReports({ bans, staff, onNew, onSent }) {
   const facts = (id, title = '') => { const q = past.get(id); return [q ? q.talk.reduce((a, b) => a + b, 0) : 0, q ? Math.round(Math.max(0, ...q.pace)) : 0, title]; };
   const say = r => [r.f[3] ? `ANTI-CHEAT: ${FOUND[r.f[3] - 1] ?? 'cheating'}` : '', r.f[0] ? `Talked ${r.f[0]}s of the last minute` : 'Did not talk in the last minute', `Top speed ${r.f[1]} m/s (sprinting is 5)`, r.f[2] ? `Wore the ${TITLES[r.f[2]][0]} tag` : ''].filter(Boolean).join(' · '); // what the owner reads
 
+  async function close(r) { const owner = aimed; try { const x = await lock({ ...r, n: 1, seen: false }, owner); if (owner === aimed && x.length <= LONGEST) shut.set(r.id, x); } catch { /* it waits for the next time */ } }
+  function aim(owner) { if (owner === aimed) return; aimed = owner; shut.clear(); Promise.all(out.map(close)).then(wake); } // the public key of an owner in the room
+
   // ---- sending. Returns 'sent' when the owner reports someone, 'saved', 'again' or ''
   async function send({ why, name, device, room, by, f, star }) {
     const key = [device || name, why].join(), now = Date.now(); if (!WHY[why] || busy.has(key)) return ''; if (now - (told.get(key) ?? -1e12) < AGAIN) return 'again'; busy.add(key);
     try {
-      await bans.ready; const r = { id: pack(crypto.getRandomValues(new Uint8Array(9))), at: now, why, name, device, room, by, f, star };
-      if (bans.isOwner()) { file(clean({ ...r, from: bans.S.id })); told.set(key, now); return 'sent'; }
-      if (!subtle) return ''; const x = await lock(r); if (x.length > LONGEST) return ''; out.push({ id: r.id, x }); while (out.length > WAITING) out.shift(); saveOut(); told.set(key, now); wake(); return 'saved';
+      await bans.ready; const r = clean({ id: pack(crypto.getRandomValues(new Uint8Array(9))), at: now, why, name, device, room, by, f, star }); if (!r) return '';
+      if (bans.isOwner()) { file({ ...r, from: bans.S.id }); told.set(key, now); return 'sent'; }
+      if (!subtle) return ''; out.push(r); if (aimed) await close(r); while (out.length > WAITING) out.shift(); saveOut(); told.set(key, now); wake(); return 'saved';
     } catch { return ''; } finally { busy.delete(key); }
   }
   // What goes along with your pose: one report at a time, for a while after somebody came or you wrote one, and now and then in between
-  const wake = () => { until = performance.now() + 25000 + out.length * 3000; }, share = () => { if (!out.length) return null; const t = performance.now(); return t < until || t % 180000 < 25000 ? out[Math.floor(t / 3000) % out.length].x : null; };
+  const wake = () => { until = performance.now() + 25000 + out.length * 3000; }, share = () => { if (!aimed || !out.length) return null; const t = performance.now(); return t < until || t % 180000 < 25000 ? shut.get(out[Math.floor(t / 3000) % out.length].id) ?? null : null; };
   async function heard(order) { // a receipt. Only the owner can sign one
     const m = await bans.read(order); if (m?.k !== 'got' || !Array.isArray(m.ids)) return; const n = out.length; out = out.filter(q => !m.ids.includes(q.id)); if (out.length === n) return; saveOut(); onSent?.(n - out.length);
   }
@@ -68,10 +71,10 @@ export function createReports({ bans, staff, onNew, onSent }) {
     box.unshift(r); rank(); box.length = Math.min(box.length, KEPT); save(); onNew?.(r); return true;
   }
   async function take(text, from) { // from: the id that the sender has proved to be theirs
-    const key = staff.keys?.open; if (!key || typeof text !== 'string' || text.length > LONGEST) return; let r; try { r = clean({ ...await unlock(text, key), from, n: 1, seen: false }); } catch { return; } if (!r) return;
+    const key = bans.open; if (!key || typeof text !== 'string' || text.length > LONGEST) return; let r; try { r = clean({ ...await unlock(text, key), from, n: 1, seen: false }); } catch { return; } if (!r) return;
     file(r); got = [...got.filter(id => id !== r.id), r.id].slice(-WAITING); const signed = await bans.write({ k: 'got', ids: got }); if (signed) receipt = { signed, until: performance.now() + 12000 };
   }
   const done = id => { const n = box.length; box = box.filter(r => r.id !== id); if (box.length !== n) save(); }, seen = () => { if (box.some(r => !r.seen)) { for (const r of box) r.seen = true; save(); } };
-  return { S, send, share, heard, take, done, seen, wake, watch, facts, say, get list() { return bans.isOwner() ? box : []; }, get fresh() { return bans.isOwner() ? box.filter(r => !r.seen).length : 0; }, get waiting() { return out.length; }, receipt: () => receipt && receipt.until > performance.now() ? receipt.signed : null };
+  return { S, aim, send, share, heard, take, done, seen, wake, watch, facts, say, get list() { return bans.isOwner() ? box : []; }, get fresh() { return bans.isOwner() ? box.filter(r => !r.seen).length : 0; }, get waiting() { return out.length; }, receipt: () => receipt && receipt.until > performance.now() ? receipt.signed : null };
 }
 export const ago = (at, now = Date.now()) => { const m = Math.floor((now - at) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + (m < 2880 ? ' day ago' : ' days ago'); };
