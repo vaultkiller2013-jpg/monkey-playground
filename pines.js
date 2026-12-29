@@ -240,7 +240,7 @@ export function createPines({ B, onDone, onward, sector, sound, wallet, staff, c
   // ---- the cans. Everyone in a room shares them
   function put(bits) { const was = S.bits; S.rev = S.rev % MOST + 1; S.bits = bits; news(was); }
   function news(was) { if (!S.in || S.bits === was) return; CANS.forEach((c, i) => { if (S.bits >> i & 1 && !(was >> i & 1)) sound.play('clank', { at: [c.x, c.y + .3, c.z], vol: .8, rate: 1.2, to: 'sector', ref: 6 }); }); if (S.bits === ALL) { sound.play('horn', { at: [PARK.x, 1, PARK.z], vol: .7, rate: .8, to: 'sector', ref: 12 }); tell('That was the last can! Get to the truck. RUN!'); } else if (S.bits) tell(`${count(S.bits)} of ${CANS.length} gas cans`); }
-  function prize() { const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-pines') === d; if (!had) localStorage.setItem('monkey-pines', d); } catch { had = S.paid === d; } if (had || S.paid === d) { tell('You broke through! You escaped the long road'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You broke through! +${PRIZE} coins`); }
+  function prize() { const got = wallet.prize('pines', PRIZE); if (!got) { tell('You broke through! You escaped the long road'); return; } sound.play('coin', { vol: .7 }); tell(`You broke through! +${got} coins`); }
 
   // ---- the doors, like those of Level 2
   const into = (d, p) => Math.abs((p.x - d.x) * d.dx + (p.z - d.z) * d.dz) < .34 && Math.abs((p.x - d.x) * d.dz - (p.z - d.z) * d.dx) < d.half && p.y < 1.6, seen3 = () => { try { localStorage.setItem('monkey-level3', '1'); } catch { /* private window */ } };

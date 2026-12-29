@@ -281,7 +281,7 @@ export function createMoon({ B, scene, sector, sound, wallet, calm, go, loud, sp
     if (!S.in || S.bits === was) return; const i = CELLS.findIndex((_, i) => S.bits >> i & 1 && !(was >> i & 1)); if (i < 0) return; const s = SLOTS[i]; sound.play('clank', { at: [s.x, s.y, s.z], vol: .8, rate: 1.2, to: 'sector', ref: 8 }); setTimeout(() => S.in && sound.play('unlock', { at: [s.x, s.y, s.z], vol: .6, to: 'sector', ref: 8 }), 200); if (hunter.S.host) hunter.lure({ x: PAD.x, z: PAD.z + 8.4 });
     if (S.bits === ALL) { sound.play('siren', { at: [PAD.x, 4, PAD.z], vol: .5, rate: .8, to: 'sector', ref: 12 }); tell('All four cells are in! Get to the rocket. RUN!'); } else tell(`Power cell in! ${count(S.bits)} of ${CELLS.length}. Major Nobody felt that`);
   }
-  function prize() { done(); const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-moon') === d; if (!had) localStorage.setItem('monkey-moon', d); } catch { had = S.paid === d; } if (had || S.paid === d) { tell('You flew home from the moon!'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You flew home from the moon! +${PRIZE} coins`); }
+  function prize() { done(); const got = wallet.prize('moon', PRIZE); if (!got) { tell('You flew home from the moon!'); return; } sound.play('coin', { vol: .7 }); tell(`You flew home from the moon! +${got} coins`); }
 
   // ---- the way out: the portal in the dome
   const into = (d, p) => Math.abs((p.x - d.x) * d.dx + (p.z - d.z) * d.dz) < .34 && Math.abs((p.x - d.x) * d.dz - (p.z - d.z) * d.dx) < d.half && p.y < 1.6, toLobby = () => { const e = DOORS.lobby; go(v(e.x, 0, e.z), Math.atan2(e.dx, e.dz)); };

@@ -216,7 +216,7 @@ export function createDesert({ B, scene, sector, sound, wallet, calm, go, onward
     if (!S.in || S.bits === was || !S.bits) return; const p = [PUMP.x, PUMP.y + 1, PUMP.z]; sound.play('glug', { at: p, vol: 1, rate: .8, to: 'sector', ref: 8 }); setTimeout(() => S.in && sound.play('clank', { at: p, vol: .5, rate: 1.3, to: 'sector', ref: 8 }), 350);
     if (S.bits === ALL) { sound.play('siren', { at: [PAD.x, 4, PAD.z], vol: .4, rate: 1, to: 'sector', ref: 12 }); tell('The tank is full! Everybody to the rocket!'); } else tell(`Glug glug! ${count(S.bits)} of ${CANS} cans are in the tank`);
   }
-  function prize(text) { const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-desert') === d; if (!had) localStorage.setItem('monkey-desert', d); } catch { had = S.paid === d; } if (had || S.paid === d) { tell(text); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`${text} +${PRIZE} coins`); }
+  function prize(text) { const got = wallet.prize('desert', PRIZE); if (!got) { tell(text); return; } sound.play('coin', { vol: .7 }); tell(`${text} +${got} coins`); }
 
   // ---- the way out: the portal beside the station
   const into = (d, p) => Math.abs((p.x - d.x) * d.dx + (p.z - d.z) * d.dz) < .34 && Math.abs((p.x - d.x) * d.dz - (p.z - d.z) * d.dx) < d.half && p.y < 2, toLobby = () => { const e = DOORS.lobby; go(v(e.x, 0, e.z), Math.atan2(e.dx, e.dz)); };

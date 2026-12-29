@@ -31,6 +31,7 @@ import { createJets, JET, kmh } from './jet.js';
 import { createRide, setFloor, grip, SEAT, GIRTH, TALL as OPEN, ROOFED } from './tractor.js';
 import { createWallet, GIFT } from './wallet.js';
 import { createXP } from './xp.js';
+import { clock } from './clock.js';
 import { createGuard } from './guard.js';
 import { createRounds } from './rounds.js';
 import { createShop } from './shop.js';
@@ -714,7 +715,7 @@ async function prewarm() {
 const bare = () => !sector.skins.S.on || vr.S.on && !sector.skins.real('me', sector.skins.S.on), whole = on => { const M = sector.skins.bodies.get('me')?.M; if (M?.worn) { M.hide(!on); M.mesh.skeleton.update(); } }; // your own body as others see it, also for the film camera
 const inMirror = [], mirror = buildMirror({ bare, whole, renderer, scene, monkey, fill, calm, lite: LITE, keep() { inMirror.length = 0; inMirror.push(...[...sector.skins.bodies.values()].flatMap(b => [b.M.root, b.group]), facility.group, facility.blob, world.sky, scene.getObjectByName('ground'), monkey.root, baby.monkey.root, wrtb.monkey.root, lizard.root, bird.root, pal.root, pc.root, radio.root, ...(noel ? [noel.lobby] : [])); for (const o of net.others.values()) if (o.monkey) inMirror.push(o.monkey.root); return inMirror; } });
 // The game opens on the computer, switched off. After a live update, players carry on where they were.
-shop.ready(renderer); await Promise.race([loadCompanions(), new Promise(r => setTimeout(r, 6000))]); clothe(); payday(); setInterval(payday, 60000); // coins for a new day, also when the game stays open past midnight
+shop.ready(renderer); await Promise.race([loadCompanions(), new Promise(r => setTimeout(r, 6000))]); clothe(); clock.ready(payday); setInterval(payday, 60000); // coins for a new day, also when the game stays open past midnight
 paint(); save(); await window.title?.step(.98, 'Warming up the graphics…'); pal.warm(true); await prewarm(); pal.warm(false); jets.warmed(); if (Array.isArray(saved.pos)) { os.skip(); window.title?.skip(); if (saved.code) net.join(saved.code); } else { setUse(true); useMix = 1; window.title?.ready(() => { canvas.focus({ preventScroll: true }); os.down(-9, -9); os.up(-9, -9); }); } // Play also switches the computer on
 let cull = null; const eyesAt = [v(), v()], makeCull = () => { if (cull) return; cull = createCull(world.outside, [scene.getObjectByName('shop')]); if (!LITE) cull.S.far = 38; }; if (LITE || HEADSET.test(navigator.userAgent)) makeCull(); function paintScene() { // a headset leaves out what the walls hide
   if (!cull || !vr.S.on) { renderer.render(scene, cam); film.shoot(); return; } cam.updateWorldMatrix(true, false); eyesAt.forEach((p, i) => p.set(i ? .036 : -.036, 0, 0).applyMatrix4(cam.matrixWorld)); cull.around(eyesAt, () => renderer.render(scene, cam)); film.shoot();

@@ -171,7 +171,7 @@ export function createPool({ B, sector, sound, wallet, calm, go, him, loud, spea
 
   function set(bits) { const was = S.pulled; if (!bits) for (const p of B.plugs) p.k = 0; S.rev = S.rev % MOST + 1; S.pulled = bits; news(was); }
   function news(was) { if (S.pulled === was) return; S.won = S.pulled === ALL; PLUGS.forEach((q, i) => { if (S.pulled >> i & 1 && !(was >> i & 1) && S.in) sound.play('splash', { at: [q.x, 0, q.z], vol: .7, rate: .8, to: 'sector', ref: 8 }); }); if (!S.in) return; if (S.won && was !== ALL) { sound.play('jingle', { vol: .6 }); prize(); } else if (count(S.pulled) > count(was)) tell(`A plug comes loose. The water stirs. ${count(S.pulled)} of ${PLUGS.length}`); }
-  function prize() { const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-pool') === d; if (!had) localStorage.setItem('monkey-pool', d); } catch { had = S.paid === d; } if (had || S.paid === d) { tell('The pool is draining. You did it!'); return; } S.paid = d; wallet.add(500); sound.play('coin', { vol: .7 }); tell('The pool is draining. +500 coins'); }
+  function prize() { const got = wallet.prize('pool', 500); if (!got) { tell('The pool is draining. You did it!'); return; } sound.play('coin', { vol: .7 }); tell(`The pool is draining. +${got} coins`); }
 
   function update(dt, { P, eye, hands: grips, vr, others, ear }) {
     S.vr = vr; const was = S.here; S.here = S.in = inPool(P.pos.x, P.pos.z); hands2 = vr ? grips : []; const beast = !!sector.skins.S.on;

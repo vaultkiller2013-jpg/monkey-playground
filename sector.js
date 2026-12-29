@@ -137,7 +137,7 @@ export function createSector({ B, H, skull, scene, sound, wallet, calm, los, onG
   function tell(text, always) { S.goal = text; S.note = 6; const g = B.board.getContext('2d'); g.clearRect(0, 0, 768, 128); g.fillStyle = '#0b0d0ed8'; g.beginPath(); g.roundRect(4, 14, 760, 100, 26); g.fill(); g.font = `400 40px ${F1}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd21f'; g.fillText(text, 384, 66, 724); B.boardT.needsUpdate = true; onGoal(S.in || always ? text : ''); S.after = S.in || always ? 6 : 0; }
   function say() { if (S.after > 0) return; onGoal(S.in ? S.goal : ''); } // Level 2 has a new goal to show
   function prize() { // once a day
-    const d = new Date().toDateString(); let had = false; try { had = localStorage.getItem('monkey-vault') === d; if (!had) localStorage.setItem('monkey-vault', d); } catch { had = S.paid; } if (had || S.paid === d) { tell('You opened the vault! Level 2 is through the wooden door'); return; } S.paid = d; wallet.add(PRIZE); sound.play('coin', { vol: .7 }); tell(`You opened the vault! +${PRIZE} coins. Level 2 is through the wooden door`);
+    const got = wallet.prize('vault', PRIZE); if (!got) { tell('You opened the vault! Level 2 is through the wooden door'); return; } sound.play('coin', { vol: .7 }); tell(`You opened the vault! +${got} coins. Level 2 is through the wooden door`);
   }
   // ---- the Stoker (hunter.js)
   const hunter = createHunter({ H, U, sound, calm, los, tell }), who = [], self = { id: '', pos: v(), vr: false, lamp: false, safe: false }, mates2 = new Map(); let hands2 = [];
