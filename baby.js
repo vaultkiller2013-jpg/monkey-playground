@@ -1,5 +1,5 @@
 // The baby monkey. He wanders the facility on his own, comes over to say hello, and carries the name he is given at the
-// computer. When Zyvex's Lizard (lizard.js) is close he goes over to pet him. In a room one player's game does his thinking and the others follow, so friends all see the same baby.
+// computer. When Spotty the lizard (lizard.js) is close he goes over to pet him. In a room one player's game does his thinking and the others follow, so friends all see the same baby.
 // Anyone can pick him up. He then hangs from their pointer finger, swings, and copies what they do like a mirror.
 import { LITE } from './device.js';
 import * as T from 'three';

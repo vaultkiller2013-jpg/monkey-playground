@@ -303,7 +303,7 @@ The **Pets** tab sells five companions for 3,000 coins each: a tiger, a floating
 
 ### Admin cosmetics
 
-The **Admin** tab at the coin shop and the equip station, and the **Admin cosmetics** page of the mod menu, hold things that cannot be bought: nerd glasses with nerd teeth, **Zyvex's Lizard** as a shoulder pet (`pet.js`), and a **tractor** you can drive (`tractor.js`). Owners and admins have them as soon as the game knows their title. The owner gives them to anyone else in the room with **Give as a gift** at the coin shop's screen. Giving one to a player who already has it offers to take it back, and so does the owner menu.
+The **Admin** tab at the coin shop and the equip station, and the **Admin cosmetics** page of the mod menu, hold things that cannot be bought: nerd glasses with nerd teeth, **Spotty** the lizard as a shoulder pet (`pet.js`), and a **tractor** you can drive (`tractor.js`). Owners and admins have them as soon as the game knows their title. The owner gives them to anyone else in the room with **Give as a gift** at the coin shop's screen. Giving one to a player who already has it offers to take it back, and so does the owner menu.
 
 The owner gives away the **Content Creator tag** the same way. It goes on by itself, above the player's name. Admins do not get it automatically and cannot give it. Like all titles it is only checked by the game itself, so someone who rewrites the game in their own browser could fake it.
 
@@ -323,7 +323,7 @@ A little baby monkey wanders the facility, waves when you come close and gets ou
 
 **Picking him up:** press E next to him, or the button on a phone, and again to put him down. In VR squeeze the grip next to him, or pinch with a bare hand, and let go to put him down. He hangs from your pointer finger, swings when you move, and copies you like a mirror: his free arm, his head and his mouth do what yours do. Everyone in a room sees who holds him. If you let go of him outside the facility, he waves and goes back home to the lobby.
 
-**Zyvex's Lizard** roams the facility too. When the two get close, the lizard holds still and the baby walks up and pets him, then they leave each other alone for a little while. Everyone in a room sees the same lizard. His looks are at the top of `lizard.js`.
+**Spotty** the lizard roams the facility too. When the two get close, the lizard holds still and the baby walks up and pets him, then they leave each other alone for a little while. Everyone in a room sees the same lizard. His looks are at the top of `lizard.js`.
 
 **little wrtb** roams the facility as well: a small monkey in the lizard's black and orange, with slanted eyes and a wide red mouth (`wrtb.js`, his colors are in `LOOK` at the top and drawn by `PAINT`). Beta testers, admins and the owner have his **perch**, a cushion for the right shoulder, on the Admin (or Beta) cosmetics page and at the equip station. With it on he holds up his arms when you come close, and you can pick him up: E or the button, or in VR squeeze next to him. He rides on your shoulder wherever you go until you do the same again, take the perch off or turn into a monster. Put down outside the facility, he waves and goes home. Everyone in a room sees who carries him, and only one player can at a time.
 

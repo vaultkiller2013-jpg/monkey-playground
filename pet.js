@@ -1,4 +1,4 @@
-// Zyvex's Lizard as a shoulder pet. He lies over the left shoulder with his head beside your cheek and his tail down your back.
+// Spotty the lizard as a shoulder pet. He lies over the left shoulder with his head beside your cheek and his tail down your back.
 // It is the same lizard as the one in the lobby (lizard.js), only smaller. He looks about, blinks, breathes and flicks his tongue.
 import * as T from 'three';
 import { lizardBody, REST, SPINE, UPPER, LOWER } from './lizard.js';

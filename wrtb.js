@@ -1,4 +1,4 @@
-// little wrtb. A small monkey in the colors of Zyvex's Lizard: black, with slanted orange eyes, a wide red mouth, red stripes
+// little wrtb. A small monkey in the colors of Spotty the lizard: black, with slanted orange eyes, a wide red mouth, red stripes
 // over his head and two orange stripes down his chest. He roams the facility. Whoever wears his perch (cosmetics.js) can pick
 // him up, and he then rides on their right shoulder wherever they go. In a room the game that leads the baby (baby.js) leads him too.
 import { LITE } from './device.js';

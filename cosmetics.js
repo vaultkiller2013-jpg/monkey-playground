@@ -95,7 +95,8 @@ export const ITEMS = {
     k.bar([-.016, .735, .22], [.016, .735, .22], .009, INK, 's'); k.cyl(.0145, .0145, .024, 0, .735, .22, 0xf6f1e2, 'm', [0, 0, PI / 2], 16); k.cyl(.0152, .0152, .006, .004, .735, .22, 0xddd5bd, 'm', [0, 0, PI / 2 + .3], 16); // mended with tape
     k.box(.06, .012, .02, 0, .611, .19, 0xd98a90, 'm'); k.both(s => k.cut(round(.0165, .024, .008), .012, s * .0185, .587, .2, 0xfffbea, 's', [-.08, s * .12, s * .03])); // and the teeth
   } },
-  zyvex: { name: "Zyvex's Lizard", slot: 'pet', admin: true, model: createPet },
+  // Spotty's id is his old one: owner gifts are signed for it, so a new id would take him away from everyone who has him
+  zyvex: { name: 'Spotty', slot: 'pet', admin: true, model: createPet },
   wrtb: { name: 'little wrtb perch', slot: 'perch', admin: true, beta: true, how: 'Now find little wrtb and pick him up', make(k) { // a cushion on the right shoulder. With it on you can pick up little wrtb (wrtb.js)
     const x = -.222, y = .48, stripe = (a, b, c) => Math.abs(Math.abs(c + .005) - .032) < .012 ? 0xe64f12 : 0x17130f;
     k.ball(.074, .024, .084, x, y, -.005, stripe, 'm', [0, 0, .34], 40); k.add(k.put(new T.TorusGeometry(1, .06, 8, 40).rotateX(PI / 2).scale(.074, .074, .084), x, y - .003, -.005, [0, 0, .34]), GOLD, 's');

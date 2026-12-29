@@ -1,13 +1,13 @@
-// Zyvex's Lizard. He scurries about the facility in short dashes, basks, and holds still when the baby monkey comes to pet
+// Spotty the lizard. He scurries about the facility in short dashes, basks, and holds still when the baby monkey comes to pet
 // him. The baby's game leads him too (baby.js), so everyone in a room sees the same lizard in the same place.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { F } from './facility-plan.js';
 
 // ---- how he looks. Lengths are in metres, from the nose (0) back to the tip of the tail
-const NAME = "Zyvex's Lizard";
-const LOOK = { // a stocky Gila monster: black with orange blotches, bands on the tail, black feet and a pink tongue
-  skin: 0x17130f, mark: 0xe64f12, eye: 0x080706, mouth: 0x8a3a46, tongue: 0xc9405f,
+const NAME = 'Spotty';
+const LOOK = { // a stocky Gila monster: black with round orange spots, small yellow ones between them, rings on the tail, black feet and a pink tongue
+  skin: 0x17130f, mark: 0xf0560f, dot: 0xffc531, eye: 0x080706, mouth: 0x8a3a46, tongue: 0xc9405f,
   //      from the nose, half width, half height, height of the middle
   shape: [[0, .001, .001, .112], [.004, .02, .016, .112], [.016, .034, .026, .113], [.045, .045, .034, .115], [.08, .053, .04, .115], [.11, .051, .04, .112], [.145, .043, .037, .106], [.2, .056, .05, .1], [.3, .064, .055, .098], [.38, .058, .05, .097], [.44, .045, .042, .096], [.5, .036, .035, .091], [.58, .028, .027, .081], [.66, .019, .018, .068], [.72, .01, .01, .058], [.745, .001, .001, .054]],
 };
@@ -40,16 +40,17 @@ function scales() { // small bumps all over his skin
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
 }
 
-// The blotches are worked out for every pixel, so their edges stay sharp up close.
+// The spots are worked out for every pixel, so their edges stay sharp up close.
 function hide(bump) {
-  const m = new T.MeshStandardMaterial({ color: LOOK.skin, roughness: .72, bumpMap: bump, bumpScale: 1.1 }), mark = { value: new T.Color(LOOK.mark) };
-  m.onBeforeCompile = s => { s.uniforms.uMark = mark; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mark;varying vec3 vMark,vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMark=mark.xyz;vAt=position+vec3(0.,0.,mark.w);');
+  const m = new T.MeshStandardMaterial({ color: LOOK.skin, roughness: .72, bumpMap: bump, bumpScale: 1.1 }), mark = { value: new T.Color(LOOK.mark) }, dot = { value: new T.Color(LOOK.dot) };
+  m.onBeforeCompile = s => { s.uniforms.uMark = mark; s.uniforms.uDot = dot; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mark;varying vec3 vMark,vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMark=mark.xyz;vAt=position+vec3(0.,0.,mark.w);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vMark,vAt;uniform vec3 uMark;float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
-      float ns(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
+      varying vec3 vMark,vAt;uniform vec3 uMark,uDot;float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+      float ns(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}
+      float spots(vec3 p,float r){vec3 b=floor(p-.5);float d=1.;for(int k=0;k<8;k++){vec3 c=b+vec3(k&1,(k>>1)&1,k>>2);float h=hs(c+3.7);d=min(d,length(p-c-.5-(vec3(h,fract(h*17.3),fract(h*57.1))-.5)*.5)-r*(.75+.25*fract(h*91.7)));}return -d;}`) // spots() is above 0 inside a spot. r is at most .75, or the spots get cut off
       .replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 q=vAt*vec3(30.,25.,44.)+vMark.z*7.3+40.;float rag=ns(q*3.1)-.5,blot=ns(q)+rag*.3,band=.5+.5*sin(vAt.z*118.+(ns(q*.8)-.5)*3.)+rag*.35;
-      float o=mix(blot-.585,(band-.62)*.5,vMark.y)-(1.-vMark.x)*.9,e=max(fwidth(o),.012);diffuseColor.rgb=mix(diffuseColor.rgb,uMark*(.88+.24*ns(q*6.)),smoothstep(-e,e,o));`); };
+      vec3 q=vAt+vec3(vMark.z*.37+2.);float body=(1.-vMark.x)*.9,ring=(.5+.5*sin(vAt.z*118.)-.62)*.5,big=mix(spots(q*21.,.56),ring,vMark.y)-body,small=mix(spots(q*38.+9.,.36),-1.,vMark.y)-body;
+      float e=max(fwidth(big),.012),f=max(fwidth(small),.012);diffuseColor.rgb=mix(diffuseColor.rgb,uDot,smoothstep(-f,f,small)*(1.-smoothstep(-.2,-.12,big)));diffuseColor.rgb=mix(diffuseColor.rgb,uMark*(.9+.2*ns(q*180.)),smoothstep(-e,e,big));`); };
   return m;
 }
 
@@ -76,7 +77,7 @@ export function createLizard({ scene, baby, calm }) {
   // ---- body
   const { root, bones, rest, eyes, tongue } = lizardBody(); scene.add(root);
 
-  const label = document.createElement('canvas'); label.width = 512; label.height = 72; const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(label), depthWrite: false, toneMapped: false })); tag.material.map.colorSpace = T.SRGBColorSpace; tag.scale.set(.8, .1125, 1); scene.add(tag);
+  const label = document.createElement('canvas'); label.width = 512; label.height = 72; const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(label), depthWrite: false, toneMapped: false })); tag.material.map.colorSpace = T.SRGBColorSpace; tag.scale.set(.8, .1125, 1); tag.renderOrder = 5; scene.add(tag);
   function write() { const g = label.getContext('2d'); g.clearRect(0, 0, 512, 72); g.font = 'bold 40px Nunito, Verdana, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = Math.min(500, g.measureText(NAME).width + 36); g.fillStyle = '#245a24d8'; g.beginPath(); g.roundRect(256 - w / 2, 6, w, 60, 18); g.fill(); g.fillStyle = '#fff'; g.fillText(NAME, 256, 38, 470); tag.material.map.needsUpdate = true; }
 
   // ---- state. pos is where his shoulders are; the rest of the body trails behind along the way he came
