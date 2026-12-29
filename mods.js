@@ -5,6 +5,7 @@ import * as T from 'three';
 import { TITLES } from './staff.js';
 import { MENU, TAGS, inVent } from './facility-plan.js';
 import { ITEMS } from './cosmetics.js';
+import { TREE } from './tech-plan.js';
 import { screen, label, slab, F1, F2 } from './panel.js';
 import { SKILLS } from './skills-plan.js';
 import { K, surfaced } from './materials.js';
@@ -129,6 +130,7 @@ export function createMods({ scene, staff, me, monkey, sound, world, calm, coars
     if (has('rainbow')) { step += dt; hue = (hue + dt * (calm ? .04 : .14)) % 1; if (step > .2) { step = 0; S.fur = '#' + tint.setHSL(hue, .85, .52).getHexString(); monkey.setColor(S.fur, me.skin); } }
     if (dirty && (near(p) < 9 || small.visible)) { draw(); drawTags(); }
   }
-  const api = { onCall: () => '', called: () => false, relabel() { for (const b of BUTTONS) if (b.call) b.label = api.called() ? 'Let Jordan fly' : 'Whistle for Jordan'; dirty = true; api.onChange?.(); }, S, on, strip, power, has, mine, shut, get only() { return kind() === 'beasts'; }, get any() { return kind() !== 'none'; }, beast, him, shift() { if (him()) S.shifted = !S.shifted; return S.shifted; }, press, touch, near, place, clear, share, hear, update, small, wall, board, byBoard, wear, redraw() { rights(); dirty = true; }, BUTTONS, clickTag: uv => { const b = TAG_BUTTONS[Q.hit(uv)]; return !!b && wear(b.tag); }, box: i => plates[i].box, click: uv => press(P.hit(uv)), leave() { hear([], new Map()); }, round: ROUND, get speed() { return (S.slow ?? 1) * (has('speed') ? 1.7 : 1) * (1 + .2 * S.long) * ROUND.speed; }, get size() { return S.page === 3 ? BIG : SMALL; }, get gravity() { return (has('moon') ? .3 : 1) * ROUND.gravity * (S.pull ?? 1); }, };
+  const tech = k => beast() ? 0 : TREE[k].step * (wallet().tech[k] ?? 0); // what you bought in the tech tree. Monsters are as fast and as long as they always were
+  const api = { onCall: () => '', called: () => false, relabel() { for (const b of BUTTONS) if (b.call) b.label = api.called() ? 'Let Jordan fly' : 'Whistle for Jordan'; dirty = true; api.onChange?.(); }, S, on, strip, power, has, mine, shut, get only() { return kind() === 'beasts'; }, get any() { return kind() !== 'none'; }, beast, him, shift() { if (him()) S.shifted = !S.shifted; return S.shifted; }, press, touch, near, place, clear, share, hear, update, small, wall, board, byBoard, wear, redraw() { rights(); dirty = true; }, BUTTONS, clickTag: uv => { const b = TAG_BUTTONS[Q.hit(uv)]; return !!b && wear(b.tag); }, box: i => plates[i].box, click: uv => press(P.hit(uv)), leave() { hear([], new Map()); }, round: ROUND, tech, /* long arms, and what the arm upgrades add to them on a computer: at 1 the hands reach .9 further */ get longer() { return S.long + (1 - S.long) * tech('arms') / .9; }, get speed() { return (1 + tech('speed')) * (S.slow ?? 1) * (has('speed') ? 1.7 : 1) * (1 + .2 * S.long) * ROUND.speed; }, get size() { return S.page === 3 ? BIG : SMALL; }, get gravity() { return (has('moon') ? .3 : 1) * ROUND.gravity * (S.pull ?? 1); }, };
   return api;
 }

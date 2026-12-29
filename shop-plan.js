@@ -10,6 +10,7 @@ const y = SHOP.y + .6, z = SHOP.z0 + .3, SKY = { x0: 2.35, x1: 4.25, z0: -30.2, 
 export const BOARDS = { // screens you can press. ry: which way they face
   shop: { x: 1.3, y, z, w: 1.1, h: .76, ry: 0 },
   closet: { x: 5.3, y, z, w: 1.1, h: .76, ry: 0 },
+  tree: { x: 3.3, y: SHOP.y + .72, z: SHOP.z0 + .16, w: 1.32, h: .912, ry: 0 }, // the tech tree (tech.js), on the wall behind the turntable
   coins: { x: -7.53, y: .56, z: 41.19, w: .6, h: .6, ry: Math.PI }, // in the room behind the vent
 };
 // pictures drawn into one texture: x, y, width, height in pixels

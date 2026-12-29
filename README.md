@@ -293,6 +293,18 @@ Coins and cosmetics are saved in your browser only. Another device starts from n
 
 To add a cosmetic, add a line at the end of `ITEMS` in `cosmetics.js`. `wallet.js` keeps the coins, `shop.js` builds the shop and its screens, `shop-page.js` is the panel on the page, and `shop-plan.js` says where everything stands. After changing `shop-plan.js`, run `node source/bake-facility.mjs shop` to work out the light in `shop-light.js` again. The galaxy and glass skins are drawn in `rig.js`.
 
+### The tech tree
+
+The board between the coin shop and the equip station sells upgrades that stay for good. There are three branches with four levels each, for 1,000, 2,000, 3,000 and 5,000 coins, one after the other:
+
+| Branch | Each level | All four |
+|---|---|---|
+| Speed | +1% running, and pushing off in VR | +4% |
+| Arm length | +2% reach in VR. On a computer the arms are longer too, and jumps a little higher | +8% |
+| Coin boost | +2% on daily coins, prizes and coins from playing, and always at least one coin more | +8% |
+
+They are tiny on purpose. Pressing a level picks it, and the button at the bottom buys it. While you are a monster, speed and arms do not count. Buying gives XP like everything else that costs coins. `tech-plan.js` has the prices and the steps, and `tech.js` draws the board and the panel on the page. The levels are in the wallet (`wallet.js`), under the same seal as the coins. `LIMIT` in `guard.js` must stay above what a player with everything can do, which is 5.6 metres a second running and 6.8 pushing off in VR.
+
 ### Player levels and XP
 
 Everyone has a **player level** from 1 to 100, which is not the same as the maps called Level 1 to 6. The game always writes it as "player level" or LVL. XP comes from two things:
