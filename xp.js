@@ -9,6 +9,8 @@ export const TOP = 100, XP = {
   job: 10,                                             // for each place of a job in Night Shift that you finish yourself
   out: n => 50 + 25 * Math.min(6, n),                  // for getting out of night n alive
 };
+// The player level at which each monster is yours to be (mods.js). Owners and admins have them all, and beta testers have two from the start
+export const UNLOCKS = { stoker: 3, skull: 5, guard: 8, flesh: 11, barker: 14, yeti: 18, nobody: 22, siren: 26 };
 export const need = level => Math.min(1000, 100 + 25 * (level - 1)); // XP from this level to the next
 export function levelOf(xp) { let level = 1, left = xp; while (level < TOP && left >= need(level)) left -= need(level++); return { level, left: level === TOP ? 0 : left, need: need(level), top: level === TOP }; }
 const MOST = 1e7, KEY = 'monkey-xp', SAFE = 'monkey-xp-safe', seal = n => stamp("st monk's xp" + n);

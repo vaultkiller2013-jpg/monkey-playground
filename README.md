@@ -304,6 +304,10 @@ Level 2 takes 100 XP, and each level takes 25 more than the one before, up to 1,
 
 `xp.js` has all the numbers. To give XP for something else, add a line to `XP` there and call `xp.gain(...)` where it happens. XP is kept in the browser with a seal like the coins, under a key of its own (`monkey-xp`). Players share their level as `lvl`. Other games cannot check it, so it must never unlock anything that others rely on.
 
+**Monsters.** A player level also unlocks the monsters you can be, in the levels and everywhere else: the Stoker at 3, the skull monster at 5, the lifeguard at 8, the flesh monkey at 11, the Barker at 14, Rime at 18, Major Nobody at 22 and Mayday at 26 (`UNLOCKS` in `xp.js`). Everyone has the **Monsters** button and G for it, and in VR the second press of Y on the left controller. Owners and admins still have all of them, and beta testers still have their two. A monster from a level has his ability, but cannot pull heads off. **Remove perms** in the owner menu takes a player's monsters away too.
+
+Others let you be a monster when the level you share is high enough (`clean` in `guard.js`). They cannot check that level, so someone who rewrites their own game can make it up. All it gets them is a monster: no powers, no title, and the limits on speed, flying and teleporting still count for them.
+
 ### Companions
 
 The **Pets** tab sells five companions for 3,000 coins each: a tiger, a floating goldfish, a baby elephant, a dog and a cat. One at a time follows you, everywhere: through doors, across the river and into every level. It sits down when you stand still, looks at you, and likes to be petted (click or tap it, or touch its head in VR). Send it home or call another one at the coin shop or the equip station. It waits while you are a monster, in the jet, or on a ride.
