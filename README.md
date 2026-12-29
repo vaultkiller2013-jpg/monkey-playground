@@ -29,6 +29,17 @@ The river can be swum in. In VR, pull the water back to go where you look, and p
 
 On a computer, jump again beside a wall to kick off it.
 
+## Down river: Meltwater Falls
+
+Swim east, down the river in the forest, and go through the wooden gate. It takes you to a lake where the snow is melting (`falls-plan.js` is the map, `falls.js` draws it and runs it). No monster can come here. It is a place of its own, far away from the lobby, and it is only drawn while you are in it, so the lobby does not get slower.
+
+- **The waterfall** comes down a 9 m cliff. Two ramps go up, and in VR you can also climb the ledges. There is a diving board at the top.
+- **The cave** behind the waterfall has a chest: 100 coins once a day (`PRIZE`).
+- **The Meltwater Queen** is a paddle steamer that ran aground. The horn is in the wheelhouse on the upper deck, and everyone in the room hears it.
+- **Ice floes** on the lake float and sink a little under you. There are also a log bridge, a hot spring, a cabin with a fire, two otters and a map.
+
+To leave, swim west, up the river, and you are back in the forest. The portal by the dock goes to the lobby. `window.__game.falls` has the test hooks.
+
 ## Sector B
 
 The striped door in the lobby's west wall opens when you come close. Behind it is a dark, abandoned factory with eight rooms, catwalks and a crawlway. Somewhere inside is a key, in one of six places, and it opens the huge door. Its lock has no power until the three glowing fuses are found too: they lie in three of the other places (`FUSES`), and three lamps on the lock count them. The Stoker hears every fuse that is pulled. When he throws you out, the fuses you found stay found for two minutes. The map on the wall by the entrance marks the places with question marks, and the key jingles when you are near. In VR, touch the key and then the lock with your hand. Otherwise walk up to them.

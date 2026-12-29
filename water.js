@@ -1,6 +1,7 @@
 // The river: how it looks, floating logs, splashes and ripples, and the physics of swimming.
 import * as T from 'three';
 import { WATER, riverZ, byRiver, ground } from './world.js';
+import { inFalls, SPRING } from './falls-plan.js';
 import { inPool, bed as poolBed, kindAt as poolKind, WADE, SWIM } from './pool-plan.js';
 import { lift } from './shapes.js';
 import { XMAS } from './xmas-plan.js';
@@ -8,8 +9,8 @@ import { XMAS } from './xmas-plan.js';
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { clamp, lerp } = T.MathUtils, FLOW = .35;
 const DEEP = new T.Color(0x1c6f78);
 const poolDeep = (x, z) => { const k = poolKind(x, z); return k === WADE || k === SWIM ? WATER - poolBed(x, z) : -1; };
-export const flowAt = (x, z) => inPool(x, z) ? 0 : FLOW; // the still pool has no drift
-export const deep = (x, z) => inPool(x, z) ? poolDeep(x, z) : byRiver(x, z) ? WATER - ground(x, z) : -1; // metres of water here, below 0 on land
+export const flowAt = (x, z) => inPool(x, z) || inFalls(x, z) && Math.hypot(x - SPRING.x, z - SPRING.z) < SPRING.r + 1 ? 0 : FLOW; // the still pool and the hot spring have no drift
+export const deep = (x, z) => inPool(x, z) ? poolDeep(x, z) : inFalls(x, z) || byRiver(x, z) ? WATER - ground(x, z) : -1; // metres of water here, below 0 on land
 export const inWater = p => p.y < WATER && deep(p.x, p.z) > .02;
 
 export function buildWater(scene, world) {
