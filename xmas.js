@@ -1,3 +1,4 @@
+/* A page from before version 117 cannot update itself. When it asks for this file, it gets the newest version instead (newest.js) */(()=>{try{const l=globalThis.location;if(!(globalThis.VERSION>=117)&&(l.hostname==='vaultkiller2013-jpg.github.io'||globalThis.__old)&&!(Date.now()-sessionStorage.getItem('monkey-old')<6e4)){sessionStorage.setItem('monkey-old',Date.now());l.replace(l.pathname+'?v='+Date.now())}}catch{}})();
 // Everything that is only there at Christmas: the giant tree with its ramp, fairy lights, candy canes, snow monkeys, presents,
 // the lobby's tree and fireplace, the gingerbread trim on the coin shop, falling snow, and Santa in the sky.
 // It is all merged into a few pieces, one for each part of the map, so a headset draws it in a handful of steps. xmas-plan.js has the switch.

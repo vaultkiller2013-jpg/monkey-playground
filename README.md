@@ -256,7 +256,7 @@ The menu also hands you the **kick hammer** and the **ban hammer**, which bans f
 
 Kicks and bans are signed with the key of the owner's own browser, and every copy of the game checks the signature, so other players cannot fake one. Players pass the signed ban list on to each other, so it holds while the owner is away. There is no server, so the menu cannot show or ban people outside your room, and a banned player can come back by clearing the browser's data, using another device or changing their copy of the game. The same signed list holds when a ban ends, whose perms are gone and whose items were taken. `bans.js` is the list and the signatures, `banmenu.js` the owner menu, and `hammers.js` the hammers.
 
-**New versions.** `newest.js` looks for a newer version when the page opens and every two minutes, and loads the page again, back in the same room. In a headset it waits until you leave VR.
+**New versions.** `newest.js` looks for a newer version when the page opens and every two minutes, and loads the page again, back in the same room. In a headset it waits until you leave VR. Pages from before version 117 have no such thing, so the files that a page only asks for later (`lib/peerjs.min.js` and everything loaded with `import()`) begin with a line that sends old pages to the newest version.
 
 **The anti-cheat** is in `guard.js`. There is no server, so every copy of the game checks the other players by itself:
 
