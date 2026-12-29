@@ -90,4 +90,8 @@ const CAROLS = [
   { name: 'Silent Night', bpm: 84, beats: 3, bars: 24, swing: 0, bar(p, i, b) { const [low, ...high] = TRIADS[SILENT_C[i]].map(pitch); p.tone(b, low, 2.6, .34, { a: .03, fall: 1.2 }); [0, 1, 2, 1, 2, 1].forEach((h, s) => p.keys(b + s / 2, high[h], 1.1, .075)); for (const [t, f, l] of SILENT[i]) { p.tone(b + t, f * 2, l + .3, .13, { a: .03, fall: 1, send: .5, wob: .004 }); bells(p, b + t, f * 2, .06); } } },
 ];
 export const CAROL = { name: 'O Christmas Tree', bpm: 92, beats: 3, bars: 16, swing: 0, bar(p, i, b) { const [low, ...high] = TRIADS[TANNE_C[i]].map(pitch); bells(p, b, low * 2, .1); bells(p, b + 1, high[1], .05); bells(p, b + 2, high[2], .05); for (const [t, f] of TANNE[i]) { bells(p, b + t, f * 2, .2); bells(p, b + t, f * 4, .05); } } };
+// Auld Lang Syne, an old Scottish tune, for New Year (newyear.js)
+const AULD = tune(`F4:1.5 F4:.5 F4 A4 | G4:1.5 F4:.5 G4 A4 | F4:1.5 F4:.5 A4 C5 | D5:3 D5 | C5:1.5 A4:.5 A4 F4 | G4:1.5 F4:.5 G4 A4 | F4:1.5 D4:.5 D4 C4 | F4:3 D5 |
+  C5:1.5 A4:.5 A4 F4 | G4:1.5 F4:.5 G4 D5 | C5:1.5 A4:.5 A4 C5 | D5:3 D5 | C5:1.5 A4:.5 A4 F4 | G4:1.5 F4:.5 G4 A4 | F4:1.5 D4:.5 D4 C4 | F4:3 C4`), AULD_C = ['F', 'c', 'F', 'B', 'F', 'c', 'Bc', 'F', 'F', 'c', 'F', 'B', 'F', 'c', 'Bc', 'F'], FLAT = { ...TRIADS, B: ['Bb2', 'D4', 'F4', 'Bb4'] };
+export const NEWYEAR = { name: 'Auld Lang Syne', bpm: 88, bars: 16, swing: 0, bar(p, i, b) { const c = AULD_C[i]; [c[0], c.at(-1)].forEach((k, h) => { const [low, ...high] = FLAT[k].map(pitch); p.tone(b + h * 2, low, 1.8, .3, { a: .02, fall: .9 }); high.forEach((f, n) => p.keys(b + h * 2 + n * .04, f, 1.7, .055)); }); for (const [t, f] of AULD[i]) { bells(p, b + t, f * 2, .2); bells(p, b + t, f, .06); } } };
 export const SONGS = XMAS ? CAROLS : USUAL;

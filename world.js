@@ -25,6 +25,7 @@ import { inShop, level } from './shop-plan.js';
 import { plank, rod, createShapes } from './shapes.js';
 import { buildCourse } from './forest.js';
 import { XMAS } from './xmas-plan.js';
+import { NYE, melt } from './newyear-plan.js';
 import { detail, wear, wornMaterial, BARK, LEAF, STONE } from './surfaces.js';
 export const EDGE = 36, MID = -8; // how far you can go, measured from the point x 0, z MID
 export let WATER = -.35; export const SHORE = 3.7; export const setWater = y => { WATER = y; }; // the river's surface, and how far its edge is from its middle
@@ -84,7 +85,7 @@ export function between(boxes, a, b, m, over = false) { // over: look over low t
 }
 
 export function buildWorld(scene, facility, sector, hollow, pines, christmas = null, carnival = null, pass = null, luna, dunes) {
-  const before = new Set(scene.children); // christmas: xmas.js, or null for the normal jungle. carnival, pass: Level 4 and Level 5, or null if they failed to build
+  const before = new Set(scene.children); // christmas: xmas.js or newyear.js, or null for the normal jungle. carnival, pass: Level 4 and Level 5, or null if they failed to build
   const colliders = [], canopies = [], shapes = [], solid = [], leaves = [], leafAt = [], thick = [];
   // In a headset, leaves and grass far from you are fewer: most of them would be smaller than a dot on the screen
   const far = (m, eye) => { if (!eye) return 1; const b = m.boundingSphere, d = Math.hypot(eye.x - b.center.x, eye.z - b.center.z) - b.radius; return d < 1 ? 1 : Math.max(.4, 1 - (d - 1) * .06); }, thin = eye => { for (const m of thick) m.count = Math.round(m.userData.full * far(m, eye)); grass.thin(eye); };
@@ -102,11 +103,12 @@ export function buildWorld(scene, facility, sector, hollow, pines, christmas = n
   gg.setAttribute('color', new T.BufferAttribute(gc, 3));
   const soil = new T.MeshLambertMaterial({ vertexColors: true });
   soil.onBeforeCompile = s => { // fine speckle so the ground never looks flat up close
-    s.uniforms.uDetail = { value: detail() };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;varying vec2 vG;')
+    s.uniforms.uDetail = { value: detail() }; s.uniforms.uMelt = melt; // at New Year the last snow lies in patches, wet at the edges (newyear.js says where)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vG;${NYE ? 'attribute float snow;varying float vSnow;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvG=position.xz;${NYE ? 'vSnow=snow;' : ''}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uDetail;varying vec2 vG;${NYE ? 'uniform float uMelt;varying float vSnow;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      ${XMAS ? 'float a=texture2D(uDetail,vG*.11).b,b=texture2D(uDetail,vG*1.7).b;diffuseColor.rgb*=.72+.22*a+.2*b;diffuseColor.rgb+=step(.93,texture2D(uDetail,vG*5.3).b*(.75+.5*b))*.35;' : 'diffuseColor.rgb*=(.5+.5*texture2D(uDetail,vG*.11).b)*(.45+1.1*texture2D(uDetail,vG*1.7).b)+.1;'}`);
+      ${XMAS ? 'float a=texture2D(uDetail,vG*.11).b,b=texture2D(uDetail,vG*1.7).b;diffuseColor.rgb*=.72+.22*a+.2*b;diffuseColor.rgb+=step(.93,texture2D(uDetail,vG*5.3).b*(.75+.5*b))*.35;' : 'diffuseColor.rgb*=(.5+.5*texture2D(uDetail,vG*.11).b)*(.45+1.1*texture2D(uDetail,vG*1.7).b)+.1;'}
+      ${NYE ? 'float g1=texture2D(uDetail,vG*1.7).b,q=vSnow+(texture2D(uDetail,vG*.31).b-.5)*.34+(g1-.5)*.1-(1.03-uMelt);diffuseColor.rgb*=1.-.5*smoothstep(-.2,-.01,q);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.78,.90)*(.74+.26*smoothstep(0.,.16,q))*(.86+.24*g1),smoothstep(0.,.035,q));' : ''}`);
   };
   const gm = LITE ? new T.Group() : new T.Mesh(gg, soil); gm.receiveShadow = true; gm.name = 'ground'; scene.add(gm);
   if (LITE) { // in 25 pieces, so that an older headset only draws the ones in view
@@ -172,7 +174,7 @@ export function buildWorld(scene, facility, sector, hollow, pines, christmas = n
   const piece = (x, z) => { const far = Math.hypot(x, z - MID) > 38; return far ? 'f' + Math.floor((Math.atan2(z - MID, x) / 6.2832 + .5) * 7.999) : 'n' + (x < -9 ? 0 : x < 6 ? 1 : 2) + (z < -18 ? 0 : z < 1 ? 1 : 2); };
   const sort = (list, where) => { const m = new Map(); for (const o of list) { const k = piece(...where(o)); (m.get(k) ?? m.set(k, []).get(k)).push(o); } return m; }, middle = g => { g.computeBoundingBox(); const b = g.boundingBox; return [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2]; };
   for (const g of leaves) wear(g, LEAF); for (const g of solid) { const c = g.attributes.color; let r = 0, b = 0; for (let i = 0; i < c.count; i += 7) { r += c.getX(i); b += c.getZ(i); } wear(g, r > b * 1.5 ? BARK : STONE); } // stone is grey, wood is brown
-  const stuff = wornMaterial({ snow: XMAS }); for (const [k, list] of sort([...solid, ...leaves], middle)) { const m = new T.Mesh(mergeGeometries(list), stuff); m.castShadow = k[0] === 'n'; m.receiveShadow = true; scene.add(m); }
+  const stuff = wornMaterial({ snow: XMAS, thaw: NYE }); for (const [k, list] of sort([...solid, ...leaves], middle)) { const m = new T.Mesh(mergeGeometries(list), stuff); m.castShadow = k[0] === 'n'; m.receiveShadow = true; scene.add(m); }
 
   { // canopy leaves
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, .07, .11, .02, 0, .26, -.03, 0, 0, 0, 0, .26, -.03, -.07, .11, .02], 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
@@ -180,7 +182,7 @@ export function buildWorld(scene, facility, sector, hollow, pines, christmas = n
     for (const list of sort(leafAt.filter((l, i) => !((XMAS || LITE) && i % 2) && !(XMAS && LITE && i % 4) && !(l[1] < 3 && inShop(l[0], l[2], .3))), l => [l[0], l[2]]).values()) { const m = new T.InstancedMesh(g, mat, list.length); list.forEach(([x, y, z, a, b, d, hue, big], i) => { n.set(a + R(-.5, .5), b + R(-.4, .4), d + R(-.5, .5)).normalize(); q.setFromUnitVectors(Z, n).multiply(q2.setFromAxisAngle(Z, R(0, 6.283))); const s = R(.8, 1.7) * big; M.compose(new T.Vector3(x, y, z), q, new T.Vector3(s, s, s)); m.setMatrixAt(i, M); const t = R(.7, 1.25); if (XMAS && (b > .25 || t < .82)) c.setRGB(.62 * t, .7 * t, .84 * t); else if (XMAS) c.setRGB(.05 * hue * t, .2 * t, .08); else c.setRGB(.13 * hue * t, .33 * t, .04); m.setColorAt(i, c); });
     m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); shuffle(m); thick.push(m); }
   }
-  const noel = christmas?.buildXmas(scene, { colliders, canopies, boxes, shapes, ropes, ground, offPath, byRiver, WATER, blobs }) ?? null, taken = noel?.keep ?? [];
+  const noel = christmas?.build(scene, { colliders, canopies, boxes, shapes, ropes, ground, offPath, byRiver, WATER, blobs }) ?? null, taken = noel?.keep ?? [];
   // grass, ferns and flowers, swaying
   const time = { value: 0 }, sway = m => { m.onBeforeCompile = s => { s.uniforms.uT = time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>
     vec3 ip=instanceMatrix[3].xyz; transformed.x+=sin(uT*1.7+ip.x*.8+ip.z*.5)*.18*position.y*position.y*2.; transformed.z+=cos(uT*1.3+ip.z*.9)*.1*position.y*position.y*2.;`);
@@ -198,10 +200,7 @@ export function buildWorld(scene, facility, sector, hollow, pines, christmas = n
   scatter(tuft(8, .014, .62, .16), 420, c => XMAS ? frost(c) : c.setRGB(R(.10, .18), R(.26, .36), R(.05, .09)), .7, 1.5, 36, .1, true); // reeds
   scatter(tuft(7, .035, .13, .13), 420, c => c.setHex((XMAS ? [0xd81e2c, 0xc21426, 0xff5a4d, 0xfff0e8] : [0xffd21f, 0xff6a4d, 0xffffff, 0xd66bff])[Math.floor(R(0, 4))]), .6, 1.1, 35, .25);
   // sky
-  const sky = new T.Mesh(new T.SphereGeometry(180, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { uDetail: { value: detail() } }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: XMAS ? NIGHT : `uniform sampler2D uDetail;varying vec3 d;void main(){vec3 n=normalize(d);float h=max(n.y,0.);vec3 c=mix(vec3(.80,.93,.93),vec3(.23,.58,.86),pow(h,.55));float s=max(dot(n,normalize(vec3(.55,.75,.35))),0.);c+=vec3(1.,.85,.5)*(pow(s,350.)*1.5+pow(s,9.)*.2);
-    vec2 p=n.xz/(n.y+.22);float a=texture2D(uDetail,p*.085).b,b=texture2D(uDetail,p*.31+a*.12).b,f=smoothstep(.47,.78,a*.72+b*.34),up=smoothstep(.03,.24,n.y);c=mix(c,mix(vec3(.74,.83,.90),vec3(1.,.985,.95),smoothstep(.1,.85,f)*.6+.4*b),f*.88*up);gl_FragColor=vec4(c,1.);
-    #include <colorspace_fragment>
-    }` })); scene.add(sky);
+  const sky = new T.Mesh(new T.SphereGeometry(180, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { uDetail: { value: detail() }, uNight: { value: 0 } }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: XMAS ? NIGHT : NYE ? DUSK : SUNNY })); scene.add(sky);
   return { colliders, canopies, boxes, thin, near: { boxes: createNear(boxes), posts: createNear(colliders), leaves: createNear(canopies) }, shapes: createShapes(shapes), logs: course.logs, facility, grass, time, sky, noel, outside: scene.children.filter(o => !before.has(o) && o !== sky && o !== noel?.lobby) }; // outside: everything that stands in the jungle
 }
 // Christmas Eve: the last pink of the evening, a big moon, stars and northern lights
@@ -212,3 +211,11 @@ const NIGHT = `uniform sampler2D uDetail;varying vec3 d;void main(){vec3 n=norma
     float moon=smoothstep(.99755,.9978,s);c=mix(c,vec3(1.,.98,.9)*(.82+.25*texture2D(uDetail,n.xz*3.1).b),moon);gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
     }`;
+const SUNNY = `uniform sampler2D uDetail;varying vec3 d;void main(){vec3 n=normalize(d);float h=max(n.y,0.);vec3 c=mix(vec3(.80,.93,.93),vec3(.23,.58,.86),pow(h,.55));float s=max(dot(n,normalize(vec3(.55,.75,.35))),0.);c+=vec3(1.,.85,.5)*(pow(s,350.)*1.5+pow(s,9.)*.2);
+    vec2 p=n.xz/(n.y+.22);float a=texture2D(uDetail,p*.085).b,b=texture2D(uDetail,p*.31+a*.12).b,f=smoothstep(.47,.78,a*.72+b*.34),up=smoothstep(.03,.24,n.y);c=mix(c,mix(vec3(.74,.83,.90),vec3(1.,.985,.95),smoothstep(.1,.85,f)*.6+.4*b),f*.88*up);gl_FragColor=vec4(c,1.);
+    #include <colorspace_fragment>
+    }`;
+// New Year's Eve: the sunny sky, which turns into the starry one just before midnight
+const DUSK = (() => { const cut = (s, name) => s.slice(s.indexOf('void main')).replace('void main()', 'vec3 ' + name + '()').replace(/gl_FragColor=vec4\(c,1\.\);[^}]*/, 'return c;'); return `uniform sampler2D uDetail;uniform float uNight;varying vec3 d;${cut(SUNNY, 'day')}\n${cut(NIGHT, 'stars')}\nvoid main(){vec3 c=uNight<=0.?day():uNight>=1.?stars()*.5:mix(day(),stars()*.5,uNight)+vec3(.75,.28,.05)*uNight*(1.-uNight)*2.*pow(1.-max(normalize(d).y,0.),4.);gl_FragColor=vec4(c,1.);
+  #include <colorspace_fragment>
+}`; })();

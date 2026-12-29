@@ -41,7 +41,7 @@ class Heap {
 const place = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => new T.Matrix4().compose(v(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), v(s, s, s));
 
 // ---- fairy lights: every bulb is a tiny gem with a bright middle, and a soft glow around it. They twinkle on the graphics card
-const time = { value: 0 }, party = { value: 0 }, eye = { value: v() };
+export const time = { value: 0 }, party = { value: 0 }, eye = { value: v() };
 const TWINKLE = 'uniform float uT,uParty;float glint(float p){float a=.62+.38*sin(uT*1.7+p*6.283);return mix(a,step(.5,fract(p*5.+uT*2.6))*1.9,uParty);}';
 const lightMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { uT: time, uParty: party }, vertexShader: `${TWINKLE}
   attribute vec3 hue;attribute vec4 at;attribute float wide;varying vec3 vC,vN;varying float vK;void main(){vec4 p=modelViewMatrix*vec4(at.xyz,1.);float far=-p.z,g=glint(at.w);vN=position;vK=wide;
@@ -161,7 +161,7 @@ function giant(z, { shapes, colliders, boxes, ground, path }) {
 // ---- outside
 export function dressTrunk(z, c, y0, to, pitch = .75) { for (let y = y0 + .5, a = c.x; y < to; ) { const r = c.r * 1.02 + .035; z.l.add(c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r, LIGHTS[Math.abs(Math.floor(a * 3.3)) % 5], .032); a += .3 / r; y += pitch * .3 / r / TAU; } }
 
-export function buildXmas(scene, { colliders, canopies, boxes, shapes, ropes, ground, offPath, byRiver, WATER, blobs = [] }) {
+export function build(scene, { colliders, canopies, boxes, shapes, ropes, ground, offPath, byRiver, WATER, blobs = [] }) {
   const group = new T.Group(); group.name = 'christmas'; scene.add(group); const mid = zone(), out = zone(), river = zone(), home = zone(), shop = zone(); let hall;
   const trees = colliders.filter(c => c.top === 1e3 && c.climbTo && c.climbTo < 1e3 && !inFacility(c.x, c.z));
   const clear = (x, z, r) => offPath(x, z) > .75 && !byRiver(x, z) && !inFacility(x, z, r) && !inShop(x, z, r) && !colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + r) && !boxes.some(b => x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) && !shapes.some(s => x > s.x0 - r && x < s.x1 + r && z > s.z0 - r && z < s.z1 + r && s.y0 < ground(x, z) + 1.5);
@@ -277,13 +277,15 @@ export function buildXmas(scene, { colliders, canopies, boxes, shapes, ropes, gr
 export function sadTree(to) { const z = zone(), x = -10.1, zz = 28.15, twig = (a, b, r) => stick(z.m, a, b, r, 0x2a1c12, 5, r * .5); twig(v(x, 0, zz), v(x + .06, 1.15, zz + .03), .035); for (let i = 0; i < 11; i++) { const y = .3 + i * .075, a = i * 2.4, l = .42 * (1 - y / 1.35); twig(v(x + y * .05, y, zz), v(x + Math.cos(a) * l, y - .06 - .1 * l, zz + Math.sin(a) * l), .012); if (i % 2) z.l.add(x + Math.cos(a) * l, y - .11 - .1 * l, zz + Math.sin(a) * l, i === 5 ? 0xffb030 : 0x8c0f08, .024, .15); } const m = z.m.mesh(new T.MeshBasicMaterial({ vertexColors: true, color: 0x8a8a8a }), false); m.receiveShadow = false; to.add(m, ...z.l.meshes()); }
 
 // ---- a music box in the giant tree. It plays carols from notes, as the radio does
-export function createCarols({ sound, me }) {
+export function createCarols({ sound, me, song: tune = CAROL }) {
   let A = null, song = null, broken = false; const S = { on: false };
   return { S, update(P) {
     const g = sound.graph, ac = sound.context; if (broken || !sound.running || !g) return; const d = Math.hypot(P.pos.x - GIANT.x, P.pos.z - GIANT.z), mix = sound.S.mix, want = mix && mix.jungle > .3 && d < 32;
     try {
-      if (!want) { if (A) A.vol.gain.setTargetAtTime(0, ac.currentTime, .3); S.on = false; return; } song ??= perform(CAROL).then(b => { const vol = ac.createGain(), pan = ac.createPanner(), src = ac.createBufferSource(); vol.gain.value = 0; pan.panningModel = 'equalpower'; pan.refDistance = 5; pan.rolloffFactor = 1.5; if (pan.positionX) { pan.positionX.value = GIANT.x; pan.positionY.value = 3; pan.positionZ.value = GIANT.z; } else pan.setPosition(GIANT.x, 3, GIANT.z); src.buffer = b; src.loop = true; src.connect(vol).connect(pan).connect(g.out); src.start(0, Date.now() / 1000 % b.duration); A = { vol }; }).catch(() => { broken = true; });
+      if (!want) { if (A) A.vol.gain.setTargetAtTime(0, ac.currentTime, .3); S.on = false; return; } song ??= perform(tune).then(b => { const vol = ac.createGain(), pan = ac.createPanner(), src = ac.createBufferSource(); vol.gain.value = 0; pan.panningModel = 'equalpower'; pan.refDistance = 5; pan.rolloffFactor = 1.5; if (pan.positionX) { pan.positionX.value = GIANT.x; pan.positionY.value = 3; pan.positionZ.value = GIANT.z; } else pan.setPosition(GIANT.x, 3, GIANT.z); src.buffer = b; src.loop = true; src.connect(vol).connect(pan).connect(g.out); src.start(0, Date.now() / 1000 % b.duration); A = { vol }; }).catch(() => { broken = true; });
       if (A) { S.on = true; A.vol.gain.setTargetAtTime(me.sound ? .5 * loudness(me.music) : 0, ac.currentTime, .3); }
     } catch { broken = true; }
   } };
 }
+// newyear.js builds with the same tools
+export { R, place, zone, finish, stick, ball, tube, garland, eaves, snowMonkey, star, gilt, Heap, WARM };

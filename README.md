@@ -375,11 +375,21 @@ A little baby monkey wanders the facility, waves when you come close and gets ou
 
 ## Christmas
 
-From December 1 to January 6, at the same moment all over the world (UTC), so friends in a room always see the same map, the lobby, the jungle, the river and the coin shop are dressed for Christmas. The horror levels and Dreamcore stay as they are, apart from one sad little tree by the door of Sector B. Run up the ramp around the giant tree in the clearing and touch the star. Santa flies over about every minute and a half, and the radio plays carols.
+From December 1 to 26, at the same moment all over the world (UTC), so friends in a room always see the same map, the lobby, the jungle, the river and the coin shop are dressed for Christmas. The horror levels and Dreamcore stay as they are, apart from one sad little tree by the door of Sector B. Run up the ramp around the giant tree in the clearing and touch the star. Santa flies over about every minute and a half, and the radio plays carols.
 
 - **Switch it on or off:** near the top of `index.html`, `CHRISTMAS` is `'auto'` (the dates above), `'on'` or `'off'`. Add `?xmas=1` or `?xmas=0` to the address to try either one. When it is off, `xmas.js` is not even loaded and the game looks and runs as it always did.
 - **Change the decorations:** `xmas-plan.js` has the places and colors, `xmas.js` builds everything, and the carols are in `music.js`. The carols are old songs in the public domain, played from notes.
 - **Light:** the red and green rooms have light of their own in `facility-light-xmas.js` and `shop-light-xmas.js`. After changing them run `node source/bake-facility.mjs xmas` (see Changing the facility).
+
+## New Year's Eve
+
+From December 27 to January 6 (UTC) the sun is back, the last snow melts, and a **clocktower** stands in the clearing where the giant tree was. It counts down to the new year on all four sides, over its door and on a board in the lobby. A ramp winds up to its balcony, where you can ring the bell for confetti.
+
+- **When:** the countdown ends at midnight in **US Central** time (`MIDNIGHT` in `newyear-plan.js`), at the same moment for everybody in the world, so a room celebrates together. The game sets its clock by the web server, because a computer's own clock can be wrong.
+- **The show:** the sun goes down in the last three minutes, the gold ball drops in the last one, and at midnight there are bells, confetti and ten minutes of fireworks. Then the sun comes up again. Everything follows from the time, so nothing is sent between players.
+- **The snow** melts a little every day and is gone two days into the year (`snowLeft`).
+- **Try it:** `?newyear=1` or `?newyear=0` at the end of the address switches it on or off, and `?countdown=60` starts a minute before midnight. Only you see that. `NEWYEAR` near the top of `index.html` is `'auto'`, `'on'` or `'off'`, like `CHRISTMAS`.
+- **Change it:** `newyear.js` builds everything with the tools of `xmas.js`. The tower plays Auld Lang Syne, an old Scottish tune, from notes in `music.js`.
 
 ## Sound
 

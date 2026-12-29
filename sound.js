@@ -5,6 +5,7 @@ import { inSector, ROOMS, STEAM } from './sector-plan.js';
 import { ground, offPath, riverZ, byRiver, WATER as RIVER } from './world.js';
 import { loudness } from './os.js';
 import { XMAS } from './xmas-plan.js';
+import { NYE, snowy } from './newyear-plan.js';
 import { inHollow, height, offWay, inCabin } from './hollow-plan.js';
 import { inPines, inRanger, inCamp, offRoad, offPath as offTrail, height as pinesHeight, WIDE, GAS, STOP, CAMP } from './pines-plan.js';
 import { inCarnival } from './carnival-plan.js';
@@ -63,6 +64,7 @@ export function surface(p, world) {
     let best = 'wood', d = .15; for (const b of world.near.boxes.at(p.x, p.z)) { const q = hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)); if (q < d) { d = q; best = b.pc ? 'metal' : b.sound || 'wood'; } } return best;
   }
   if (XMAS && !(byRiver(p.x, p.z) && p.y < RIVER + .12)) return 'snow';
+  if (NYE && !byRiver(p.x, p.z) && snowy(p.x, p.z)) return 'snow';
   return offPath(p.x, p.z) < 1 || byRiver(p.x, p.z) && p.y < RIVER + .12 ? 'dirt' : 'grass';
 }
 // How much of each area is heard here, blending through the open door. `clear` is 1 outdoors and falls the deeper you are inside.
