@@ -439,6 +439,8 @@ In every headset the mirror draws one eye at a time, shadows move in every other
 
 **Enter VR** asks the headset for VR before anything else. Never put a question or a wait in front of it: headsets only allow VR right after a press. The microphone therefore has its own button on the title screen, and joining a room inside VR does not ask for it. If VR does not start, the title screen says why.
 
+**The Meta button** opens the headset's own menu over the game, and takes your hands away until it closes. You hang where you are meanwhile, and alone the world waits for you (`away` in `vr.js`, `pausing()` in `game.js`). Hands also vanish for a moment when you switch between controllers and bare hands, so only ask a hand for `h.src` while `h.live` is true. A mistake in one picture is written to the console and the game goes on (`safely()`), because three.js would otherwise never ask for another picture.
+
 ## Keeping it fast
 
 A monkey is the heaviest thing on the screen, so its model has fewer triangles as soon as you are not close to it, your own monkey too (`lighten()` in `rig.js`). Monsters look for their way a few milliseconds at a time (`begin()` in `hunter.js`), because a long way through a big map takes longer than one picture may take. The materials and pictures of every place are made ready soon after the game opens (`prepare()` in `game.js`), so nothing stands still the first time you go somewhere. A headset or computer that cannot keep up gets less grass and less fur. Shadows are drawn anew for every picture: skipping some makes a moving monkey flicker, because it wears its own old shadow.

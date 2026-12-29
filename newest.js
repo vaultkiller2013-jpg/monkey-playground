@@ -13,6 +13,6 @@ export function go(n) { // to version n. False when that was tried a moment ago
 export const tidy = () => { if (new URLSearchParams(location.search).has('v')) history.replaceState(null, '', page() + location.hash); };
 // While you play. may(): not now, such as in a headset, where loading the page again would throw you out. soon(): tells the player, and keeps what they were doing
 export function follow({ may, soon }) {
-  let found = 0, busy = false; async function look() { if (busy) return; busy = true; if (!found && !document.hidden) { const n = await newest(); if (n > (window.VERSION ?? 1e9)) found = n; } if (found && may()) { const n = found; found = 0; soon(); await new Promise(r => setTimeout(r, 2500)); go(n); } busy = false; }
+  let found = 0, busy = false; async function look() { if (busy) return; busy = true; if (!found && !document.hidden) { const n = await newest(); if (n > (window.VERSION ?? 1e9)) found = n; } if (found && may()) { const n = found; found = 0; soon(); await new Promise(r => setTimeout(r, 2500)); if (may()) go(n); else found = n; /* they went into VR meanwhile, which a new page would end */ } busy = false; }
   setInterval(look, EVERY); addEventListener('visibilitychange', look); return look;
 }
