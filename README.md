@@ -40,6 +40,17 @@ Swim east, down the river in the forest, and go through the wooden gate. It take
 
 To leave, swim west, up the river, and you are back in the forest. The portal by the dock goes to the lobby. `window.__game.falls` has the test hooks.
 
+## Up river: The Deep
+
+Go west, up the river in the forest, and through the gate that says THE DEEP. You come out on the ocean floor (`sea-plan.js` is the map, `sea.js` draws it and runs it). Nobody swims here: you walk on the sand, jump twice as high and come down slowly, and there is no air to run out of. There is no level to finish. It is a place for coins, and it is only drawn while you are in it.
+
+- **Coins** lie everywhere, 2 each, and come back after 75 seconds. **Pearls** are 8. The three **giant clams** hold a pearl worth 20, which you can only take while the shell is open. `PAY` and `BACK_IN` in `sea.js` set all of this. Everything goes through `wallet.earn`, so it counts towards the most that one day can pay.
+- **The shipwreck** has the captain's chest: 100 coins once a day.
+- **Bubbles** carry you up the five rock pillars, where there are more coins.
+- **Undertow** walks its round between the wreck and the temple and drops a pearl every 23 seconds. It walks by the clock, so everyone sees it in the same spot. It is harmless. To make it dangerous, set `HUNTS` in `sea.js` to `true`: whoever stands in its light for 1.8 seconds is blown back to the entrance, and loses no coins.
+
+To leave, walk back east, or take the green portal to the lobby. `window.__game.sea` has the test hooks.
+
 ## Sector B
 
 The striped door in the lobby's west wall opens when you come close. Behind it is a dark, abandoned factory with eight rooms, catwalks and a crawlway. Somewhere inside is a key, in one of six places, and it opens the huge door. Its lock has no power until the three glowing fuses are found too: they lie in three of the other places (`FUSES`), and three lamps on the lock count them. The Stoker hears every fuse that is pulled. When he throws you out, the fuses you found stay found for two minutes. The map on the wall by the entrance marks the places with question marks, and the key jingles when you are near. In VR, touch the key and then the lock with your hand. Otherwise walk up to them.
