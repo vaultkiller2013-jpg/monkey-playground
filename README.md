@@ -287,7 +287,7 @@ In the room behind the vent, owners and admins have a **+1000 coins** button, an
 
 The owner can also **give cosmetics and bundles away** at the coin shop's screen: pick a thing, press Give as a gift, then pick a player in the room. It costs no coins. A gift is signed with the owner's key and made out to one browser, like a ban (`bans.js`, `net.js`), so other players cannot send one. The player must be in the room at that moment, and keeps the gift in that browser.
 
-**The bundles cannot be bought: VIP ($5.99), OG ($2.99), the galaxy skin ($1.99) and the see-through glass skin ($1.99).** They show a price in dollars, but the game has no accounts and no server, so it cannot take or check a payment. Selling them would need a payment account set up by an adult and a server that remembers who paid.
+**These bundles cannot be bought: VIP ($5.99), OG ($2.99), the galaxy skin ($1.99) and the see-through glass skin ($1.99).** They show a price in dollars, but the game has no accounts and no server, so it cannot take or check a payment. Selling them would need a payment account set up by an adult and a server that remembers who paid.
 
 Coins and cosmetics are saved in your browser only. Another device starts from nothing, and someone who knows how can change their own numbers, so coins should never be worth real money.
 
@@ -304,6 +304,25 @@ The board between the coin shop and the equip station sells upgrades that stay f
 | Coin boost | +2% on daily coins, prizes and coins from playing, and always at least one coin more | +8% |
 
 They are tiny on purpose. Pressing a level picks it, and the button at the bottom buys it. While you are a monster, speed and arms do not count. Buying gives XP like everything else that costs coins. `tech-plan.js` has the prices and the steps, and `tech.js` draws the board and the panel on the page. The levels are in the wallet (`wallet.js`), under the same seal as the coins. `LIMIT` in `guard.js` must stay above what a player with everything can do, which is 5.6 metres a second running and 6.8 pushing off in VR.
+
+### New Year's things, clothes and the coin bundles
+
+The **New Year** tab sells 2027 glasses, a 2027 sash, hats, a clock, fireworks for your back, a sparkler and a party popper. They stay for sale after the holidays: take `ny: true` away to move one to its normal tab. The other tabs have some new things too.
+
+Four bundles are sold for **coins**, and buying one gives all its pieces:
+
+| Bundle | Coins | What is in it |
+|---|---|---|
+| Football pack | 4,500 | Jersey with your own name, number and color, helmet and cleats in ten colors |
+| Gentleman's bundle | 4,500 | Suit in navy or black, glasses blacked out or clear, dress shoes in brown or black |
+| Cowboy bundle | 7,500 | Outlaw hat, scarf, glasses and a revolver |
+| Army bundle | 10,500 | Helmet, vest and boots in green, winter or desert camo, and an M4A1 |
+
+**Colors:** press **Choose colors** in the shop or at the equip station (COLORS on the screens). Your choice is kept under `monkey-looks` (`looks.js`) and shared as `oz`. A name on a jersey has at most 10 letters and digits. Rude words and names that pretend to be staff are refused when you type them, and left out again on the screens of the others (`RUDE` in `looks.js`).
+
+**Things in your hand** are only for show (`props.js`): F, a click or the button uses them, and R spins the revolver or reloads the M4A1. In VR the right trigger uses them and the left one does the trick. Nothing flies out that could hit someone, so everybody may use them. They are put away by themselves while the hand has an ability, a hammer or something else to do. They are shared as `oy`, a number that counts up and which of the two it was, never a place or a direction.
+
+`outfits.js` has all these things and their prices. Clothes are the monkey's own body, a little bigger, with a painted picture on it (`cloth.js`), so they bend along. Monkeys have no legs, so shoes sit right under the body.
 
 ### Player levels and XP
 

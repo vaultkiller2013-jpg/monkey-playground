@@ -7,6 +7,8 @@ import { createPet } from './pet.js';
 import { createTractor } from './tractor.js';
 import { companionBody, whenLoaded } from './companion.js';
 import { K as K_, mark, surfaced } from './materials.js';
+import { wearCloth } from './cloth.js';
+import { wardrobe } from './outfits.js';
 
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = v(0, 1, 0), PI = Math.PI, TAU = PI * 2;
 // What things are made of: metal by its color, rubber too, and the rest by the item. These are small, so the surface is finer
@@ -17,7 +19,7 @@ const MATS = { l: new T.MeshStandardMaterial({ vertexColors: true, roughness: .0
 // A box of shapes. c is a color, or a function of the place that returns one. k is the material.
 export function kit(made = K_.cloth) { // made: what its matte parts are made of
   const parts = { m: [], s: [], g: [], l: [] }, col = new T.Color();
-  const K = {
+  const K = { T,
     add(g, c, k = 'm') { g = g.index ? g.toNonIndexed() : g; for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n); const p = g.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { if (typeof c === 'function') col.set(c((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3)); else col.set(c); for (let j = 0; j < 3; j++) col.toArray(a, (i + j) * 3); } g.setAttribute('color', new T.BufferAttribute(a, 3)); if (k === 'm' || k === 's') mark(g, METAL[c] ?? (k === 'm' ? made : K_.paint)); parts[k].push(g); return K; },
     put: (g, x, y, z, [a = 0, b = 0, c = 0] = []) => g.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(a, b, c)).setPosition(x, y, z)),
     box: (w, h, d, x, y, z, c, k, r) => K.add(K.put(new T.BoxGeometry(w, h, d), x, y, z, r), c, k),
@@ -111,25 +113,30 @@ export const ITEMS = {
   glass: { name: 'Glass bundle', gives: 'Glass skin', slot: 'skin', usd: 1.99, look: 2 },
   // ---- the companions (companion.js). solo: only you can see it, so the other players are never told that you have it on. New things go at the end of this list: a player's things are sent to the owner by their place in it
   tiger: friend('Tiger'), goldfish: friend('Floating goldfish'), elephant: friend('Baby elephant'), dog: friend('Dog'), cat: friend('Cat'),
+  ...wardrobe({ star, round, frames, GOLD, INK, WHITE, RED }), // outfits.js
 };
-export const slotOf = id => ITEMS[id].slot, tabOf = id => ITEMS[id].admin ? 'admin' : ITEMS[id].usd ? 'bundle' : ITEMS[id].slot;
+export const slotOf = id => ITEMS[id].slot, tabOf = id => ITEMS[id].admin ? 'admin' : ITEMS[id].usd || ITEMS[id].pack || ITEMS[id].of ? 'bundle' : ITEMS[id].ny ? 'ny' : ITEMS[id].slot === 'wrist' ? 'hand' : ITEMS[id].slot;
 export const onTag = id => ['title', 'badge', 'creator'].includes(ITEMS[id].slot), STAFFED = Object.keys(ITEMS).filter(id => ITEMS[id].admin && !ITEMS[id].owner), TESTERS = STAFFED.filter(id => ITEMS[id].beta), RIDES = Object.keys(ITEMS).filter(id => ITEMS[id].slot === 'ride'); // drawn on the name tag, what every owner and admin has, what every beta tester has, and what you can drive
-export const TABS = [['hat', 'Hats'], ['face', 'Face'], ['neck', 'Neck'], ['back', 'Back'], ['wrist', 'Wrists'], ['friend', 'Pets'], ['bundle', 'Bundles'], ['admin', 'Admin']];
-export const seen = ids => ids.filter(id => !ITEMS[id].solo); // what the other players may know that you wear
-export const inTab = tab => Object.keys(ITEMS).filter(id => tabOf(id) === tab).sort((a, b) => (ITEMS[a].price ?? 0) - (ITEMS[b].price ?? 0));
+export const TABS = [['ny', 'New Year'], ['bundle', 'Bundles'], ['hat', 'Hats'], ['face', 'Face'], ['neck', 'Neck'], ['back', 'Back'], ['hand', 'Hands'], ['friend', 'Pets'], ['admin', 'Admin']];
+export const seen = ids => ids.filter(id => !ITEMS[id].solo);
+export const piecesOf = id => ITEMS[id].pack ?? [id]; // a bundle is worn as its pieces // what the other players may know that you wear
+export const inTab = tab => Object.keys(ITEMS).filter(id => tabOf(id) === tab).sort((a, b) => !!ITEMS[b].pack - !!ITEMS[a].pack || (ITEMS[a].price ?? 0) - (ITEMS[b].price ?? 0));
 
-const BONES = { hat: ['head'], face: ['head'], neck: ['chest'], back: ['chest'], perch: ['chest'], wrist: ['foreArmL', 'foreArmR'] }, ELBOW = [.355, .215, -.015], WRIST = [.525, 0, 0], made = new Map();
+const BONES = { hat: ['head'], face: ['head'], neck: ['chest'], back: ['chest'], perch: ['chest'], wrist: ['foreArmL', 'foreArmR'], body: ['chest', 'hips'], feet: ['hips'] }, ELBOW = [.355, .215, -.015], WRIST = [.525, 0, 0], made = new Map();
 // The shapes of one thing: a list for each bone it hangs on, made the first time someone needs it.
-export function build(id) {
-  if (made.has(id)) return made.get(id); const { slot, make } = ITEMS[id]; let out = [];
+export function build(id, look = 0) { // look: which of its colors
+  const key = ITEMS[id].opts ? id + look : id; if (made.has(key)) return made.get(key); const { slot, make } = ITEMS[id]; let out = [];
   if (make && slot === 'wrist') out = [1, -1].map(s => { const k = kit(MADE[id]), a = v(...ELBOW), d = v(...WRIST).sub(a), l = d.length(); a.x *= s; d.x *= s; d.divideScalar(l); const x = v(0, 0, 1).cross(d).normalize().multiplyScalar(-s), z = x.clone().cross(d).normalize(); x.copy(d).cross(z); const turn = new T.Matrix4().makeBasis(x, d, z); make(k, f => f((g, along) => g.applyMatrix4(turn.clone().setPosition(a.clone().addScaledVector(d, l * .74 + along))), s)); return k.done(); });
-  else if (make) { const k = kit(MADE[id]); make(k); out = [k.done()]; } made.set(id, out); return out;
+  else if (make) { const k = kit(MADE[id]), hips = slot === 'body' ? kit() : null; make(k, look, hips); out = hips ? [k.done(), hips.done()] : [k.done()]; } made.set(key, out); return out;
 }
 // Put a list of things on a monkey, instead of what it has on.
-export function dress(monkey, ids) {
-  const key = ids.join(); if (monkey.worn?.key === key) return; for (const m of monkey.worn?.list ?? []) m.removeFromParent(); for (const m of monkey.worn?.live ?? []) m.free(); const list = [], live = [];
-  monkey.setLook(ITEMS[ids.find(id => ITEMS[id].look)]?.look ?? 0); for (const id of ids) build(id).forEach((parts, i) => { const bone = BONES[ITEMS[id].slot]?.[i]; for (const [g, mat] of parts) { const m = new T.Mesh(g, mat); m.position.copy(monkey.restPos[bone]).negate(); m.castShadow = m.receiveShadow = mat !== MATS.g && mat !== MATS.l; monkey.bones[bone].add(m); list.push(m); } });
-  for (const id of ids) if (ITEMS[id].model) { const m = ITEMS[id].model(); if (ITEMS[id].slot === 'ride') monkey.root.add(m.root); else { const hold = new T.Group(); hold.position.copy(monkey.restPos.chest).negate(); hold.add(m.root); monkey.bones.chest.add(hold); } live.push(m); list.push(ITEMS[id].slot === 'ride' ? m.root : m.root.parent); } monkey.worn = { key, list, live }; // rig.js moves the live ones
+// looks: the colors, and the words on the jersey, of the things that have a choice (looks.js).
+export function dress(monkey, ids, looks = {}) {
+  const key = ids.map(id => id + (ITEMS[id].opts ? JSON.stringify(looks[id] ?? 0) : '')).join(); if (monkey.worn?.key === key) return; for (const m of monkey.worn?.list ?? []) m.removeFromParent(); for (const m of monkey.worn?.live ?? []) m.free(); const list = [], live = [];
+  monkey.setLook(ITEMS[ids.find(id => ITEMS[id].look)]?.look ?? 0); for (const id of ids) build(id, looks[id]?.v ?? 0).forEach((parts, i) => { const bone = BONES[ITEMS[id].slot]?.[i]; for (const [g, mat] of parts) { const m = new T.Mesh(g, mat); m.position.copy(monkey.restPos[bone]).negate(); m.castShadow = m.receiveShadow = mat !== MATS.g && mat !== MATS.l; monkey.bones[bone].add(m); list.push(m); } });
+  for (const id of ids) if (ITEMS[id].cloth) { const m = wearCloth(monkey, id + JSON.stringify(looks[id] ?? 0), { ...ITEMS[id].cloth, paint: b => ITEMS[id].cloth.paint(b, looks[id] ?? {}) }); live.push(m); list.push(m.root); }
+  for (const id of ids) if (ITEMS[id].slot === 'hand') { const m = ITEMS[id].model(), a = monkey.arms[1], hold = new T.Group(), x = a.along, y = v().crossVectors(x, a.palm).normalize(); hold.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, v().crossVectors(x, y))); hold.position.copy(x).multiplyScalar(.07).addScaledVector(a.palm, .035); hold.add(m.root); monkey.bones.handR.add(hold); live.push(m); list.push(hold); } // held like the pistol
+  for (const id of ids) if (ITEMS[id].model && ITEMS[id].slot !== 'hand') { const m = ITEMS[id].model(); if (ITEMS[id].slot === 'ride') monkey.root.add(m.root); else { const hold = new T.Group(); hold.position.copy(monkey.restPos.chest).negate(); hold.add(m.root); monkey.bones.chest.add(hold); } live.push(m); list.push(ITEMS[id].slot === 'ride' ? m.root : m.root.parent); } monkey.worn = { key, list, live }; // rig.js moves the live ones
 }
 
 // ---- the two bundle rewards, drawn on name tags
@@ -156,8 +163,10 @@ export function pictures(renderer) {
   const shoot = g => { renderer.setViewport(0, 0, n / q, n / q); renderer.setScissor(0, 0, n / q, n / q); renderer.setScissorTest(true); renderer.render(scene, cam); g.drawImage(src, 0, src.height - n, n, n, 0, 0, 160, 160); };
   for (const id in ITEMS) {
     if (ITEMS[id].solo) { if (n) friendPicture(id); continue; }
-    const c = out[id] = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); if (!ITEMS[id].make && !ITEMS[id].model && !ITEMS[id].look) { reward(id, g); continue; } if (!n) continue;
+    const c = out[id] = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); if (!ITEMS[id].make && !ITEMS[id].model && !ITEMS[id].look && !ITEMS[id].cloth && !ITEMS[id].pack) { reward(id, g); continue; } if (!n) continue;
     if (ITEMS[id].look) { const m = spawnMonkey(4); m.setLook(ITEMS[id].look); scene.add(m.root); m.root.updateMatrixWorld(true); m.face(0); cam.position.set(.5, .82, 1.75); cam.lookAt(0, .69, 0); sun.position.set(1, 2, 2.5); scene.background.set(ITEMS[id].look > 1 ? 0x17596b : 0x1d1450); shoot(g); scene.remove(m.root); m.dispose(); scene.background.set(0xf3e4c0); continue; } // on a dark card, so that both stand out
+    if (ITEMS[id].pack || ITEMS[id].cloth || ITEMS[id].slot === 'feet') { const m = spawnMonkey(4), it = ITEMS[id], a = m.arms[1]; dress(m, piecesOf(id)); scene.add(m.root); m.root.updateMatrixWorld(true); for (const o of m.arms) { m.root.localToWorld(o.target.copy(o.rest)); o.dir.copy(o.along); o.nor.copy(o.palm); } if (piecesOf(id).some(k => slotOf(k) === 'hand')) { a.target.set(-.2, .36, .34); a.dir.set(.25, .15, 1).normalize(); a.nor.set(1, 0, -.25).normalize(); a.curl = 1; } for (let i = 0; i < 9; i++) { m.solve(.05); m.face(0); } sun.position.set(1, 2, 2.5); if (it.slot === 'feet') { cam.position.set(.42, .12, .7); cam.lookAt(0, -.02, .02); } else if (it.pack) { cam.position.set(.75, .72, 2.35); cam.lookAt(0, .47, 0); } else { cam.position.set(.35, .5, 1.45); cam.lookAt(0, .32, 0); } shoot(g); scene.remove(m.root); dress(m, []); m.dispose(); continue; }
+    if (ITEMS[id].slot === 'hand') { const m = ITEMS[id].model(); m.root.rotation.set(0, .5, .32); scene.add(m.root); m.root.updateMatrixWorld(true); const s = new T.Box3(); m.turn.traverse(o => { if (o.isMesh) s.expandByObject(o); }); const o = s.getBoundingSphere(new T.Sphere()); cam.position.set(o.center.x, o.center.y + o.radius, o.center.z + o.radius * 4.4); cam.lookAt(o.center); sun.position.set(1, 2, 2.5); shoot(g); scene.remove(m.root); m.free(); continue; }
     if (ITEMS[id].admin && ITEMS[id].slot !== 'ride') { const m = spawnMonkey(4); dress(m, [id]); scene.add(m.root); m.root.updateMatrixWorld(true); m.face(0); if (ITEMS[id].slot === 'pet') { cam.position.set(1.25, 1.0, 1.05); cam.lookAt(.16, .6, 0); } else if (ITEMS[id].slot === 'perch') { cam.position.set(-.8, 1.1, 1.05); cam.lookAt(-.1, .57, 0); } else { cam.position.set(.32, .78, 1.45); cam.lookAt(0, .69, .05); } sun.position.set(1, 2, 2.5); shoot(g); scene.remove(m.root); dress(m, []); m.dispose(); continue; } // worn by a monkey, so that you see what it is
     const group = new T.Group(), only = ITEMS[id].slot === 'wrist' ? build(id).slice(0, 1) : build(id); for (const parts of only) for (const p of parts) group.add(new T.Mesh(...p)); const live = ITEMS[id].model?.(); if (live) { live.root.visible = true; group.add(live.root); } scene.add(group); group.updateMatrixWorld(true); const s = new T.Box3().setFromObject(group).getBoundingSphere(new T.Sphere()), a = ITEMS[id].slot === 'back' ? PI - .45 : ITEMS[id].model ? .8 : .38, d = s.radius / Math.sin(12 * PI / 180) * (!live ? .92 : ITEMS[id].beta ? .64 : .53); if (live) s.center.y -= s.radius * (ITEMS[id].beta ? .06 : .24); // its smoke counts in the size, above it
     cam.position.set(s.center.x + Math.sin(a) * d * .95, s.center.y + d * .3, s.center.z + Math.cos(a) * d * .95); cam.lookAt(s.center); sun.position.set(Math.sin(a + .5), 1.2, Math.cos(a + .5)); shoot(g); scene.remove(group); live?.free();

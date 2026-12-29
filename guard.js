@@ -13,7 +13,8 @@ import { ITEMS } from './cosmetics.js';
 import { inArenas } from './arena-plan.js';
 import { UNLOCKS, cleanLevel } from './xp.js';
 
-const FAKE = /OWNER|ADMIN|MODERATOR/, NEW = 30e3, SOON = 5000; // how long a signature under what a title does counts, and how often it is renewed
+const FAKE = /OWNER|ADMIN|MODERATOR/; export const pretends = s => FAKE.test(s.toUpperCase().replace(/0/g, 'O').replace(/[1L]/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/[^A-Z]/g, '')); // a name that pretends to be staff
+const NEW = 30e3, SOON = 5000; // how long a signature under what a title does counts, and how often it is renewed
 const RANKS = Object.keys(TITLES), STAFF = ['owner', 'admin'], OUT = 5 * 60e3, AGAIN = 60e3, CALM = 6000; // how long a cheater stays out of sight, how long a strike counts, and how long after a shove nobody is judged
 export const POWERS = ['pn', 'nv', 'sl', 'gn', 'dm', 'bk', 'pw'], STAFFS = ['pl', 'la', 'sb'], OWNERS = ['ua', 'ut']; // what a player shares (net.js) while using abilities, what only owners and admins have, and what only the owner has. A new power goes in one of these lists
 export const SHOVES = [...POWERS, 'hm', 'pl', 'ab', 'rp', 'ua']; // and in this one when it can move other players, or give them something to stand on
@@ -88,7 +89,7 @@ export function createGuard({ bans, staff, space, where }) {
     if (out.ti && !(r && RANKS.indexOf(out.ti) >= RANKS.indexOf(r))) delete out.ti; if (!r) no(POWERS); if (!strong) no(STAFFS); if (r !== 'owner') { no([...OWNERS, 'hm']); if (out.pw?.[1] === 4) delete out.pw; /* the quake */ if (out.rd?.[3] === 2) delete out.rd; else if (out.rd?.[3] === 1) out.rd = [...out.rd.slice(0, 3), 0]; }
     if (!strong && !(Array.isArray(pr.p) && inArenas(pr.p[0], pr.p[2]))) { // in the game modes everyone can be the monster. Elsewhere a player level unlocks them (xp.js). Nobody can check a level, but whoever has lost their perms has no monsters either
       const lvl = q.device && !bans.barred(q.device) ? cleanLevel(pr.lvl) : 0; no(BEASTS.filter(k => !(r === 'tester' && TESTED.includes(k)) && lvl < UNLOCKS[KINDOF[k]])); if (r !== 'tester') no(BEASTS.some(k => out[k] != null) ? ['rp'] : ['ab', 'rp']); }
-    if (!strong && typeof pr.n === 'string' && FAKE.test(pr.n.toUpperCase().replace(/0/g, 'O').replace(/[1L]/g, 'I').replace(/3/g, 'E').replace(/4/g, 'A').replace(/[^A-Z]/g, ''))) out.n = 'MONKEY'; // a name that pretends to be staff
+    if (!strong && typeof pr.n === 'string' && pretends(pr.n)) out.n = 'MONKEY'; // a name that pretends to be staff
     if (Array.isArray(pr.cs)) out.cs = pr.cs.filter(k => typeof k !== 'string' || !Object.hasOwn(ITEMS, k) || !special(k) || fits(r, k) || has(q, k)); cache.set(pr, { key, out }); return out;
   }
   // Someone wears a thing that only the owner gives away, without a receipt. For the owner, once for each
