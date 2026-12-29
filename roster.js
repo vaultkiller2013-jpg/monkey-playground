@@ -27,7 +27,7 @@ export function createRoster({ scene, world, net, staff, voice, reports, wallet,
   }
   function follow() { // notices who came and who left
     const n = net.state, now = Date.now(); if (n.code !== code) { code = n.code; gone.clear(); last.clear(); S.ask = null; S.note = ''; if (code) reports.wake(); }
-    const ids = new Set(); for (const p of n.players) if (!p.me) { ids.add(p.id); if (!last.has(p.id)) reports.wake(); if (p.device) gone.delete(p.device); last.set(p.id, { id: p.id, name: p.name, fur: p.fur, device: p.device, title: net.others.get(p.id)?.title ?? '', f: reports.facts(p.id, net.others.get(p.id)?.title) }); }
+    const ids = new Set(); for (const p of n.players) if (!p.me) { ids.add(p.id); if (!last.has(p.id)) reports.wake(); if (p.device) gone.delete(p.device); last.set(p.id, { id: p.id, name: p.name, fur: p.fur, device: p.device, level: p.level, title: net.others.get(p.id)?.title ?? '', f: reports.facts(p.id, net.others.get(p.id)?.title) }); }
     for (const [id, p] of last) if (!ids.has(id)) { last.delete(id); if (p.device && ![...last.values()].some(q => q.device === p.device)) gone.set(p.device, { ...p, key: '', here: false, muted: false, loud: false, left: now }); } for (const [d, p] of gone) if (now - p.left > LEFT) gone.delete(d);
   }
 
@@ -53,6 +53,7 @@ export function createRoster({ scene, world, net, staff, voice, reports, wallet,
     else list.forEach((p, i) => {
       const y = TOP + i * STEP, mid = y + STEP / 2; g.globalAlpha = p.here ? 1 : .55; g.fillStyle = i % 2 ? '#173223' : '#1b3a29'; g.fillRect(16, y + 1, W - 32, STEP - 2); g.fillStyle = '#0008'; g.beginPath(); g.roundRect(28, y + 11, 40, 40, 10); g.fill(); g.fillStyle = p.fur; g.beginPath(); g.roundRect(31, y + 14, 34, 34, 8); g.fill();
       let x = 84 + left(g, p.name, 84, mid + 2, `800 38px ${F2}`, p.muted ? '#ff9a8a' : '#fff', 330) + 14; const t = TITLES[p.title]; if (t) { g.font = `800 23px ${F2}`; const w = g.measureText(t[0]).width + 20; g.fillStyle = t[1]; g.beginPath(); g.roundRect(x, mid - 17, w, 34, 9); g.fill(); label(g, t[0], x + w / 2, mid + 1, `800 23px ${F2}`, '#2a1a0c'); x += w + 12; }
+      if (p.level) { const s = 'LVL ' + p.level; g.font = `800 23px ${F2}`; const w = g.measureText(s).width + 20; g.fillStyle = '#ffd21f'; g.beginPath(); g.roundRect(x, mid - 17, w, 34, 9); g.fill(); label(g, s, x + w / 2, mid + 1, `800 23px ${F2}`, '#2a1a0c'); x += w + 12; }
       const small = p.me ? 'YOU' : p.blocked ? 'BLOCKED' : !p.here ? 'LEFT' : p.key; if (small) x += left(g, small, x, mid + 2, `800 25px ${F2}`, '#a9c4b0', 100) + 12; if (p.loud) for (let j = 0; j < 3; j++) { g.fillStyle = '#6fe08a'; g.fillRect(x + j * 10, mid + 10 - j * 7, 7, 8 + j * 7); } g.globalAlpha = 1;
     });
     for (const b of BUTTONS) if (!b.off) {

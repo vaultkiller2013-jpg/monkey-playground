@@ -15,6 +15,7 @@ import { screen, label, slab, F1, F2 } from './panel.js';
 import { spawnMonkey } from './rig.js';
 import { SEAT, grip } from './tractor.js';
 import { drawTag } from './net.js';
+import { XP } from './xp.js';
 import { companionBody, whenLoaded } from './companion.js';
 
 const light = (await (XMAS ? import('./shop-light-xmas.js') : import('./shop-light.js'))).default;
@@ -30,7 +31,7 @@ function coin(g, x, y, r) { g.fillStyle = '#c98a10'; g.beginPath(); g.arc(x, y, 
 
 function face(g, x, y, r, fur) { const dot = (dx, dy, q, c) => { g.fillStyle = c; g.beginPath(); g.arc(x + dx * r, y + dy * r, q * r, 0, 7); g.fill(); }; for (const s of [-1, 1]) dot(s * .95, 0, .32, '#8f9696'); dot(0, 0, 1, fur); dot(0, .3, .62, '#a9b0b0'); for (const s of [-1, 1]) { dot(s * .32, -.02, .24, '#fff'); dot(s * .32, 0, .13, '#24160c'); } g.strokeStyle = '#4a4a4a'; g.lineWidth = r * .07; g.beginPath(); g.arc(x, y + r * .4, r * .28, .3, Math.PI - .3); g.stroke(); } // a player, on the gift screen
 
-export function createShop({ scene, world, wallet, staff, me, sound, calm, shells, maps }) {
+export function createShop({ scene, world, wallet, xp, staff, me, sound, calm, shells, maps }) {
   const S = { shop: { tab: 'hat', page: 0, pick: '' }, closet: { tab: 'hat', page: 0, pick: '' }, note: '', noteT: 0, gift: '', open: '', giving: false, who: '', back: '', busy: false }; // back: who already had the thing, so that the next press takes it back
   let pics = {}, dirty = true, near = null, doll = null, t = 0;
   const F = SHOP.y, mx = (SHOP.x0 + SHOP.x1) / 2;
@@ -57,7 +58,7 @@ export function createShop({ scene, world, wallet, staff, me, sound, calm, shell
   }
   function go(mode) {
     const a = action(mode), id = S.shop.pick; if (!a.on) { sound.play('buzz', { vol: .4 }); return; } if (mode === 'closet') { wallet.bare(); say('You took everything off'); sound.play('tick', { vol: .5 }); refresh(); return; }
-    if (S.giving) { send(); return; } if (!a.buy) { wear(id); return; } if (wallet.buy(id)) { if (ITEMS[id].solo) { if (!wallet.wears(id)) wallet.toggle(id); say(ITEMS[id].how); S.noteT = 8; } else say(`You got: ${ITEMS[id].name}!`); sound.play('coin', { vol: .7 }); } else sound.play('buzz', { vol: .4 }); refresh();
+    if (S.giving) { send(); return; } if (!a.buy) { wear(id); return; } if (wallet.buy(id)) { const got = `+${xp.gain(XP.spend(ITEMS[id].price))} XP`; if (ITEMS[id].solo) { if (!wallet.wears(id)) wallet.toggle(id); say(`${got}. ${ITEMS[id].how}`); S.noteT = 8; } else say(`You got: ${ITEMS[id].name}! ${got}`); sound.play('coin', { vol: .7 }); } else sound.play('buzz', { vol: .4 }); refresh();
   }
   const words = mode => S.note || (mode === 'closet' ? list('closet').length ? 'Press a thing to put it on or take it off' : S.closet.tab === 'admin' ? 'Nothing here yet. The owner gives these away' : 'Nothing here yet. Get things at the shop' : S.shop.tab === 'friend' && !S.giving ? S.shop.pick ? wallet.owns(S.shop.pick) ? `${ITEMS[S.shop.pick].name}: yours. Only you can see it` : `${ITEMS[S.shop.pick].name}: follows you everywhere, and only you can see it` : 'Your own companion. Only you can see it' : S.giving ? !post.players().length ? 'Nobody else is here. Join a room first' : player(S.who) ? `Give ${the(S.shop.pick)} to ${player(S.who).name}?` : `Who gets ${the(S.shop.pick)}?` : S.shop.pick ? ITEMS[S.shop.pick].gives ? `Gives you the ${ITEMS[S.shop.pick].gives}` : ITEMS[S.shop.pick].name : 'Press a thing to try it on');
   // What beta testers put on here besides cosmetics
@@ -132,7 +133,7 @@ export function createShop({ scene, world, wallet, staff, me, sound, calm, shell
     if (!show) { if (doll) doll.root.visible = badge.visible = false; return; } if (!doll) { doll = spawnMonkey(S.vr ? Math.min(shells, 2) : shells); doll.lighten(LITE || S.vr ? .02 : .014); scene.add(doll.root); doll.root.position.set(DOLL.x, F + .28, DOLL.z); } doll.root.visible = badge.visible = true; doll.shells.forEach((m, i) => { m.visible = !S.vr || i % 2 === 1; });
     const c = me.fur + me.skin; if (c !== painted) { painted = c; doll.setColor(me.fur, me.skin); } const ids = outfit(); dress(doll, ids); const back = near === 'shop' && ITEMS[S.shop.pick]?.slot === 'back';
     const r = doll.root, rides = ids.some(id => slotOf(id) === 'ride'); r.position.set(DOLL.x, F + .28, DOLL.z); r.rotation.y = calm ? back ? 2.6 : .3 : t * .6; if (rides) { doll.ride ??= { yaw: null, steer: 0, flat: true, at: r.position.clone() }; r.position.x += Math.sin(r.rotation.y) * SEAT.z; r.position.z += Math.cos(r.rotation.y) * SEAT.z; r.position.y += SEAT.y; } else doll.ride = null; r.updateMatrixWorld(true); for (const a of doll.arms) { r.localToWorld(a.target.copy(a.rest)); a.dir.copy(a.along).applyQuaternion(r.quaternion); a.nor.copy(a.palm).applyQuaternion(r.quaternion); a.curl = .12; if (rides) { grip(doll.ride.at, r.rotation.y, 0, a.sx, a.target, a.dir, a.nor); a.curl = .8; } a.elbow = rides ? -1.1 : undefined; } doll.solve(dt); doll.face(dt);
-    const tag = [me.name, staff.S.tag, ...ids].join(); if (tag !== told) { told = tag; drawTag(badge, { name: me.name, title: staff.S.tag, wear: ids }); } badge.position.set(DOLL.x, F + 1.62 - .28 + (rides ? SEAT.y : 0), DOLL.z + .5);
+    const tag = [me.name, staff.S.tag, xp.level, ...ids].join(); if (tag !== told) { told = tag; drawTag(badge, { name: me.name, level: xp.level, title: staff.S.tag, wear: ids }); } badge.position.set(DOLL.x, F + 1.62 - .28 + (rides ? SEAT.y : 0), DOLL.z + .5);
   }
   function update(dt, p) {
     group.visible = !inSector(p.x, p.z); t += dt; if (!calm) spinner.rotation.y = t * .9; const was = near; near = at(p); if (S.noteT > 0 && (S.noteT -= dt) <= 0) { S.note = ''; refresh(); } if (S.gift && (S.giftT -= dt) < 0) { S.gift = ''; dirty = true; }

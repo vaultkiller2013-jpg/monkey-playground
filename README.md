@@ -293,6 +293,17 @@ Coins and cosmetics are saved in your browser only. Another device starts from n
 
 To add a cosmetic, add a line at the end of `ITEMS` in `cosmetics.js`. `wallet.js` keeps the coins, `shop.js` builds the shop and its screens, `shop-page.js` is the panel on the page, and `shop-plan.js` says where everything stands. After changing `shop-plan.js`, run `node source/bake-facility.mjs shop` to work out the light in `shop-light.js` again. The galaxy and glass skins are drawn in `rig.js`.
 
+### Player levels and XP
+
+Everyone has a **player level** from 1 to 100, which is not the same as the maps called Level 1 to 6. The game always writes it as "player level" or LVL. XP comes from two things:
+
+- **Buying with coins:** 1 XP for every 5 coins. Gifts and free items give none.
+- **Night Shift:** 10 XP for each job place you finish yourself, also when the monster catches you, and 75 more for getting out of night 1, 100 for night 2 and so on up to 200.
+
+Level 2 takes 100 XP, and each level takes 25 more than the one before, up to 1,000. Your level is at the top of the page, on the computer, on your name tag and on the leaderboard, so friends in your room see it. In VR a card says when you reach a new one.
+
+`xp.js` has all the numbers. To give XP for something else, add a line to `XP` there and call `xp.gain(...)` where it happens. XP is kept in the browser with a seal like the coins, under a key of its own (`monkey-xp`). Players share their level as `lvl`. Other games cannot check it, so it must never unlock anything that others rely on.
+
 ### Companions
 
 The **Pets** tab sells five companions for 3,000 coins each: a tiger, a floating goldfish, a baby elephant, a dog and a cat. One at a time follows you, everywhere: through doors, across the river and into every level. It sits down when you stand still, looks at you, and likes to be petted (click or tap it, or touch its head in VR). Send it home or call another one at the coin shop or the equip station. It waits while you are a monster, in the jet, or on a ride.

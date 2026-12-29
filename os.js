@@ -38,7 +38,7 @@ FACE.forEach((row, r) => [...row].forEach((c, x) => {
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(n => { const a = n[0] ? [0, 1, 0] : [1, 0, 0], b = n[2] ? [0, 1, 0] : [0, 0, 1]; return { n, c: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => n.map((v, q) => (v + a[q] * i + b[q] * j) / 2)) }; });
 const quads = []; for (const [id, c] of cubes) { const [x, r, z] = id.split(',').map(Number); for (const s of SIDES) if (!cubes.has([x + s.n[0], r - s.n[1], z + s.n[2]].join())) quads.push({ k: c.k, n: s.n, p: s.c.map(q => [q[0] + c.x, q[1] + c.y, q[2] + c.z]) }); }
 
-export function createOS({ me, coins, net, baby, voice, canvas = document.createElement('canvas'), onExit, onColor, onSave, say, calm }) {
+export function createOS({ me, coins, xp, net, baby, voice, canvas = document.createElement('canvas'), onExit, onColor, onSave, say, calm }) {
   canvas.width = W * SS; canvas.height = H * SS; const g = canvas.getContext('2d'), sfx = makeSound(me);
   const S = { phase: 'off', t: 0, win: 'welcome', code: '', part: 'fur', focus: null, drag: null, hover: null, preview: null, fired: 0 };
   document.fonts?.load('30px VT323').catch(() => {});
@@ -99,7 +99,7 @@ export function createOS({ me, coins, net, baby, voice, canvas = document.create
   // ---- windows
   const X = 124, WW = 502;
   function welcome() {
-    win('Welcome', X, 18, WW, 400); text('Version ' + (window.VERSION ?? '?'), X + WW - 56, 40, 14, { align: 'right', color: '#fff' }); monkeyFace(X + 28, 78, 11); text('Hi, ' + (me.name || 'MONKEY') + '!', X + 152, 98, 27, { bold: true, max: 330 }); text(net.state.code ? `You are in room ${net.state.code}.` : 'Enter the same code as your', X + 152, 136, 17); text(net.state.code ? 'Your friends can type it in to join you.' : 'friends to play together.', X + 152, 159, 17); text(`${coins().toLocaleString('en-US')} coins`, X + 28, 180, 14, { bold: true, color: '#8a5a00', max: 120 });
+    win('Welcome', X, 18, WW, 400); text('Version ' + (window.VERSION ?? '?'), X + WW - 56, 40, 14, { align: 'right', color: '#fff' }); monkeyFace(X + 28, 78, 11); text('Hi, ' + (me.name || 'MONKEY') + '!', X + 152, 98, 27, { bold: true, max: 330 }); text(net.state.code ? `You are in room ${net.state.code}.` : 'Enter the same code as your', X + 152, 136, 17); text(net.state.code ? 'Your friends can type it in to join you.' : 'friends to play together.', X + 152, 159, 17); text(`${coins().toLocaleString('en-US')} coins`, X + 28, 180, 14, { bold: true, color: '#8a5a00', max: 120 }); { const n = xp.now; text(`Player level ${n.level}`, X + 152, 182, 14, { bold: true, color: NAVY, max: 110 }); bevel(X + 268, 174, 100, 14, true, '#fff'); box(X + 270, 176, 96 * (n.top ? 1 : n.left / n.need), 10, '#f2c414'); text(n.top ? 'Highest level' : `${n.left} of ${n.need} XP`, X + 476, 182, 14, { align: 'right', max: 104 }); }
     btn('w1', X + 26, 194, 450, 62, net.state.code ? 'Room and players' : 'Play online', () => open('online'), { px: 23 });
     btn('w2', X + 26, 266, 138, 62, 'My colors', () => open('color'), { px: 17 }); btn('w3', X + 174, 266, 138, 62, 'My name', () => open('name'), { px: 17 }); btn('w4', X + 322, 266, 154, 62, baby.name ? 'Rename the baby' : 'Name the baby', () => open('baby'), { px: 17 });
     btn('w5', X + 26, 338, 138, 62, 'Settings', () => open('settings'), { px: 17 }); btn('go', X + 174, 338, 302, 62, net.state.code ? 'Go play' : 'Play alone', onExit, { px: 23, face: S.hover === 'go' ? '#ffe066' : '#ffd21f' });

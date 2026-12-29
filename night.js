@@ -10,6 +10,7 @@ import { PLAIN, fresh } from './rounds-plan.js';
 import { createHunter } from './hunter.js';
 import { between } from './world.js';
 import { F1 } from './panel.js';
+import { XP } from './xp.js';
 
 const { max, min, hypot, floor, ceil, random, sin, cos, round } = Math, v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { smoothstep } = T.MathUtils, clamp = (n, a, b) => min(b, max(a, n));
 const LAST = 1e6, LATE = 5, KEY = 'monkey-night', OUT = .4, FADE = .9, NEAR = 1.05, HIGH = 1.3, GRAB = .38, QUIT = 3; // the highest number of a night, how old one may be when you hear of it and still join, the fades, how close you must be to things, and how long you stand in a door to give up
@@ -17,8 +18,8 @@ const clock = s => { s = max(0, ceil(s)); return `${floor(s / 60)}:${String(s % 
 const read = () => { let o = {}; try { o = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { /* start over */ } const n = (k, m) => whole(o[k], 0, m) ? o[k] : 0, list = (k, m) => Array.isArray(o[k]) ? o[k].filter(i => whole(i, 0, m - 1)).slice(-8) : []; return { pot: n('pot', MOST_POT), best: n('best', 999), day: typeof o.day === 'string' ? o.day : '', maps: list('maps', ARENAS.length), twists: list('twists', TWISTS.length), beasts: list('beasts', BEASTS.length) }; };
 
 // B: what night-room.js made. arena: the maps. role: what the night changes about you (mods.js). go: puts you somewhere. news: a big message, tell: a small one, onText: the line at the top
-export function createNight({ scene, B, arena, U, sound, wallet, calm, go, role, tell, news, onText = () => {}, floorAt, loud = () => 0, pulse = () => {} }) {
-  const S = { rev: 0, on: false, map: 0, twist: 0, beast: 0, seed: 0, n: 1, t: 0, done: 0, loot: 0, fate: '', hub: false, ring: '', wait: WAITS[0], streak: 0, pot: 0, carry: -1, stay: 0, quit: 0, over: false, held: false, text: '', last: '', gate: null, gateT: 0 }, me = read(), mates = new Map(), who = [], known = new Map(), self = { id: '', pos: v(), vr: false, safe: false, lamp: false, voice: 0 };
+export function createNight({ scene, B, arena, U, sound, wallet, xp, calm, go, role, tell, news, onText = () => {}, floorAt, loud = () => 0, pulse = () => {} }) {
+  const S = { rev: 0, on: false, map: 0, twist: 0, beast: 0, seed: 0, n: 1, t: 0, done: 0, loot: 0, fate: '', hub: false, ring: '', wait: WAITS[0], streak: 0, pot: 0, mine: 0, carry: -1, stay: 0, quit: 0, over: false, held: false, text: '', last: '', gate: null, gateT: 0 }, me = read(), mates = new Map(), who = [], known = new Map(), self = { id: '', pos: v(), vr: false, safe: false, lamp: false, voice: 0 };
   let L = null, hunter = null, map = null, id = 'me', ended = '', bob = 0, empty = 0, lureT = 0, flash = 0, boxes = [], ys = []; const tmp = v(), m4 = new T.Matrix4(), q4 = new T.Quaternion(), one = v(1, 1, 1), up = v(0, 1, 0), key = () => `${S.seed}:${S.map}:${S.twist}`, running = () => S.on && S.fate === 'run', save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch { /* until the page closes */ } };
   if (me.pot) { wallet.add(me.pot); S.owed = me.pot; me.pot = 0; save(); } // you closed the game with coins still in the pot, so you get them now
   const count = n => { let c = 0; for (; n; n &= n - 1) c++; return c; }, open = i => !(S.done >> i & 1) && (!JOBS[L.tasks[i].kind].ordered || L.jobs[L.tasks[i].job].tasks.every(k => k >= i || S.done >> k & 1)), ready = () => S.done === L.all, made = () => L ? haul(L, S.n, S.done, S.loot) : 0, left = () => PREP + L.limit - S.t;
@@ -29,7 +30,7 @@ export function createNight({ scene, B, arena, U, sound, wallet, calm, go, role,
   const spread = () => [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7) % 7 - 3, home = () => go(v(HUB_IN.x + spread() * .5, .02, HUB_IN.z - .6), HUB_IN.yaw);
 
   // ---- a night begins and ends
-  function set(r) { Object.assign(S, { rev: r.rev, map: r.map, twist: r.twist, beast: r.beast, seed: r.seed, n: r.n, t: r.t ?? 0, done: r.done ?? 0, loot: r.loot ?? 0, on: true, fate: '', carry: -1, stay: 0, quit: 0, over: false }); L = lay(S); empty = 0; }
+  function set(r) { Object.assign(S, { rev: r.rev, map: r.map, twist: r.twist, beast: r.beast, seed: r.seed, n: r.n, t: r.t ?? 0, done: r.done ?? 0, loot: r.loot ?? 0, on: true, fate: '', mine: 0, carry: -1, stay: 0, quit: 0, over: false }); L = lay(S); empty = 0; }
   function begin() { // the lowest name in the ring draws the night. The harder number counts: friends who join someone on night 4 play night 4 too
     const n = 1 + max(S.streak, ...[...mates.values()].filter(m => m.ring).map(m => m.streak)), list = BEASTS.map((b, i) => i).filter(i => B.can(BEASTS[i].id)), beast = list[fresh(list.length, me.beasts.map(i => list.indexOf(i)).filter(i => i >= 0))], quiet = !me.best && n === 1;
     set({ rev: S.rev % LAST + 1, map: fresh(ARENAS.length, me.maps), twist: quiet ? 0 : fresh(TWISTS.length, me.twists), beast, seed: 1 + floor(random() * 2147483646), n }); enter();
@@ -42,9 +43,10 @@ export function createNight({ scene, B, arena, U, sound, wallet, calm, go, role,
   function drop() { if (!hunter) return; hunter.H.veil.visible = false; hunter = map = null; for (const { main } of Object.values(B.beasts)) main.M.root.visible = main.group.visible = false; }
   function stop() { if (!S.on) return; ended = key(); S.on = false; S.fate = ''; S.wait = WAITS[0]; S.carry = -1; hide(); }
   function plain() { role.on = false; role.beast = ''; role.speed = role.gravity = 1; }
-  function escape() { const got = made(), n = S.n; S.fate = 'home'; S.pot = min(MOST_POT, S.pot + got); S.streak = n; me.best = max(me.best, n); me.pot = S.pot; save(); S.last = `You got out of night ${n} with ${coins(got)}!`; sound.play('coin', { vol: .7 }); pass(() => { plain(); home(); tell(`You made it! +${coins(got)}. Cash out, or risk it?`); }, 0x9fe8b8); }
+  const earn = n => { const got = xp.gain(S.mine * XP.job + n); S.mine = 0; return got; }; // XP for the jobs you did yourself, and n more
+  function escape() { const got = made(), n = S.n, more = earn(XP.out(n)); S.fate = 'home'; S.pot = min(MOST_POT, S.pot + got); S.streak = n; me.best = max(me.best, n); me.pot = S.pot; save(); S.last = `You got out of night ${n} with ${coins(got)} and ${more} XP!`; sound.play('coin', { vol: .7 }); pass(() => { plain(); home(); tell(`You made it! +${coins(got)}, +${more} XP. Cash out, or risk it?`); }, 0x9fe8b8); }
   function lose(why, how) { // how: 'now' you are already in the dark, 'gone' you have left by yourself. Otherwise it fades
-     const all = S.pot + made(), kept = floor(all * KEEP); S.fate = 'out'; S.pot = 0; S.streak = 0; S.carry = -1; me.pot = 0; save(); if (kept) wallet.add(kept); S.last = `${why} You kept ${coins(kept)}.`; const f = () => { plain(); if (how !== 'gone') { home(); sound.play('land', { vol: .4 }); } tell(S.last); }; how ? f() : pass(f); }
+     const all = S.pot + made(), kept = floor(all * KEEP), more = earn(0); S.fate = 'out'; S.pot = 0; S.streak = 0; S.carry = -1; me.pot = 0; save(); if (kept) wallet.add(kept); S.last = `${why} You kept ${coins(kept)}${more ? ` and got ${more} XP` : ''}.`; const f = () => { plain(); if (how !== 'gone') { home(); sound.play('land', { vol: .4 }); } tell(S.last); }; how ? f() : pass(f); }
   function cash(quiet) { if (!S.pot) return; const day = new Date().toDateString(), more = me.day === day ? 0 : BONUS, n = S.pot; me.day = day; me.pot = 0; save(); wallet.add(n + more); S.pot = 0; S.streak = 0; S.last = `You cashed out ${coins(n + more)}${more ? `, with ${more} for your first time today` : ''}.`; sound.play('coin', { vol: .8 }); if (!quiet) pulse(.6, 90); tell(S.last); }
 
   // Can it see from here to there? Only the walls and trunks of this map count
@@ -73,7 +75,7 @@ export function createNight({ scene, B, arena, U, sound, wallet, calm, go, role,
     if (S.t > PREP + L.limit) { if (!S.over) { S.over = true; map.rush *= 1.08; sound.play('siren', { vol: .4 }); tell('Time is up! It knows where you are. GET OUT!'); } if (S.t > PREP + L.limit + OVER) { lose('The night is over, and you were still in there.'); return; } }
     if (hunter.S.host && S.over && (lureT -= dt) < 0) { lureT = 3.5; const p = who[0]?.pos; if (p) hunter.lure(who.reduce((a, q) => q.pos.distanceTo(hunter.pos) < a.pos.distanceTo(hunter.pos) ? q : a, who[0]).pos); }
   }
-  function finished(i, mine) { S.done |= 1 << i; const q = L.tasks[i], J = JOBS[q.kind], p = q.to ?? q.at; sound.play('chime', mine ? { vol: .5, rate: 1.1 } : { at: [p.x, p.y + 1, p.z], vol: .5 }); if (mine) pulse(.7, 80); if (J.loud) { sound.play('steam', { at: [p.x, p.y + 1, p.z], vol: .8, to: 'sector', ref: 4 }); sound.play('clank', { at: [p.x, p.y + 1, p.z], vol: .7, to: 'sector', ref: 5 }); hear2(p); } if (ready()) { sound.play('horn', { vol: .3, rate: 1.1 }); news('ALL JOBS DONE', 'Run to the green light!'); } }
+  function finished(i, mine) { if (mine && !(S.done >> i & 1)) S.mine++; S.done |= 1 << i; const q = L.tasks[i], J = JOBS[q.kind], p = q.to ?? q.at; sound.play('chime', mine ? { vol: .5, rate: 1.1 } : { at: [p.x, p.y + 1, p.z], vol: .5 }); if (mine) pulse(.7, 80); if (J.loud) { sound.play('steam', { at: [p.x, p.y + 1, p.z], vol: .8, to: 'sector', ref: 4 }); sound.play('clank', { at: [p.x, p.y + 1, p.z], vol: .7, to: 'sector', ref: 5 }); hear2(p); } if (ready()) { sound.play('horn', { vol: .3, rate: 1.1 }); news('ALL JOBS DONE', 'Run to the green light!'); } }
   function took(l, mine) { flash = .5; sound.play('coin', mine ? { vol: .45, rate: 1.1 } : { at: [l.at.x, l.at.y + .5, l.at.z], vol: .3 }); if (mine) pulse(.4, 40); if (LOOT[l.kind].loud) { sound.play('jingle', { vol: .7 }); hear2(l.at); if (mine) tell('The golden banana! It heard that. RUN!'); } }
   const hear2 = p => { if (hunter?.S.host && S.t > PREP) hunter.lure(p); };
 

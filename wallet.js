@@ -11,7 +11,7 @@ function clean(o) {
 }
 // A seal over the numbers, so that somebody who only types a bigger one into the browser's storage gets the old one back. It does not stop
 // someone who reads this file. LEAP: how many more coins than in the last sealed copy are believed when there is no seal, which is how versions before this one wrote it.
-const seal = o => { const t = "st monk's coins" + JSON.stringify([o.coins, o.day, o.owned, o.gone, o.wear]); let a = 0x811c9dc5, b = 0x9e3779b9; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c ^ a >>> 7, 0x85ebca6b); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+export const stamp = t => { let a = 0x811c9dc5, b = 0x9e3779b9; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c ^ a >>> 7, 0x85ebca6b); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }, seal = o => stamp("st monk's coins" + JSON.stringify([o.coins, o.day, o.owned, o.gone, o.wear]));
 const parse = k => { const t = localStorage.getItem(k), o = t && JSON.parse(t); return o && typeof o === 'object' ? o : null; }, whole = o => !!o?.z && o.z === seal(o);
 export const cleanWear = a => { const w = {}; if (Array.isArray(a)) for (const id of a.slice(0, 12)) if (known(id)) w[slotOf(id)] = id; return seen(Object.values(w)); }; // what another player says they wear
 
