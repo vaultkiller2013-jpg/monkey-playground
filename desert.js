@@ -28,20 +28,22 @@ const BONE = as(K.plaster, (x, y, z) => { const k = .85 + .15 * n3(x * 2, y * 2,
 // ---- light: the low sun with its kept shadows, the blue sky, light thrown back by the sand, and the rocket's fire.
 // uBack takes a spot back to where it is on the map, because during the flight the whole desert moves away from you
 function lighting(mine) {
-  return (mat, { leaf = false, own = 0, far = false, sand = false } = {}) => {
+  return (mat, { leaf = false, own = 0, far = false, sand = false, bed = '' } = {}) => { // bed: where a river runs, in GLSL. Its mud is cracked where it is dry, and dark where the water (uWater) was a moment ago
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, { uSurf }, mine);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW,vN,vS,vE;uniform mat4 uSM,uBack;${SURF.vert}`).replace('#include <project_vertex>', `#include <project_vertex>${SURF.move}
         {vec4 q=modelMatrix*vec4(transformed,1.);vE=cameraPosition-q.xyz;vW=(uBack*q).xyz;vN=normalize(mat3(modelMatrix)*normal);vS=(uSM*vec4(vW+vN*.06,1.)).xyz;}`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${SURF.frag}
-        varying vec3 vW,vN,vS,vE;uniform vec3 uSunny;uniform float uSize,uHigh;uniform vec4 uFlame;uniform highp sampler2D uSh;
+        varying vec3 vW,vN,vS,vE;uniform vec3 uSunny;uniform float uSize,uHigh;uniform vec4 uFlame;uniform highp sampler2D uSh;${bed ? 'uniform float uWater;vec2 h2(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5);}' : ''}
         float sunAt(){vec2 p=vS.xy*uSize-.5,f=fract(p);ivec2 i=ivec2(floor(p));if(i.x<0||i.y<0||i.x>int(uSize)-2||i.y>int(uSize)-2)return 1.;float d=vS.z-.10;
           vec4 q=step(vec4(d),vec4(texelFetch(uSh,i,0).r,texelFetch(uSh,i+ivec2(1,0),0).r,texelFetch(uSh,i+ivec2(0,1),0).r,texelFetch(uSh,i+ivec2(1,1),0).r));return mix(mix(q.x,q.y,f.x),mix(q.z,q.w,f.x),f.y);}`)
         .replace('#include <opaque_fragment>', `
         vec3 n=normalize(vN);float shine=0.,dist=length(vE);vec3 eye=vE/dist;${leaf ? 'if(dot(n,vE)<0.)n=-n;' : ''}
         #ifndef USE_MAP
         {float t=surfOf(-1,1.,shine);diffuseColor.rgb*=${far ? '.8+.4*t' : '.45+1.1*t'};
-          ${sand ? `float near=exp(-dist*.055),w=vW.x*2.1+vW.z*4.6+1.7*sin(vW.x*.55+vW.z*.21)+1.1*sin(vW.z*.63-vW.x*.32),r=sin(w)*near*smoothstep(.75,.97,n.y);n=normalize(n+vec3(.10,0.,.22)*r);diffuseColor.rgb*=1.+.05*r;` : ''}}
+          ${sand ? `float near=exp(-dist*.055),w=vW.x*2.1+vW.z*4.6+1.7*sin(vW.x*.55+vW.z*.21)+1.1*sin(vW.z*.63-vW.x*.32),r=sin(w)*near*smoothstep(.75,.97,n.y);n=normalize(n+vec3(.10,0.,.22)*r);diffuseColor.rgb*=1.+.05*r;` : ''}
+          ${bed ? `float mud=smoothstep(5.2,3.4,abs(vW.z-${bed})+.5*sin(vW.x*.9)),damp=smoothstep(.16,.02,vW.y-uWater);if(mud>0.){vec2 p=vW.xz*1.25+.25*sin(vW.zx*1.9),g=floor(p),f=p-g;float a=9.,b=9.;vec2 c=vec2(0.);for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 o=vec2(float(i),float(j)),h=h2(g+o),q=o+.5+.42*(h*2.-1.)-f;float e=dot(q,q);if(e<a){b=a;a=e;c=q;}else if(e<b)b=e;}
+            float gap=sqrt(b)-sqrt(a),near2=exp(-dist*.05),k=mix(1.,mix(.22,1.,smoothstep(.02,.085+.004*dist,gap)),mud*(1.-damp)*mix(.35,1.,near2));n=normalize(n+vec3(-c.x,0.,-c.y)*.42*mud*(1.-damp)*near2);diffuseColor.rgb*=k*(1.-.52*damp*mud);}` : ''}}
         #endif
         float m=max(dot(n,uSunny),0.);${far ? '' : 'if(m>0.)m*=sunAt();'}
         vec3 lit=vec3(.34,.42,.58)*(.62+.38*n.y)+vec3(.34,.19,.09)*(1.-n.y)*.5+vec3(1.75,1.38,.98)*m;
@@ -49,7 +51,7 @@ function lighting(mine) {
         ${far ? '' : 'if(shine>0.)lit+=vec3(1.5,1.3,1.)*step(.001,m)*pow(max(dot(reflect(-eye,n),uSunny),0.),26.)*shine;'}
         outgoingLight=diffuseColor.rgb*(lit+${own.toFixed(3)});
         #include <opaque_fragment>`);
-    }; mat.customProgramCacheKey = () => 'desert' + leaf + own + far + sand; return mat;
+    }; mat.customProgramCacheKey = () => 'desert' + leaf + own + far + sand + bed; return mat;
   };
 }
 
@@ -198,6 +200,7 @@ export async function buildDesert(scene, { renderer, coarse }) {
   const veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { k: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float k;void main(){gl_FragColor=vec4(.02,.012,.008,k);}', transparent: true, depthTest: false, depthWrite: false })); veil.frustumCulled = false; veil.renderOrder = 98; veil.visible = false; scene.add(veil);
   return { group, mine, uT, hose, rocket, blaze, cars, cans, canOf, birds, weeds, dust, puff, lights, dockGlow, count, sky, veil, own: [group, rocket, sky, veil], solids: S0 };
 }
+export { SUN, FLAT, DARK, GLOW, dusty, STRATA, WOOD, PAINT, STEEL, RED, CREAM, TEAL, YELLOW, BONE, lighting, lathe, cyl, M4, outward }; // the wasteland behind the shop (waste.js) is made of the same things
 function outward(g, middle) { const p = g.attributes.position, n = g.attributes.normal, at = v(); let k = 0; for (let i = 0; i < p.count; i += 3) { const m = middle(i); k += at.set(p.getX(i) - m.x, p.getY(i) - m.y, p.getZ(i) - m.z).dot(v(n.getX(i), n.getY(i), n.getZ(i))) > 0 ? 1 : -1; } if (k > 0) return; for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); const a = g.index.array; for (let i = 0; i < a.length; i += 3) [a[i], a[i + 1]] = [a[i + 1], a[i]]; } // turns a shape right side out
 
 // ---- the game. onward: you land on the moon, or false when it is closed. done: you flew off

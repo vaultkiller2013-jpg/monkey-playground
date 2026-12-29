@@ -51,6 +51,17 @@ Go west, up the river in the forest, and through the gate that says THE DEEP. Yo
 
 To leave, walk back east, or take the green portal to the lobby. `window.__game.sea` has the test hooks.
 
+## Behind the shop: The Wasteland
+
+Walk round the coin shop (there are signs) and through the gap in the red rocks. You come out in a desert where nearly everybody has left (`waste-plan.js` is the map, `waste.js` draws it and runs it). There is no level to finish and nothing can hurt you. It is only drawn while you are in it.
+
+- **The river is drying up.** The water sinks for 14 minutes, then rain in the mountains fills it again in one. It goes by the clock, so everyone sees the same water. `level()` in `waste-plan.js` works it out, and `FULL`, `LOW`, `DRY` and `FILL` set it.
+- **Gold** lies in the river bed, 10 coins each, and you can only take it once the water is lower than the gold. **Coins** are 2 each. `PAY` and `BACK_IN` in `waste.js` set this. It all counts towards the most that one day can pay.
+- **The plane** broke in two. Go in through the side door or the torn end. The radio in the cockpit talks, the wing that is left is a ramp up to the roof, and the secret cargo in the tail is 100 coins once a day.
+- **The outlaw village** has a saloon with an upstairs and a piano, a jail that was blown open, a loot store, a campfire and a lookout tower. Touch the bell up there and everyone in the room hears it. Four outlaws (`OUTLAWS`) talk when you come near.
+
+To leave, go back through the rocks in the south, or take the green portal to the lobby. The pictures in the gap are `portals/wasteland.jpg` and `portals/jungle.jpg`. `window.__game.waste` has the test hooks.
+
 ## Sector B
 
 The striped door in the lobby's west wall opens when you come close. Behind it is a dark, abandoned factory with eight rooms, catwalks and a crawlway. Somewhere inside is a key, in one of six places, and it opens the huge door. Its lock has no power until the three glowing fuses are found too: they lie in three of the other places (`FUSES`), and three lamps on the lock count them. The Stoker hears every fuse that is pulled. When he throws you out, the fuses you found stay found for two minutes. The map on the wall by the entrance marks the places with question marks, and the key jingles when you are near. In VR, touch the key and then the lock with your hand. Otherwise walk up to them.

@@ -12,6 +12,7 @@ import { inCarnival } from './carnival-plan.js';
 import { inDesert, height as desertHeight } from './desert-plan.js';
 import { inFalls, height as fallsHeight, shore, snow as snowAt, inCave as inFallCave, inHut as inLogCabin, FALL } from './falls-plan.js';
 import { inSea, height as seaHeight, inHold } from './sea-plan.js';
+import { inWaste, height as wasteHeight, indoors as inRuin } from './waste-plan.js';
 import { inMoon, inHab, height as moonHeight } from './moon-plan.js';
 import { inFrost, inCabin as inHut, onIce, height as frostHeight } from './frost-plan.js';
 import { inPortals } from './portals-plan.js';
@@ -54,7 +55,7 @@ export function surface(p, world) {
   if (inPortals(p.x, p.z)) { if (p.y < .1) return 'tile'; const q = world.shapes.near(p, .16); return q ? q.sound || 'wood' : 'wall'; }
   if (inArenas(p.x, p.z)) { for (const b of world.near.boxes.at(p.x, p.z)) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'wood'; const q = world.shapes.near(p, .16); if (q) return q.sound || 'bark'; if (p.y > .16 && world.near.posts.at(p.x, p.z).some(c => hypot(p.x - c.x, p.z - c.z) < c.r + .13)) return arenaAt(p.x, p.z) === 1 ? 'bark' : 'metal'; return ARENAS[arenaAt(p.x, p.z)]?.floorSound ?? (inHub(p.x, p.z) ? 'tile' : 'wood'); }
   if (inCarnival(p.x, p.z)) { if (p.y < .1) return 'rock'; for (const b of world.near.boxes.at(p.x, p.z)) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'wood'; return 'rock'; }
-  if (inDesert(p.x, p.z)) { if (p.y < desertHeight(p.x, p.z) + .1) return 'dirt'; for (const b of world.near.boxes.at(p.x, p.z)) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'wood'; const q = world.shapes.near(p, .16); return q ? q.sound || 'wood' : 'rock'; }
+  if (inDesert(p.x, p.z) || inWaste(p.x, p.z)) { if (p.y < (inWaste(p.x, p.z) ? wasteHeight : desertHeight)(p.x, p.z) + .1) return 'dirt'; for (const b of world.near.boxes.at(p.x, p.z)) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'wood'; const q = world.shapes.near(p, .16); return q ? q.sound || 'wood' : 'rock'; }
   if (inFalls(p.x, p.z)) { if (p.y < fallsHeight(p.x, p.z) + .1) return inFallCave(p.x, p.z) ? 'rock' : snowAt(p.x, p.z) > .5 ? 'snow' : shore(p.x, p.z) < 1.2 ? 'dirt' : 'grass'; for (const b of world.near.boxes.at(p.x, p.z)) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .2) return b.sound || 'wood'; const q = world.shapes.near(p, .16); if (q) return q.sound || (q.rod ? 'bark' : 'wood'); return world.near.posts.at(p.x, p.z).some(c => c.top < 50 && hypot(p.x - c.x, p.z - c.z) < c.r + .13) ? 'rock' : 'bark'; }
   if (inSea(p.x, p.z)) { if (p.y < seaHeight(p.x, p.z) + .1) return 'dirt'; for (const b of world.near.boxes.at(p.x, p.z)) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .2) return b.sound || 'wood'; return world.shapes.near(p, .16) ? 'wood' : 'rock'; }
   if (inMoon(p.x, p.z)) { if (inHab(p.x, p.z) && p.y < .1) return 'metal'; if (p.y < moonHeight(p.x, p.z) + .1) return 'dirt'; for (const b of world.near.boxes.at(p.x, p.z)) if (hypot(p.x - clamp(p.x, b.x0, b.x1), p.y - clamp(p.y, b.y0, b.y1), p.z - clamp(p.z, b.z0, b.z1)) < .15) return b.sound || 'metal'; const q = world.shapes.near(p, .16); return q ? q.sound || 'metal' : 'rock'; }
@@ -81,6 +82,7 @@ export function areaMix(p) {
   if (inCarnival(p.x, p.z)) return { lobby: 0, jungle: 0, clear: .4, sector: .85, carnival: 1 }; // Level 4: the Barker and a low hum, routed through the sector bus
   if (inDesert(p.x, p.z)) return { lobby: 0, jungle: 0, clear: 1, sector: .6, desert: 1 }; // the desert: only warm wind
   if (inFalls(p.x, p.z)) return { lobby: 0, jungle: 1, clear: inFallCave(p.x, p.z) ? .45 : inLogCabin(p.x, p.z) ? .3 : 1, sector: 0, falls: 1 }; // down river: the same wind and birds as in the jungle, and the waterfall
+  if (inWaste(p.x, p.z)) return { lobby: 0, jungle: 0, clear: inRuin(p) ? .45 : 1, sector: .6, desert: 1 }; // the wasteland: the same wind, quieter in the plane and the houses
   if (inSea(p.x, p.z)) return { lobby: 0, jungle: 0, clear: 0, sector: inHold(p.x, p.z) ? .45 : .6, sea: 1 }; // the ocean floor: a low hum, bubbles, and whales far away
   if (inMoon(p.x, p.z)) return { lobby: 0, jungle: 0, clear: inHab(p.x, p.z) ? .2 : .55, sector: .85, moon: 1 }; // Level 6: hardly a sound, only the hum
   if (inFrost(p.x, p.z)) return { lobby: 0, jungle: 0, clear: inHut(p.x, p.z) ? .3 : .9, sector: .8, frost: 1 }; // Level 5: the wind over the pass
