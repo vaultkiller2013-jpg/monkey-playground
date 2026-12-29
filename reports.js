@@ -6,7 +6,7 @@ import { TITLES, pack, unpack } from './staff.js';
 import { cleanCode, cleanName } from './os.js';
 
 export const WHY = [['HATE SPEECH', '#d02f2f'], ['HACKING', '#8a3fe0'], ['TOXICITY', '#e07a1c']], NAMED = ['hate speech', 'hacking', 'toxicity'];
-export const FOUND = ['ran too fast', 'was flying', 'kept teleporting', 'sped up the game']; // what the anti-cheat found (KINDS in guard.js, in that order)
+export const FOUND = ['ran too fast', 'was flying', 'kept teleporting', 'sped up the game', 'ran a cheat script']; // what the anti-cheat found (KINDS in guard.js, in that order)
 const KEPT = 100, EACH = 12, WAITING = 20, LONGEST = 1400, AGAIN = 10 * 60e3, SAME = 60 * 60e3; // reports the owner keeps, how many of them from one player, how many can wait here, how long a locked one may be, how soon you can report someone for the same thing again, and how long the same report is only counted
 const ID = /^[\w-]{22}$/, OWN = /^[\w-]{12}$/, subtle = globalThis.crypto?.subtle, bytes = s => new TextEncoder().encode(s), CURVE = { name: 'ECDH', namedCurve: 'P-256' };
 const load = k => { try { const a = JSON.parse(localStorage.getItem(k)); return Array.isArray(a) ? a : []; } catch { return []; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* until the page closes */ } };

@@ -256,6 +256,8 @@ The menu also hands you the **kick hammer** and the **ban hammer**, which bans f
 
 Kicks and bans are signed with the key of the owner's own browser, and every copy of the game checks the signature, so other players cannot fake one. Players pass the signed ban list on to each other, so it holds while the owner is away. There is no server, so the menu cannot show or ban people outside your room, and a banned player can come back by clearing the browser's data, using another device or changing their copy of the game. The same signed list holds when a ban ends, whose perms are gone and whose items were taken. `bans.js` is the list and the signatures, `banmenu.js` the owner menu, and `hammers.js` the hammers.
 
+**New versions.** `newest.js` looks for a newer version when the page opens and every two minutes, and loads the page again, back in the same room. In a headset it waits until you leave VR.
+
 **The anti-cheat** is in `guard.js`. There is no server, so every copy of the game checks the other players by itself:
 
 - **Player ids.** Each browser has a key pair, and its id is a fingerprint of the public half. Seeing an id does not help anyone to use it, because every proof is signed with the private half, for this room and this visit, and says when it was made. Whoever has not proved an id after eight seconds is not seen or heard. The owner menu shows ids and copies them, and everyone finds their own on the leaderboard page (P).
@@ -270,7 +272,10 @@ Kicks and bans are signed with the key of the owner's own browser, and every cop
 - **Copies of the game.** The game on another address, such as a fork, has rooms of its own (`ROOMS` in `net.js`). Someone can change that too, and then everything above still holds.
 - **Coins.** `wallet.js` seals the numbers in the browser's storage. Someone who only edits them gets the old ones back.
 
-It never bans by itself. The button **Anti-cheat is on** in the owner menu, and on its Reports page, switches it off for everyone. A new power that is shared with others must be added to the lists at the top of `guard.js`, or nobody will see it move people without blame. Someone who rewrites their own game can still give themselves coins and things that coins buy, and cheat a little within the limits.
+- **Automatic bans.** Only the owner's copy of the game can ban, so this happens while the owner is in the room, and only with proof that nobody else can have made up (`punish` in `net.js`). Either the player's own game says it: `gate.js` puts bait in the browser's console, functions such as `cheats.fly()` that nothing in the game calls, and signs a confession with the player's own key when somebody calls one. Or the owner runs the room, hears the player directly, and catches them moving impossibly twice within three minutes. The ban is for good and takes their perms. In someone else's room the owner gets a report instead, because the host could have changed what others sent. At most 20 a visit, and never an id in `OWNERS`.
+- **The door.** `gate.js` runs before anything else. Someone who is banned, has called the bait, or uses a browser that a program drives gets a page that says **You broke the rules**, every time, and nothing of the game loads or connects. **Unban** in the owner menu and then **Copy unban link** lets them back in: the link carries the newest signed list. The search field there also takes a player id.
+
+The button **Anti-cheat is on** in the owner menu, and on its Reports page, switches it off for everyone, also the automatic bans. A new power that is shared with others must be added to the lists at the top of `guard.js`, or nobody will see it move people without blame. Someone who rewrites their own game can still give themselves coins and things that coins buy, and cheat a little within the limits.
 
 `staff.js` holds the owner's ids and the titles. An id is no secret, because nobody can use it without its key. Someone who rewrites the game in their own browser can get past it, but others do not see a title without a badge. `vent.js` is the vent, and `mods.js` is the menu.
 

@@ -6,7 +6,7 @@
 //            Someone who does it again and again is not seen or heard for a while on your screen, and the owner gets a report.
 //   Proof    A cheater may not run this game at all, but a program that sends whatever it likes. So nobody is seen without proving their player id, the proof
 //            says when it was made so that a copied one is soon worthless, and what someone does with a title is signed again and again (sign).
-// It never bans: only the owner does. Someone who rewrites their own game can still cheat where nobody else can check it: their own coins,
+// It bans only on the owner's copy of the game, and only with proof (punish in net.js). Someone who rewrites their own game can still cheat where nobody else can check it: their own coins,
 // things that coins buy, and small tricks within the limits below. Keep the limits generous: a wrong catch is worse than a missed one.
 import { TITLES } from './staff.js';
 import { ITEMS } from './cosmetics.js';

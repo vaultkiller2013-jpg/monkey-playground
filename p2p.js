@@ -39,7 +39,7 @@ export function createP2P(options = {}) {
       c.on('open', () => { if (room.locked || links.size >= MAX - 1) { send(c, room.locked ? { full: 1, lock: 1 } : { full: 1 }); setTimeout(() => c.close(), 400); return; } links.set(k, c); c.at = Date.now(); send(c, { hi: 1, d: 1, all: [[me, mine, { base, k, q }], ...[...table].map(([id, e]) => [id, e.p, { base: e.base, k: e.k, q: e.q }])] }); });
       let n = 0, from = Date.now(), wild = 0; // a program that floods the room is cut off. The game itself sends about twenty messages a second
       c.on('data', m => { const t = Date.now(); if (t - from > 1000) { wild = n > FLOOD ? wild + 1 : 0; n = 0; from = t; if (wild > 2) { c.bye(); c.close(); return; } } if (++n > FLOOD) return;
-        if (links.get(k) === c && m?.o) { const o = order(m.o), now = Date.now(); if (o && now - (c.said || 0) > 250) { c.said = now; all({ o }, c); room.onOrder?.(o); } return; } if (links.get(k) !== c || !m || typeof m.i !== 'string' || m.i.length > 40 || m.i === me) return; if (key && key !== m.i || !key && table.has(m.i)) return; if (m.d === 1) c.fast = true; c.at = Date.now(); if (!learn(m)) return; key = c.who = m.i; rebuild(); tellAll(m.f ? { i: key, f: m.f, k: m.k, q: m.q } : { i: key, p: m.p, k: m.k, q: m.q }, c); });
+        if (links.get(k) === c && m?.o) { const o = order(m.o), now = Date.now(); if (o && now - (c.said || 0) > 250) { c.said = now; all({ o }, c); room.onOrder?.(o); } return; } if (links.get(k) !== c || !m || typeof m.i !== 'string' || m.i.length > 40 || m.i === me) return; if (key && key !== m.i || !key && table.has(m.i)) return; if (m.d === 1) c.fast = true; c.at = Date.now(); if (!learn(m)) return; if (!key) c.born = Date.now(); key = c.who = m.i; rebuild(); tellAll(m.f ? { i: key, f: m.f, k: m.k, q: m.q } : { i: key, p: m.p, k: m.k, q: m.q }, c); });
       const bye = () => { if (links.get(k) !== c) return; links.delete(k); if (key && table.delete(key)) { rebuild(); all({ x: key }); } }; c.on('close', bye); c.on('error', bye); c.bye = bye;
     }
     const settle = p => { peer = p; mine = { ...mine, v: p.id }; on = true; p.on('call', c => room.onCall ? room.onCall(c) : c.close()); rebuild(); }; // v tells the others where to send voice calls
@@ -68,6 +68,7 @@ export function createP2P(options = {}) {
     const room = {
       name, me, quick: true, locked: false, get hosting() { return on && !host; }, /* the one who runs the room can lock it */ onCall: null, get peer() { return on ? peer : null; }, peers: () => list, connected: () => on, onPeers(fn, bad) { if (bad) errors.add(bad); return () => errors.delete(bad); }, leave: async () => end(),
       onOrder: null, order(o) { host ? send(host, { o }) : all({ o }); }, // pass a signed ban list on to everyone
+      since(who) { for (const c of links.values()) if (c.who === who) return c.born; return 0; }, // since when the host hears this player over the same connection. 0 for someone it does not hear directly
       drop(who) { for (const c of [...links.values()]) if (c.who === who) { c.bye(); c.close(); } }, // the host can close someone's connection
       async presence(patch) { mine = { ...mine, ...patch }; for (const k in mine) if (mine[k] === null) delete mine[k]; rebuild(); if (on) share(); },
     };
