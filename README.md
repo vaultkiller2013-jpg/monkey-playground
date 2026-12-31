@@ -446,9 +446,13 @@ In a room, players hear each other from where their monkeys stand, and each monk
 
 ## Playing online
 
-Up to 12 players can share a code. Browsers connect directly to each other for voice, and to the player who opened the room for everything else, so everyone in a room can see each other's internet (IP) address. The public [PeerJS](https://peerjs.com) service introduces them. Share codes only with people you trust. Nothing is stored.
+Up to 12 players can share a code. Voice goes from each player to every other one, and everything else through the player who opened the room. All of it travels through a relay (`relay.js`), so nobody in a room sees anyone's internet (IP) address. The relay and the introduction service do see it. The game tries the relay before every room. When it is down, the public lobbies are closed, and a room with a code connects the players directly, which the computer says in red. The public [PeerJS](https://peerjs.com) service introduces them. Share codes only with people you trust. Nothing is stored.
 
-**Public lobbies** are six rooms that anybody can join without a code. Press **Public lobbies** on the computer: the list shows how many are in each one, and **Quick join** picks the busiest one with room left. `lobbies.js` has their names. There is no server with a list, so the computer asks whoever runs each lobby for its number of players (`look` in `p2p.js`). The question and the answer travel as notes on connections that are never made, so looking at the list shows nobody your IP address. Joining does, because a lobby is a room like any other, and so the first time a page says so and asks. In a lobby the microphone starts off, whatever your setting is, nobody can lock the lobby, and blocking someone hides them from you but does not throw them out.
+**Public lobbies** are six rooms that anybody can join without a code. Press **Public lobbies** on the computer: the list shows how many are in each one, and **Quick join** picks the busiest one with room left. `lobbies.js` has their names. There is no server with a list, so the computer asks whoever runs each lobby for its number of players (`look` in `p2p.js`). The question and the answer travel as notes on connections that are never made, so looking at the list shows nobody your IP address. The first time, a page says what playing with strangers means and asks. The free relay is shared by many people. `OWN` at the top of `relay.js` takes one of your own.
+
+The live camera (`live.html`) does not use the relay: it is meant for your own computer, so keep its code to yourself.
+
+In a lobby the microphone starts off, whatever your setting is, nobody can lock the lobby, and blocking someone hides them from you but does not throw them out.
 
 Poses go out about 20 times a second, 12 in a room of more than seven. `motion.js` plays them back smoothly and copes with a shaky connection, and `p2p.js` sends only what changed. Other players' monkeys get a simpler model and less fur the further away they are (`FULL` in `net.js`). If the player who opened the room leaves, someone else takes over and nobody disappears meanwhile.
 

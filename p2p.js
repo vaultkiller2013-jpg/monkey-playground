@@ -4,6 +4,7 @@
 // What a player shares is sent whole every now and then (p). In between only what changed since then is sent (f), because
 // the host passes everything on to everyone and the upload of a home connection is soon full.
 // k says which whole one the changes belong to, and q counts up, so that a message that comes late is not mistaken for news.
+import { createRelay, guard } from './relay.js';
 const MAX = 12, QUIET = 7000, WHOLE = 1500, BIG = 4000, CROWDED = 6000, LONGEST = 40000, FLOOD = 90;
 const small = p => !!p && typeof p === 'object' && !Array.isArray(p) && JSON.stringify(p).length <= BIG;
 const order = m => typeof m?.o === 'string' && typeof m.s === 'string' && m.o.length + m.s.length <= LONGEST ? { o: m.o, s: m.s } : null; // a signed ban list, see bans.js
@@ -18,9 +19,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 let library; export const load = () => library ??= new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = 'lib/peerjs.min.js'; s.onload = ok; s.onerror = () => { library = null; no(fail('upstream_error')); }; document.head.append(s); });
 
 export function createP2P(options = {}) {
-  let live = null; // the room this page is in
+  let live = null; const relay = createRelay(options); // the room this page is in, and what keeps the others from seeing your IP address
   async function join(name, open2all = false) { // open2all: a public lobby, which tells anyone who asks how many are in it
-    await load(); live?.leave(); const id = 'monkey-playground-' + name, me = crypto.randomUUID().slice(0, 13), table = new Map(), links = new Map(), errors = new Set();
+    await load(); live?.leave(); const config = await relay.check(); if (!config && open2all) throw fail('no-relay'); /* strangers never connect straight to you. In a room with a code they do when the relay is down, and the computer says so */ const via = config ? { ...options, config } : options; const id = 'monkey-playground-' + name, me = crypto.randomUUID().slice(0, 13), table = new Map(), links = new Map(), errors = new Set();
     let mine = {}, base = {}, baseAt = -1e9, k = 0, q = 0, peer = null, host = null, on = false, gone = false, busy = false, wasIn = false, seen = 0, list = [];
     const rebuild = () => { list = [{ peer: me, sameTab: true, isMe: true, kind: 'viewer', presence: mine }, ...[...table].map(([id, e]) => ({ peer: id, sameTab: false, isMe: false, kind: 'viewer', presence: e.p }))]; };
     const send = (c, m) => { try { if (c?.open && !(c.dataChannel?.bufferedAmount > (m.f ? CROWDED : 65536))) c.send(m); } catch { /* closing */ } }; // when a connection cannot keep up, poses are skipped, because old ones waiting in line would put everyone further and further behind
@@ -53,8 +54,8 @@ export function createP2P(options = {}) {
       d.on('connection', c => { c.on('error', () => {}); const ask = c.metadata?.ask === 1, t = Date.now(); setTimeout(() => c.close(), 0); if (t - from > 1000) { n = 0; from = t; } if (ask && ++n <= 20) note(d, c.peer, { here: Math.min(MAX, links.size + 1) }); });
     }
     const open = pid => new Promise((ok, no) => { // reach the introduction service, asking for a name or taking any
-      const p = pid ? new window.Peer(pid, options) : new window.Peer(options), t = setTimeout(() => { p.destroy(); no(fail('upstream_error')); }, 9000);
-      p.on('open', () => { clearTimeout(t); ok(p); }); p.on('error', e => { clearTimeout(t); if (!p.open || e.type === 'unavailable-id') { p.destroy(); no(fail(e.type)); } }); p.on('disconnected', () => { if (!p.destroyed && p === peer) setTimeout(() => { if (p === peer && !p.destroyed && p.disconnected) p.reconnect(); }, 1500); });
+      const p = pid ? new window.Peer(pid, via) : new window.Peer(via), t = setTimeout(() => { p.destroy(); no(fail('upstream_error')); }, 9000);
+      if (config) guard(p); p.on('open', () => { clearTimeout(t); ok(p); }); p.on('error', e => { clearTimeout(t); if (!p.open || e.type === 'unavailable-id') { p.destroy(); no(fail(e.type)); } }); p.on('disconnected', () => { if (!p.destroyed && p === peer) setTimeout(() => { if (p === peer && !p.destroyed && p.disconnected) p.reconnect(); }, 1500); });
     });
     async function attempt() {
       try { const p = await open(id); if (gone) { p.destroy(); return; } settle(p); p.on('connection', serve); if (open2all) answer(p); return; } catch (e) { if (e.code !== 'unavailable-id') throw e; }
@@ -75,7 +76,7 @@ export function createP2P(options = {}) {
     const beat = setInterval(() => { if (!on) return; const now = Date.now(); share(true); if (host) { if (now - seen > QUIET) { shut(); again(); } } else { for (const c of [...links.values()]) if (now - c.at > QUIET) { c.bye(); c.close(); } } }, 2000); // also runs while the tab is in the background
     const end = () => { gone = true; clearInterval(beat); removeEventListener('pagehide', end); shut(); if (live === room) live = null; };
     const room = {
-      name, me, quick: true, locked: false, get hosting() { return on && !host; }, /* the one who runs the room can lock it */ onCall: null, get peer() { return on ? peer : null; }, peers: () => list, connected: () => on, onPeers(fn, bad) { if (bad) errors.add(bad); return () => errors.delete(bad); }, leave: async () => end(),
+      name, me, hidden: !!config /* nobody sees your IP address */, quick: true, locked: false, get hosting() { return on && !host; }, /* the one who runs the room can lock it */ onCall: null, get peer() { return on ? peer : null; }, peers: () => list, connected: () => on, onPeers(fn, bad) { if (bad) errors.add(bad); return () => errors.delete(bad); }, leave: async () => end(),
       onOrder: null, order(o) { host ? send(host, { o }) : all({ o }); }, // pass a signed ban list on to everyone
       since(who) { for (const c of links.values()) if (c.who === who) return c.born; return 0; }, // since when the host hears this player over the same connection. 0 for someone it does not hear directly
       drop(who) { for (const c of [...links.values()]) if (c.who === who) { c.bye(); c.close(); } }, // the host can close someone's connection
@@ -95,5 +96,5 @@ export function createP2P(options = {}) {
       p.on('open', () => { if (over) return; clearInterval(timer); ask(); timer = setInterval(ask, 5000); }); }).catch(() => {});
     return stop;
   }
-  return { join, look, connected: () => live?.connected() ?? true };
+  return { join, look, relay, connected: () => live?.connected() ?? true };
 }
