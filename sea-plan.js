@@ -82,9 +82,9 @@ export function solids() {
     box(s.x1 - .2, -1, s.z - s.w * .78, s.x1 + .1, s.h + .6, s.z + s.w * .78, 'wood'); box(s.stern, s.deck - .16, s.z - s.w * .92, s.x1, s.deck, s.z + s.w * .92, 'wood'); box(CHEST.x - .3, CHEST.y - .2, CHEST.z - .46, CHEST.x + .3, CHEST.y + .62, CHEST.z + .46, 'wood'); }
   rods.push([MAST.a, MAST.b, MAST.r]);
   { const t = TEMPLE; box(t.x - t.w - .7, -1, t.z - t.d - .7, t.x + t.w + .7, t.step, t.z + t.d + .7, 'rock'); box(t.x - t.w, 0, t.z - t.d, t.x + t.w, t.h, t.z + t.d, 'rock'); for (const c of COLUMNS) post(c.x, c.z, c.r, t.h + c.h); for (const [a, b] of LINTELS) box(a.x - .5, t.h + a.h, a.z - .5, b.x + .5, t.h + a.h + .6, a.z + .5, 'rock'); }
-  for (const s of STACKS) post(s.x, s.z, s.r, s.h); for (const r of ROCKS) post(r.x, r.z, r.r * .9, height(r.x, r.z) + r.h * .92); for (const c of CORALS) if (c.kind !== 3) post(c.x, c.z, c.r * [.86, .6, .9, 0, .4][c.kind], height(c.x, c.z) + tall(c) * .93);
+  for (const s of STACKS) post(s.x, s.z, s.r * 1.1, s.h); for (const r of ROCKS) post(r.x, r.z, r.r * .9, height(r.x, r.z) + r.h * .92); for (const c of CORALS) if (c.kind !== 3) post(c.x, c.z, c.r * [.86, .6, .9, 0, .4][c.kind], height(c.x, c.z) + tall(c) * .93);
   for (const c of CLAMS) post(c.x, c.z, .8, (c.on || height(c.x, c.z)) + .34);
-  { const c = Math.cos(MAP.turn), s = Math.sin(MAP.turn); for (const e of [-1, 0, 1]) post(MAP.x + c * e * .9, MAP.z - s * e * .9, .12, height(MAP.x, MAP.z) + 2.6); }
+  { const c = Math.cos(MAP.turn), s = Math.sin(MAP.turn); for (const e of [-1, -.5, 0, .5, 1]) post(MAP.x + c * e * .9, MAP.z - s * e * .9, .12, height(MAP.x, MAP.z) + 2.6); }
   for (const s of [-1, 1]) { post(DOORS.lobby.x + s * .82, DOORS.lobby.z, .13, height(DOORS.lobby.x, DOORS.lobby.z) + 2.2); post(ARCH.x, O.z + s * ARCH.half, .5, height(ARCH.x, O.z + s * ARCH.half) + ARCH.h); }
   return { boxes, posts, planks, rods };
 }

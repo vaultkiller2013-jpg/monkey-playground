@@ -94,7 +94,7 @@ export function solids() {
   for (const p of PINES) post(p.x, p.z, p.r, 1e3, height(p.x, p.z) + p.h * .62); for (const p of CROWN) post(p.x, p.z, p.r, 1e3, p.on + p.h * .6);
   for (const r of ROCKS) post(r.x, r.z, r.r * .9, height(r.x, r.z) + r.h * .92); for (const r of stones()) post(r.x, r.z, r.r * .88, r.y + r.h * .92);
   post(SNOWMAN.x, SNOWMAN.z, .5, height(SNOWMAN.x, SNOWMAN.z) + .85);
-  { const c = Math.cos(MAP.turn), s = Math.sin(MAP.turn); for (const e of [-1, 0, 1]) post(MAP.x + c * e * .9, MAP.z - s * e * .9, .12, 2.6); }
+  { const c = Math.cos(MAP.turn), s = Math.sin(MAP.turn); for (const e of [-1, -.5, 0, .5, 1]) post(MAP.x + c * e * .9, MAP.z - s * e * .9, .12, 2.6); }
   for (const s of [-1, 1]) post(DOORS.lobby.x + s * .82, DOORS.lobby.z, .13, 2.2);
   return { boxes, posts, planks, rods };
 }

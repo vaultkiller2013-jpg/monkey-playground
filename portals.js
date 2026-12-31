@@ -46,7 +46,7 @@ const VERT = 'varying vec2 p;varying vec3 e;void main(){p=position.xy;vec4 w=mod
 export function swirl(o, uT, uSee, pic) {
   const s = new T.Shape(edge(o, .01).map(q => new T.Vector2(q.x, q.y))), u = { uT, uSee, uOpen: { value: 1 }, uFlash: { value: 0 }, uA: { value: new T.Color(o.a) }, uB: { value: new T.Color(o.b) }, uBox: { value: new T.Vector2(o.half, o.h) }, uPic: { value: null }, uHas: { value: 0 } };
   if (pic) new T.TextureLoader().load(new URL(`portals/${pic}.jpg?v=1`, import.meta.url).href, t => { t.colorSpace = T.SRGBColorSpace; u.uPic.value = t; u.uHas.value = 1; }, undefined, () => {}); // without it there is only the swirl
-  const m = new T.Mesh(new T.ShapeGeometry(s), new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthWrite: false, uniforms: u, vertexShader: VERT, fragmentShader: `varying vec2 p;varying vec3 e;uniform float uT,uSee,uOpen,uFlash,uHas;uniform vec3 uA,uB;uniform vec2 uBox;uniform sampler2D uPic;${NOISE}
+  const m = new T.Mesh(new T.ShapeGeometry(s), new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, uniforms: u, vertexShader: VERT, fragmentShader: `varying vec2 p;varying vec3 e;uniform float uT,uSee,uOpen,uFlash,uHas;uniform vec3 uA,uB;uniform vec2 uBox;uniform sampler2D uPic;${NOISE}
     void main(){vec2 c=(p-vec2(0.,uBox.y*.5))/vec2(uBox.x,uBox.y*.5);vec2 to=e.xy/max(abs(e.z),.3)*.14;float s=0.,T=uT*mix(.25,1.,uOpen);
       for(int i=0;i<3;i++){float k=float(i);vec2 q=c-to*(k+1.)*.6;float r=length(q),a=atan(q.y,q.x);float t=a+log(r+.12)*2.4-T*(.42-.08*k);s+=vn(vec2(cos(t),sin(t))*2.3+vec2(r*3.2+k*7.,T*.14+k*3.))*(.5-.1*k);}
       float r=length(c),rim=smoothstep(.45,1.05,max(abs(c.x),abs(c.y)));vec3 col=mix(uA*.55,uB,smoothstep(.42,.86,s+rim*.12));col+=uB*pow(s,5.)*.5;

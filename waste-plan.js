@@ -126,8 +126,8 @@ export function solids() {
   { const p = PIER; box(p.x - .7, p.y - .12, p.z0, p.x + .7, p.y, p.z1); }
   post(WELL.x, WELL.z, WELL.r, .85); { const g = WAGON; box(g.x - 1.5, .3, g.z - .8, g.x + 1.5, .85, g.z + .8); post(PUMP.x, PUMP.z, .5, PUMP.h, PUMP.h - .4); for (const t of TENTS) post(t.x, t.z, 1.0, 1.3); }
   for (const r of ROCKS) post(r.x, r.z, r.r * .9, height(r.x, r.z) + r.h * .92); for (const t of TREES) post(t.x, t.z, .2, height(t.x, t.z) + t.h, height(t.x, t.z) + t.h - .6); for (const c of CACTI) post(c.x, c.z, .27 * c.s, height(c.x, c.z) + 2.9 * c.s);
-  for (const c of CLIFFS) post(c.x, c.z, c.r * .93, c.h); for (const c of HOME) post(c.x, c.z, c.r * .93, c.h + .2);
-  { const c = Math.cos(MAP.turn), s = Math.sin(MAP.turn); for (const e of [-1, 0, 1]) post(MAP.x + c * e * .9, MAP.z - s * e * .9, .12, height(MAP.x, MAP.z) + 2.6); for (const q of [-1, 1]) post(DOORS.lobby.x + q * .82, DOORS.lobby.z, .13, height(DOORS.lobby.x, DOORS.lobby.z) + 2.2); }
+  for (const c of CLIFFS) post(c.x, c.z, c.r * 1.1, c.h); for (const c of HOME) post(c.x, c.z, c.r * 1.1, c.h + .2);
+  { const c = Math.cos(MAP.turn), s = Math.sin(MAP.turn); for (const e of [-1, -.5, 0, .5, 1]) post(MAP.x + c * e * .9, MAP.z - s * e * .9, .12, height(MAP.x, MAP.z) + 2.6); for (const q of [-1, 1]) post(DOORS.lobby.x + q * .82, DOORS.lobby.z, .13, height(DOORS.lobby.x, DOORS.lobby.z) + 2.2); }
   return { boxes, posts, planks, rods };
 }
 export const SEATS = [0, 1, 2, 3].map(i => ({ x: X(16.8 + i * 1.5), z: PLANE.z - 1.0 }));       // along the north side

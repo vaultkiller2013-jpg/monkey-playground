@@ -80,12 +80,12 @@ export function solids() {
   { const { x, z, l, w, h } = BUS, g = .1, t = .12; for (const s of [-1, 1]) box(x - l, -.3, s < 0 ? z - w - t : z + w, x + l, h, s < 0 ? z - w : z + w + t, 'metal'); box(x - l - t, -.3, z - w - t, x - l, h, z + w + t, 'metal'); box(x - l - t, h, z - w - t, x + l, h + .14, z + w + t, 'metal'); box(x - l, -.3, z - w, x + l, g, z + w, 'metal'); box(x - l - 1.2, -.3, z - w * .9, x - l - t, 1.05, z + w * .9, 'metal'); }
   { const { x, z, l, r } = BONES; for (let i = 0; i < 8; i++) { const [a, k] = rib(i), at = (e, s) => { const c = e * 1.45; return [x + a + e * .25, .15 + (r + .55) * k * Math.cos(c), z + s * r * k * 1.12 * Math.sin(c)]; }; for (const s of [-1, 1]) for (const e of [0, .5]) rod(at(e, s), at(e + .5, s), .1); } rod([x - l + .2, 2.3, z], [x + l - .6, 2.0, z], .16); post(x - l - 2.1, z, .95, 1.25); rod([x + l - .6, 2, z], [x + l + 3, .15, z + .8], .1); }
   { const { x, z, h, d, tank, run } = TOWER; box(x - d, h - .2, z - d, x + d, h, z + d); for (const s of [-1, 1]) for (const e of [-1, 1]) post(x + s * (d - .3), z + e * (d - .3), .14, h - .2, h - .9); post(x, z, tank, h + 2.9); plank([x + d + .6, .02, z + run - 1.4], [x + d + .6, h + .01, z - 1.4], 1.25); box(x + d, h - .2, z - 2.5, x + d + 1.25, h, z - 1.35); }
-  { const { x, z, w, h } = ARCH; for (const s of [-1, 1]) post(x + s * w, z, 1.3, 4.2, 0); box(x - w - .7, h - .5, z - 1, x + w + .7, h + 1.1, z + 1, 'rock'); }
+  { const { x, z, w, h } = ARCH; for (const s of [-1, 1]) post(x + s * w, z, 1.6, 4.2, 0); box(x - w - .7, h - .5, z - 1, x + w + .7, h + 1.1, z + 1, 'rock'); }
   { const { x, z, w, d, h, door, top } = SHACK, t = .14, s = z + d; box(x - w - t, 0, z - d - t, x - w, h, s + t); box(x + w, 0, z - d - t, x + w + t, h, s + t); box(x - w, 0, z - d - t, x + w, h, z - d); box(x - w, 0, s, x - door, h, s + t); box(x + door, 0, s, x + w, h, s + t); box(x - door, top, s, x + door, h, s + t); plank([x, h + .75, z - d - .5], [x, h + .12, s + .7], 2 * w + .9, .1); box(x + w - .8, 0, z - d, x + w, .8, z + .3); }
   { const { x, z, w, d, h, run } = ROCK; box(x - w, -.3, z - d, x + w, h, z + d, 'rock'); plank([x - w - run, .02, z], [x - w + .02, h + .01, z], 1.5); }
   for (const p of PALMS) { const y = height(p.x, p.z); post(p.x, p.z, .2, y + p.h, y + p.h - .9); }
   for (const c of CACTI) post(c.x, c.z, .3 * c.s, height(c.x, c.z) + 2.9 * c.s); for (const r of STONES) post(r.x, r.z, r.r * .9, height(r.x, r.z) + r.h * .92);
-  { const c = Math.cos(BOARD.turn), s = Math.sin(BOARD.turn); for (const e of [-1, 0, 1]) post(BOARD.x + c * e * .9, BOARD.z - s * e * .9, .12, 2.6); }
+  { const c = Math.cos(BOARD.turn), s = Math.sin(BOARD.turn); for (const e of [-1, -.5, 0, .5, 1]) post(BOARD.x + c * e * .9, BOARD.z - s * e * .9, .12, 2.6); }
   for (const s of [-1, 1]) post(DOORS.home.x + s * .82, DOORS.home.z, .13, 2.2);
   return { boxes, posts, planks, rods };
 }

@@ -204,7 +204,7 @@ export async function buildCarnival(scene, sector, { renderer, coarse, cab }) {
   for (const bo of BOOTHS) { const R0 = BOOTH.R, H = BOOTH.H, b = pile(Math.atan2(bo.z - O.z, bo.x - O.x) > 0 ? '1' : '2', bo.x, bo.z), col = KINDS[bo.kind] || [.6, .4, .3], m = M4.makeRotationY(bo.turn).setPosition(bo.x, 0, bo.z).clone();
     // the open front faces the midway (+z local). back wall, two side walls, a bold colored header, a counter and a back shelf of prizes
     striped(b, m, -R0, 0, -R0, R0, H, -R0 + .16, col, CREAM); striped(b, m, -R0, 0, -R0 + .16, -R0 + .16, H, R0, col, CREAM); striped(b, m, R0 - .16, 0, -R0 + .16, R0, H, R0, col, CREAM);
-    lb(b, m, -R0 + .16, 2.05, R0 - .22, R0 - .16, H, R0, () => col);
+    lb(b, m, -R0 + .16, 2.3, R0 - .22, R0 - .16, H, R0, () => col);
     lb(b, m, -R0 + .08, .8, R0 - .42, R0 - .08, 1.0, R0 - .05, WOOD(.34, .22, .12)); lb(b, m, -R0 + .1, 0, R0 - .34, R0 - .08, .82, R0 - .12, () => col);
     lb(b, m, -R0 + .18, 1.42, -R0 + .16, R0 - .18, 1.54, -R0 + .62, WOOD(.3, .2, .1));
     for (let i = 0; i < 4; i++) { const px = -R0 + .3 + i * (2 * R0 - .6) / 3, pc = [[.95, .2, .25], [.2, .5, .95], [.98, .8, .2], [.3, .85, .4]][i]; b.add(new T.SphereGeometry(.17, 10, 8).applyMatrix4(m.clone().multiply(M4.makeTranslation(px, 1.72, -R0 + .4))), () => pc); }
