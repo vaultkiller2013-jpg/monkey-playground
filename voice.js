@@ -3,6 +3,7 @@
 // The microphone is only open while you are in a room and have it switched on. Nothing is recorded.
 // Alone in Sector B you can switch it on too, so that the Stoker hears you. Then only its loudness is looked at, on your own device, and it closes when you leave.
 import { loudness } from './os.js';
+import { isLobby } from './lobbies.js';
 
 const { min, max } = Math, now = () => performance.now(), okId = s => typeof s === 'string' && /^[\w-]{1,64}$/.test(s);
 const QUIET = -46, SHOUT = -14; // in decibels: where a mouth starts to open, and where it is wide open
@@ -74,7 +75,7 @@ export function createVoice({ me, net, sound, monkey, onChange }) {
   }
 
   function update(dt) {
-    const r = net.room; if (r !== room) { reset(); if (room) room.onCall = null; room = r; if (r) { if ('peer' in r) r.onCall = ring; if (mic) hush(); if (me.mic) listen(); } else hush(); S.alone = false; }
+    const r = net.room; if (r !== room) { reset(); if (room) room.onCall = null; room = r; if (r) { if ('peer' in r) r.onCall = ring; if (mic || isLobby(net.state.code)) hush(); if (me.mic && !isLobby(net.state.code)) listen(); /* among strangers it stays off until you press the button */ } else hush(); S.alone = false; }
     if (!room && S.alone && !S.local) { S.alone = false; hush(); }
     if (room) recall(); if (dt <= 0) return; S.level = mic ? open(mic.m, S.level, dt) : 0; monkey.mouth = S.level;
     if (!room || !('peer' in room)) return; if (!ac) { if (!setup()) return; }

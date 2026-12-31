@@ -1,5 +1,6 @@
 // The leaderboard: everyone in your room, with a button to mute and one to report each of them. It stands in the lobby, and a small
 // copy comes along: Y on the left controller in VR, and P or the Players button on a computer or phone (that one is on the page).
+import { roomName } from './lobbies.js';
 import * as T from 'three';
 import { screen, label, slab, F1, F2 } from './panel.js';
 import { TITLES } from './staff.js';
@@ -46,7 +47,7 @@ export function createRoster({ scene, world, net, staff, voice, reports, wallet,
   const left = (g, s, x, y, font, c, max) => { label(g, '', 0, 0, font, c); g.textAlign = 'left'; g.fillText(s, x, y, max); return Math.min(max ?? 1e9, g.measureText(s).width); };
   function draw() {
     const { g } = P, n = net.state, list = n.code ? people() : [], asking = !!S.ask; S.list = list; g.fillStyle = '#10251a'; g.fillRect(0, 0, W, H); g.fillStyle = '#1d3b2a'; g.fillRect(0, 0, W, 90);
-    left(g, 'LEADERBOARD', 26, 48, `400 60px ${F1}`, '#ffd21f'); if (n.code) { label(g, '', 0, 0, `400 44px ${F1}`, '#f7ecd4'); g.textAlign = 'right'; g.fillText(`ROOM ${n.code}   ${n.players.length}/${FULL}`, W - 26, 49, 680); }
+    left(g, 'LEADERBOARD', 26, 48, `400 60px ${F1}`, '#ffd21f'); if (n.code) { label(g, '', 0, 0, `400 44px ${F1}`, '#f7ecd4'); g.textAlign = 'right'; g.fillText(`${roomName(n.code).toUpperCase()}   ${n.players.length}/${FULL}`, W - 26, 49, 680); }
     for (const b of BUTTONS) { const p = list[b.i]; b.off = ['why', 'back', 'block'].includes(b.do) ? !asking : asking || !p || p.me || (p.blocked ? b.do !== 'mute' : b.do === 'mute' && !p.here); }
     if (asking) { label(g, `Report or block ${S.ask.name}?`, W / 2, 160, `400 54px ${F1}`, '#fff8e6', 1120); label(g, 'Only the owner sees a report. Block: you never see or hear them again.', W / 2, 212, `800 30px ${F2}`, '#cfe0d2', 1120); }
     else if (!n.code) { label(g, 'You are not in a room', W / 2, 400, `400 64px ${F1}`, '#f7ecd4'); label(g, 'Join one on the computer, and everyone in it is listed here.', W / 2, 470, `800 34px ${F2}`, '#cfe0d2', 1120); }

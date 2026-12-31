@@ -1,5 +1,6 @@
 // MonkeyOS 64: the software on the in-game computer. Draws to a canvas that is shown on the 3D screen.
 // Coordinates are always 640 x 480, whatever the canvas resolution.
+import { LOBBIES, SEATS, isLobby, roomName, knows, agree } from './lobbies.js';
 const W = 640, H = 480, SS = 1.6;
 const GREY = '#c3c3c3', TEAL = '#0b7f7c', NAVY = '#0a1f8f', INK = '#111';
 export const DEFAULT = { fur: '#2fa82a', skin: '#8f9696' };
@@ -54,7 +55,7 @@ export function createOS({ me, coins, xp, net, baby, voice, canvas = document.cr
     if (!o.off) hits.push({ id, x, y, w, h, fn, label: o.say || label, quiet: o.quiet });
   }
   function win(title, x, y, w, h) { box(x + 5, y + 6, w, h, '#0004'); bevel(x, y, w, h); const k = g.createLinearGradient(x, 0, x + w, 0); k.addColorStop(0, NAVY); k.addColorStop(1, '#2f83d6'); g.fillStyle = k; g.fillRect(x + 5, y + 5, w - 11, 32); text(title, x + 15, y + 22, 17, { bold: true, color: '#fff' }); btn('close', x + w - 43, y + 8, 34, 27, '×', () => open('welcome'), { px: 21, say: 'Close window' }); }
-  const open = w => { S.win = w; S.focus = null; if (w === 'online') S.code = ''; say?.({ welcome: 'Desktop', online: 'Play online', color: 'Color my monkey', name: 'Change name', baby: 'Name the baby monkey', settings: 'Settings' }[w]); };
+  const open = w => { S.win = w; S.focus = null; if (w === 'online') S.code = ''; say?.({ welcome: 'Desktop', online: 'Play online', lobbies: 'Public lobbies', color: 'Color my monkey', name: 'Change name', baby: 'Name the baby monkey', settings: 'Settings' }[w]); };
   function keypad(x, y, type, extra) { ROWS.forEach((r, j) => [...r].forEach((c, i) => btn('k' + c, x + i * 48, y + j * 43, 46, 41, c, () => type(c), { px: 18, quiet: true }))); btn('kdel', x + 9 * 48, y + 86, 46, 41, '←', () => type('<'), { px: 20, say: 'Delete', quiet: true }); extra(x + 7 * 48, y + 129, 142, 41); }
   const typeCode = c => { sfx('key'); S.code = c === '<' ? S.code.slice(0, -1) : cleanCode(S.code + c); if (net.state.error) net.state.error = ''; };
   const typeName = c => { sfx('key'); me.name = c === '<' ? me.name.slice(0, -1) : cleanName(me.name + c); onSave(); };
@@ -99,29 +100,42 @@ export function createOS({ me, coins, xp, net, baby, voice, canvas = document.cr
   // ---- windows
   const X = 124, WW = 502;
   function welcome() {
-    win('Welcome', X, 18, WW, 400); text('Version ' + (window.VERSION ?? '?'), X + WW - 56, 40, 14, { align: 'right', color: '#fff' }); monkeyFace(X + 28, 78, 11); text('Hi, ' + (me.name || 'MONKEY') + '!', X + 152, 98, 27, { bold: true, max: 330 }); text(net.state.code ? `You are in room ${net.state.code}.` : 'Enter the same code as your', X + 152, 136, 17); text(net.state.code ? 'Your friends can type it in to join you.' : 'friends to play together.', X + 152, 159, 17); text(`${coins().toLocaleString('en-US')} coins`, X + 28, 180, 14, { bold: true, color: '#8a5a00', max: 120 }); { const n = xp.now; text(`Player level ${n.level}`, X + 152, 182, 14, { bold: true, color: NAVY, max: 110 }); bevel(X + 268, 174, 100, 14, true, '#fff'); box(X + 270, 176, 96 * (n.top ? 1 : n.left / n.need), 10, '#f2c414'); text(n.top ? 'Highest level' : `${n.left} of ${n.need} XP`, X + 476, 182, 14, { align: 'right', max: 104 }); }
-    btn('w1', X + 26, 194, 450, 62, net.state.code ? 'Room and players' : 'Play online', () => open('online'), { px: 23 });
+    win('Welcome', X, 18, WW, 400); text('Version ' + (window.VERSION ?? '?'), X + WW - 56, 40, 14, { align: 'right', color: '#fff' }); monkeyFace(X + 28, 78, 11); text('Hi, ' + (me.name || 'MONKEY') + '!', X + 152, 98, 27, { bold: true, max: 330 }); text(net.state.code ? isLobby(net.state.code) ? `You are in the ${roomName(net.state.code)}.` : `You are in room ${net.state.code}.` : 'Enter the same code as your', X + 152, 136, 17); text(net.state.code ? isLobby(net.state.code) ? 'Anybody can join you there.' : 'Your friends can type it in to join you.' : 'friends to play together.', X + 152, 159, 17); text(`${coins().toLocaleString('en-US')} coins`, X + 28, 180, 14, { bold: true, color: '#8a5a00', max: 120 }); { const n = xp.now; text(`Player level ${n.level}`, X + 152, 182, 14, { bold: true, color: NAVY, max: 110 }); bevel(X + 268, 174, 100, 14, true, '#fff'); box(X + 270, 176, 96 * (n.top ? 1 : n.left / n.need), 10, '#f2c414'); text(n.top ? 'Highest level' : `${n.left} of ${n.need} XP`, X + 476, 182, 14, { align: 'right', max: 104 }); }
+    if (net.state.code || !net.lobbies) btn('w1', X + 26, 194, 450, 62, net.state.code ? 'Room and players' : 'Play online', () => open('online'), { px: 23 }); else { btn('w1', X + 26, 194, 220, 62, 'Play with friends', () => open('online'), { px: 20 }); btn('w0', X + 256, 194, 220, 62, 'Public lobbies', () => open('lobbies'), { px: 20 }); }
     btn('w2', X + 26, 266, 138, 62, 'My colors', () => open('color'), { px: 17 }); btn('w3', X + 174, 266, 138, 62, 'My name', () => open('name'), { px: 17 }); btn('w4', X + 322, 266, 154, 62, baby.name ? 'Rename the baby' : 'Name the baby', () => open('baby'), { px: 17 });
     btn('w5', X + 26, 338, 138, 62, 'Settings', () => open('settings'), { px: 17 }); btn('go', X + 174, 338, 302, 62, net.state.code ? 'Go play' : 'Play alone', onExit, { px: 23, face: S.hover === 'go' ? '#ffe066' : '#ffd21f' });
   }
   function online() {
-    const n = net.state; win(n.code ? 'Room ' + n.code : 'Play online', X, 18, WW, 400);
+    const n = net.state, all = isLobby(n.code); win(n.code ? roomName(n.code) : 'Play online', X, 18, WW, 400);
     if (n.code) {
-      text('Room code', X + 24, 76, 16); text(n.code, X + 24, 112, 48, { bold: true, color: NAVY }); text(net.locked ? 'This room is locked.' : 'Friends type this code', X + 478, 98, 16, { align: 'right' }); text(net.locked ? 'Nobody new can join.' : 'on their computer to join.', X + 478, 120, 16, { align: 'right' });
+      text(all ? 'Public lobby' : 'Room code', X + 24, 76, 16); text(all ? roomName(n.code).split(' ')[0] : n.code, X + 24, 112, all ? 40 : 48, { bold: true, color: NAVY, max: 220 }); text(net.locked ? 'This room is locked.' : all ? 'Your microphone starts off.' : 'Friends type this code', X + 478, 98, 16, { align: 'right' }); text(net.locked ? 'Nobody new can join.' : all ? 'Report or block: press P, or Y in VR' : 'on their computer to join.', X + 478, 120, all ? 14 : 16, { align: 'right' });
       bevel(X + 22, 146, 458, 194, true, '#fff'); n.players.slice(0, 10).forEach((p, i) => { const x = X + 40 + (i % 2) * 224, y = 170 + (i >> 1) * 34; box(x, y - 11, 22, 22, INK); box(x + 2, y - 9, 18, 18, p.fur); const V = voice(), off = p.id && V.muted.has(p.id); text(p.name + (p.me ? ' (you)' : off ? ' (muted)' : ''), x + 32, y + 1, 16, { bold: p.me, max: 158, color: off ? '#b01010' : INK }); const l = p.me ? V.S.level : off ? 0 : V.level(p.id); for (let j = 0; j < 3; j++) if (l > .08 + j * .27) box(x + 194 + j * 6, y + 7 - j * 4, 4, 5 + j * 4, '#38b52f');
         if (p.id) { ring('p' + p.id, x - 6, y - 16, 224, 32); hits.push({ id: 'p' + p.id, x: x - 6, y: y - 16, w: 224, h: 32, fn: () => V.mute(p.id), label: (off ? 'Unmute ' : 'Mute ') + p.name }); } });
       if (n.players.length > 1 && n.players.length < 9 && !n.lost) text('Press a name to mute that player.', X + 251, 326, 14, { align: 'center', color: '#555' });
       if (n.players.length > 10) text(`and ${n.players.length - 10} more`, X + 466, 330, 13, { align: 'right' }); else if (n.players.length < 2) text('Nobody else is here yet.', X + 251, 250, 17, { align: 'center', color: '#555' }); if (n.lost) text('Lost connection. Reconnecting…', X + 251, 326, 15, { align: 'center', color: '#b01010' });
-      btn('leave', X + 22, 350, 140, 54, 'Leave room', () => { net.leave(); sfx('leave'); }, { px: 16 }); if (net.hosting) btn('lock', X + 172, 350, 140, 54, net.locked ? 'Unlock room' : 'Lock room', () => { net.lock(); sfx('click'); }, { px: 16 }); btn('go', X + (net.hosting ? 322 : 212), 350, net.hosting ? 158 : 268, 54, 'Go play', onExit, { px: 21, face: S.hover === 'go' ? '#ffe066' : '#ffd21f' }); return;
+      btn('leave', X + 22, 350, 140, 54, all ? 'Leave lobby' : 'Leave room', () => { net.leave(); sfx('leave'); }, { px: 16 }); if (net.hosting) btn('lock', X + 172, 350, 140, 54, net.locked ? 'Unlock room' : 'Lock room', () => { net.lock(); sfx('click'); }, { px: 16 }); btn('go', X + (net.hosting ? 322 : 212), 350, net.hosting ? 158 : 268, 54, 'Go play', onExit, { px: 21, face: S.hover === 'go' ? '#ffe066' : '#ffd21f' }); return;
     }
     field(S.code, X + 10, 62, 232, 56, 32); const busy = n.status === 'joining', off = busy || n.status !== 'ready';
     btn('join', X + 250, 62, 118, 56, 'Join', join, { px: 21, off: off || S.code.length < 3 }); btn('new', X + 374, 62, 118, 56, 'New code', () => { net.make(); }, { off });
     const msg = busy ? 'Joining…' : n.error || { connecting: 'Dialing up the jungle…', none: 'Online play is not available here.' }[n.status] || 'Type a friend\'s code, or make a new one.'; text(msg, X + WW / 2, 137, 15, { align: 'center', color: n.error || n.status === 'none' ? '#b01010' : INK, max: 470 });
     if (n.status === 'none') text('Open the game while signed in to Claude, with an invite to it.', X + WW / 2, 157, 14, { align: 'center', max: 470 });
     keypad(X + 11, 168, typeCode, (x, y, w, h) => btn('kclr', x, y, w, h, 'Clear', () => { sfx('key'); S.code = ''; }, { quiet: true }));
-    if (n.open) btn('public', X + 11, 350, 478, 54, 'Join the public jungle', () => net.join('PUBLIC'), { off, px: 18 });
+    if (net.lobbies) btn('public', X + 11, 350, 478, 54, 'Public lobbies', () => open('lobbies'), { off: busy, px: 18 }); else if (n.open) btn('public', X + 11, 350, 478, 54, 'Join the public jungle', () => net.join('PUBLIC'), { off, px: 18 });
   }
-  const join = () => { if (S.code.length < 3) { sfx('bad'); net.state.error = 'Codes are 3 to 6 letters or numbers.'; } else if (net.state.status === 'ready') net.join(S.code); };
+  function lobbies() {
+    const n = net.state; if (n.code) { online(); return; } win('Public lobbies', X, 18, WW, 400);
+    if (!knows()) {
+      text('Before you play with strangers', X + 24, 78, 20, { bold: true, color: NAVY });
+      ['Anybody can join a public lobby, also people you do not know.', 'Players connect straight to each other, so others in the lobby', 'can find out your internet (IP) address.', 'Your microphone starts off, but you can hear the others.', 'Never tell anyone your real name, school or where you live.', 'If somebody is mean, mute, report or block them on the', 'leaderboard: press P, or Y on the left controller in VR.', 'If you are under 18, ask a parent before you join.'].forEach((s, i) => { const y = 112 + i * 27; if (![2, 6].includes(i)) box(X + 26, y - 3, 6, 6, '#d92b2b'); text(s, X + 42, y, 15, { max: 440 }); });
+      btn('back', X + 11, 350, 200, 54, 'No thanks', () => open('welcome'), { px: 17 }); btn('agree', X + 221, 350, 268, 54, 'I understand', agree, { px: 20, face: S.hover === 'agree' ? '#ffe066' : '#ffd21f' }); return;
+    }
+    const counts = net.peek(!S.far), busy = n.status === 'joining' || net.finding, off = busy || n.status !== 'ready', sum = [...counts.values()].reduce((a, b) => a + b, 0);
+    text(n.status === 'joining' ? 'Joining…' : net.finding ? 'Looking for players…' : n.error || (counts.size < LOBBIES.length ? 'Counting the players…' : sum ? `${sum} ${sum === 1 ? 'player is' : 'players are'} in the lobbies right now.` : 'Nobody is in a lobby right now. Be the first!'), X + WW / 2, 72, 15, { align: 'center', color: !busy && n.error ? '#b01010' : INK, max: 470 });
+    LOBBIES.forEach(([code, name], i) => { const x = X + 11 + (i % 2) * 243, y = 92 + (i >> 1) * 84, k = counts.get(code), full = k >= SEATS; btn('l' + i, x, y, 235, 76, '', () => net.join(code), { off: off || full, say: `${name} lobby, ${k ?? 'unknown'} of ${SEATS} players` });
+      const ink = off || full ? '#858585' : INK; text(name, x + 16, y + 26, 19, { bold: true, color: ink, max: 130 }); text(k === undefined ? '…' : full ? 'Full' : `${k} / ${SEATS}`, x + 219, y + 26, 17, { align: 'right', bold: true, color: ink }); for (let j = 0; j < SEATS; j++) box(x + 16 + j * 17, y + 48, 14, 12, j < (k ?? 0) ? full ? '#d92b2b' : '#38b52f' : '#9b9b9b'); });
+    btn('back', X + 11, 350, 140, 54, 'Back', () => { net.stopFinding(); open('welcome'); }, { px: 17 }); btn('quick', X + 161, 350, 328, 54, 'Quick join', () => { net.quick(); }, { off, px: 21, face: S.hover === 'quick' && !off ? '#ffe066' : '#ffd21f' });
+  }
+  const join = () => { if (S.code.length < 3) { sfx('bad'); net.state.error = 'Codes are 3 to 6 letters or numbers.'; } else if (isLobby(S.code) && net.lobbies) open('lobbies'); else if (net.state.status === 'ready') net.join(S.code); };
   function color() {
     win('Color my monkey', X, 18, WW, 400); bevel(X + 14, 66, 200, 280, true, '#7fc4e8');
     if (S.preview) g.drawImage(S.preview, X + 18, 70, 192, 272); else monkeyFace(X + 60, 150, 12);
@@ -144,16 +158,16 @@ export function createOS({ me, coins, xp, net, baby, voice, canvas = document.cr
   }
   function settings() {
     win('Settings', X, 18, WW, 400); dial(0, 'volume', 'Game sounds', '#38b52f'); dial(1, 'music', 'Radio music', '#e8741c'); dial(2, 'voices', 'Players\' voices', '#3f8cff');
-    const V = voice(), k = V.S.mic, on = me.mic, room = !!net.state.code; // your microphone, with a bar that follows your voice
+    const V = voice(), room = !!net.state.code, k = V.S.mic, on = me.mic && !(k === 'off' && isLobby(net.state.code)); // your microphone, with a bar that follows your voice
     btn('mic', X + 14, 350, 178, 54, on && k !== 'blocked' && k !== 'missing' && k !== 'later' ? 'Microphone on' : 'Microphone off', V.toggle, { px: 16, off: !V.S.supported, on: on && k === 'on' });
     if (k === 'on') { bevel(X + 204, 362, 284, 30, true, '#fff'); for (let j = 0; j < 17; j++) box(X + 211 + j * 16, 369, 13, 16, j < V.S.level * 17 ? j > 13 ? '#d92b2b' : '#38b52f' : '#d4d4d4'); }
-    else { const [a, b] = !V.S.supported || k === 'missing' && on ? ['No microphone was found.', ''] : k === 'blocked' && on ? ['Your browser blocked it. Allow the', 'microphone for this page, then reload.'] : k === 'later' && on ? ['Press the button, then allow the', 'microphone. Or do it before VR.'] : k === 'asking' ? ['Your browser is asking to use', 'your microphone.'] : !on ? ['Friends can\'t hear you.', room ? 'Press the button to talk.' : ''] : ['It switches on when you join a room,', 'so friends can hear you.']; text(a, X + 204, b ? 367 : 377, 14, { max: 284 }); if (b) text(b, X + 204, 388, 14, { max: 284 }); }
+    else { const [a, b] = !V.S.supported || k === 'missing' && on ? ['No microphone was found.', ''] : k === 'blocked' && on ? ['Your browser blocked it. Allow the', 'microphone for this page, then reload.'] : k === 'later' && on ? ['Press the button, then allow the', 'microphone. Or do it before VR.'] : k === 'asking' ? ['Your browser is asking to use', 'your microphone.'] : !on ? [room && isLobby(net.state.code) ? 'Nobody in this lobby hears you.' : 'Friends can\'t hear you.', room ? 'Press the button to talk.' : ''] : ['It switches on when you join a room,', 'so friends can hear you.']; text(a, X + 204, b ? 367 : 377, 14, { max: 284 }); if (b) text(b, X + 204, 388, 14, { max: 284 }); }
   }
   function desktop() {
     box(0, 0, W, H, TEAL); icon('online', 14, 'Online', () => open('online')); icon('color', 97, 'Colors', () => open('color')); icon('name', 180, 'Name', () => open('name')); icon('baby', 263, 'Baby', () => open('baby')); icon('go', 346, 'Go play', onExit);
-    ({ welcome, online, color, name: nameWin, baby: babyWin, settings })[S.win]();
+    ({ welcome, online, lobbies, color, name: nameWin, baby: babyWin, settings })[S.win]();
     bevel(0, 434, W + 2, 48); btn('start', 5, 440, 124, 36, '', () => open('welcome'), { say: 'Main menu' }); monkeyFace(13, 446, 2.7); text('Monkey', 46, 459, 16, { bold: true });
-    text(net.state.code ? `Room ${net.state.code}, ${net.state.players.length} playing` : `${coins().toLocaleString('en-US')} coins`, 140, 459, 15, { max: 198 }); btn('set', 344, 440, 102, 36, 'Settings', () => open('settings'), { px: 14 }); btn('snd', 452, 440, 100, 36, me.sound ? 'Sound on' : 'Sound off', () => { me.sound = !me.sound; onSave(); }, { px: 13 }); bevel(556, 440, 80, 36, true); text(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), 595, 459, 14, { align: 'center', max: 68 });
+    text(net.state.code ? `${roomName(net.state.code)}, ${net.state.players.length} playing` : `${coins().toLocaleString('en-US')} coins`, 140, 459, 15, { max: 198 }); btn('set', 344, 440, 102, 36, 'Settings', () => open('settings'), { px: 14 }); btn('snd', 452, 440, 100, 36, me.sound ? 'Sound on' : 'Sound off', () => { me.sound = !me.sound; onSave(); }, { px: 13 }); bevel(556, 440, 80, 36, true); text(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), 595, 459, 14, { align: 'center', max: 68 });
   }
   const lines = document.createElement('canvas'); lines.width = 4; lines.height = 4; { const q = lines.getContext('2d'); q.fillStyle = '#00000017'; q.fillRect(0, 0, 4, 2); } const scan = g.createPattern(lines, 'repeat');
   const glass = g.createRadialGradient(W / 2, H / 2, 260, W / 2, H / 2, 430); glass.addColorStop(0, '#0000'); glass.addColorStop(1, '#0006');
