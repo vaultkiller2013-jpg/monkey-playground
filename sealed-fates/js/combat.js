@@ -1,7 +1,7 @@
 // Creatures, Alphas, projectiles, spells, particles and everything that deals damage.
 import * as THREE from 'three';
 import { AGES, BOSSES, SWORD, MOB_HP, MOB_DMG, SPELLS, MAXAGE, OFFER } from './data.js';
-import { G, give, toast, race, perk, maxHp, maxMana, save, have } from './state.js';
+import { G, give, toast, race, perk, maxHp, maxMana, save, have, sk, gainXp, knows } from './state.js';
 import { zoneAt, heightAt, altars, near, dirty } from './world.js';
 import { Beast } from './beasts.js';
 import { nearFire, collide, blocked, floorAt } from './build.js';
@@ -27,78 +27,96 @@ export function spawn(kind, x, z, tier, boss = 0) {
   vis.root.position.copy(m.pos); scene.add(vis.root); mobs.push(m); return m;
 }
 const remove = m => { scene.remove(m.vis.root); mobs.splice(mobs.indexOf(m), 1); };
-export function clearMobs() { while (mobs.length) remove(mobs[0]); shots.length = 0; G.boss = null; for (const m of marks) { m.on = 0; m.g.visible = false; } }
+export function clearMobs() { while (mobs.length) remove(mobs[0]); shots.length = 0; areas.length = 0; G.boss = null; for (const m of marks) { m.on = 0; m.g.visible = false; } }
 function populate() {
   const c = { calm: 0, bad: 0 }; for (const m of mobs) if (!m.boss) c[m.hostile ? 'bad' : 'calm']++; if (G.boss) return;
   const a = rand(6.28), r = rand(26, 46), x = player.pos.x + Math.cos(a) * r, z = player.pos.z + Math.sin(a) * r, t = zoneAt(x, z); if (heightAt(x, z) < 1 || altars.some(q => q && Math.hypot(q.x - x, q.z - z) < 15)) return;
   const want = (t === 1 ? 2 : 4) + (G.night > .5 ? 4 : 0);
   if (c.calm < 5) spawn(Math.random() < .55 ? 'hen' : 'stag', x, z, t); else if (c.bad < want && !nearFire(x, z, 20) && Math.hypot(x - 12, z - 128) > 26) spawn(Math.random() < .4 && t > 1 ? 'wolf' : 'hollow', x, z, t);
 }
+let hits = 0, echo = false; const areas = [];
 export function hurtMob(m, dmg, kx = 0, kz = 0, c = 0xc8321f) {
-  if (m.hp <= 0) return; m.hp -= dmg; m.flash = .09; burst(m.pos.x, m.pos.y + m.h * .6, m.pos.z, c, 7, 2.6); sfx.hit(); if (!m.boss) { m.pos.x += kx * .5; m.pos.z += kz * .5; } if (m.st === 'idle') { m.st = m.hostile ? 'chase' : 'flee'; m.t = 0; }
-  if (m.hp > 0) return; const L = G.life; L.kills++; burst(m.pos.x, m.pos.y + 1, m.pos.z, 0xe8e0d0, 20, 4, .09);
+  if (m.hp <= 0) return; const Lf = G.life; if (sk('ambush') && !m.boss && m.st === 'idle') { dmg *= 3; burst(m.pos.x, m.pos.y + 1.4, m.pos.z, 0xb98cff, 16, 4); } Lf.hp = Math.min(Math.max(Lf.hp, maxHp()), Lf.hp + Math.min(dmg, m.hp) * sk('leech')); m.hp -= dmg; player.fade = 0;
+  if (!echo && sk('arc') && ++hits % 5 === 0) { echo = true; for (let i = 0; i < 12; i++) burst(m.pos.x + rand(-.3, .3), m.pos.y + i * .7, m.pos.z + rand(-.3, .3), 0xbfe9ff, 1, .6, .13); sfx.zap(); hurtMob(m, spellPower() * 1.3, 0, 0, 0xbfe9ff); echo = false; if (m.hp <= 0) return; } m.flash = .09; burst(m.pos.x, m.pos.y + m.h * .6, m.pos.z, c, 7, 2.6); sfx.hit(); if (!m.boss) { m.pos.x += kx * .5; m.pos.z += kz * .5; } if (m.st === 'idle') { m.st = m.hostile ? 'chase' : 'flee'; m.t = 0; }
+  if (m.hp > 0) return; const L = G.life; L.kills++; gainXp(m.boss ? 80 * m.boss : m.hostile ? m.tier * 10 : 4); burst(m.pos.x, m.pos.y + 1, m.pos.z, 0xe8e0d0, 20, 4, .09);
   if (m.boss) return felled(m);
   const g = []; const drop = (k, n) => { if (n > 0) { give(k, n); g.push(`+${n} ${k === 'meat' ? 'raw meat' : k}`); } };
-  if (m.kind === 'hen') drop('meat', 2); if (m.kind === 'stag') { drop('meat', 3); drop('hide', 2); } if (m.kind === 'wolf') { drop('hide', 2); drop('essence', m.tier); } if (m.kind === 'hollow') drop('essence', m.tier + (Math.random() < .5 ? 1 : 0));
-  const c2 = m.hostile ? m.tier * 4 : m.tier; G.bank.coins += c2; g.push(`+${c2} coins`); toast(g.join('  ')); sfx.get(); remove(m);
+  if (m.kind === 'hen') drop('meat', 2); if (m.kind === 'stag') { drop('meat', 3); drop('hide', 2); } if (m.kind === 'wolf') { drop('hide', 2); drop('essence', m.tier); } if (m.kind === 'hollow') drop('essence', m.tier + (Math.random() < .5 ? 1 : 0) + (Math.random() < sk('essence') ? m.tier : 0));
+  const c2 = Math.round((m.hostile ? m.tier * 4 : m.tier) * (1 + sk('coins'))); G.bank.coins += c2; g.push(`+${c2} coins`); toast(g.join('  ')); sfx.get(); remove(m);
+  if (!echo && sk('grave')) { echo = true; burst(m.pos.x, m.pos.y + .8, m.pos.z, 0x46d8e8, 26, 6, .1); for (const o of [...mobs]) if (flat(o.pos, m.pos) < 4.5 + o.r) hurtMob(o, spellPower() * .9, 0, 0, 0x46d8e8); echo = false; }
 }
 function felled(m) {
   const L = G.life, n = m.boss; G.bank.coins += 150 * n; burst(m.pos.x, m.pos.y + 2, m.pos.z, 0xffc44d, 90, 9, .14); G.shake = 1; sfx.seal(); give('hide', 4 + n); give('meat', 5); clearMobs();
-  if (n === L.age) { if (n === MAXAGE) L.won = true; else L.age = n + 1; L.hp = maxHp(); L.mana = maxMana(); player.onSeal(n); } else toast(`+${150 * n} coins`); save();
+  if (n === L.age) { G.bank.tokens++; if (n === MAXAGE) L.won = true; else L.age = n + 1; L.hp = maxHp(); L.mana = maxMana(); player.onSeal(n); } else toast(`+${150 * n} coins`); save();
 }
 export function summon(i) {
   const L = G.life; if (G.boss) return; if (i > L.age) { toast(`This seal is beyond you. Break the ${AGES[L.age].name} seal first`); sfx.no(); return; } if (have('essence') < OFFER[i]) { toast(`The altar wants ${OFFER[i]} essence. You have ${have('essence')}`); sfx.no(); return; }
   L.inv.essence -= OFFER[i]; clearMobs(); const a = altars[i], q = Math.atan2(player.pos.x - a.x, player.pos.z - a.z) + Math.PI, m = spawn('boss', a.x + Math.sin(q) * 8, a.z + Math.cos(q) * 8, i, i); m.st = 'wake'; m.cd = 2.2; m.home = a; m.idx = 0; G.boss = m; G.shake = .8; sfx.roar(); burst(m.pos.x, m.pos.y + 1, m.pos.z, AGES[i].tint, 60, 7, .12); toast(m.B.name + ' wakes');
 }
-export function hurtPlayer(dmg, kx = 0, kz = 0) {
-  const L = G.life; if (player.dead || G.t - player.hurtAt < .45 || G.t < (player.safe || 0)) return; player.hurtAt = G.t; dmg *= (1 - .09 * (L.gear.armor || 0)) * (race().def || 1) * (G.ward > G.t ? .25 : 1); L.hp -= dmg; G.shake = Math.max(G.shake, .35); player.vel.x += kx * 5; player.vel.z += kz * 5; sfx.hurt(); player.buzz('both', .9, 180); if (L.hp <= 0) die();
+export function hurtPlayer(dmg, kx = 0, kz = 0, by = null) {
+  const L = G.life; if (player.dead || G.t - player.hurtAt < .45 || G.t < (player.safe || 0)) return; player.hurtAt = G.t; dmg *= (1 - .09 * (L.gear.armor || 0)) * (race().def || 1) * (G.ward > G.t ? .25 : 1) * Math.max(.5, 1 - sk('def')); if (by && sk('thorns')) hurtMob(by, dmg * sk('thorns')); L.hp -= dmg; if (L.hp <= 0 && sk('last') && G.t > (player.lastStand || -1)) { L.hp = maxHp() * .2; player.lastStand = G.t + 90; G.ward = G.t + 3; toast('Last stand'); sfx.seal(); burst(player.pos.x, player.pos.y + 1, player.pos.z, 0x6fa0e8, 50, 6, .1); } G.shake = Math.max(G.shake, .35); player.vel.x += kx * 5; player.vel.z += kz * 5; sfx.hurt(); player.buzz('both', .9, 180); if (L.hp <= 0) die();
 }
 export function die(cause) { if (player.dead) return; player.dead = true; G.life.hp = 0; sfx.death(); player.onDeath(cause); }
-export const weaponDamage = kind => { const g = G.life.gear, t = kind === 'sword' ? g.sword : kind === 'bow' ? g.bow : kind === 'axe' || kind === 'pick' ? (g[kind] || 0) * .8 : 0, i = Math.floor(t || 0), base = lerp(SWORD[i], SWORD[Math.min(7, i + 1)], (t || 0) - i); return base * (1 + perk('arm') * .1) * (race().dmg || 1) * (kind === 'bow' ? 1.3 * (race().bow || 1) : 1); };
-const spellPower = () => SWORD[G.life.age] * 1.7 * (race().magic || 1) * (1 + perk('arm') * .1);
+export const weaponDamage = kind => { const g = G.life.gear, t = kind === 'sword' ? g.sword : kind === 'bow' ? g.bow : kind === 'axe' || kind === 'pick' ? (g[kind] || 0) * .8 : 0, i = Math.floor(t || 0), base = lerp(SWORD[i], SWORD[Math.min(7, i + 1)], (t || 0) - i); return base * (1 + perk('arm') * .1) * (race().dmg || 1) * (kind === 'bow' ? 1.3 * (race().bow || 1) * (1 + sk('bow')) : 1 + sk('melee')) * boost() * (Math.random() < sk('crit') ? 1.8 : 1); };
+const boost = () => (G.night > .5 ? 1 + sk('night') : 1) * (G.life.hp < maxHp() / 3 && sk('frenzy') ? 1.45 : 1) * ((player.feast || 0) > G.t ? 1.3 : 1);
+const spellPower = () => SWORD[G.life.age] * 1.7 * (race().magic || 1) * (1 + sk('spell')) * boost() * (1 + perk('arm') * .1);
 
 // One swing. `from` is where the tool head is (VR) or the player's chest (desktop, with a facing direction).
 export function strike(from, kind, opt = {}) {
   let best = null, bd = 1e9;
   for (const m of mobs) { const dx = m.pos.x - from.x, dz = m.pos.z - from.z, q = Math.hypot(dx, dz) - m.r, up = from.y - m.pos.y; if (up < -1 || up > m.h + 1) continue; if (opt.dir) { if (q > 2.7 || q > .5 && (dx * opt.dir.x + dz * opt.dir.z) / Math.hypot(dx, dz) < .45) continue; } else if (q > .35) continue; if (q < bd) { bd = q; best = m; } }
-  if (best) { const q = Math.hypot(best.pos.x - player.pos.x, best.pos.z - player.pos.z) || 1; hurtMob(best, weaponDamage(kind) * (opt.mult || 1), (best.pos.x - player.pos.x) / q, (best.pos.z - player.pos.z) / q); return true; }
+  if (best) { if (sk('cleave')) for (const m of [...mobs]) if (m !== best && flat(m.pos, best.pos) < 2.6 + m.r) hurtMob(m, weaponDamage(kind) * .8 * (opt.mult || 1)); const q = Math.hypot(best.pos.x - player.pos.x, best.pos.z - player.pos.z) || 1; hurtMob(best, weaponDamage(kind) * (opt.mult || 1), (best.pos.x - player.pos.x) / q, (best.pos.z - player.pos.z) / q); return true; }
   for (const n of near) { if (n.dead) continue; const dx = n.x - from.x, dz = n.z - from.z, q = Math.hypot(dx, dz) - Math.max(n.r * n.s, .25), up = from.y - n.y; if (up < -.6 || up > (n.type === 'rock' || n.type === 'ore' || !n.r ? 2.2 : 4)) continue; if (opt.dir) { if (q > 2.2 || q > .3 && (dx * opt.dir.x + dz * opt.dir.z) / Math.hypot(dx, dz) < .5) continue; } else if (q > .3) continue; if (q < bd) { bd = q; best = n; } }
   if (!best) return false; gather(best, kind); return true;
 }
 export function gather(n, kind) {
   const g = G.life.gear, tree = !/rock|ore|bush|reed/.test(n.type), rock = n.type === 'rock' || n.type === 'ore', right = tree && kind === 'axe' || rock && kind === 'pick', tier = right ? g[kind] : 0;
   if (n.type === 'ore' && (!(kind === 'pick') || g.pick < n.tier - 1)) { toast(kind === 'pick' ? `${AGES[n.tier].metal} ore needs a ${AGES[n.tier - 1].metal} pick` : 'You need a pick for ore'); sfx.no(); n.shake = .5; return; }
-  const pow = right ? 1 + tier * .35 : .55; n.hp -= pow; n.shake = 1; const mult = (race().gather || 1) * (right ? 1 + tier * .3 : .7), amt = k => Math.max(1, Math.floor(k * mult + Math.random()));
+  const pow = right ? 1 + tier * .35 : .55; const all = n.r && sk('timber') && Math.random() < .25 ? Math.max(1, Math.ceil(n.hp / pow)) : 1; n.hp -= pow * all; n.shake = 1; gainXp(1); const mult = all * (race().gather || 1) * (1 + sk('gather')) * (right ? 1 + tier * .3 : .7), amt = k => Math.max(1, Math.floor(k * mult + Math.random()));
   let k, a; if (tree) { k = 'wood'; a = amt(1.6); sfx.chop(); } else if (n.type === 'rock') { k = 'stone'; a = amt(1.5); sfx.clink(); } else if (n.type === 'ore') { k = 'ore' + n.tier; a = amt(1); sfx.clink(); } else if (n.type === 'bush') { k = 'berry'; a = amt(3); sfx.get(); n.hp = 0; } else { k = 'fiber'; a = amt(3); sfx.get(); n.hp = 0; }
   give(k, a); toast(`+${a} ${k.startsWith('ore') ? AGES[n.tier].metal + ' ore' : k === 'berry' ? 'berries' : k}`); burst(n.x, n.y + 1.1, n.z, tree ? 0x9a7248 : rock ? 0xb8b2a8 : 0x8fb05a, 7, 2.4);
   if (n.hp <= 0) { n.dead = G.t + 240; dirty.v = true; if (n.r) { give(k, 2); sfx.fell(); burst(n.x, n.y + 1.6, n.z, tree ? 0x6f9c4a : 0x8d877d, 24, 4, .1); } }
 }
 export function shoot(from, dir, o) { if (shots.length < 78) shots.push({ p: from.clone(), v: dir.clone().normalize().multiplyScalar(o.speed), life: o.life || 3, r: .16, grav: 0, hit: new Set(), col: 0xff8a2a, ...o }); }
-export function arrow(from, dir, pull) { if (have('arrow') < 1) { toast('Out of arrows. Craft more'); sfx.no(); return false; } G.life.inv.arrow--; shoot(from, dir, { speed: 20 + pull * 32, dmg: weaponDamage('bow') * (.4 + pull * .8), grav: 8, mine: 1, arrow: 1 }); sfx.bow(); return true; }
+export function arrow(from, dir, pull) { if (have('arrow') < 1) { toast('Out of arrows. Craft more'); sfx.no(); return false; } G.life.inv.arrow--; const n = sk('split') ? 1 : 0; for (let i = -n; i <= n; i++) shoot(from, dir.clone().applyAxisAngle(UP, i * .09), { speed: 20 + pull * 32, dmg: weaponDamage('bow') * (.4 + pull * .8) * (i ? .6 : 1), grav: 8, mine: 1, arrow: 1 }); sfx.bow(); return true; }
+const UP = new THREE.Vector3(0, 1, 0);
 let cdAt = {};
 export function cast(from, dir) {
-  const L = G.life, s = SPELLS[L.spell]; if (L.age - 1 < s.seal) { L.spell = 0; return false; } if ((cdAt[s.id] || 0) > G.t) return false; if (L.mana < s.mana) { toast('Not enough mana'); sfx.no(); return false; } L.mana -= s.mana; cdAt[s.id] = G.t + s.cd; sfx.cast(); const pw = spellPower(), P = player.pos, y = P.y + 1;
-  if (s.id === 'ember') shoot(from, dir, { speed: 24, dmg: pw, mine: 1, r: .17, col: 0xff8a2a, boom: 1.6, trail: 0xff5a1f });
-  if (s.id === 'mend') { L.hp = Math.min(maxHp(), L.hp + maxHp() * .45); burst(P.x, y, P.z, 0x7dffb0, 30, 2.5); }
+  const L = G.life, s = SPELLS[L.spell]; if (!knows(s)) { L.spell = 0; return false; } if ((cdAt[s.id] || 0) > G.t) return false; const cost = s.mana * (1 - sk('thrift')); if (L.mana < cost) { toast('Not enough mana'); sfx.no(); return false; } L.mana -= cost; cdAt[s.id] = G.t + s.cd; sfx.cast(); const pw = spellPower(), P = player.pos, y = P.y + 1;
+  if (s.id === 'ember') for (const a of sk('blaze') ? [-.14, 0, .14] : [0]) shoot(from, dir.clone().applyAxisAngle(UP, a), { speed: 24, dmg: pw, mine: 1, r: .17, col: 0xff8a2a, boom: 1.6, trail: 0xff5a1f });
+  if (s.id === 'mend') { L.hp = Math.min(maxHp(), L.hp + maxHp() * .45 * (1 + sk('heal'))); if (sk('bloom')) G.ward = G.t + 4; burst(P.x, y, P.z, 0x7dffb0, 30, 2.5); }
   if (s.id === 'gale') { player.dash = .22; player.dashDir.set(dir.x, 0, dir.z).normalize(); burst(P.x, y, P.z, 0xd8f4ff, 24, 4); for (const m of [...mobs]) if (flat(m.pos, P) < 6 + m.r) { v.subVectors(m.pos, P).setY(0).normalize(); hurtMob(m, pw * .5, v.x * 6, v.z * 6, 0xd8f4ff); } }
   if (s.id === 'frost') { for (let i = 0; i < 36; i++) burst(P.x + Math.cos(i * .175) * 4, P.y + .4, P.z + Math.sin(i * .175) * 4, 0x9be8ff, 2, 3, .09); for (const m of [...mobs]) if (flat(m.pos, P) < 8 + m.r) { m.slow = G.t + (m.boss ? 2.5 : 5); hurtMob(m, pw * .8, 0, 0, 0x9be8ff); } }
   if (s.id === 'ward') { G.ward = G.t + 6; burst(P.x, y, P.z, 0xffe08a, 30, 3); }
   if (s.id === 'storm') { const l = [...mobs].filter(m => flat(m.pos, P) < 24).sort((a, b) => flat(a.pos, P) - flat(b.pos, P)).slice(0, 4); for (const m of l) { for (let i = 0; i < 12; i++) burst(m.pos.x + rand(-.3, .3), m.pos.y + i * .7, m.pos.z + rand(-.3, .3), 0xbfe9ff, 1, .6, .13); hurtMob(m, pw * 1.5, 0, 0, 0xbfe9ff); } sfx.zap(); G.shake = .3; }
+  const aimAt = () => { const a = from.clone(), q = dir.clone().normalize(); for (let i = 0; i < 110 && a.y > heightAt(a.x, a.z); i++) a.addScaledVector(q, .25); a.y = heightAt(a.x, a.z); return a; }, foes = (c, r) => mobs.filter(m => flat(m.pos, c) < r + m.r).sort((a, b) => flat(a.pos, c) - flat(b.pos, c));
+  if (s.id === 'wisps') for (const a of [-.5, 0, .5]) shoot(from, dir.clone().applyAxisAngle(UP, a), { speed: 13, dmg: pw * .8, mine: 1, r: .16, col: 0x46d8e8, trail: 0x46d8e8, seek: 1, life: 4 });
+  if (s.id === 'orb') shoot(from, dir.clone().setY(Math.max(-.05, Math.min(.1, dir.y))), { speed: 4.5, dmg: pw * .5, mine: 1, r: .45, col: 0xbfe9ff, trail: 0x8ab6ff, pierce: 1, life: 5, tick: q => { const m = foes(q.p, 5)[0]; if (m) { for (let i = 0; i < 8; i++) burst(lerp(q.p.x, m.pos.x, i / 8), lerp(q.p.y, m.pos.y + 1, i / 8), lerp(q.p.z, m.pos.z, i / 8), 0xbfe9ff, 1, .5, .07); sfx.zap(); hurtMob(m, pw * .55, 0, 0, 0xbfe9ff); } } });
+  if (s.id === 'drain') { const m = foes(P, 13)[0]; if (m) { for (let i = 0; i < 22; i++) burst(lerp(P.x, m.pos.x, i / 22), y + Math.sin(i * .3) * .3, lerp(P.z, m.pos.z, i / 22), 0xf0476b, 2, .5, .08); L.hp = Math.min(maxHp(), L.hp + maxHp() * .22); hurtMob(m, pw * 1.5, 0, 0, 0xf0476b); } else toast('No foe is close enough'); }
+  if (s.id === 'fade') { player.fade = G.t + 6; burst(P.x, y, P.z, 0xb98cff, 40, 3, .09); toast('You fade from sight'); for (const m of mobs) if (!m.boss && m.hostile) { m.st = 'idle'; m.goal = null; } }
+  if (s.id === 'quake') { for (let i = 0; i < 40; i++) burst(P.x + Math.cos(i * .157) * (2 + i % 3 * 2), P.y + .2, P.z + Math.sin(i * .157) * (2 + i % 3 * 2), 0xb7a68c, 2, 4, .12); sfx.boom(); G.shake = .5; for (const m of foes(P, 6.5)) { v.subVectors(m.pos, P).setY(0).normalize(); hurtMob(m, pw * 1.2, v.x * 9, v.z * 9, 0x6fa0e8); } }
+  if (s.id === 'meteor') { const a = aimAt(); shoot(a.clone().add(v.set(-5, 20, -5)), v2.set(5, -20, 5), { speed: 27, dmg: pw * 2.4, mine: 1, r: .7, col: 0xff8a2a, trail: 0xff5a1f, boom: 4.5, full: 1 }); }
+  if (s.id === 'blink') { player.blink = dir.clone().setY(0).normalize(); burst(P.x, y, P.z, 0xffcf5a, 30, 3.5); player.safe = Math.max(player.safe || 0, G.t + .35); }
+  if (s.id === 'renew') { areas.push({ self: 1, t: 8, n: 0, fn: () => { L.hp = Math.min(maxHp(), L.hp + maxHp() * .03 * (1 + sk('heal'))); burst(P.x, P.y + .6, P.z, 0x7fe08d, 4, 1.6); } }); if (sk('bloom')) G.ward = G.t + 4; }
+  if (s.id === 'wave') shoot(from, dir, { speed: 20, dmg: pw * 1.5, mine: 1, r: .55, wide: 3.2, col: 0xff8d84, trail: 0xff5b52, pierce: 1, life: .9 });
+  if (s.id === 'rain') { const a = aimAt(); areas.push({ t: 2, n: 0, gap: .1, fn: () => shoot(v.set(a.x + rand(-3, 3), a.y + 13, a.z + rand(-3, 3)), v2.set(rand(-.06, .06), -1, rand(-.06, .06)), { speed: 30, dmg: pw * .5, mine: 1, arrow: 1 }) }); sfx.bow(); }
+  if (s.id === 'roots') { for (const m of foes(P, 10)) { m.root = G.t + (m.boss ? 1.5 : 5); for (let i = 0; i < 10; i++) burst(m.pos.x + Math.cos(i) * m.r, m.pos.y + i * .12, m.pos.z + Math.sin(i) * m.r, 0x8fb05a, 2, .8, .09); hurtMob(m, pw * .7, 0, 0, 0xa5d152); } }
+  if (s.id === 'hearth') { const a = P.clone(); areas.push({ t: 10, n: 0, fn: () => { for (let i = 0; i < 16; i++) burst(a.x + Math.cos(i * .393) * 3.5, a.y + .1, a.z + Math.sin(i * .393) * 3.5, 0xffb13d, 1, .9, .09); if (flat(a, P) < 3.8) L.hp = Math.min(maxHp(), L.hp + maxHp() * .035 * (1 + sk('heal'))); } }); }
   if (s.id === 'lance') { shoot(from, dir, { speed: 60, dmg: pw * 3.2, mine: 1, r: .3, col: 0xfff0a8, pierce: 1, trail: 0xffd35a, life: 1.2 }); sfx.zap(); }
   return true;
 }
 export const cooldown = s => clamp(((cdAt[s.id] || 0) - G.t) / s.cd, 0, 1);
 
 const face = (m, x, z, dt, k = 6) => { const w = Math.atan2(x - m.pos.x, z - m.pos.z); let a = w - m.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); m.yaw += a * Math.min(1, dt * k); return Math.abs(a); };
-function walk(m, dt, sp) { if (m.slow > G.t) sp *= m.boss ? .6 : .25; const x = m.pos.x + Math.sin(m.yaw) * sp * dt, z = m.pos.z + Math.cos(m.yaw) * sp * dt; if (heightAt(x, z) < .5) { m.yaw += 2; m.goal = null; return 0; } m.pos.x = x; m.pos.z = z; return sp; }
+function walk(m, dt, sp) { if (m.root > G.t) return 0; if (m.slow > G.t) sp *= m.boss ? .6 : .25; const x = m.pos.x + Math.sin(m.yaw) * sp * dt, z = m.pos.z + Math.cos(m.yaw) * sp * dt; if (heightAt(x, z) < .5) { m.yaw += 2; m.goal = null; return 0; } m.pos.x = x; m.pos.z = z; return sp; }
 function think(m, dt) {
   const P = player.pos, q = flat(m.pos, P); m.t += dt; let sp = 0;
   if (m.boss) sp = bossThink(m, dt, q);
   else if (!m.hostile) { if (m.st === 'flee') { face(m, 2 * m.pos.x - P.x, 2 * m.pos.z - P.z, dt); sp = walk(m, dt, m.kind === 'hen' ? 4.2 : 6); if (m.t > 5) m.st = 'idle'; } else { if (m.kind === 'stag' && q < 6 && !player.dead) { m.st = 'flee'; m.t = 0; } sp = wander(m, dt, 1.1); } }
-  else if (player.dead || q > 26) { m.st = 'idle'; sp = wander(m, dt, 1); }
-  else if (m.st === 'hit') { face(m, P.x, P.z, dt, 3); if (m.t > .5) { if (q < m.r + 1.9 && Math.abs(P.y - m.pos.y) < 2) hurtPlayer(MOB_DMG[m.tier] * (m.kind === 'wolf' ? .8 : 1), Math.sin(m.yaw) * .6, Math.cos(m.yaw) * .6); m.st = 'rest'; m.t = 0; } }
+  else if (player.dead || q > 26 || (player.fade || 0) > G.t) { m.st = 'idle'; sp = wander(m, dt, 1); }
+  else if (m.st === 'hit') { face(m, P.x, P.z, dt, 3); if (m.t > .5) { if (q < m.r + 1.9 && Math.abs(P.y - m.pos.y) < 2) hurtPlayer(MOB_DMG[m.tier] * (m.kind === 'wolf' ? .8 : 1), Math.sin(m.yaw) * .6, Math.cos(m.yaw) * .6, m); m.st = 'rest'; m.t = 0; } }
   else if (m.st === 'rest') { face(m, P.x, P.z, dt, 3); if (m.t > (m.kind === 'wolf' ? .7 : 1)) m.st = 'chase'; }
-  else if (m.st === 'chase' || q < (G.night > .5 ? 17 : 12)) { m.st = 'chase'; if (nearFire(m.pos.x, m.pos.z, 7) && m.hp === m.max) { face(m, 2 * m.pos.x - P.x, 2 * m.pos.z - P.z, dt); sp = walk(m, dt, 3); } else { face(m, P.x, P.z, dt); if (q > m.r + 1.1) sp = walk(m, dt, m.kind === 'wolf' ? 5.4 : 3.3 + m.tier * .12); else { m.st = 'hit'; m.t = 0; m.vis.attack(); sfx.swing(); } } }
+  else if (m.st === 'chase' || q < (G.night > .5 ? 17 : 12) * (1 - sk('hush'))) { m.st = 'chase'; if (nearFire(m.pos.x, m.pos.z, 7) && m.hp === m.max) { face(m, 2 * m.pos.x - P.x, 2 * m.pos.z - P.z, dt); sp = walk(m, dt, 3); } else { face(m, P.x, P.z, dt); if (q > m.r + 1.1) sp = walk(m, dt, m.kind === 'wolf' ? 5.4 : 3.3 + m.tier * .12); else { m.st = 'hit'; m.t = 0; m.vis.attack(); sfx.swing(); } } }
   else sp = wander(m, dt, 1);
   if (!m.boss) { for (const n of near) if (n.r && !n.dead) { const dx = m.pos.x - n.x, dz = m.pos.z - n.z, k = Math.hypot(dx, dz), r = n.r * n.s + m.r * .7; if (k < r && k > .01) { m.pos.x += dx / k * (r - k); m.pos.z += dz / k * (r - k); } } for (const o of mobs) if (o !== m && !o.boss) { const dx = m.pos.x - o.pos.x, dz = m.pos.z - o.pos.z, k = Math.hypot(dx, dz); if (k < .9 && k > .01) { m.pos.x += dx / k * .03; m.pos.z += dz / k * .03; } } collide(m.pos, m.r * .8, m.pos.y); }
   const gy = floorAt(m.pos.x, m.pos.z, m.pos.y); m.pos.y = m.air ? gy + m.air : lerp(m.pos.y, gy, Math.min(1, dt * 12)); m.flash -= dt; m.vis.flash(m.flash > 0); m.vis.root.position.copy(m.pos); m.vis.root.rotation.y = m.yaw; m.vis.update(m.slow > G.t ? dt * .35 : dt, sp, { cast: m.st === 'cast' });
@@ -132,15 +150,16 @@ function bossThink(m, dt, q) {
 }
 let popT = 0;
 export function updateCombat(dt) {
+  for (let i = areas.length - 1; i >= 0; i--) { const a = areas[i]; a.t -= dt; a.n -= dt; if (a.n <= 0) { a.n = a.gap || .5; a.fn(); } if (a.t <= 0) areas.splice(i, 1); }
   popT -= dt; if (popT < 0) { popT = .5; populate(); } for (const m of [...mobs]) if (mobs.includes(m)) think(m, dt);
   for (const m of marks) if (m.on) { m.t += dt; const k = clamp(m.t / m.T, 0, 1); m.b.scale.set(k, 1, k); m.q.material.opacity = .15 + k * .35; if (m.t >= m.T) { m.on = 0; m.g.visible = false; m.hit?.(); m.hit = null; } }
   let sn = 0, an = 0;
   for (let i = shots.length - 1; i >= 0; i--) {
-    const s = shots[i]; s.v.y -= s.grav * dt; s.p.addScaledVector(s.v, dt); s.life -= dt; let end = s.life < 0 || s.p.y < heightAt(s.p.x, s.p.z) || blocked(s.p.x, s.p.y, s.p.z); if (s.trail && Math.random() < .5) burst(s.p.x, s.p.y, s.p.z, s.trail, 1, .5, .05);
-    if (s.mine) for (const m of [...mobs]) { if (s.hit.has(m) || Math.hypot(m.pos.x - s.p.x, m.pos.z - s.p.z) > m.r + s.r + .2 || s.p.y < m.pos.y - .2 || s.p.y > m.pos.y + m.h + .5) continue; s.hit.add(m); const q = s.v.clone().setY(0).normalize(); hurtMob(m, s.dmg, q.x, q.z, s.col); if (!s.pierce) { end = true; break; } }
+    const s = shots[i]; if (s.seek) { const m = mobs.filter(m => (m.hostile || m.hp < m.max) && flat(m.pos, s.p) < 16)[0]; if (m) { const sp = s.v.length(); s.v.lerp(v.copy(m.pos).setY(m.pos.y + m.h * .5).sub(s.p).normalize().multiplyScalar(sp), Math.min(1, dt * 6)).setLength(sp); } } if (s.tick && (s.tk = (s.tk || 0) - dt) < 0) { s.tk = .4; s.tick(s); } s.v.y -= s.grav * dt; s.p.addScaledVector(s.v, dt); s.life -= dt; let end = s.life < 0 || s.p.y < heightAt(s.p.x, s.p.z) || blocked(s.p.x, s.p.y, s.p.z); if (s.trail && Math.random() < .5) burst(s.p.x, s.p.y, s.p.z, s.trail, 1, .5, .05);
+    if (s.mine) for (const m of [...mobs]) { if (s.hit.has(m) || Math.hypot(m.pos.x - s.p.x, m.pos.z - s.p.z) > m.r + (s.wide ? s.wide / 2 : s.r) + .2 || s.p.y < m.pos.y - .2 || s.p.y > m.pos.y + m.h + .5) continue; s.hit.add(m); const q = s.v.clone().setY(0).normalize(); hurtMob(m, s.dmg, q.x, q.z, s.col); if (!s.pierce) { end = true; break; } }
     else if (!player.dead && Math.hypot(player.pos.x - s.p.x, player.pos.z - s.p.z) < .4 + s.r && s.p.y > player.pos.y - .1 && s.p.y < player.pos.y + 1.9) { hurtPlayer(s.dmg); end = true; }
-    if (end) { if (s.boom) { burst(s.p.x, s.p.y, s.p.z, s.col, 18, 4, .09); for (const m of [...mobs]) if (!s.hit.has(m) && flat(m.pos, s.p) < s.boom + m.r) hurtMob(m, s.dmg * .5); } shots.splice(i, 1); continue; }
-    if (s.arrow) { if (an < 24) { d.position.copy(s.p); d.scale.setScalar(1); d.lookAt(v.copy(s.p).add(s.v)); d.updateMatrix(); am.setMatrixAt(an++, d.matrix); } } else { d.position.copy(s.p); d.rotation.set(0, 0, 0); d.scale.setScalar(s.r); d.updateMatrix(); sm.setMatrixAt(sn, d.matrix); sm.setColorAt(sn++, col.set(s.col)); }
+    if (end) { if (s.boom) { burst(s.p.x, s.p.y, s.p.z, s.col, 18, 4, .09); for (const m of [...mobs]) if (!s.hit.has(m) && flat(m.pos, s.p) < s.boom + m.r) hurtMob(m, s.dmg * (s.full ? 1 : .5)); } shots.splice(i, 1); continue; }
+    if (s.arrow) { if (an < 24) { d.position.copy(s.p); d.scale.setScalar(1); d.lookAt(v.copy(s.p).add(s.v)); d.updateMatrix(); am.setMatrixAt(an++, d.matrix); } } else { d.position.copy(s.p); d.rotation.set(0, 0, 0); if (s.wide) { d.rotation.y = Math.atan2(s.v.x, s.v.z); d.scale.set(s.wide / 2, .07, .28); } else d.scale.setScalar(s.r); d.updateMatrix(); sm.setMatrixAt(sn, d.matrix); sm.setColorAt(sn++, col.set(s.col)); }
   }
   sm.count = sn; am.count = an; sm.instanceMatrix.needsUpdate = am.instanceMatrix.needsUpdate = sm.instanceColor.needsUpdate = true; let n = 0; d.rotation.set(0, 0, 0);
   for (const q of parts) if (q.life > 0) { q.life -= dt; q.v.y -= 7 * dt; q.p.addScaledVector(q.v, dt); d.position.copy(q.p); d.scale.setScalar(q.s * clamp(q.life / q.max * 1.6, 0, 1)); d.updateMatrix(); pm.setMatrixAt(n, d.matrix); pm.setColorAt(n++, col.set(q.c)); } pm.count = n; pm.instanceMatrix.needsUpdate = pm.instanceColor.needsUpdate = true;
