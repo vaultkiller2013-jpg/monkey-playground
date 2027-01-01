@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sealed Fates</title>
+<meta name="claude:search" content="Sealed Fates is an open-world survival fantasy game played in the browser, in 3D on a flat screen or in a VR headset. Create a human or fantasy-race character with three lives, gather, craft, cook, build a base, cast spells and break seven seals by beating seven Alpha bosses. Permadeath survival RPG with sculpted characters on a low-key blue, moody island.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="loading"><h1>Sealed Fates</h1><p>Sculpting the island</p></div>
+<div id="lobby" hidden>
+  <header><strong class="logo">Sealed Fates</strong><nav id="tabs"><button data-view="chars">Menu</button><button data-view="shop">Shop</button><button data-view="settings">Settings</button></nav><span class="purse"><i></i><b id="coins">0</b><span class="sr">coins</span></span></header>
+  <main id="page"></main>
+</div>
+<div id="hud" hidden>
+  <div id="hurt"></div><div id="cross"></div>
+  <div class="goal"><i id="needle"></i><p><span id="goal"></span> <b id="dist"></b></p></div>
+  <div id="boss" hidden><b id="bossN"></b><div class="bar"><i id="bossH"></i></div></div>
+  <div id="toasts" role="status"></div>
+  <div id="prompt" hidden><kbd id="promptK">E</kbd><span id="promptT"></span></div>
+  <div class="foot"><div id="slots"></div><div class="bars"><div class="bar hp"><i id="hp"></i><span>Health</span><b id="hpT"></b></div><span class="lives" id="lives"><i></i><i></i><i></i></span><div class="bar food"><i id="food"></i><span>Hunger</span></div></div><button id="spell"><span class="bar mana"><i id="mana"></i><span id="spellN"></span></span></button></div>
+  <div id="stick"><i id="knob"></i></div>
+  <div id="touch"><button id="tBag">Bag</button><button id="tNext">Swap</button><button id="tDo" hidden>Use</button><button id="tJump">Jump</button><button id="tCast">Cast</button><button id="tUse">Hit</button></div>
+</div>
+<div id="panel" hidden></div>
+<script type="module">
+import('./js/main.js').catch(e => { console.error(e); document.querySelector('#loading p').textContent = 'The game could not start in this browser. It needs WebGL 2. ' + e.message; });
+</script>
+</body>
+</html>
