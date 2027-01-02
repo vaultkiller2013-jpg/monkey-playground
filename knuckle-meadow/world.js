@@ -172,7 +172,7 @@ export function buildWorld(scene, { blades }) {
     for (const f of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.78, .22), new THREE.MeshLambertMaterial({ map: t, transparent: true })); p.position.set(.06, 0, f > 0 ? .104 : .046); if (f < 0) p.rotation.y = PI; p.updateMatrix(); p.applyMatrix4(m); scene.add(p); }
     spots.push([x, z, .3]);
   }
-  scene.add(wood.mesh(), leaves.mesh(), stone.mesh());
+  for (const m of [wood.mesh(), stone.mesh()]) { m.userData.paint = true; scene.add(m); } scene.add(leaves.mesh());
 
   /* ground mesh, tinted to match the grass */
   const low = new THREE.Color('#4f9330'), high = new THREE.Color('#9cc544'), dirt = new THREE.Color('#9a7448'), cliff = new THREE.Color('#8f958c'), c = new THREE.Color();
@@ -189,7 +189,7 @@ export function buildWorld(scene, { blades }) {
     tex.set([half(H[i]), half(max(0, 1 - q.path * 1.1) * (1 - q.bare)), half(q.hue), half(1)], i * 4);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-  const ground = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); ground.receiveShadow = true; scene.add(ground);
+  const ground = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); ground.receiveShadow = true; ground.userData.paint = true; scene.add(ground);
 
   /* grass: one patch of blades that wraps around the player forever */
   const map = new THREE.DataTexture(tex, N, N, THREE.RGBAFormat, THREE.HalfFloatType); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;

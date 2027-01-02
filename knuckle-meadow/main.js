@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { makeGorilla, poseArm, FURS, ARM } from './gorilla.js?v=5';
-import { buildWorld, sdf, ray, height, focus } from './world.js?v=5';
-import { Mover } from './locomotion.js?v=5';
-import { makeDummy } from './dummy.js?v=5';
+import { makeGorilla, poseArm, FURS, ARM, K } from './gorilla.js?v=6';
+import { buildWorld, sdf, ray, height, focus } from './world.js?v=6';
+import { Mover } from './locomotion.js?v=6';
+import { makeDummy } from './dummy.js?v=6';
+import { makeHands, HS, INDEX, THUMB, ORDER } from './hands.js?v=6';
+import { makePaint } from './paint.js?v=6';
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), { min, max, exp, sin, cos, PI, atan2, hypot } = Math;
 const coarse = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -62,17 +64,17 @@ function start() {
   audio(); playing = true; document.body.classList.add('playing'); $('play').blur();
   if (!coarse) { try { Promise.resolve($('view').requestPointerLock()).catch(() => { }); } catch { } }
 }
-function stop() { playing = false; keys.clear(); me.move.set(0, 0, 0); for (const h of me.hands) h.held = false; document.body.classList.remove('playing'); $('play').textContent = 'Keep playing'; if (document.pointerLockElement) document.exitPointerLock(); }
+function stop() { playing = false; drawing = false; keys.clear(); me.move.set(0, 0, 0); for (const h of me.hands) h.held = false; document.body.classList.remove('playing'); $('play').textContent = 'Keep playing'; if (document.pointerLockElement) document.exitPointerLock(); }
 $('play').onclick = start; $('menuBtn').onclick = stop;
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && playing && !coarse) stop(); });
-addEventListener('blur', () => { keys.clear(); for (const h of me.hands) h.held = false; });
+addEventListener('blur', () => { keys.clear(); drawing = false; for (const h of me.hands) h.held = false; });
 addEventListener('keydown', e => {
   if (!playing || e.metaKey || e.ctrlKey) return; if (e.code === 'Escape') return stop();
   if (/^(Space|Arrow|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; keys.add(e.code);
   if (e.code === 'Space') me.jump(); if (e.code === 'KeyQ') me.reach(0, true); if (e.code === 'KeyE') me.reach(1, true);
-  if (e.code === 'KeyV') flip(); if (e.code === 'KeyF') beat(); if (e.code === 'KeyM') mute(); if (e.code === 'KeyT') fixDummy(); if (e.code === 'KeyG') for (const k of [0, 1]) if (armed(k)) putDown(k); if (e.code === 'KeyR') { me.spawn(0, 2.5); }
+  if (e.code === 'KeyV') flip(); if (e.code === 'KeyF') beat(); if (e.code === 'KeyM') mute(); if (e.code === 'KeyT') fixDummy(); if (e.code === 'KeyG') for (const k of [0, 1]) if (armed(k) || dummy.hold[k]?.stow) putDown(k); if (e.code === 'KeyX') pullOwn(); if (e.code === 'KeyC') drawing = true; if (e.code === 'KeyH') heal(); if (e.code === 'KeyR') { me.spawn(0, 2.5); }
 });
-addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyQ') me.reach(0, false); if (e.code === 'KeyE') me.reach(1, false); });
+addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyC') drawing = false; if (e.code === 'KeyQ') me.reach(0, false); if (e.code === 'KeyE') me.reach(1, false); });
 addEventListener('mousemove', e => { if (playing && !coarse) turn(e.movementX, e.movementY, .0023); });
 $('view').addEventListener('mousedown', e => { if (!playing || coarse) return; if (!document.pointerLockElement) try { Promise.resolve($('view').requestPointerLock()).catch(() => { }); } catch { } if (e.button === 0) me.reach(0, true); if (e.button === 2) me.reach(1, true); });
 addEventListener('mouseup', e => { if (e.button === 0) me.reach(0, false); if (e.button === 2) me.reach(1, false); });
@@ -85,47 +87,107 @@ $('view').addEventListener('touchstart', e => { e.preventDefault(); if (!playing
 $('view').addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) { if (t.identifier === stick.id) { const x = (t.clientX - stick.ox) / 52, y = (t.clientY - stick.oy) / 52, l = max(1, hypot(x, y)); stick.x = x / l; stick.y = y / l; } if (t.identifier === lookT.id) { turn(t.clientX - lookT.x, t.clientY - lookT.y, .0062); lookT.x = t.clientX; lookT.y = t.clientY; } } nub(); }, { passive: false });
 for (const k of ['touchend', 'touchcancel']) $('view').addEventListener(k, e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) Object.assign(stick, { id: null, x: 0, y: 0 }); if (t.identifier === lookT.id) lookT.id = null; } nub(); });
 function nub() { const s = $('stick'); s.style.opacity = stick.id === null ? 0 : 1; s.style.left = stick.ox + 'px'; s.style.top = stick.oy + 'px'; s.firstElementChild.style.transform = `translate(${stick.x * 34}px,${stick.y * 34}px)`; }
-for (const [id, on, off] of [['tL', () => me.reach(0, true), () => me.reach(0, false)], ['tR', () => me.reach(1, true), () => me.reach(1, false)], ['tJ', () => me.jump()], ['tV', flip]]) {
+for (const [id, on, off] of [['tL', () => me.reach(0, true), () => me.reach(0, false)], ['tR', () => me.reach(1, true), () => me.reach(1, false)], ['tJ', () => me.jump()], ['tV', flip], ['tX', () => pullOwn()], ['tD', () => { drawing = true; }, () => { drawing = false; }]]) {
   $(id).addEventListener('pointerdown', e => { e.preventDefault(); $(id).setPointerCapture(e.pointerId); on(); }); if (off) for (const k of ['pointerup', 'pointercancel']) $(id).addEventListener(k, off);
 }
 
 /* ---------- the rip-apart dummy ---------- */
-const dummy = makeDummy(scene, (k, v) => { if (dummyNear) play(k, v); }, headset || coarse), grips3 = [0, 1].map(() => ({ p: V(), q: new THREE.Quaternion(), last: V(), v: V() })), aimO = V(); let dummyNear = true;
+const dummy = makeDummy(scene, (k, v) => { if (dummyNear) play(k, v); }, headset || coarse), grips3 = [0, 1].map(() => ({ p: V(), q: new THREE.Quaternion(), last: V(), v: V() })), aimO = V(), GP = V(0, -.016, -.068); let dummyNear = true, drawing = false;
+const own = makeHands(ape, dummy, headset || coarse), paint = makePaint(scene, headset || coarse);
 const armed = k => dummy.hold[k]?.part === dummy.razor;
 me.onGrab = k => {
-  const s = me.shoulder(me.hands[k], V()).add(me.head);
+  const s = me.shoulder(me.hands[k], V()).add(me.head); if (dummy.hold[k]?.stow) { me.hands[k].inking = true; return true; }
   if (armed(k)) { if (me.head.distanceTo(dummy.root.position) < 4) { me.hands[k].shaving = true; return true; } putDown(k); }
   const h = dummy.aimed(camera.getWorldPosition(aimO), me.look, s); if (!h) return false; grabPart(k, h); return true; };
 function grabPart(k, h) { const p = dummy.take(k, h), a = me.hands[k]; a.tether = p.on; a.carry = !p.on; a.high = p.kind === 'head'; a.grabAt = h.grab.clone().applyMatrix4(p.node.matrixWorld); play('stretch', .5); }
-const putDown = k => { const a = me.hands[k]; a.carry = a.shaving = a.guide = a.tether = false; dummy.drop(k, me.look.clone().setY(0).multiplyScalar(1.2)); };
-me.onRelease = k => { const h = dummy.hold[k], a = me.hands[k]; if (armed(k) && !vr.on) { a.shaving = a.guide = a.tether = false; a.carry = true; return; } a.tether = a.carry = a.high = false; if (!h) return; if (!h.part.on) play('stretch', .3); dummy.drop(k, vr.on ? grips3[k].v.clone().multiplyScalar(1.3) : me.look.clone().multiplyScalar(5.5).add(me.vel).add(V(0, 2, 0))); };
+const putDown = k => { const a = me.hands[k]; a.carry = a.shaving = a.guide = a.tether = a.inking = false; dummy.drop(k, me.look.clone().setY(0).multiplyScalar(1.2)); };
+me.onRelease = k => { const h = dummy.hold[k], a = me.hands[k]; if (h?.stow && !vr.on) { a.inking = a.guide = a.tether = false; a.carry = true; return; } if (armed(k) && !vr.on) { a.shaving = a.guide = a.tether = false; a.carry = true; return; } a.tether = a.carry = a.high = false; if (!h) return; if (!h.part.on) play('stretch', .3); dummy.drop(k, vr.on ? grips3[k].v.clone().multiplyScalar(1.3) : me.look.clone().multiplyScalar(5.5).add(me.vel).add(V(0, 2, 0))); };
 function updateDummy(dt) {
   dummyNear = me.head.distanceTo(dummy.root.position) < 30;
-  grips3.forEach((g, k) => { const h = ape.arms[k].hand; g.q.copy(h.quaternion); g.p.set(0, -.02, -.085).applyQuaternion(g.q).add(h.position); g.v.lerp(a1.subVectors(g.p, g.last).divideScalar(dt), .4); g.last.copy(g.p); });
+  grips3.forEach((g, k) => { const h = ape.arms[k].hand; g.q.copy(h.quaternion); g.p.copy(GP).applyQuaternion(g.q).add(h.position); g.v.lerp(a1.subVectors(g.p, g.last).divideScalar(dt), .4); g.last.copy(g.p); });
   if (vr.on) grips.forEach(c => {
-    const pad = c.src?.gamepad; if (!pad) return; const k = c.src.handedness === 'left' ? 0 : 1, sq = !!(pad.buttons[1]?.pressed || pad.buttons[0]?.pressed), fix = !!pad.buttons[4]?.pressed;
-    if (sq && !c.sq) { const h = dummy.near(k, [grips3[k].p, ape.arms[k].hand.position]); if (h) grabPart(k, h); } if (!sq && c.sq) me.onRelease(k); c.sq = sq; if (fix && !c.fix) fixDummy(); c.fix = fix;
+    const pad = c.src?.gamepad; if (!pad) return; const k = c.src.handedness === 'left' ? 0 : 1, sq = !!(pad.buttons[1]?.pressed || pad.buttons[0]?.pressed), fix = !!pad.buttons[4]?.pressed, mend = !!pad.buttons[5]?.pressed;
+    if (sq && !c.sq) { const h = dummy.near(k, [grips3[k].p, ape.arms[k].hand.position]); if (h) grabPart(k, h); } if (!sq && c.sq) me.onRelease(k); c.sq = sq; if (fix && !c.fix) fixDummy(); c.fix = fix; if (mend && !c.mend) heal(); c.mend = mend;
   });
   for (let k = 0; k < 2; k++) {                                            // mouse and touch: lay the blade where you point and drag it
-    const a = me.hands[k]; if (!a.shaving || !armed(k)) { a.guide = false; continue; }
+    const a = me.hands[k]; if (!a.shaving || !armed(k)) { if (!a.pen && !self) a.guide = false; continue; }
     const hit = dummy.surface(camera.getWorldPosition(aimO), me.look, me.shoulder(a, V()).add(me.head)); if (!hit) { if (a.guide && (a.lost = (a.lost || 0) + dt) > .25) { a.guide = a.tether = false; } continue; }
-    a.lost = 0; a.gp ||= V(); a.gq ||= new THREE.Quaternion(); dummy.bladePose(hit, a.s, a.gp, a.gq); a.guide = a.tether = true; a.carry = true; a.mode = 'hold'; a.grabAt = V(0, .02, .085).applyQuaternion(a.gq).add(a.gp); const g = grips3[k], h = ape.arms[k].hand, near = a.p.distanceTo(a.grabAt) < .1; h.quaternion.slerp(a.gq, .7); if (near) { h.quaternion.copy(a.gq); h.position.lerp(a.grabAt, 1); } g.q.copy(h.quaternion); g.p.set(0, -.02, -.085).applyQuaternion(g.q).add(h.position);
+    a.lost = 0; a.gp ||= V(); a.gq ||= new THREE.Quaternion(); dummy.bladePose(hit, a.s, a.gp, a.gq); a.guide = a.tether = true; a.carry = true; a.mode = 'hold'; a.grabAt = GP.clone().negate().applyQuaternion(a.gq).add(a.gp); const g = grips3[k], h = ape.arms[k].hand, near = a.p.distanceTo(a.grabAt) < .1; h.quaternion.slerp(a.gq, .7); if (near) { h.quaternion.copy(a.gq); h.position.lerp(a.grabAt, 1); } g.q.copy(h.quaternion); g.p.copy(GP).applyQuaternion(g.q).add(h.position);
   }
   const stroke = dummy.update(dt, grips3); if (stroke) for (let k = 0; k < 2; k++) if (armed(k)) me.hands[k].pad?.hapticActuators?.[0]?.pulse?.(min(.6, .15 + stroke * 8), 25);
-  for (let k = 0; k < 2; k++) { const h = dummy.hold[k], a = me.hands[k]; if (h?.ripped && a.tether && !a.guide) { a.tether = false; a.carry = true; a.t = 1; a.p.copy(me.head).add(a.off); if (gore) ape.bloody(h.part.small ? .35 : .9); a.pad?.hapticActuators?.[0]?.pulse?.(1, h.part.small ? 90 : 260); } else if (a.tether && h) a.pad?.hapticActuators?.[0]?.pulse?.(min(.7, h.tug / h.part.need * .6), 20); }
+  for (let k = 0; k < 2; k++) { const h = dummy.hold[k], a = me.hands[k]; if (h?.ripped && a.tether && !a.guide) { a.tether = false; a.carry = true; a.t = 1; a.p.copy(me.head).add(a.off); if (gore) own.bloody(k, h.part.small ? .5 : 1.1); a.pad?.hapticActuators?.[0]?.pulse?.(1, h.part.small ? 90 : 260); } else if (a.tether && h) a.pad?.hapticActuators?.[0]?.pulse?.(min(.7, h.tug / h.part.need * .6), 20); }
 }
-function fixDummy() { for (const a of me.hands) a.tether = a.carry = a.high = a.guide = a.shaving = false; dummy.reset(); ape.setFur(FURS[fur]); play('wood', 1); }
-let gore = store.get('km-gore') !== '0'; const setGore = on => { gore = on; dummy.setGore(on); store.set('km-gore', on ? '1' : '0'); $('blood').textContent = on ? 'Blood on' : 'Blood off'; if (!on) ape.setFur(FURS[fur]); };
+const free = () => { self = null; for (const a of me.hands) a.tether = a.carry = a.high = a.guide = a.shaving = a.inking = false; };
+function fixDummy() { free(); dummy.reset(); own.wash(); paint.clear(); play('wood', 1); }
+/** Grow your own fingers back, leaving the dummy and the drawings alone. */
+function heal() { free(); for (const k of [0, 1]) if (dummy.hold[k] && dummy.hold[k].part.own) dummy.drop(k, V()); dummy.mend(true); own.wash(); play('pop', .6); }
+
+/* ---------- pulling off your own fingers, and drawing with what is left ---------- */
+let self = null;
+/** Mouse, keyboard and touch: one hand comes up, the other takes a finger and hauls. In VR you just grab one. */
+function pullOwn() {
+  if (self || vr.on || !playing) return; const b = own.hands.findIndex(h => h.digits.some(d => d.on)); if (b < 0) return; const k = 1 - b;
+  for (const i of [0, 1]) if (dummy.hold[i]) putDown(i); me.emote = 0; self = { t: 0, k, b, part: own.hands[b].digits[ORDER.find(i => own.hands[b].digits[i].on)], took: false };
+}
+function selfStep(dt) {
+  const { k, b, part } = self, a = me.hands[k], o = me.hands[b], show = (h, x, y, z) => { h.mode = 'hold'; h.guide = true; h.active = h.touch = h.grip = false; me.local(x, y, z, h.grabAt ||= V()).add(me.head); }; self.t += dt;
+  show(o, o.s * .1, -.16, -.5); if (!self.took) { show(a, a.s * .22, -.1, -.42); if (self.t > .3) { self.took = true; grabPart(k, { part, grab: part.pts[1] }); a.guide = false; a.mode = 'hold'; a.t = 0; } }
+  else { if (a.tether) part.node.localToWorld(a.grabAt.copy(part.pts[1])); const h = dummy.hold[k]; if (h?.ripped || self.t > 2.6) { if (h?.ripped) { h.stow = true; } else putDown(k); o.guide = false; me.free(o); self = null; } }
+}
+const pens = [0, 1].map(k => own.hands[k].digits), loose = k => { const h = dummy.hold[k]; return h && !h.part.on && h.part.kind === 'finger' ? h.part : null; }, tipAt = V();
+let noBlood = false;
+/** Mouse and touch: reach out and put the fingertip, or the torn end you are holding, where you look. */
+function aimPen() {
+  noBlood = false; for (let k = 0; k < 2; k++) { const a = me.hands[k]; if (a.pen && !(drawing || a.inking)) { a.pen = false; a.guide = a.tether = false; a.carry = !!dummy.hold[k]; if (!a.held) me.free(a); } } if (self || !(drawing || me.hands.some(a => a.inking))) return;
+  let k = me.hands.findIndex(a => a.inking); if (k < 0) k = [1, 0].find(i => loose(i)) ?? [1, 0].find(i => !dummy.hold[i] && pens[i].some(d => d.on)) ?? -1; if (k < 0) return;
+  const a = me.hands[k], fin = loose(k), d = fin ? null : pens[k][ORDER.find(i => pens[k][i].on)], from = me.shoulder(a, V()).add(me.head); paint.gather(me.head); const o = camera.getWorldPosition(aimO), far = 1.45 + o.distanceTo(me.head);
+  let hit = paint.aim(o, me.look, far); const s = dummy.surface(o, me.look, from); if (s && (!hit || s.p.distanceTo(o) < hit.p.distanceTo(o))) hit = s; if (!hit || hit.p.distanceTo(from) > 1.5) { a.guide = false; if (a.pen) { a.mode = 'hold'; a.tether = a.carry = true; a.t = 9; } return; }
+  if (fin) fin.cap.getWorldPosition(tipAt); else own.tip(d), tipAt.copy(d.tip); a.pen = a.guide = a.tether = true; a.mode = 'hold'; a.active = a.touch = a.grip = false; a.digit = d ? pens[k].indexOf(d) : -1; (a.grabAt ||= V()).copy(a.p).sub(tipAt).add(hit.p).addScaledVector(hit.n, .004); noBlood = !!d && d.wet <= 0 && tipAt.distanceTo(hit.p) < .1;
+}
+function ink(dt) {
+  if (!gore) return; let wake = false; for (let k = 0; k < 2; k++) if (loose(k) || pens[k].some(d => d.on && d.wet > 0)) wake = true; if (wake) paint.gather(me.head);
+  const use = (id, k, at, w, wet) => {                                       // returns metres drawn
+    const sk = dummy.skinAt(at, wet > 0 ? w * .62 : 0); let l = 0; if (sk) { if (wet > 0) l = id.was ? min(.1, id.was.distanceTo(at)) : 0; (id.was ||= V()).copy(at); id.skin = sk; } else { id.skin = null; id.was = null; }
+    const t = !sk && wet > 0 && paint.touch(at, w * .5 + .012); if (t) l = paint.draw(id, t.p, t.n, w, .62 - wet * .8); else if (!sk) paint.lift(id);
+    if (l > .004) { me.hands[k].pad?.hapticActuators?.[0]?.pulse?.(.12, 18); if (Math.random() < l * 4) play('stretch', .22); } return l;
+  };
+  for (let k = 0; k < 2; k++) {
+    const fin = loose(k); if (fin) { fin.cap.getWorldPosition(tipAt); use(fin, k, tipAt, .05, 1); }
+    for (const d of pens[k]) {
+      if (!d.on || d.held >= 0) continue; if (!vr.on && !(me.hands[k].pen && pens[k][me.hands[k].digit] === d)) { paint.lift(d); d.was = null; continue; } own.tip(d); const fresh = dummy.bloodAt(d.tip, k); if (fresh && d.wet < .9) { if (d.wet < .3) play('wet', .35); d.wet = 1; paint.lift(d); }
+      const l = use(d, k, d.tip, .042, d.wet); if (!fresh && d.skin && d.skin.blood > .55 && d.wet <= 0) d.wet = 1; if (l && !fresh) d.wet = max(0, d.wet - l / 4); own.dipped(d);
+    }
+  }
+}
+/** What every finger is doing: the controller buttons in VR, the action at hand otherwise. */
+function moveFingers(dt) {
+  me.hands.forEach((h, k) => {
+    const w = own.hands[k].want, held = dummy.hold[k]; if (vr.on) {
+      const b = h.pad?.buttons || [], trig = b[0] ? max(b[0].value, b[0].touched ? .18 : 0) : 0, grip = b[1] ? max(b[1].value, b[1].touched ? .12 : 0) : 0, th = [2, 3, 4, 5, 6].some(i => b[i]?.pressed) ? 1 : [2, 3, 4, 5, 6].some(i => b[i]?.touched) ? .7 : 0;
+      // A hand that writes or points (fist closed, finger off the trigger) must not shove you away from the page.
+      const point = b[1]?.value > .6 && !b[0]?.touched && !b[0]?.pressed && pens[k][INDEX].on, speed = grips3[k].v.distanceTo(me.vel); h.ghost = !!loose(k) || (!held && point && speed < (h.ghost ? 3 : 1.2));
+      w[INDEX] = trig; w[1] = w[0] = grip; w[THUMB] = th; if (held) { w[1] = w[0] = max(grip, .78); w[INDEX] = max(trig, .62); w[THUMB] = .7; } return;
+    }
+    const wave = i => .5 + .5 * sin(clock * 5.2 - i * 1.1 + k * 2); let c = .1;
+    if (me.emote > 0) c = 1; else if (held) c = .8; else if (h.mode === 'gait') c = h.touch ? .05 : .5; else if (h.mode === 'reach' || h.mode === 'slam') c = 0; else if (h.mode === 'pull') c = .3; else if (!me.grounded) c = .2;
+    for (let i = 0; i < 4; i++) w[i] = c; if (h.mode === 'idle' && !held && me.emote <= 0) { const tap = playing ? .25 : max(0, sin(clock * .7 + k * 2.5)) * .6; for (let i = 0; i < 4; i++) w[i] = .05 + wave(i) * tap; }
+    if (h.pen && h.digit >= 0) for (let i = 0; i < 4; i++) w[i] = i === h.digit ? .02 : .9; if (self && self.b === k) for (let i = 0; i < 4; i++) w[i] = .02;
+  });
+  own.pose(dt, clock);
+}
+let gore = store.get('km-gore') !== '0'; const setGore = on => { gore = on; dummy.setGore(on); store.set('km-gore', on ? '1' : '0'); $('blood').textContent = on ? 'Blood on' : 'Blood off'; paint.mesh.visible = on; if (!on) own.wash(); };
 $('blood').onclick = () => setGore(!gore); $('fix').onclick = fixDummy;
 
 /* ---------- fur picker ---------- */
 $('furs').innerHTML = Object.entries(FURS).map(([n, c]) => `<label style="--c:${c}"><input type="radio" name="fur" value="${n}" id="fur-${n}"><span></span>${n}</label>`).join('');
-const setFur = n => { if (!FURS[n]) n = 'Charcoal'; fur = n; ape.setFur(FURS[n]); dummy.setFur(FURS[n]); $('fur-' + n).checked = true; store.set('km-fur', n); };
+const setFur = n => { if (!FURS[n]) n = 'Charcoal'; fur = n; ape.setFur(FURS[n]); own.setFur(FURS[n]); dummy.setFur(FURS[n]); $('fur-' + n).checked = true; store.set('km-fur', n); };
 $('furs').onchange = e => { setFur(e.target.value); hop = 1; }; let hop = 0; setFur(fur); setGore(gore);
 
 /* ---------- VR: real hands drive the same solver ---------- */
 const grips = [0, 1].map(i => { const g = renderer.xr.getControllerGrip(i); rig.add(g); g.addEventListener('connected', e => { g.src = e.data; }); g.addEventListener('disconnected', () => { g.src = null; }); return g; });
-const vr = { on: false, ready: false, last: V(), delta: V(), off: [V(), V()], yaw: 0, snap: false }, q = new THREE.Quaternion(), Y = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V();
+const vr = { on: false, ready: false, last: V(), delta: V(), off: [V(), V()], rot: [new THREE.Quaternion(), new THREE.Quaternion()], yaw: 0, snap: false }, q = new THREE.Quaternion(), Y = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V();
+// A controller's grip has +Y running up the forearm and X out of the back of the hand; the model has fingers on -Z and its back on +Y.
+const GRIPQ = [-1, 1].map(s => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, s), V(s, 0, 0), V(0, 1, 0))).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, s, 0), .5)));   // eased toward where the controller points
 const LIVE = 'https://vaultkiller2013-jpg.github.io/monkey-playground/knuckle-meadow/', say = t => { $('note').textContent = t; };
 let canVR = false;
 /** Why VR can't start here, in words a player can act on. Empty when it can. */
@@ -134,7 +196,7 @@ async function whyNotVR() {
   try { if (await navigator.xr.isSessionSupported('immersive-vr')) return ''; } catch { return `VR is blocked on this page. Open ${LIVE} directly in your headset's browser.`; }
   return headset ? 'The headset says VR is not available. Close other VR apps, then reload this page.' : `No headset found on this computer. Open ${LIVE} in the headset's own browser. For a headset plugged into a PC, start Quest Link, SteamVR or its own app first, then press Enter VR again.`;
 }
-const checkVR = async () => { const why = await whyNotVR(); canVR = !why; if (canVR && !vr.on) say('VR is ready. Touch the ground and shove to move; the right stick turns. At the dummy, squeeze to grab and pull, or squeeze the switchblade and drag it over him; A or X puts him back together.'); return why; };
+const checkVR = async () => { const why = await whyNotVR(); canVR = !why; if (canVR && !vr.on) say('VR is ready. Touch the ground and shove to move; the right stick turns. At the dummy, squeeze to grab and pull, or squeeze the switchblade and drag it over him; A or X puts him back together. Grab one of your own fingers and pull to take it off; draw with the torn end, or dip a fingertip in blood. B or Y grows your fingers back.'); return why; };
 checkVR(); navigator.xr?.addEventListener?.('devicechange', checkVR);
 $('vr').onclick = async () => {
   audio(); if (!canVR) { const why = await checkVR(); if (why) return say(why); }
@@ -145,7 +207,7 @@ $('vr').onclick = async () => {
   } catch (e) { s.end().catch(() => { }); return say(`VR opened but the game could not draw in it (${e.name}: ${e.message}).`); }
   vr.on = true; vr.ready = false; playing = true; vr.yaw = view.yaw; document.body.classList.add('playing');
   const keep = world.grass.instanceCount; world.grass.instanceCount = min(keep, headset ? 26000 : 60000);
-  s.addEventListener('end', () => { vr.on = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.scale.set(1, 1, 1); world.grass.instanceCount = keep; size(); stop(); });
+  s.addEventListener('end', () => { vr.on = false; for (const h of me.hands) h.ghost = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.scale.set(1, 1, 1); world.grass.instanceCount = keep; size(); stop(); });
 };
 function readVR(frame) {
   const space = renderer.xr.getReferenceSpace(), pose = frame?.getViewerPose(space); if (!pose) return null;
@@ -153,7 +215,7 @@ function readVR(frame) {
   q.setFromAxisAngle(Y, vr.yaw); vr.delta.subVectors(a1, vr.last).clampLength(0, .4).applyQuaternion(q); vr.last.copy(a1);
   for (const g of grips) {
     if (!g.src?.gripSpace) continue; const k = g.src.handedness === 'left' ? 0 : 1, gp = frame.getPose(g.src.gripSpace, space); me.hands[k].pad = g.src.gamepad;
-    if (gp) vr.off[k].set(gp.transform.position.x, gp.transform.position.y, gp.transform.position.z).sub(a1).applyQuaternion(q);
+    if (gp) vr.off[k].set(gp.transform.position.x, gp.transform.position.y, gp.transform.position.z).sub(a1).applyQuaternion(q); if (gp) { const r = gp.transform.orientation; vr.rot[k].set(r.x, r.y, r.z, r.w).premultiply(q).multiply(GRIPQ[k]); }
     const x = g.src.gamepad?.axes?.[2] || 0; if (k === 1) { if (Math.abs(x) > .7 && !vr.snap) { vr.yaw -= Math.sign(x) * PI / 6; vr.snap = true; } else if (Math.abs(x) < .3) vr.snap = false; }
   }
   a2.set(0, 0, -1).applyQuaternion(new THREE.Quaternion(o.x, o.y, o.z, o.w)).applyQuaternion(q); me.look.copy(a2); if (hypot(a2.x, a2.z) > .3) me.yaw = atan2(-a2.x, -a2.z);
@@ -170,13 +232,13 @@ function pose(dt) {
   lean.x += (max(-.3, min(.5, .1 + f * .062)) - lean.x) * k; lean.z += (max(-.3, min(.3, -r * .05)) - lean.z) * k;
   hop = max(0, hop - dt * 2.4); const lift = sin(hop * PI) * .22, breath = sin(clock * 1.9);
   shown.copy(me.head); shown.y += lift + (playing ? 0 : breath * .006);
-  ape.body.position.copy(shown); ape.body.quaternion.copy(bodyQ.setFromEuler(e1.set(-lean.x, py, lean.z))); ape.body.scale.set(1 + breath * .008, 1, 1 + breath * .018);
+  ape.body.position.copy(shown); ape.body.quaternion.copy(bodyQ.setFromEuler(e1.set(-lean.x, py, lean.z))); ape.body.scale.set((1 + breath * .008) * K, K, (1 + breath * .018) * K);
   let ty = atan2(-me.look.x, -me.look.z), tp = Math.asin(max(-1, min(1, me.look.y)));
   if (!playing) { ty = py + sin(clock * .6) * .22 + sin(clock * 1.7) * .05; tp = .03 + sin(clock * .9) * .05; }
   const rel = max(-1.15, min(1.15, wrap(ty - py))); headYaw += wrap(py + rel - headYaw) * (1 - exp(-12 * dt));
   ape.head.position.copy(shown); ape.head.quaternion.copy(headQ.setFromEuler(e1.set(tp * .8, headYaw, playing ? 0 : sin(clock * .8) * .05)));
   blink -= dt; if (blink < -.13) blink = 1.5 + Math.random() * 3.5; for (const l of ape.lids) l.rotation.x = blink < 0 ? -.75 : .72;
-  const first = vr.on || (playing && view.first); ape.head.visible = !first; ape.body.visible = !vr.on;
+  const first = vr.on || (playing && view.first); ape.head.visible = !first; ape.body.visible = !vr.on && !(first && me.hands.some(h => h.pen));
   me.hands.forEach((h, i) => {
     const arm = ape.arms[i]; sh.copy(ARM.shoulder); sh.x *= arm.s; sh.applyQuaternion(ape.body.quaternion).add(shown);
     // Turn the hand to lie flat on what it touches; otherwise follow the arm.
@@ -184,10 +246,12 @@ function pose(dt) {
     a3.copy(h.touch ? h.n : Y); fwd.set(-sin(py), 0, -cos(py));
     if (!rest) { a1.subVectors(h.p, sh).normalize(); fwd.lerp(a1, .75).normalize(); a3.copy(Y).addScaledVector(fwd, -fwd.y).normalize(); if (me.emote > 0) { fwd.set(-cos(py) * arm.s, .5, sin(py) * arm.s).normalize(); a3.set(-sin(py), 0, -cos(py)); } }
     else if (Math.abs(a3.y) < .6) fwd.copy(Y);
+    if (h.pen && h.guide) { fwd.copy(me.look).multiplyScalar(.8).addScaledVector(a1.subVectors(h.p, sh).normalize(), .5).normalize(); a3.copy(Y).addScaledVector(fwd, -fwd.y); if (a3.lengthSq() < .05) a3.set(-sin(py), 0, -cos(py)); a3.normalize(); }
+    if (vr.on) { fwd.set(0, 0, -1).applyQuaternion(vr.rot[i]); if (!h.touch) a3.set(0, 1, 0).applyQuaternion(vr.rot[i]); if (Math.abs(fwd.dot(a3)) > .95) fwd.set(0, 1, 0).applyQuaternion(vr.rot[i]); }
     hn[i].lerp(a3, 1 - exp(-22 * dt)).normalize();
     fwd.addScaledVector(hn[i], -fwd.dot(hn[i])).normalize(); rt.crossVectors(hn[i], fwd).negate(); hm.makeBasis(rt, hn[i], fwd.negate()); hq.setFromRotationMatrix(hm); arm.hand.quaternion.slerp(hq, 1 - exp(-24 * dt));
-    arm.hand.position.copy(h.p).addScaledVector(hn[i], -.022);
-    wr.set(0, .035, .085).applyQuaternion(arm.hand.quaternion).add(arm.hand.position);
+    arm.hand.position.copy(h.p).addScaledVector(hn[i], .042 * HS - .07);
+    wr.set(0, .025, .07).applyQuaternion(arm.hand.quaternion).add(arm.hand.position);
     pole.set(c * arm.s * 1, -.15, -s * arm.s * 1); pole.x += s * .75; pole.z += c * .75; if (h.guide) pole.y = -2.2; poseArm(arm, sh, wr, pole.normalize());
   });
 }
@@ -198,7 +262,7 @@ function aimCamera(dt) {
   dir.set(-sin(view.yaw) * cos(view.pitch), sin(view.pitch), -cos(view.yaw) * cos(view.pitch));
   if (vr.on) { q.setFromAxisAngle(Y, vr.yaw); rig.quaternion.copy(q); rig.position.copy(me.head).sub(a1.copy(vr.last).applyQuaternion(q)); return; }
   if (!playing) {                                                            // title shot: low hero angle on the gorilla's face
-    const wide = innerWidth / innerHeight > 1.05, a = me.yaw + PI + (calm ? 0 : sin(clock * .17) * .16) + .32, d = wide ? 2.75 : 3.5;
+    const wide = innerWidth / innerHeight > 1.05, a = me.yaw + PI + (calm ? 0 : sin(clock * .17) * .16) + .32, d = wide ? 2.45 : 3.1;
     fwd.set(sin(a), 0, cos(a)).negate(); side.set(-fwd.z, 0, fwd.x);
     eye.copy(me.head).addScaledVector(fwd, -d); eye.y = max(me.head.y - .12, height(eye.x, eye.z) + .45);
     tgt.copy(me.head).addScaledVector(side, wide ? -.78 : 0); tgt.y += wide ? -.26 : -.95;
@@ -231,8 +295,8 @@ function step(dt, frame) {
   }
   me.update(dt, v);
   if (me.emote > 0 && Math.floor((1.5 - me.emote) * 17 / PI) > beats) { beats++; play('chest', .9); }
-  pose(dt); updateDummy(dt); aimCamera(dt);
-  if (playing && !vr.on && (holdT -= dt) < 0) { holdT = .1; const blade = armed(0) || armed(1), at = dummy.hold.some(h => h && h.part !== dummy.razor) || blade && dummy.hold[0] && dummy.hold[1] ? null : dummy.aimed(camera.getWorldPosition(aimO), me.look, a1.copy(me.head).setY(me.head.y - .27)); $('what').textContent = blade && me.head.distanceTo(dummy.root.position) < 2.6 ? (coarse ? 'hold and drag to shave' : 'hold and drag to shave, G to drop') : at ? at.part.label : ''; $('dot').classList.toggle('rip', !!at); $('dot').classList.toggle('on', !!me.findHold(me.hands[1]) || !!me.findHold(me.hands[0])); }
+  if (self) selfStep(dt); pose(dt); updateDummy(dt); moveFingers(dt); aimPen(); ink(dt); aimCamera(dt);
+  if (playing && !vr.on && (holdT -= dt) < 0) { holdT = .1; const blade = armed(0) || armed(1), at = dummy.hold.some(h => h && h.part !== dummy.razor) || blade && dummy.hold[0] && dummy.hold[1] ? null : dummy.aimed(camera.getWorldPosition(aimO), me.look, a1.copy(me.head).setY(me.head.y - .27)); $('what').textContent = noBlood ? 'dip it in blood first' : blade && me.head.distanceTo(dummy.root.position) < 2.6 ? (coarse ? 'hold and drag to shave' : 'hold and drag to shave, G to drop') : at ? at.part.label : ''; $('dot').classList.toggle('rip', !!at); $('dot').classList.toggle('on', !!me.findHold(me.hands[1]) || !!me.findHold(me.hands[0])); }
 
   const U = world.uniforms, mid = playing ? me.head : camPos; U.uTime.value = clock; U.uMid.value.copy(mid); U.uPush.value[0].set(me.head.x, me.head.y - .7, me.head.z, .62); me.hands.forEach((h, i) => U.uPush.value[i + 1].set(h.p.x, h.p.y, h.p.z, .34));
   world.sky.position.copy(vr.on ? me.head : camPos);
@@ -252,4 +316,4 @@ function boot(saved) {
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ at: me.head.toArray(), yaw: me.yaw, look: view.yaw }));
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
-window.meadow = { me, view, ape, scene, camera, renderer, step, start, stop, world, keys, sdf, focus, dummy, clips, vr };
+window.meadow = { me, view, ape, scene, camera, renderer, step, start, stop, world, keys, sdf, focus, dummy, clips, vr, own, paint, heal, pullOwn };

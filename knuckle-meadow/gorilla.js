@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 
 const { abs, min, max, sqrt, hypot, floor } = Math;
-export const ARM = { upper: 0.46, fore: 0.46, shoulder: new THREE.Vector3(0.3, -0.27, 0.05) };
+export const K = .84;                                   // overall size of the monkeys
+export const ARM = { upper: 0.46, fore: 0.46, shoulder: new THREE.Vector3(0.3, -0.27, 0.05).multiplyScalar(K) };
 
 /* ---------- distance-field helpers ---------- */
 export const ell = (x, y, z, c, r) => {
@@ -109,16 +110,6 @@ export const bodyRegion = (X, y, z) => {
 // Arm pieces hang down -Y from their joint.
 const upperField = (x, y, z) => join(cap(x, y, z, [0, 0, 0], [0, -ARM.upper, 0], .108, .09), ell(x, y, z, [0, -.16, 0], [.114, .16, .112]), .08);
 const foreField = (x, y, z) => join(cap(x, y, z, [0, 0, 0], [0, -ARM.fore, 0], .09, .076), ell(x, y, z, [0, -.3, .005], [.122, .17, .118]), .08);
-// Chunky cartoon hand: palm faces -Y, three fingers run along -Z, thumb to one side.
-function handField(x, y, z) {
-  let d = ell(x, y, z, [0, .014, .01], [.1, .056, .095]);
-  for (let i = 0; i < 3; i++) {
-    const a = (i - 1) * .064, len = [.135, .155, .13][i], mid = [a * 1.22, .026, -.06 - len * .5], tip = [a * 1.34, -.01, -.06 - len];
-    d = join(d, min(cap(x, y, z, [a, .022, -.045], mid, .035, .0355), cap(x, y, z, mid, tip, .0355, .034)), .022);
-  }
-  return join(d, cap(x, y, z, [.06, .004, .015], [.132, -.004, -.055], .036, .033), .035);
-}
-
 /* ---------- build ---------- */
 export const FURS = { Charcoal: '#4a4856', Cocoa: '#6b4330', Ember: '#c4512d', Honey: '#dc9a33', Moss: '#5f8a3a', Lagoon: '#2b87a3', Plum: '#7d4a9c', Snow: '#dfe3e6' };
 
@@ -167,11 +158,9 @@ export function makeGorilla() {
   const { eyes, lids, lidMat, browMat, ball } = addFace(head);
   const upG = sculpt(upperField, [-.19, -.62, -.2], [.19, .17, .19], .03, () => [0, 0]);
   const foG = sculpt(foreField, [-.19, -.6, -.19], [.19, .15, .19], .03, () => [0, 0]);
-  const haG = sculpt(handField, [-.16, -.09, -.29], [.2, .11, .15], .0135, (x, y, z) => [fade(z - .05, .012), 0]);
   const arms = [-1, 1].map(s => {
     const t = s < 0 ? '_L' : '_R';
-    const upper = part('UpperArm' + t, root, upG), fore = part('Forearm' + t, root, foG), hand = part('Hand' + t, root, haG);
-    hand.children[0].scale.x = -s * 1.12; hand.children[0].scale.y = hand.children[0].scale.z = 1.12;
+    const upper = part('UpperArm' + t, root, upG), fore = part('Forearm' + t, root, foG), hand = new THREE.Group(); hand.name = 'Hand' + t; root.add(hand);       // hands.js fills the hands in
     upper.rotation.order = 'YXZ';
     return { s, upper, fore, hand };
   });
@@ -194,14 +183,9 @@ export function makeGorilla() {
       a.needsUpdate = true;
     }
   }
-  /** Red up the hands. Picking a fur colour washes them. */
-  function bloody(k) {
-    const a = haG.attributes.color, p = haG.attributes.position; c.set('#5e0206');
-    for (let i = 0; i < a.count; i++) { const n = .5 + .5 * Math.sin(p.getX(i) * 70 + p.getZ(i) * 43) * Math.sin(p.getZ(i) * 61 - p.getX(i) * 29), t = min(1, k * n * (p.getZ(i) < -.03 ? 1.5 : .8)); base.fromBufferAttribute(a, i).lerp(c, t); a.setXYZ(i, base.r, base.g, base.b); }
-    a.needsUpdate = true;
-  }
   setFur(FURS.Charcoal);
-  return { root, body, head, eyes, lids, arms, setFur, bloody };
+  head.scale.setScalar(K);
+  return { root, body, head, eyes, lids, arms, setFur };
 }
 
 /* ---------- two-bone arm pose, all in world space ---------- */
@@ -210,12 +194,12 @@ function aim(node, from, to, hint, len) {
   Y.subVectors(from, to); const d = Y.length(); Y.divideScalar(d || 1);
   Z.copy(hint).addScaledVector(Y, -hint.dot(Y)).normalize(); X.crossVectors(Y, Z);
   node.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z));
-  node.position.copy(from); node.scale.set(1, d / len, 1);
+  node.position.copy(from); node.scale.set(K * .9, d / len, K * .9);
 }
 /** shoulder, wrist: world positions. pole: direction the elbow bends toward. */
 export function poseArm(arm, shoulder, wrist, pole) {
   S.copy(shoulder); D.subVectors(wrist, S);
-  const len = max(.05, D.length()), k = max(1, len / ((ARM.upper + ARM.fore) * .985)), a = ARM.upper * k, b = ARM.fore * k;
+  const len = max(.05, D.length()), k = max(1, len / ((ARM.upper + ARM.fore) * K * .985)), a = ARM.upper * K * k, b = ARM.fore * K * k;
   D.divideScalar(len);
   const along = (a * a - b * b + len * len) / (2 * len), out = sqrt(max(0, a * a - along * along));
   P.copy(pole).addScaledVector(D, -pole.dot(D)).normalize();

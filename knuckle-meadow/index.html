@@ -9,7 +9,7 @@
 html,body{height:100%}
 body{margin:0;overflow:hidden;color-scheme:light;background:#8cc4dd;color:#fffdf2;font:600 16px/1.45 Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
-#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:20px;padding:28px clamp(20px,5.5vw,84px);pointer-events:none;transition:opacity .3s,visibility .3s}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:safe center;overflow:auto;gap:20px;padding:28px clamp(20px,5.5vw,84px);pointer-events:none;transition:opacity .3s,visibility .3s}
 #title::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#123f2bea 0,#123f2bbd 30%,#123f2b00 62%)}
 #title>*{pointer-events:auto;max-width:460px}.go button{padding:0 16px}#play{padding:0 30px!important}
 .playing #title{opacity:0;visibility:hidden}
@@ -55,7 +55,7 @@ dl.touch,#pads{display:none}
 <main id="title">
 <h1>Knuckle Meadow</h1>
 <p>No legs, no walk button. Your hands stick to what they touch, so push, pull and fling yourself around.</p>
-<div class="go"><button id="play">Play</button><button id="vr">Enter VR</button><button id="sound">Sound on</button><button id="blood">Blood on</button><button id="fix">Fix dummy</button></div>
+<div class="go"><button id="play">Play</button><button id="vr">Enter VR</button><button id="sound">Sound on</button><button id="blood">Blood on</button><button id="fix">Reset all</button></div>
 <fieldset><legend>Fur</legend><div id="furs"></div></fieldset>
 <dl class="mouse">
 <dt>W A S D</dt><dd>Knuckle run, Shift to sprint</dd>
@@ -64,17 +64,19 @@ dl.touch,#pads{display:none}
 <dt>Climb</dt><dd>Face a trunk, look up, alternate clicks</dd>
 <dt>Dummy</dt><dd>Follow the sign, hold click on a part to rip it</dd>
 <dt>Switchblade</dt><dd>Click it on the stump, then hold and drag to shave</dd>
-<dt>V, F, R, T</dt><dd>View, chest beat, restart, fix dummy</dd>
+<dt>X, then hold C</dt><dd>Pull off one of your fingers, then draw with it</dd>
+<dt>Hold C</dt><dd>Draw with a fingertip, after dipping it in blood</dd>
+<dt>V, F, H, T</dt><dd>View, chest beat, grow fingers back, reset it all</dd>
 </dl>
 <dl class="touch">
-<dt>Left thumb</dt><dd>Knuckle run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Climb</dt><dd>Look up a trunk, alternate Left and Right</dd><dt>Dummy</dt><dd>Follow the sign, aim at a part, hold Left or Right. Same for the switchblade, then drag to shave</dd>
+<dt>Left thumb</dt><dd>Knuckle run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Climb</dt><dd>Look up a trunk, alternate Left and Right</dd><dt>Dummy</dt><dd>Follow the sign, aim at a part, hold Left or Right. Same for the switchblade, then drag to shave</dd><dt>Fingers</dt><dd>Finger pulls one of yours off. Hold Draw to paint with it, or with a fingertip dipped in blood</dd>
 </dl>
-<p id="ver">Version 5</p>
+<p id="ver">Version 6</p>
 <p id="note" role="status"></p>
 </main>
 <div id="hud"><div id="dot"></div><div id="what"></div><button id="menuBtn">Menu</button><div id="stick"><i></i></div>
-<div id="pads" class="touch"><button id="tV">View</button><button id="tJ">Jump</button><button id="tL">Left</button><button id="tR">Right</button></div></div>
+<div id="pads" class="touch"><button id="tX">Finger</button><button id="tD">Draw</button><button id="tV">View</button><button id="tJ">Jump</button><button id="tL">Left</button><button id="tR">Right</button></div></div>
 <div id="wait">Growing the grass…</div>
 <script>addEventListener('error',e=>{if(!document.body.classList.contains('ready'))document.getElementById('wait').textContent='The meadow could not load. This game needs WebGL and a connection; try reloading.'},true)</script>
-<script type="module" src="main.js?v=5"></script>
+<script type="module" src="main.js?v=6"></script>
 </body></html>

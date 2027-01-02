@@ -2,8 +2,8 @@
 // Arms, head (with the whole spine), fingers and eyes tear off, and a switchblade shaves it.
 // It is a prop. It never moves by itself, reacts or feels anything; it only wobbles on its post.
 import * as THREE from 'three';
-import { sculpt, ell, cap, join, carve, bodyField, headField, bodyRegion, headRegion, addFace, skinTone, silverTone } from './gorilla.js?v=5';
-import { sdf, normal, material, height, log, drum, DUMMY } from './world.js?v=5';
+import { K, sculpt, ell, cap, join, carve, bodyField, headField, bodyRegion, headRegion, addFace, skinTone, silverTone } from './gorilla.js?v=6';
+import { sdf, normal, material, height, log, drum, DUMMY } from './world.js?v=6';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, abs, sin, cos, PI, hypot, random, exp, sqrt } = Math;
 const rnd = (a, b) => a + random() * (b - a), pick = a => a[random() * a.length | 0], Z = V(0, 0, 1), UP = V(0, 1, 0);
@@ -100,9 +100,9 @@ function gooSet(scene, mat, n) {
 }
 
 export function makeDummy(scene, sfx, lite) {
-  const ground = height(DUMMY.x, DUMMY.z), root = new THREE.Group(); root.name = 'Dummy'; root.position.set(DUMMY.x, ground, DUMMY.z); root.rotation.y = DUMMY.yaw; scene.add(root); root.updateMatrixWorld(true);
-  log([DUMMY.x, ground + HY - .66, DUMMY.z], [DUMMY.x, ground + HY - .42, DUMMY.z], .2, .22, 'dummy'); log([DUMMY.x, ground, DUMMY.z], [DUMMY.x, ground + .3, DUMMY.z], .05, .05);
-  const wood = new THREE.MeshLambertMaterial({ color: '#8b623f' }), pole = new THREE.Mesh(new THREE.CylinderGeometry(.045, .052, .4, 12), wood), base = new THREE.Mesh(new THREE.CylinderGeometry(.34, .37, .07, 20), wood); pole.position.set(0, .16, .03); base.position.y = -.01; pole.castShadow = base.castShadow = base.receiveShadow = true; root.add(pole, base);
+  const ground = height(DUMMY.x, DUMMY.z), root = new THREE.Group(); root.name = 'Dummy'; root.position.set(DUMMY.x, ground, DUMMY.z); root.rotation.y = DUMMY.yaw; root.scale.setScalar(K); scene.add(root); root.updateMatrixWorld(true);
+  log([DUMMY.x, ground + (HY - .66) * K, DUMMY.z], [DUMMY.x, ground + (HY - .42) * K, DUMMY.z], .2 * K, .22 * K, 'dummy'); log([DUMMY.x, ground, DUMMY.z], [DUMMY.x, ground + .25, DUMMY.z], .045, .045);
+  const wood = new THREE.MeshLambertMaterial({ color: '#8b623f' }), pole = new THREE.Mesh(new THREE.CylinderGeometry(.045, .052, .4, 12), wood), base = new THREE.Mesh(new THREE.CylinderGeometry(.34, .37, .07, 20), wood); pole.position.set(0, .16, .03); base.position.y = -.01; pole.castShadow = base.castShadow = base.receiveShadow = base.userData.paint = true; root.add(pole, base);
 
   /* Each vertex stores how bloody and how shaved it is; the shader breaks that up into smears, stubble and raw flesh. */
   const gore1 = { value: 1 }, skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78 });
@@ -132,9 +132,9 @@ export function makeDummy(scene, sfx, lite) {
   const BLOOD = new THREE.Color('#4a0206'), c = new THREE.Color(), furC = new THREE.Color('#4a4856'), skinC = new THREE.Color(), silC = new THREE.Color();
 
   const shells = [];                                                        // every skinned piece, with its own distance field so a blade can find it
-  const skinMesh = (f, lo, hi, cell, region) => {
+  const skinMesh = (f, lo, hi, cell, region, mine) => {
     const g = sculpt(f, lo, hi, cell, region), n = g.attributes.position.count; g.setAttribute('aB', new THREE.Float32BufferAttribute(new Float32Array(n), 1)); g.setAttribute('aCut', new THREE.Float32BufferAttribute(new Float32Array(n), 1));
-    const m = new THREE.Mesh(g, skinMat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; shells.push({ m, f, lo, hi }); return m;
+    const m = new THREE.Mesh(g, skinMat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (!mine) shells.push({ m, f, lo, hi }); return m;
   };
   const tint = m => { const a = m.geometry.attributes.color, w = m.geometry.userData; for (let i = 0; i < a.count; i++) { c.copy(furC).lerp(silC, w.silver[i]).lerp(skinC, w.skin[i]); a.setXYZ(i, c.r, c.g, c.b); } a.needsUpdate = true; };
   const clean = m => { for (const k of ['aB', 'aCut']) { const a = m.geometry.attributes[k]; a.array.fill(0); a.needsUpdate = true; } };
@@ -181,7 +181,7 @@ export function makeDummy(scene, sfx, lite) {
   const parts = [], trims = [{ o: mark, m: torsoSkin, r: .07 }];
   function part(name, kind, parent, pos, skins, stump, capW, o) {
     const node = new THREE.Group(); node.name = name; node.position.copy(pos); if (o.quat) node.quaternion.copy(o.quat); parent.add(node); node.add(...skins);
-    const p = { name, kind, node, parent, home: pos.clone(), homeQ: node.quaternion.clone(), skins, stump, cap: capW(node), on: true, held: -1, v: V(), w: V(), still: 0, bleed: 0, ...o }; parts.push(p); return p;
+    const p = { name, kind, node, parent, home: pos.clone(), homeQ: node.quaternion.clone(), skins, stump, cap: capW(node), on: true, held: -1, v: V(), w: V(), still: 0, bleed: 0, k: K, ...o }; parts.push(p); return p;
   }
   const pipe = (x, y, z, r) => { const t = new THREE.Mesh(new THREE.TorusGeometry(r, r * .28, 8, 18), sinew); t.position.set(x, y, z); return t; };
   const neckStump = wound(torso, V(0, CUT.y - .004, .058), UP, .124, 'neck'); neckStump.add(pipe(0, .06, .012, .025), pipe(.02, .025, .01, .014)); const hole = new THREE.Mesh(new THREE.CircleGeometry(.036, 20), new THREE.MeshBasicMaterial({ color: '#120001' })); hole.position.set(0, -.02, .012); neckStump.add(hole);
@@ -212,9 +212,10 @@ export function makeDummy(scene, sfx, lite) {
     }
   }
   const paint = shells.map(s => s.m);
+  for (const p of parts) if (p.kind === 'finger') p.pen = new THREE.Matrix4().compose(V(0, -.005, -.1), new THREE.Quaternion().setFromUnitVectors(UP, V(0, .34, .94).normalize()), one);   // held like a pen, torn end forward
 
   /* ---------- the spine: a hanging chain that slides out of the neck behind the head ---------- */
-  const NV = 17, GAP = .038, TOTAL = NV * GAP, vertebra = (() => {
+  const NV = 17, GAP = .038 * K, TOTAL = NV * GAP, vertebra = (() => {
     const P = [], N = [], C = [], k = V(), add = (g, x, y, z, rx, rz, col) => { const q = (g.index ? g.toNonIndexed() : g).applyMatrix4(m1.makeRotationFromEuler(new THREE.Euler(rx, 0, rz)).setPosition(x, y, z)); q.computeVertexNormals(); const a = q.attributes.position; for (let i = 0; i < a.count; i++) { k.fromBufferAttribute(a, i); P.push(k.x, k.y, k.z); N.push(q.attributes.normal.getX(i), q.attributes.normal.getY(i), q.attributes.normal.getZ(i)); const f = .5 + .5 * sin(k.x * 190 + k.y * 130) * sin(k.z * 170 - k.y * 90); c.set(col).lerp(BLOOD, f > .62 ? .85 : f * .35); C.push(c.r, c.g, c.b); } };
     add(new THREE.CylinderGeometry(.027, .027, .024, 14), 0, 0, 0, 0, 0, '#efe3c4'); add(new THREE.CylinderGeometry(.0225, .0225, .016, 12), 0, -.019, 0, 0, 0, '#a5453c');      // body and disc
     add(new THREE.ConeGeometry(.0105, .062, 7), 0, -.008, .046, 1.95, 0, '#e6d6b0'); for (const s of [-1, 1]) { add(new THREE.ConeGeometry(.0095, .05, 7), s * .04, .002, .012, 0, s * -1.5, '#e6d6b0'); add(new THREE.SphereGeometry(.0095, 8, 6), s * .022, -.004, .02, 0, 0, '#8a1214'); }
@@ -236,7 +237,7 @@ export function makeDummy(scene, sfx, lite) {
       if (L > TOTAL) { chain.out = true; if (sfxOn) { sfx('rip', 1); spray(mouth.clone(), UP, lite ? 40 : 90, 3, 1, .0078); } }
     }
     back.set(0, 0, 1).transformDirection(head.node.matrixWorld);
-    for (let i = 0; i < NV; i++) { const a = C[i].p, b = C[i + 1].p, y = t1.subVectors(a, b).normalize(), z = t2.copy(back).addScaledVector(y, -back.dot(y)); if (z.lengthSq() < .01) z.set(y.y, -y.x, 0); z.normalize(); back.copy(z); const x = t3.crossVectors(y, z), k = 1.12 - .3 * abs(i / NV - .55) - (i > NV - 4 ? (i - NV + 4) * .1 : 0); m1.makeBasis(x, y, z); m1.scale(n1.set(k, 1, k)); m1.setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); bones.setMatrixAt(i, m1); }
+    for (let i = 0; i < NV; i++) { const a = C[i].p, b = C[i + 1].p, y = t1.subVectors(a, b).normalize(), z = t2.copy(back).addScaledVector(y, -back.dot(y)); if (z.lengthSq() < .01) z.set(y.y, -y.x, 0); z.normalize(); back.copy(z); const x = t3.crossVectors(y, z), k = 1.12 - .3 * abs(i / NV - .55) - (i > NV - 4 ? (i - NV + 4) * .1 : 0); m1.makeBasis(x, y, z); m1.scale(n1.set(k * K, K, k * K)); m1.setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); bones.setMatrixAt(i, m1); }
     bones.instanceMatrix.needsUpdate = true; tail.position.copy(C[NV].p); tail.quaternion.setFromUnitVectors(Z, t1.subVectors(C[NV].p, C[NV - 1].p).normalize()); tail.visible = chain.out && gore;
     if (gore && random() < dt * 9) spray(C[1 + random() * NV | 0].p.clone(), UP, 1, 0, .1, .0055);
   }
@@ -255,13 +256,13 @@ export function makeDummy(scene, sfx, lite) {
   { const e = .6; n1.set(height(DUMMY.x - e, DUMMY.z) - height(DUMMY.x + e, DUMMY.z), 2 * e, height(DUMMY.x, DUMMY.z - e) - height(DUMMY.x, DUMMY.z + e)).normalize(); pool.m.quaternion.setFromUnitVectors(Z, n1); }
 
   /* ---------- the switchblade, waiting on a stump beside the dummy ---------- */
-  const spot = V(.95, 0, -.85).applyMatrix4(root.matrixWorld), sy = height(spot.x, spot.z), top = sy + .52; drum([spot.x, sy + .2, spot.z], .25, .32); const st = new THREE.Mesh(new THREE.CylinderGeometry(.25, .28, .8, 14), wood); st.position.set(spot.x, top - .4, spot.z); const ring = new THREE.Mesh(new THREE.CylinderGeometry(.225, .225, .012, 14), new THREE.MeshLambertMaterial({ color: '#c99a62' })); ring.position.set(spot.x, top, spot.z); st.castShadow = st.receiveShadow = ring.receiveShadow = true; scene.add(st, ring);
+  const spot = V(.95, 0, -.85).applyMatrix4(root.matrixWorld), sy = height(spot.x, spot.z), top = sy + .52; drum([spot.x, sy + .2, spot.z], .25, .32); const st = new THREE.Mesh(new THREE.CylinderGeometry(.25, .28, .8, 14), wood); st.position.set(spot.x, top - .4, spot.z); const ring = new THREE.Mesh(new THREE.CylinderGeometry(.225, .225, .012, 14), new THREE.MeshLambertMaterial({ color: '#c99a62' })); ring.position.set(spot.x, top, spot.z); st.castShadow = st.receiveShadow = ring.receiveShadow = st.userData.paint = ring.userData.paint = true; scene.add(st, ring);
   const BL = .17, razorNode = new THREE.Group(); razorNode.name = 'Switchblade'; scene.add(razorNode); const steel = new THREE.MeshStandardMaterial({ color: '#dfe6ec', metalness: .55, roughness: .16, emissive: '#8fa0ad', emissiveIntensity: .18 }), brass = new THREE.MeshStandardMaterial({ color: '#d8a63e', metalness: .4, roughness: .3 }), grip = new THREE.MeshStandardMaterial({ color: '#8c1420', roughness: .28 });
   const pivot = new THREE.Group(); razorNode.add(pivot);                     // handle along +Z, open blade along -Z, edge toward -Y
   { const e = { bevelEnabled: true, bevelThickness: .005, bevelSize: .005, bevelSegments: 3, steps: 1 }, shape = p => { const s = new THREE.Shape(); p.forEach(([a, b], i) => i ? s.lineTo(a, b) : s.moveTo(a, b)); return s; }, side = (pts, depth, m, o = e) => { const g = new THREE.ExtrudeGeometry(shape(pts), { depth, ...o }); g.translate(0, 0, -depth / 2); g.rotateY(PI / 2); const q = new THREE.Mesh(g, m); q.castShadow = true; return q; };
     razorNode.add(side([[-.004, -.017], [-.19, -.021], [-.205, -.006], [-.19, .015], [-.004, .017]], .016, grip), side([[.004, -.018], [-.022, -.019], [-.022, .0185], [.004, .018]], .02, brass), side([[-.178, -.021], [-.207, -.007], [-.178, .0155]], .02, brass)); const pin = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .036, 12).rotateZ(PI / 2), brass), stud = pin.clone(); stud.position.z = .05; stud.scale.setScalar(.8); razorNode.add(pin, stud);
     const bl = side([[0, .011], [BL - .03, .012], [BL, -.012], [BL - .012, -.017], [0, -.014]], .0022, steel, { bevelEnabled: true, bevelThickness: .001, bevelSize: .003, bevelSegments: 1 }); pivot.add(bl); }
-  const razor = { name: 'razor', kind: 'tool', node: razorNode, on: false, held: -1, pts: [V(0, 0, .1), V(0, 0, 0)], rad: .21, aim: .1, com: V(0, 0, .09), col: [[V(0, 0, .19), .018], [V(0, 0, 0), .018]], I: .004, v: V(), w: V(), still: 99, bleed: -99, t: 0, small: true, label: 'switchblade', open: 0, need: 9 }, GRIP = new THREE.Matrix4().makeTranslation(0, .012, -.05);
+  const razor = { name: 'razor', kind: 'tool', node: razorNode, on: false, held: -1, pts: [V(0, 0, .1), V(0, 0, 0)], rad: .21, aim: .1, com: V(0, 0, .09), col: [[V(0, 0, .19), .018], [V(0, 0, 0), .018]], I: .004, v: V(), w: V(), still: 99, bleed: -99, t: 0, small: true, k: 1, label: 'switchblade', open: 0, need: 9 }, GRIP = new THREE.Matrix4().makeTranslation(0, .012, -.05);
   const razorHome = () => { razorNode.position.set(spot.x, top + .027, spot.z); razorNode.quaternion.setFromEuler(new THREE.Euler(0, DUMMY.yaw + .9, PI / 2, 'YXZ')); razor.still = 99; razor.held = -1; razor.open = 0; sync(razor); };
 
   /* skin that comes away in curls */
@@ -303,13 +304,13 @@ export function makeDummy(scene, sfx, lite) {
   /** VR: the part nearest to a hand. */
   function near(k, pts) {
     let best = null, s0 = 1; root.updateWorldMatrix(true, true);
-    for (const p of [...parts, razor]) { if (p.held >= 0) continue; if (!p.on) p.node.updateWorldMatrix(true, false); for (const l of p.pts) { worldOf(p, l, t1); for (const h of pts) { const s = t1.distanceTo(h) / p.rad; if (s < s0) { s0 = s; best = { part: p, grab: l }; } } } }
+    for (const p of [...parts, razor]) { if (p.held >= 0 || (p.own && p.on && p.side === k)) continue; if (!p.on || p.own) p.node.updateWorldMatrix(true, false); for (const l of p.pts) { worldOf(p, l, t1); for (const h of pts) { const s = t1.distanceTo(h) / p.rad; if (s < s0) { s0 = s; best = { part: p, grab: l }; } } } }
     return best;
   }
   /** Mouse and touch: the part under the crosshair, if an arm can get to it. */
   function aimed(o, d, from) {
     if (o.distanceTo(root.position) > 60) return null; let big = null, sb = 1, tiny = null, st = 1;
-    for (const p of [...parts, razor]) { if (p.held >= 0) continue; if (!p.on) p.node.updateWorldMatrix(true, false); for (const l of p.pts) { worldOf(p, l, t1); if (t1.distanceTo(from) > 1.8) continue; t2.subVectors(t1, o); const a = t2.dot(d); if (a < 0) continue; const s = Math.sqrt(max(0, t2.lengthSq() - a * a)) / max(p.aim, a * (p.small ? .0125 : .02)); if (p.small ? s < st : s < sb) { const h = { part: p, grab: l }; if (p.small) { st = s; tiny = h; } else { sb = s; big = h; } } } }
+    for (const p of [...parts, razor]) { if (p.held >= 0 || (p.own && p.on)) continue; if (!p.on) p.node.updateWorldMatrix(true, false); for (const l of p.pts) { worldOf(p, l, t1); if (t1.distanceTo(from) > 1.8) continue; t2.subVectors(t1, o); const a = t2.dot(d); if (a < 0) continue; const s = Math.sqrt(max(0, t2.lengthSq() - a * a)) / max(p.aim, a * (p.small ? .0125 : .02)); if (p.small ? s < st : s < sb) { const h = { part: p, grab: l }; if (p.small) { st = s; tiny = h; } else { sb = s; big = h; } } } }
     return tiny || big;
   }
   function take(k, h) { hold[k] = { ...h, tug: 0, t: 0, creak: 0 }; if (h.part === razor) sfx('open', 1); h.part.held = k; h.part.still = 0; if (!h.part.on) { const p = h.part; p.v.set(0, 0, 0); p.w.set(0, 0, 0); hold[k].rel = null; } return h.part; }
@@ -317,18 +318,19 @@ export function makeDummy(scene, sfx, lite) {
     const { part: p } = hold[k]; if (p === head) spineStart(); scene.attach(p.node); p.on = false; p.stump.visible = p.cap.visible = gore; p.bleed = p.small ? 3 : 6; p.t = 0; hold[k].rel = null; if (p.lid) p.lid.visible = false;
     p.stump.updateWorldMatrix(true, false); const at = V().setFromMatrixPosition(p.stump.matrixWorld), out = V(0, 0, 1).transformDirection(p.stump.matrixWorld);
     spray(at, out, p.small ? 20 : lite ? 80 : 170, p.small ? 1.5 : 2.9, p.small ? .7 : 1.25, p.small ? .0042 : .0075); if (gore) { soak(p.soak, p.stump.position, p.sr, p.small ? .06 : .12); if (p.kind !== 'eye') soak(p.skins[0], t1.copy(p.cap.position), p.sr * .95, .01); if (!gooFor(p)) gooStart(p); }
-    sway.vx += out.z * -.5 + rnd(-1, 1) * (p.small ? .2 : 1.2); sway.vz += rnd(-1, 1) * (p.small ? .2 : 1.2);
+    if (p.onRip) p.onRip(true);
+    if (!p.own) sway.vx += out.z * -.5 + rnd(-1, 1) * (p.small ? .2 : 1.2); if (!p.own) sway.vz += rnd(-1, 1) * (p.small ? .2 : 1.2);
     sfx(p.kind === 'eye' ? 'pop' : p.small ? 'snap' : 'rip', p.small ? .8 : 1); if (!p.small) sfx('goo', 1); return p;
   }
   function drop(k, vel) { const h = hold[k]; if (!h) return; hold[k] = null; h.part.held = -1; if (h.part === head) chain.out = true; if (h.part.on) { h.part.spring = 1; return; } h.part.v.copy(vel).clampLength(0, 11); h.part.w.set(rnd(-5, 5), rnd(-5, 5), rnd(-5, 5)); h.part.still = 0; sync(h.part); }
-  const sync = p => { p.c = (p.c || V()).copy(p.com).applyQuaternion(p.node.quaternion).add(p.node.position); };
+  const sync = p => { p.c = (p.c || V()).copy(p.com).multiplyScalar(p.k).applyQuaternion(p.node.quaternion).add(p.node.position); };
 
   function tumble(p, dt) {
     if (p.still > 25) return; const n = 2, h = dt / n; let hit = false;
     for (let i = 0; i < n; i++) {
       p.v.y -= 9.8 * h; p.c.addScaledVector(p.v, h); const a = p.w.length() * h; if (a > 1e-5) p.node.quaternion.premultiply(q1.setFromAxisAngle(t1.copy(p.w).normalize(), a)).normalize();
       for (const [l, r] of p.col) {
-        const rw = t1.copy(l).sub(p.com).applyQuaternion(p.node.quaternion), w = t2.copy(rw).add(p.c), d = sdf(w.x, w.y, w.z) - r; if (d >= 0) continue; hit = true; normal(w, n1);
+        const rw = t1.copy(l).sub(p.com).multiplyScalar(p.k).applyQuaternion(p.node.quaternion), w = t2.copy(rw).add(p.c), d = sdf(w.x, w.y, w.z) - r * p.k; if (d >= 0) continue; hit = true; normal(w, n1);
         p.c.addScaledVector(n1, -d * .8); const u = V().crossVectors(p.w, rw).add(p.v), un = u.dot(n1); if (un >= 0) continue;
         if (un < -1.4) { sfx(p === razor ? 'clink' : 'wet', min(1, -un * .16) * (p.small ? .6 : 1)); if (gore && p !== razor && p.bleed > -20) splat(w.addScaledVector(n1, d), n1, p.small ? .05 : rnd(.09, .18)); }
         const imp = (dir, j) => { p.v.addScaledVector(dir, j); p.w.addScaledVector(V().crossVectors(rw, dir), j / p.I); }, arm = dir => 1 + V().crossVectors(rw, dir).lengthSq() / p.I;
@@ -336,7 +338,7 @@ export function makeDummy(scene, sfx, lite) {
       }
     }
     p.w.clampLength(0, 22); if (hit) { p.w.multiplyScalar(exp(-4 * dt)); p.v.multiplyScalar(exp(-1.5 * dt)); } p.still = hit && p.v.length() < .12 && p.w.length() < .8 ? p.still + 1 : 0;
-    p.node.position.copy(p.c).sub(t1.copy(p.com).applyQuaternion(p.node.quaternion));
+    p.node.position.copy(p.c).sub(t1.copy(p.com).multiplyScalar(p.k).applyQuaternion(p.node.quaternion));
   }
 
   /** hands: [{p: world position, q: world quaternion}] */
@@ -352,17 +354,18 @@ export function makeDummy(scene, sfx, lite) {
         if (h.armed && d > p.need) { rip(k); h.ripped = true; }
         else {
           const give = min(d, p.need) * .5; m1.decompose(p.node.position, p.node.quaternion, t3); p.node.position.addScaledVector(pull.normalize(), give);
-          const tilt = min(.5, d / p.need * .3); p.node.quaternion.premultiply(q1.setFromAxisAngle(t3.crossVectors(V().copy(p.dir).applyQuaternion(root.quaternion), pull).normalize(), t3.lengthSq() > .1 ? tilt : 0));
+          const tilt = min(.5, d / p.need * .3); p.node.quaternion.premultiply(q1.setFromAxisAngle(t3.crossVectors(V().copy(p.dir).transformDirection(p.parent.matrixWorld), pull).normalize(), t3.lengthSq() > .1 ? tilt : 0));
           p.parent.updateWorldMatrix(true, false); m2.compose(p.node.position, p.node.quaternion, one).premultiply(m1.copy(p.parent.matrixWorld).invert()); m2.decompose(p.node.position, p.node.quaternion, t3);
-          const f = d / p.need, inv = V().copy(pull).applyQuaternion(q1.copy(root.quaternion).invert()); sway.vx += inv.z * f * (p.small ? 1.5 : 9) * dt; sway.vz -= inv.x * f * (p.small ? 1.5 : 9) * dt;
+          const f = d / p.need, inv = V().copy(pull).applyQuaternion(q1.copy(root.quaternion).invert()); if (!p.own) { sway.vx += inv.z * f * (p.small ? 1.5 : 9) * dt; sway.vz -= inv.x * f * (p.small ? 1.5 : 9) * dt; }
           p.stump.visible = p.cap.visible = gore && d > .02; if ((h.creak -= dt) < 0 && f > .25) { h.creak = .16 - f * .08; sfx('stretch', f * (p.small ? .4 : 1)); if (f > .5) { p.cap.getWorldPosition(t3); spray(t3.clone(), V(0, -1, 0), p.small ? 1 : 5, .4, .5, p.small ? .003 : .0055); } }
           if (gore && d > .03 && h.armed && !gooFor(p)) { gooStart(p); if (!p.small) sfx('goo', .8); }
         }
       }
       if (!p.on) {                                                         // torn free, or picked up: ride along with the hand
-        if (!h.rel && p === razor) { h.rel = GRIP; h.ease = 0; } if (!h.rel) { m2.compose(hand.p, hand.q, one).invert(); h.rel = new THREE.Matrix4().compose(p.node.position, p.node.quaternion, one).premultiply(m2); h.ease = 0; }
+        if (!h.rel && p.pen) { h.rel = p.pen; h.ease = 0; h.from = p.node.position.clone(); h.fromQ = p.node.quaternion.clone(); } if (!h.rel && p === razor) { h.rel = GRIP; h.ease = 0; } if (!h.rel) { m2.compose(hand.p, hand.q, one).invert(); h.rel = new THREE.Matrix4().compose(p.node.position, p.node.quaternion, one).premultiply(m2); h.ease = 0; }
         h.ease = min(1, h.ease + dt * 6); m2.compose(hand.p, hand.q, one).multiply(h.rel); m2.decompose(p.node.position, p.node.quaternion, t3);
-        if (p === razor) { if (h.from) { p.node.position.lerpVectors(h.from, t1.copy(p.node.position), h.ease); } sync(p); continue; } const at = t1.copy(h.grab).applyQuaternion(p.node.quaternion).add(p.node.position); p.node.position.addScaledVector(t2.subVectors(hand.p, at), h.ease); sync(p);
+        if (p.pen) { p.node.position.lerpVectors(h.from, t1.copy(p.node.position), h.ease); p.node.quaternion.copy(q1.copy(h.fromQ).slerp(p.node.quaternion, h.ease)); sync(p); continue; }
+        if (p === razor) { if (h.from) { p.node.position.lerpVectors(h.from, t1.copy(p.node.position), h.ease); } sync(p); continue; } const at = t1.copy(h.grab).multiplyScalar(p.k).applyQuaternion(p.node.quaternion).add(p.node.position); p.node.position.addScaledVector(t2.subVectors(hand.p, at), h.ease); sync(p);
       }
     }
     razor.open += ((razor.held >= 0 ? 1 : 0) - razor.open) * min(1, dt * (razor.held >= 0 ? 16 : 5)); pivot.rotation.x = (1 - razor.open) * PI * .985; if (razor.held < 0) tumble(razor, dt);
@@ -386,8 +389,10 @@ export function makeDummy(scene, sfx, lite) {
     }); drops.instanceMatrix.needsUpdate = true;
     S.forEach((s, i) => { if (s.r !== s.to) { s.r += (s.to - s.r) * min(1, dt * 9); if (abs(s.to - s.r) < .0005) s.r = s.to; } m1.compose(s.p, s.q, t1.set(s.r, s.r, s.r)); splats.setMatrixAt(i, m1); }); splats.instanceMatrix.needsUpdate = true; return stroke;
   }
+  /** Put parts back. mine: only the player's own fingers. */
+  const mend = mine => { for (const p of parts) { if (mine && !p.own) continue; if (p.held >= 0 && hold[p.held]?.part === p) hold[p.held] = null; p.parent.add(p.node); p.node.position.copy(p.home); p.node.quaternion.copy(p.homeQ); p.node.scale.setScalar(1); if (p.onRip) p.onRip(false); p.on = true; p.held = -1; p.bleed = 0; p.spring = 0; p.stump.visible = p.cap.visible = false; if (p.lid) p.lid.visible = true; } for (const g of goo) if (g.on && g.part.on) g.stop(); };
   function reset() {
-    hold[0] = hold[1] = null; for (const p of parts) { p.parent.add(p.node); p.node.position.copy(p.home); p.node.quaternion.copy(p.homeQ); p.node.scale.setScalar(1); p.on = true; p.held = -1; p.bleed = 0; p.spring = 0; p.stump.visible = p.cap.visible = false; if (p.lid) p.lid.visible = true; }
+    hold[0] = hold[1] = null; mend();
     for (const t of trims) t.o.visible = true; for (const g of goo) g.stop(); chain.on = false; bones.visible = tail.visible = false; for (const k of Q) { k.live = false; k.s = 0; k.p.y = -99; } razorHome();
     paint.forEach(clean); for (const b of D) { b.r = 0; b.p.y = -99; } for (const s of S) s.r = s.to = 0; pool.r = pool.to = 0;
   }
@@ -397,5 +402,23 @@ export function makeDummy(scene, sfx, lite) {
   }
   setFur('#4a4856'); reset();
   const showBones = () => { bones.visible = chain.on; tail.visible = chain.on && chain.out && gore; };
-  return { root, parts, razor, chain, goo, shells, splats: S, hold, near, aimed, surface, bladePose, take, drop, update, reset, setFur, setGore(on) { gore = on; gore1.value = on ? 1 : 0; drops.visible = splats.visible = on; if (!on) for (const g of goo) g.stop(); for (const p of parts) p.stump.visible = p.cap.visible = on && !p.on; showBones(); } };
+  /** Is there fresh blood here? Fingertips use this to dip. side: the hand asking, whose own stumps don't count. */
+  function bloodAt(w, side) {
+    if (!gore) return false; for (const s of S) if (s.r > .012 && s.p.distanceTo(w) < s.r * .62 + .032) return true;
+    if (pool.r > .05 && abs(w.y - pool.m.position.y) < .08 && hypot(w.x - pool.m.position.x, w.z - pool.m.position.z) < pool.r * .6) return true;
+    for (const p of parts) { if (p.on || (p.own && p.side === side && p.held < 0)) continue; if (p.held !== side && p.cap.getWorldPosition(t1).distanceTo(w) < p.wr * p.k * .9 + .025) return true; if (!(p.own && p.side === side) && p.stump.getWorldPosition(t1).distanceTo(w) < p.wr * p.k * .9 + .025) return true; }
+    if (chain.on && chain.n.some((q, i) => i && q.p.distanceTo(w) < .045)) return true; return false;
+  }
+  /** Fingers on the dummy's skin: reads blood off it, or (r > 0) smears blood onto it. Returns null when not touching. */
+  function skinAt(w, r, pad = .03) {
+    if (w.distanceTo(root.position) > 3) return null; for (const sh of shells) {
+      if (sh.m.parent.parent === null) continue; sh.m.updateWorldMatrix(true, false); inv.copy(sh.m.matrixWorld).invert(); lp.copy(w).applyMatrix4(inv); const e = .05; if (lp.x < sh.lo[0] - e || lp.y < sh.lo[1] - e || lp.z < sh.lo[2] - e || lp.x > sh.hi[0] + e || lp.y > sh.hi[1] + e || lp.z > sh.hi[2] + e) continue;
+      const d = sh.f(lp.x, lp.y, lp.z); if (abs(d) > pad) continue; const P = sh.m.geometry.attributes.position, B = sh.m.geometry.attributes.aB, R = r || .026; let most = 0, put = false;
+      for (let i = 0; i < P.count; i++) { const q = hypot(P.getX(i) - lp.x, P.getY(i) - lp.y, P.getZ(i) - lp.z); if (q > R * 1.5) continue; const b = B.getX(i); most = max(most, b); if (r) { const k = min(1, (1.5 - q / R) * 1.6); if (k > b) { B.setX(i, k); put = true; } } }
+      if (put) B.needsUpdate = true; return { blood: most, sh };
+    }
+    return null;
+  }
+  const kit = { skinMesh, skinMat, tint, clean, wound, snapped, part };
+  return { kit, mend, bloodAt, skinAt, root, parts, razor, chain, goo, shells, splats: S, hold, near, aimed, surface, bladePose, take, drop, update, reset, setFur, setGore(on) { gore = on; gore1.value = on ? 1 : 0; drops.visible = splats.visible = on; if (!on) for (const g of goo) g.stop(); for (const p of parts) p.stump.visible = p.cap.visible = on && !p.on; showBones(); } };
 }
