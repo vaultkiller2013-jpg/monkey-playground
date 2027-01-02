@@ -17,7 +17,7 @@ export function createRooms(options) {
     /* me: { n, c, a, h: [x,y,z,qx,qy,qz,qw], l: [pos3, forward3, palm3, curl2], r } */
     share(now, me) { if (!api.on || now - last < 90) return; last = now; const hand = a => a.map((x, i) => i < 3 ? r2(x) : r2(x)); room.presence({ n: me.n, c: me.c, a: me.a, h: me.h.map((x, i) => i < 3 ? r2(x) : r3(x)), l: hand(me.l), r: hand(me.r) }).catch(() => {}); },
     /* reads what the others sent. Anything that does not look right is ignored */
-    read() { const seen = new Set(); if (api.on) for (const p of room.peers()) { if (p.isMe) continue; const q = p.presence; if (!num(q?.h, 7, 999) || !num(q.l, 11, 999) || !num(q.r, 11, 999) || ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9].includes(q.a)) continue; seen.add(p.peer); let e = people.get(p.peer); const fresh = !e; if (fresh) people.set(p.peer, e = {}); e.h = q.h; e.hands = [q.l, q.r]; e.a = q.a; e.c = Number.isInteger(q.c) ? q.c : 0; e.name = nameOf(q.n); if (fresh) api.onCome(e); }
+    read() { const seen = new Set(); if (api.on) for (const p of room.peers()) { if (p.isMe) continue; const q = p.presence; if (!num(q?.h, 7, 999) || !num(q.l, 11, 999) || !num(q.r, 11, 999) || ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(q.a)) continue; seen.add(p.peer); let e = people.get(p.peer); const fresh = !e; if (fresh) people.set(p.peer, e = {}); e.h = q.h; e.hands = [q.l, q.r]; e.a = q.a; e.c = Number.isInteger(q.c) ? q.c : 0; e.name = nameOf(q.n); if (fresh) api.onCome(e); }
       for (const [id, e] of people) if (!seen.has(id)) { people.delete(id); api.onGo(e); } } };
   const clear = () => { room = null; for (const e of people.values()) api.onGo(e, true); people.clear(); };
   return api;

@@ -24,9 +24,13 @@ If the relay is down, public rooms say so and you play alone. A private room the
 | `uGlow` in `kit.js` | Strength of the glow (0 = off) |
 | `SWEATERS` in `people.js` | Sweater colors |
 
-`kit.js` is what all places share, `world.js` is the meadow and pools, `places.js` the laundry and the house, `below.js` the ruined house on the cliff and the hill with the doorway, `road.js` the night road, `circus.js` the toadstool wood and the tent with Kinger, `sea.js` the ocean in the sky past the water tower, `giant.js` the sunset street and the one who hunts you there (the `HARD` line at the top sets how hard it is), `people.js` the player model, `physics.js` the arm movement, `rooms.js` online rooms, `computer.js` the start screen, `game.js` runs it all.
+`kit.js` is what all places share, `world.js` is the meadow and pools, `places.js` the laundry and the house, `below.js` the ruined house on the cliff and the hill with the doorway, `road.js` the night road, `circus.js` the toadstool wood and the tent with Kinger, `mall.js` the mall after closing (its `HARD` line sets how hard it is), `sea.js` the ocean in the sky past the water tower, `giant.js` the sunset street and the one who hunts you there (the `HARD` line at the top sets how hard it is), `people.js` the player model, `physics.js` the arm movement, `rooms.js` online rooms, `computer.js` the start screen, `game.js` runs it all.
 Licenses: font Hind (`fonts/HIND-LICENSE`), three.js (`lib/LICENSE`), PeerJS (`lib/peerjs-license.txt`).
 
 ## Fan content
 
 Kinger is a character from The Amazing Digital Circus by Glitch Productions. This is a free fan game and is not connected to them. His model here is made from a fan rig by Malik Radwan.
+
+## Putting a new version online
+
+This folder is made by `build/release.mjs`. It gives every file its own version in its address and writes `version.json`, so the game notices a newer version by itself.

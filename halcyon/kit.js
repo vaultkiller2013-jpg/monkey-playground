@@ -35,7 +35,7 @@ export async function makePlace(renderer, o, progress = () => {}) {
   const [J, bin] = await Promise.all([got(o.name + '.json', 'json').then(j => (tick(120), j)), got(o.name + '.bin', 'arrayBuffer').then(b => (tick(3000), b)), ...files.map(async f => { tex[f] = await picture(f); tick(weight[f] ?? 90); })]);
   const one = (...c) => { const t = new T.DataTexture(new Uint8Array(c), 1, 1); t.needsUpdate = true; return t; }, white = one(232, 228, 220, 245), chromeT = one(150, 152, 156, 255), flat = one(128, 128, 255, 255); white.colorSpace = chromeT.colorSpace = T.SRGBColorSpace;
   const scene = new T.Scene(), hide = [], LM = J.lm, sunDir = new T.Vector3(...o.sun).normalize().toArray(), V3 = a => ({ value: new T.Vector3(...a) });
-  const U = { tSky: { value: tex[o.sky] }, uTime: time ??= { value: 0 }, uGlow: { value: 2.1 }, uHaze: V3(o.haze ?? [.10, .075, .05]), uSea: { value: 0 }, uOff: V3(o.off ?? [0, 0, 0]), uHazeK: { value: o.hazeK ?? .0012 }, uEnvOn: { value: 1 }, tLight: { value: tex[o.name] }, tCaustic: { value: tex.caustic ?? null }, tRipple: { value: tex.ripple ?? null }, uRings: { value: Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, -99)) },
+  const U = { tSky: { value: tex[o.sky] }, uTime: time ??= { value: 0 }, uGlow: { value: 2.1 }, uHaze: V3(o.haze ?? [.10, .075, .05]), uSea: { value: 0 }, uPow: { value: 1 }, uOff: V3(o.off ?? [0, 0, 0]), uHazeK: { value: o.hazeK ?? .0012 }, uEnvOn: { value: 1 }, tLight: { value: tex[o.name] }, tCaustic: { value: tex.caustic ?? null }, tRipple: { value: tex.ripple ?? null }, uRings: { value: Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, -99)) },
     uSunD: V3(sunDir), uSunC: V3(o.sunC), uDisc: V3(o.disc ?? [1.3, 1, .66]), uFull: { value: o.full ? 1 : 0 }, uSat: { value: o.sat ?? 1.5 }, uAirA: V3(o.air[0]), uAirB: V3(o.air[1]), uAirK: { value: o.air[2] ?? .0011 } };
 
   /* zones and their reflections */
@@ -46,12 +46,12 @@ export async function makePlace(renderer, o, progress = () => {}) {
 
   /* lit surfaces */
   const V = new Float32Array(bin, 0, J.verts * 14), I = new Uint32Array(bin, J.verts * 56, J.inds);
-  const surface = (mat, z) => { const M = LOOK[mat] ?? {}, pic = M.pic ?? mat; return new T.ShaderMaterial({ uniforms: { ...U, tMap: { value: pic === 'chrome' ? chromeT : tex[pic] ?? white }, tNrm: { value: tex[pic + '_n'] ?? flat }, uRep: { value: 1 / (M.rep ?? REPEAT[pic] ?? 3) }, uDye: { value: new T.Vector3(...(M.dye ?? [1, 1, 1])) }, uGls: { value: M.gloss ?? 1 }, tWear: { value: tex.wear }, tFar: { value: tex.canopy ?? white },  tEnv: z.env, uLo: { value: z.lo }, uHi: { value: z.hi }, uAt: { value: z.at }, uLod: { value: z.lod }, uWater: { value: z.water }, uLift: { value: z.n.startsWith('cor') ? 1.7 : z.n === 'room' ? 2.6 : z.n === 'tent' ? 1.5 : z.n === 'out' ? o.lift ?? 0 : .25 } },
+  const surface = (mat, z) => { const M = LOOK[mat] ?? {}, pic = M.pic ?? mat; return new T.ShaderMaterial({ uniforms: { ...U, tMap: { value: pic === 'chrome' ? chromeT : tex[pic] ?? white }, tNrm: { value: tex[pic + '_n'] ?? flat }, uRep: { value: 1 / (M.rep ?? REPEAT[pic] ?? 3) }, uDye: { value: new T.Vector3(...(M.dye ?? [1, 1, 1])) }, uGls: { value: M.gloss ?? 1 }, tWear: { value: tex.wear }, tFar: { value: tex.canopy ?? white },  tEnv: z.env, uLo: { value: z.lo }, uHi: { value: z.hi }, uAt: { value: z.at }, uLod: { value: z.lod }, uWater: { value: z.water }, uLift: { value: z.n.startsWith('cor') ? 1.7 : z.n === 'room' ? 2.6 : z.n === 'tent' ? 1.5 : z.n === 'mall' ? .8 : z.n === 'out' ? o.lift ?? 0 : .25 } },
     defines: { ...(o.sea ? { SEA: 1 } : {}), PATH: o.onPath?.replace(/\s*\n\s*/g, " ") ?? '', NK: M.nk ?? '.8', ...(mat === 'grass' ? { GRASS: 1 } : {}), ...(M.lamp ? { GLOW: M.lamp } : {}), ...(mat === 'chrome' ? { CHROME: 1 } : {}), ...(z.n === 'out' ? { OUTSIDE: 1 } : {}), ...(M.matte ? { MATTE: 1 } : {}), ...(M.old ? { OLD: 1 } : {}), ...(M.skin ? { SKIN: M.skin } : {}), ...(z.n.startsWith('cor') ? { DIM: 1 } : {}), ...(z.water > -50 ? { WET: 1 } : {}) },
     vertexShader: common + /* glsl */`attribute vec3 tangent3; attribute vec2 uv1; varying vec3 vP,vN,vT; varying vec2 vUv,vL; void main(){ vP=position; vN=normal; vT=tangent3; vUv=uv; vL=uv1; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-    fragmentShader: common + /* glsl */`uniform sampler2D tMap,tNrm,tLight,tCaustic,tWear,tFar; uniform vec3 uDye; uniform float uGls; uniform samplerCube tEnv; uniform vec3 uLo,uHi,uAt; uniform vec3 uOff; uniform float uSea,uRep,uLod,uWater,uEnvOn,uLift; varying vec3 vP,vN,vT; varying vec2 vUv,vL;
+    fragmentShader: common + /* glsl */`uniform sampler2D tMap,tNrm,tLight,tCaustic,tWear,tFar; uniform vec3 uDye; uniform float uGls; uniform samplerCube tEnv; uniform vec3 uLo,uHi,uAt; uniform vec3 uOff; uniform float uPow,uSea,uRep,uLod,uWater,uEnvOn,uLift; varying vec3 vP,vN,vT; varying vec2 vUv,vL;
     void main(){ vec3 E=vP-cameraPosition; float l=length(E); E/=l; vec3 N=normalize(vN),B=normalize(cross(N,vT)),Tn=cross(B,N); vec2 uv=vUv*uRep;
-      vec4 tx=texture2D(tMap,uv); vec3 a=tx.rgb*uDye; vec3 L=texture2D(tLight,vL).rgb*${LIGHT_RANGE.toFixed(1)}; L*=1.+uLift/(1.+dot(L,vec3(1.)));
+      vec4 tx=texture2D(tMap,uv); vec3 a=tx.rgb*uDye; vec3 L=texture2D(tLight,vL).rgb*${LIGHT_RANGE.toFixed(1)}; L*=(1.+uLift/(1.+dot(L,vec3(1.))))*uPow;
       #ifdef GLOW
         gl_FragColor=vec4(GLOW,1.);
         #include <tonemapping_fragment>
@@ -97,7 +97,7 @@ export async function makePlace(renderer, o, progress = () => {}) {
           #ifdef CHROME
             c=s*vec3(.80,.80,.82)+c*.1;
           #else
-            float F=(.04+.62*pow(1.-nv,4.6))*gloss*gloss; c=c*(1.-F)+min(s,vec3(5.))*F;
+            s*=uPow; float F=(.04+.62*pow(1.-nv,4.6))*gloss*gloss; c=c*(1.-F)+min(s,vec3(5.))*F;
           #endif
         }
       #endif
