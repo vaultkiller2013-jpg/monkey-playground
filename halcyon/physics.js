@@ -26,11 +26,11 @@ const bounds = s => { if (s.k === 'box') { const e = [0, 1, 2].map(i => abs(s.U[
   if (s.k === 'sph') return [s.c[0] - s.r, s.c[0] + s.r, s.c[2] - s.r, s.c[2] + s.r]; const r = s.r1 ?? s.r; return [s.x - r, s.x + r, s.z - r, s.z + r]; };
 const FAR = .7, CELL = 2;
 export class Solids {
-  constructor(list, { height = () => -1e3, inCut = () => false } = {}) { this.cells = new Map(); this.hit = null; this.height = height; this.inCut = inCut;
+  constructor(list, { height = () => -1e3, inCut = () => false, dist: ground } = {}) { this.ground = ground ?? ((x, y, z) => (y - this.height(x, z)) * .93); this.cells = new Map(); this.hit = null; this.height = height; this.inCut = inCut;
     for (const s of list) { const b = bounds(s); for (let i = floor((b[0] - FAR) / CELL); i <= floor((b[1] + FAR) / CELL); i++) for (let j = floor((b[2] - FAR) / CELL); j <= floor((b[3] + FAR) / CELL); j++) { const k = i * 4096 + j; let c = this.cells.get(k); if (!c) this.cells.set(k, c = []); c.push(s); } } }
   d(x, y, z) { let d = FAR; this.hit = null; const c = this.cells.get(floor(x / CELL) * 4096 + floor(z / CELL));
     if (c) for (const s of c) { const e = dist(s, x, y, z); if (e < d) { d = e; this.hit = s.m; } }
-    if (!this.inCut(x, z)) { const e = (y - this.height(x, z)) * .93; if (e < d) { d = e; this.hit = 'grass'; } }
+    if (!this.inCut(x, z)) { const e = this.ground(x, y, z); if (e < d) { d = e; this.hit = 'grass'; } }
     return d; }
   normal(p, out) { const e = .004, [x, y, z] = p; const a = this.d(x + e, y, z) - this.d(x - e, y, z), b = this.d(x, y + e, z) - this.d(x, y - e, z), c = this.d(x, y, z + e) - this.d(x, y, z - e), l = hypot(a, b, c) || 1; out[0] = a / l; out[1] = b / l; out[2] = c / l; return out; }
   /* Move a ball of radius r from p along d. Returns how far along it got (0..1) before touching. */
@@ -40,13 +40,14 @@ export class Solids {
 const G = 9.8, HAND = .055, HEAD = .17, FOOT = .2;
 export class Mover {
   constructor(solids) { this.s = solids; this.pos = [0, 0, 0]; this.yaw = 0; this.vel = [0, 0, 0]; this.head = [0, 0, 0]; this.lastHead = null; this.drop = .42; this.grounded = false; this.wall = null; this.water = () => -1e3; this.onTap = () => {};
-    this.hands = [0, 1].map(() => ({ p: [0, 0, 0], cur: [0, 0, 0], prev: [0, 0, 0], touch: false, ok: false })); this.hist = []; this.held = false; }
+    this.hands = [0, 1].map(() => ({ p: [0, 0, 0], cur: [0, 0, 0], prev: [0, 0, 0], touch: false, ok: false })); this.hist = []; this.held = false; this.ladders = []; this.squeeze = [0, 0]; this.onHold = () => {}; }
   world(l) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return [this.pos[0] + l[0] * c + l[2] * s, this.pos[1] + l[1], this.pos[2] - l[0] * s + l[2] * c]; }
   turn(a, headL) { const b = this.world(headL); this.yaw += a; const n = this.world(headL); this.pos[0] += b[0] - n[0]; this.pos[2] += b[2] - n[2]; for (const h of this.hands) h.ok = false; }
   teleport(p, yaw, headL) { this.yaw = yaw; this.pos = [0, 0, 0]; const h = this.world(headL); this.pos = [p[0] - h[0], p[1] - h[1], p[2] - h[2]]; this.vel = [0, 0, 0]; this.hist.length = 0; for (const q of this.hands) q.ok = false; this.head = this.world(headL); this.lastHead = null; }
   reach(l, head) { const p = this.world(l), d = [p[0] - head[0], p[1] - head[1], p[2] - head[2]], L = hypot(...d), m = 1.4; return L > m ? d.map((v, i) => head[i] + v * m / L) : p; }
   update(dt, headL, handsL, drive) {
     dt = min(dt, .05); const S = this.s, start = [...this.pos]; let head = this.world(headL), moves = [], any = false;
+    if (this.climb(dt, headL, handsL, drive, head, start)) return;
     /* 1: hands that press on something push the body the other way */
     this.hands.forEach((h, i) => { const l = handsL[i]; if (!l) { h.ok = h.touch = false; return; } h.cur = this.reach(l, head); if (!h.ok) { h.p = [...head]; const d = h.cur.map((v, k) => v - h.p[k]), k = S.sweep(h.p, d, HAND); h.p = h.p.map((v, j) => v + d[j] * k); h.ok = true; h.touch = false; }
       const d = h.cur.map((v, k) => v - h.p[k]); d[1] -= 2 * G * dt * dt; const k = S.sweep(h.p, d, HAND);
@@ -76,6 +77,21 @@ export class Mover {
     if (any) { a = a.map(v => v / T); const L = hypot(...a); this.vel = L > .3 ? a.map(v => v * 1.12 * min(1, 6.8 / (L * 1.12))) : [0, 0, 0]; }
     this.head = this.world(headL); this.lastHead = [...this.head];
   }
+  /* Ladders. With hands: squeeze near a ladder and pull. On a screen: walk into it; looking down goes down. */
+  climb(dt, headL, handsL, drive, head, start) { if (!this.ladders.length) return false;
+    const near = (p, L, m, e = 0) => { const a = p[0] - L.x, b = p[2] - L.z; return abs(a * L.nx + b * L.nz) < m && abs(a * L.nz - b * L.nx) < L.w + m * .6 && p[1] > L.y0 - .1 && p[1] < L.y1 + e; };
+    if (!drive) { let m = [0, 0, 0], n = 0; this.hands.forEach((h, i) => { const l = handsL[i], sq = l ? this.squeeze[i] : 0; if (h.hold && sq < .3) { h.hold = null; h.ok = false; } if (!l) return; const cur = this.reach(l, head); if (!h.hold && sq > .5 && !(h.was > .5) && this.ladders.some(L => near(cur, L, .19, .08))) { h.hold = [...cur]; this.onHold(i); } h.was = sq; if (h.hold) { n++; for (let j = 0; j < 3; j++) m[j] += h.hold[j] - cur[j]; } });
+      if (!n) return false; m = m.map(v => v / n); const L = hypot(...m); if (L > .35) m = m.map(v => v * .35 / L); const k = this.s.sweep(head, m, HEAD); for (let j = 0; j < 3; j++) this.pos[j] += m[j] * k; this.grounded = false; this.held = true;
+      head = this.world(headL); this.hands.forEach((h, i) => { const l = handsL[i]; if (!l) return; h.p = h.hold ? [...h.hold] : this.reach(l, head); h.touch = !!h.hold; h.ok = true; h.prev = [...h.p]; if (h.hold && hypot(...this.reach(l, head).map((v, j) => v - h.hold[j])) > .6) { h.hold = null; h.ok = false; } });
+      this.hist.push({ dt, v: this.pos.map((v, j) => (v - start[j]) / dt) }); let T = 0, a = [0, 0, 0]; for (let i = this.hist.length - 1; i >= 0; i--) { const q = this.hist[i]; for (let j = 0; j < 3; j++) a[j] += q.v[j] * q.dt; T += q.dt; if (T > .09) { this.hist.splice(0, i); break; } } a = a.map(v => v / T); const S = hypot(...a); this.vel = S > .3 ? a.map(v => v * min(1, 5 / S)) : [0, 0, 0]; this.head = this.world(headL); this.lastHead = [...this.head]; return true; }
+    const L = this.ladders.find(L => near(head, L, .85, 1.05)); if (!L || this.offLadder > 0) { this.offLadder -= dt; return false; }
+    const [mx, mz] = drive.move, go = hypot(mx, mz) > .5, into = -(mx * L.nx + mz * L.nz) > .3, down = go && drive.pitch < -.3, low = head[1] - this.drop - FOOT < L.y0 + .15, side = (head[0] - L.x) * L.nx + (head[2] - L.z) * L.nz;
+    if (drive.jump && !this.grounded) { this.offLadder = .6; this.vel = [L.nx * 3, 2, L.nz * 3]; drive.jump = false; return false; }
+    if (into && !down && side > -.34 && head[1] > L.y1 + this.drop + FOOT - .04) { this.pos[0] -= L.nx * 2.4 * dt; this.pos[2] -= L.nz * 2.4 * dt; this.vel = [0, 0, 0]; this.head = this.world(headL); this.lastHead = [...this.head]; return true; } // over the top
+    if (side < -.1 && !down) return false;
+    let vy; if (down && !low) vy = -2.6; else if (((into && side > 0) || drive.hold) && !down) vy = 2.6; else if (!this.grounded && !low) vy = 0; else return false;
+    if (!go && !drive.hold && this.grounded) return false; this.grounded = false; this.step = (this.step ?? 0) + abs(vy) * dt; if (this.step > .6) { this.step = 0; this.onHold(this.odd = !this.odd ? 1 : 0); }
+    const wx = L.x + L.nx * .34, wz = L.z + L.nz * .34, k = min(1, dt * 5), d = [(wx - head[0]) * k, vy < 0 && side < .25 ? 0 : vy * dt, (wz - head[2]) * k]; for (let j = 0; j < 3; j++) this.pos[j] += d[j]; this.vel = [0, 0, 0]; const keep = this.pos[1]; this.pushOut(headL, dt, true); this.vel = [0, 0, 0]; if (vy < 0 && !low) this.pos[1] = min(this.pos[1], keep); this.grounded = false; this.head = this.world(headL); this.lastHead = [...this.head]; return true; }
   /* Only your head is solid. There is no body that can catch on walls, ledges or railings. */
   pushOut(headL, dt, drive) { const n = [0, 0, 0];
     for (let it = 0; it < 3; it++) { const p = this.world(headL), d = this.s.d(...p) - HEAD; if (d >= 0) break; this.mat = this.s.hit ?? this.mat; this.s.normal(p, n); for (let j = 0; j < 3; j++) this.pos[j] -= n[j] * d; const v = this.vel[0] * n[0] + this.vel[1] * n[1] + this.vel[2] * n[2]; if (v < 0) for (let j = 0; j < 3; j++) this.vel[j] -= n[j] * v; if (n[1] > .6) this.land(v, dt, drive, p); else if (abs(n[1]) < .5) this.wall = [...n]; }

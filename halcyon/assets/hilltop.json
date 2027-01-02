@@ -1,0 +1,1 @@
+{"lm":512,"terrain":[1,1,504,504,0],"verts":5353,"inds":31140,"groups":[{"zone":0,"mat":"grass","v":0,"nv":5329,"i":0,"ni":31104},{"zone":0,"mat":"void","v":5329,"nv":24,"i":31104,"ni":36}],"zones":[],"solids":[],"glass":[],"props":[],"trees":[]}
