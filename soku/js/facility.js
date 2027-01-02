@@ -6,7 +6,7 @@ import { World } from './physics.js';
 import { patch, bakeField, bakeLight, SH } from './shade.js';
 import { makeTextures, sign, wear } from './textures.js';
 
-export const SWATCHES = ['#d8d0bf', '#a32018', '#2f5f9e', '#c98a16', '#5d3a78', '#3a3b42'];
+export const SWATCHES = ['#5468b4', '#b8402a', '#2f8f83', '#d09a2a', '#7a4a9c', '#3f4148'];
 const H = 8, TALL = 16, FONT = '"Saira Stencil One", Impact, sans-serif', BODY = '"Saira Semi Condensed", "Arial Narrow", sans-serif';
 
 // a box with bevelled edges that catch the light: 44 triangles
