@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Soku containment hall</title>
+<meta name="claude:search" content="A first-person 3D monkey game for VR headsets in the browser. You are a furry, legless monkey with three-finger hands and move by pushing off surfaces with your arms, in the style of Gorilla Tag, inside a cube-shaped containment facility. Also playable with keyboard and mouse.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;600&family=Saira+Stencil+One&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f1eadb;--rust:#c23a12;--yel:#e0a21a}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0d0b09;color:var(--ink);font:17px/1.45 "Saira Semi Condensed","Arial Narrow",sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+#menu{position:fixed;inset:0 auto 0 0;width:min(430px,100%);padding:clamp(20px,5vh,56px) clamp(20px,3vw,44px);display:flex;flex-direction:column;justify-content:center;gap:18px;overflow:auto;background:linear-gradient(90deg,#0d0b09f2 55%,#0d0b0900)}
+h1{font:400 clamp(60px,9vw,104px)/.9 "Saira Stencil One",Impact,sans-serif;margin:0}
+p{margin:0;max-width:34ch}
+button{font:600 20px/1 inherit;font-family:inherit;color:#fff;background:var(--rust);border:0;border-radius:3px;min-height:54px;padding:0 22px;cursor:pointer;text-align:left}
+button:hover{filter:brightness(1.15)}button:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
+#play{background:#2f5a55}
+dl{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;margin:0;font-size:16px}dt{font-weight:600;color:var(--yel)}dd{margin:0}
+#note,#xrno{font-size:15px;color:#e9c98a}#note:empty{display:none}
+body[data-xr=no] #vr,body[data-xr=no] .vr,body[data-xr=yes] #xrno{display:none}
+body[data-mode=load] #menu>*:not(h1):not(#load){display:none}body:not([data-mode=load]) #load{display:none}
+body[data-mode=play] #menu,body[data-mode=vr] #menu{display:none}
+#dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:.55;display:none}body[data-mode=play] #dot{display:block}
+@media(max-aspect-ratio:1/1){#menu{inset:auto 0 0 0;width:100%;justify-content:end;background:linear-gradient(0deg,#0d0b09f5 70%,#0d0b0900)}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head><body data-mode="load" data-xr="no">
+<canvas id="c" tabindex="0" aria-label="3D view of the containment hall"></canvas><div id="dot"></div>
+<main id="menu"><h1>Soku</h1><div id="load" role="status">Loading</div>
+<p>You have arms, three fingers a hand, and no legs. Get around.</p>
+<button id="vr">Enter VR</button><div id="note" role="alert"></div>
+<dl class="vr"><dt>Move</dt><dd>Push the floor behind you with your hands</dd><dt>Jump</dt><dd>Slap down with both hands</dd><dt>Climb</dt><dd>Press and pull down on walls, bars and ledges</dd><dt>Turn</dt><dd>Your head, or the right stick</dd></dl>
+<div id="xrno">For VR, open this page in your headset's own browser.</div>
+<button id="play">Play with mouse and keyboard</button>
+<dl><dt>WASD</dt><dd>Run on your hands, Shift for faster</dd><dt>W at a wall</dt><dd>Climb it</dd><dt>Space</dt><dd>Jump, also off walls</dd><dt>Left / right click</dt><dd>Grab with that hand, or Q / E</dd><dt>V, R</dt><dd>See yourself, respawn</dd></dl></main>
+<script type="module" src="js/main.js"></script></body></html>
