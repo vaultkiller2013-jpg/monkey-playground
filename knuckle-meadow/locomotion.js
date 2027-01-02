@@ -10,7 +10,7 @@ const t1 = V(), t2 = V(), t3 = V(), nrm = V(), want = V(), corr = V();
 
 export class Mover {
   constructor() {
-    this.head = V(); this.vel = V(); this.yaw = 0; this.grounded = false; this.hist = []; this.onTouch = () => {};
+    this.head = V(); this.vel = V(); this.yaw = 0; this.grounded = false; this.hist = []; this.onTouch = () => {}; this.onGrab = () => false; this.onRelease = () => {};
     this.hands = [-1, 1].map(s => ({ s, off: V().set(s * .36, STAND, -.25), prev: V(), p: V(), n: V().set(0, 1, 0), touch: false, active: false, grip: false, mode: 'idle', t: 0, held: false, goal: V(), go: V(), push: V(), dist: 0 }));
     this.phase = 0; this.move = V(); this.run = false; this.look = V().set(0, 0, -1); this.emote = 0;
   }
@@ -21,7 +21,7 @@ export class Mover {
     dt = min(dt, .05);
     focus(this.head, 7);
     const n = max(1, ceil(dt * 90)), h = dt / n;
-    if (vr) for (const a of this.hands) { a.prev.copy(a.off); a.active = true; a.grip = false; a.mode = 'vr'; }
+    if (vr) for (const a of this.hands) { a.prev.copy(a.off); a.active = !a.tether; a.grip = false; a.mode = 'vr'; }
     for (let i = 1; i <= n; i++) {
       if (vr) { this.hands.forEach((a, k) => a.off.copy(a.prev).lerp(vr.off[k], i / n).clampLength(0, 1.5)); this.head.addScaledVector(vr.delta, 1 / n); }
       else this.drive(h);
@@ -98,8 +98,9 @@ export class Mover {
     return best;
   }
   reach(k, down) {
-    const a = this.hands[k]; a.held = down; if (!down || a.mode === 'push') return;
+    const a = this.hands[k]; a.held = down; if (!down) { this.onRelease(k); if (a.mode === 'hold') this.free(a); return; } if (a.mode === 'push') return;
     if (hypot(this.look.x, this.look.z) > .05) this.yaw = Math.atan2(-this.look.x, -this.look.z);   // square up to the hold
+    if (this.onGrab(k)) { this.free(a); a.mode = 'hold'; a.t = 0; return; }
     a.mode = 'reach'; a.t = 0; a.active = true; a.grip = true; a.touch = false; a.p.copy(this.head).add(a.off);
     a.go.copy(this.findHold(a) || this.look); this.shoulder(a, a.goal).addScaledVector(a.go, 1.4);
   }
@@ -123,7 +124,12 @@ export class Mover {
     for (const a of this.hands) {
       a.t += h;
       const ease = (x, y, z, k) => a.off.lerp(t1.set(x, y, z), 1 - Math.exp(-k * h));
-      if (a.mode === 'reach') {
+      if (a.mode === 'hold') {                            // a hand on the dummy: go to the part, then haul it back
+        a.active = a.touch = false;
+        if (a.t < .2) { t1.subVectors(a.grabAt, this.head).clampLength(0, 1.75).sub(a.off); const d = t1.length(), s = 11 * h; a.off.addScaledVector(t1, d > s ? s / d : 1); }
+        else if (!a.tether) a.mode = 'idle';
+        else { this.local(a.s * .3, -.4, -.28, t2); t1.subVectors(t2, a.off); const d = t1.length(), s = min(2.6, .5 + (a.t - .2) * 2.4) * h; if (d > s) a.off.addScaledVector(t1, s / d); }
+      } else if (a.mode === 'reach') {
         t1.subVectors(a.goal, a.off); const d = t1.length(), s = 13 * h; if (d > s) a.off.addScaledVector(t1, s / d);
         if (a.touch) {
           a.mode = 'pull'; a.t = 0;
@@ -155,7 +161,8 @@ export class Mover {
         a.off.set(x, air ? max(y, -.7) : y, z); const wasOn = a.active; a.active = down && !air; if (!wasOn && a.active) { a.touch = false; a.p.copy(this.head).add(a.off); a.p.y += .12; }
       } else {                                            // rest on the knuckles, or spread out in the air
         if (a.mode === 'gait') a.mode = 'idle'; a.active = a.touch = false;
-        if (this.head.y - here > 1.2) { this.local(a.s * .62, -.12 - max(-.25, min(.3, this.vel.y * .05)), -.2, t2); ease(t2.x, t2.y, t2.z, 11); }
+        if (a.carry) { this.local(a.s * .4, -.2, -.52, t2); ease(t2.x, t2.y, t2.z, 12); }
+        else if (this.head.y - here > 1.2) { this.local(a.s * .62, -.12 - max(-.25, min(.3, this.vel.y * .05)), -.2, t2); ease(t2.x, t2.y, t2.z, 11); }
         else { this.local(a.s * .36, 0, -.27, t2); const y = floorAt(this.head.x + t2.x, this.head.y, this.head.z + t2.z) + HAND - this.head.y; ease(t2.x, max(-1.25, y), t2.z, 16); }
       }
     }

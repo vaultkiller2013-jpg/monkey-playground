@@ -6,26 +6,26 @@ const { abs, min, max, sqrt, hypot, floor } = Math;
 export const ARM = { upper: 0.46, fore: 0.46, shoulder: new THREE.Vector3(0.3, -0.27, 0.05) };
 
 /* ---------- distance-field helpers ---------- */
-const ell = (x, y, z, c, r) => {
+export const ell = (x, y, z, c, r) => {
   const a = x - c[0], b = y - c[1], d = z - c[2];
   const k0 = hypot(a / r[0], b / r[1], d / r[2]);
   const k1 = hypot(a / (r[0] * r[0]), b / (r[1] * r[1]), d / (r[2] * r[2]));
   return k1 < 1e-6 ? -min(...r) : k0 * (k0 - 1) / k1;
 };
-const cap = (x, y, z, a, b, r1, r2 = r1) => {
+export const cap = (x, y, z, a, b, r1, r2 = r1) => {
   const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2];
   const px = x - a[0], py = y - a[1], pz = z - a[2];
   const t = max(0, min(1, (px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz)));
   return hypot(px - bx * t, py - by * t, pz - bz * t) - (r1 + (r2 - r1) * t);
 };
-const join = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
-const carve = (a, b, k) => -join(-a, b, k);
+export const join = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
+export const carve = (a, b, k) => -join(-a, b, k);
 
 /* ---------- surface nets: distance field -> smooth mesh ---------- */
-const fade = (d, w = .007) => { const t = max(0, min(1, .5 - d / (2 * w))); return t * t * (3 - 2 * t); };   // 1 inside, 0 outside, soft edge
+export const fade = (d, w = .007) => { const t = max(0, min(1, .5 - d / (2 * w))); return t * t * (3 - 2 * t); };   // 1 inside, 0 outside, soft edge
 const oval = (x, y, cx, cy, rx, ry) => (hypot((x - cx) / rx, (y - cy) / ry) - 1) * min(rx, ry);
 
-function sculpt(f, lo, hi, cell, region) {
+export function sculpt(f, lo, hi, cell, region) {
   const n = [0, 1, 2].map(i => Math.ceil((hi[i] - lo[i]) / cell) + 1);
   const at = (i, j, k) => i + n[0] * (j + n[1] * k);
   const v = new Float32Array(n[0] * n[1] * n[2]);
@@ -186,8 +186,14 @@ export function makeGorilla() {
       a.needsUpdate = true;
     }
   }
+  /** Red up the hands. Picking a fur colour washes them. */
+  function bloody(k) {
+    const a = haG.attributes.color, p = haG.attributes.position; c.set('#5e0206');
+    for (let i = 0; i < a.count; i++) { const n = .5 + .5 * Math.sin(p.getX(i) * 70 + p.getZ(i) * 43) * Math.sin(p.getZ(i) * 61 - p.getX(i) * 29), t = min(1, k * n * (p.getZ(i) < -.03 ? 1.5 : .8)); base.fromBufferAttribute(a, i).lerp(c, t); a.setXYZ(i, base.r, base.g, base.b); }
+    a.needsUpdate = true;
+  }
   setFur(FURS.Charcoal);
-  return { root, body, head, eyes, lids, arms, setFur };
+  return { root, body, head, eyes, lids, arms, setFur, bloody };
 }
 
 /* ---------- two-bone arm pose, all in world space ---------- */

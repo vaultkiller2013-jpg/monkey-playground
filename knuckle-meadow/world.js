@@ -12,7 +12,7 @@ const noise = (x, y) => {
 };
 
 /* ---------- terrain ---------- */
-export const SIZE = 168, RIM = 70;
+export const SIZE = 168, RIM = 70, DUMMY = { x: -25, z: 21, yaw: -2.27 };   // where the practice dummy stands, facing the clearing
 const N = 257, CELL = SIZE / (N - 1), H = new Float32Array(N * N);
 const shape = (x, z) => {
   const r = hypot(x, z), calm = smooth(3, 22, r);
@@ -29,7 +29,7 @@ export function height(x, z) {
 /* ---------- solid things ---------- */
 const solids = [];                       // each: {b:[x,y,z,r] bounding sphere, d:(x,y,z)=>distance, m:'wood'|'stone'}
 function addSolid(x, y, z, r, d, m) { solids.push({ b: [x, y, z, r], d, m }); }
-function log(a, b, r1, r2, m = 'wood') {
+export function log(a, b, r1, r2, m = 'wood') {
   const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], L = bx * bx + by * by + bz * bz;
   addSolid((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, sqrt(L) / 2 + max(r1, r2), (x, y, z) => {
     const px = x - a[0], py = y - a[1], pz = z - a[2], t = max(0, min(1, (px * bx + py * by + pz * bz) / L));
@@ -110,7 +110,7 @@ function tube(batch, a, b, r1, r2, color, seg = 9, rings = 1) {
 const BARK = ['#7a5236', '#6c472f', '#845a3b'], PALE = ['#c99a62', '#bd8d57', '#d3a66e'], STONE = ['#8e9498', '#9aa09f', '#83888f'], LEAF = [['#4f9e37', '#5fae3e', '#469034'], ['#79b83c', '#8ac545', '#6aa936'], ['#2f8a4b', '#3b9a55', '#2a7c45']];
 
 export function buildWorld(scene, { blades }) {
-  const wood = Batch(), leaves = Batch(), stone = Batch(), spots = [];
+  const wood = Batch(), leaves = Batch(), stone = Batch(), spots = [[DUMMY.x, DUMMY.z, 3]];
   const free = (x, z, r) => spots.every(s => hypot(s[0] - x, s[1] - z) > s[2] + r);
 
   function tree(x, z, r, h, hub) {
@@ -163,6 +163,14 @@ export function buildWorld(scene, { blades }) {
     const y = height(x, z);
     if (i % 2) { const r = rnd(.38, .6), h = rnd(.5, 1.1); drum([x, y + h / 2 - .2, z], r, h / 2 + .2); tube(wood, [x, y - .4, z], [x, y + h, z], r * 1.06, r, BARK, 11, 2); wood.add(new THREE.CylinderGeometry(r * .9, r * .9, .03, 11), new THREE.Matrix4().makeTranslation(x, y + h, z), PALE); }
     else { const b = rnd(6), L = rnd(1.6, 2.4), r = rnd(.28, .42), p = [x - cos(b) * L, 0, z - sin(b) * L], q = [x + cos(b) * L, 0, z + sin(b) * L]; p[1] = height(p[0], p[2]) + r * .7; q[1] = height(q[0], q[2]) + r * .7; log(p, q, r, r * .85); tube(wood, p, q, r, r * .85, BARK, 10, 4); }
+  }
+  {                                                                         // signpost by the start, pointing the way
+    const x = -3.1, z = 1.1, y = height(x, z), a = Math.atan2(-(DUMMY.z - z), DUMMY.x - x), m = new THREE.Matrix4(); log([x, y, z], [x, y + 1.35, z], .07, .06); tube(wood, [x, y - .3, z], [x, y + 1.5, z], .07, .055, BARK, 8);
+    const s = new THREE.Shape([[-.35, -.15], [.5, -.15], [.72, 0], [.5, .15], [-.35, .15]].map(p => new THREE.Vector2(...p))), g = new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: false }).translate(0, 0, .05); m.makeRotationY(a).setPosition(x, y + 1.22, z); wood.add(g, m, PALE, .06);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 72; const k = c.getContext('2d'); k.fillStyle = '#4a1410'; k.font = '60px "Lilita One", Impact, sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('DUMMY', 128, 40);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    for (const f of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.78, .22), new THREE.MeshLambertMaterial({ map: t, transparent: true })); p.position.set(.06, 0, f > 0 ? .104 : .046); if (f < 0) p.rotation.y = PI; p.updateMatrix(); p.applyMatrix4(m); scene.add(p); }
+    spots.push([x, z, .3]);
   }
   scene.add(wood.mesh(), leaves.mesh(), stone.mesh());
 
