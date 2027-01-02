@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Knuckle Meadow</title>
-<meta name="claude:search" content="Knuckle Meadow, a playable 3D browser game with an original smooth cartoon gorilla in a sunny grass meadow. The player moves only by pushing off things with the gorilla's arms: run on knuckles, slap-jump, climb trees and cross log bridges. A hidden crash-test style dummy can be pulled apart with cartoon-horror gore and recorded sound effects; blood can be turned off. Inspired by Gorilla Tag style arm locomotion. Mouse, keyboard, touch and VR headset controls, with a fur colour picker.">
+<meta name="claude:search" content="Knuckle Meadow, a playable 3D browser game with an original smooth cartoon gorilla in a sunny grass meadow. The player moves only by pushing off things with the gorilla's arms: run on knuckles, slap-jump, climb trees and cross log bridges. A hidden T-posed gorilla dummy on a post can be pulled apart with cartoon-horror gore and recorded sound effects, and shaved with a switchblade; blood can be turned off. Inspired by Gorilla Tag style arm locomotion. Mouse, keyboard, touch and VR headset controls, with a fur colour picker.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
 <style>
@@ -62,18 +62,19 @@ dl.touch,#pads{display:none}
 <dt>Space</dt><dd>Slap the ground to jump, or leap off a hold</dd>
 <dt>Left / right click</dt><dd>Grab with that hand and pull (or Q / E)</dd>
 <dt>Climb</dt><dd>Face a trunk, look up, alternate clicks</dd>
-<dt>Dummy</dt><dd>Follow the sign, hold click on a part</dd>
+<dt>Dummy</dt><dd>Follow the sign, hold click on a part to rip it</dd>
+<dt>Switchblade</dt><dd>Click it on the stump, then hold and drag to shave</dd>
 <dt>V, F, R, T</dt><dd>View, chest beat, restart, fix dummy</dd>
 </dl>
 <dl class="touch">
-<dt>Left thumb</dt><dd>Knuckle run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Climb</dt><dd>Look up a trunk, alternate Left and Right</dd><dt>Dummy</dt><dd>Follow the sign, aim at a part, hold Left or Right</dd>
+<dt>Left thumb</dt><dd>Knuckle run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Climb</dt><dd>Look up a trunk, alternate Left and Right</dd><dt>Dummy</dt><dd>Follow the sign, aim at a part, hold Left or Right. Same for the switchblade, then drag to shave</dd>
 </dl>
-<p id="ver">Version 4</p>
+<p id="ver">Version 5</p>
 <p id="note" role="status"></p>
 </main>
 <div id="hud"><div id="dot"></div><div id="what"></div><button id="menuBtn">Menu</button><div id="stick"><i></i></div>
 <div id="pads" class="touch"><button id="tV">View</button><button id="tJ">Jump</button><button id="tL">Left</button><button id="tR">Right</button></div></div>
 <div id="wait">Growing the grass…</div>
 <script>addEventListener('error',e=>{if(!document.body.classList.contains('ready'))document.getElementById('wait').textContent='The meadow could not load. This game needs WebGL and a connection; try reloading.'},true)</script>
-<script type="module" src="main.js?v=4"></script>
+<script type="module" src="main.js?v=5"></script>
 </body></html>

@@ -1,7 +1,7 @@
 // Arm-only locomotion. A hand that touches something sticks to it; moving that hand moves the body the
 // opposite way; letting go keeps the speed you built up. VR, mouse and touch all drive this same solver.
 import * as THREE from 'three';
-import { sdf, normal, material, ray, floorAt, focus, height, RIM } from './world.js?v=4';
+import { sdf, normal, material, ray, floorAt, focus, height, RIM } from './world.js?v=5';
 
 const V = () => new THREE.Vector3(), { min, max, hypot, sin, PI, ceil } = Math;
 const HAND = .07, MAX_SPEED = 9.5, LAUNCH = 1.12, GRAVITY = 9.8, REST = .92, STAND = -(REST - HAND);
@@ -126,9 +126,10 @@ export class Mover {
       const ease = (x, y, z, k) => a.off.lerp(t1.set(x, y, z), 1 - Math.exp(-k * h));
       if (a.mode === 'hold') {                            // a hand on the dummy: go to the part, then haul it back
         a.active = a.touch = false;
-        if (a.t < .2) { t1.subVectors(a.grabAt, this.head).clampLength(0, 1.75).sub(a.off); const d = t1.length(), s = 11 * h; a.off.addScaledVector(t1, d > s ? s / d : 1); }
+        if (a.guide) { t1.subVectors(a.grabAt, this.head).clampLength(0, 1.75).sub(a.off); const d = t1.length(), s = 7 * h; a.off.addScaledVector(t1, d > s ? s / d : 1); }
+        else if (a.t < .2) { t1.subVectors(a.grabAt, this.head).clampLength(0, 1.75).sub(a.off); const d = t1.length(), s = 11 * h; a.off.addScaledVector(t1, d > s ? s / d : 1); }
         else if (!a.tether) a.mode = 'idle';
-        else { this.local(a.s * .3, -.4, -.28, t2); t1.subVectors(t2, a.off); const d = t1.length(), s = min(2.6, .5 + (a.t - .2) * 2.4) * h; if (d > s) a.off.addScaledVector(t1, s / d); }
+        else { if (a.high) this.local(a.s * .3, .86, -.42, t2); else this.local(a.s * .3, -.4, -.28, t2); t1.subVectors(t2, a.off); const d = t1.length(), s = min(2.6, .5 + (a.t - .2) * 2.4) * h; if (d > s) a.off.addScaledVector(t1, s / d); }
       } else if (a.mode === 'reach') {
         t1.subVectors(a.goal, a.off); const d = t1.length(), s = 13 * h; if (d > s) a.off.addScaledVector(t1, s / d);
         if (a.touch) {
@@ -161,7 +162,7 @@ export class Mover {
         a.off.set(x, air ? max(y, -.7) : y, z); const wasOn = a.active; a.active = down && !air; if (!wasOn && a.active) { a.touch = false; a.p.copy(this.head).add(a.off); a.p.y += .12; }
       } else {                                            // rest on the knuckles, or spread out in the air
         if (a.mode === 'gait') a.mode = 'idle'; a.active = a.touch = false;
-        if (a.carry) { this.local(a.s * .4, -.2, -.52, t2); ease(t2.x, t2.y, t2.z, 12); }
+        if (a.carry) { if (a.high) this.local(a.s * .32, .86, -.45, t2); else this.local(a.s * .4, -.2, -.52, t2); ease(t2.x, t2.y, t2.z, 12); }
         else if (this.head.y - here > 1.2) { this.local(a.s * .62, -.12 - max(-.25, min(.3, this.vel.y * .05)), -.2, t2); ease(t2.x, t2.y, t2.z, 11); }
         else { this.local(a.s * .36, 0, -.27, t2); const y = floorAt(this.head.x + t2.x, this.head.y, this.head.z + t2.z) + HAND - this.head.y; ease(t2.x, max(-1.25, y), t2.z, 16); }
       }

@@ -36,7 +36,7 @@ export function log(a, b, r1, r2, m = 'wood') {
     return hypot(px - bx * t, py - by * t, pz - bz * t) - (r1 + (r2 - r1) * t);
   }, m);
 }
-function drum(c, r, h) {                  // upright cylinder, c is its centre, h half height
+export function drum(c, r, h) {                  // upright cylinder, c is its centre, h half height
   addSolid(c[0], c[1], c[2], hypot(r, h), (x, y, z) => {
     const a = hypot(x - c[0], z - c[2]) - r, b = abs(y - c[1]) - h;
     return min(max(a, b), 0) + hypot(max(a, 0), max(b, 0));

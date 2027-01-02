@@ -76,7 +76,7 @@ export function sculpt(f, lo, hi, cell, region) {
 }
 
 /* ---------- the sculpt itself (forward is -Z, origin is the middle of the head) ---------- */
-function headField(X, y, z) {
+export function headField(X, y, z) {
   const x = abs(X);
   let d = ell(x, y, z, [0, .065, .045], [.2, .185, .19]);
   d = join(d, ell(x, y, z, [.1, -.065, -.01], [.115, .1, .135]), .1);              // round cheeks
@@ -90,19 +90,19 @@ function headField(X, y, z) {
   d = join(d, cap(X, y, z, [-.03, .22, .06], [-.062, .272, .035], .045, .021), .04);
   return d;
 }
-const headRegion = (X, y, z) => {
+export const headRegion = (X, y, z) => {
   const x = abs(X), mask = join(oval(x, y, .07, .06, .083, .08), oval(x, y, 0, -.078, .158, .1), .05);
   const ear = z < .045 ? fade(oval(x, y, .232, .055, .034, .044)) : 0;
   return [max(ear, z < .01 ? fade(mask) : 0), 0];
 };
-function bodyField(X, y, z) {
+export function bodyField(X, y, z) {
   const x = abs(X);
   let d = ell(x, y, z, [0, -.41, .05], [.27, .24, .205]);                          // chest
   d = join(d, ell(x, y, z, [0, -.18, .06], [.15, .14, .135]), .14);                // neck
   d = join(d, ell(x, y, z, [.265, -.285, .05], [.135, .13, .13]), .12);            // shoulders
   return join(d, ell(x, y, z, [0, -.645, .03], [.245, .215, .215]), .16);          // round belly
 }
-const bodyRegion = (X, y, z) => {
+export const bodyRegion = (X, y, z) => {
   const x = abs(X);
   return [z < 0 ? fade(join(oval(x, y, .075, -.4, .12, .1), oval(x, y, 0, -.6, .165, .175), .07), .024) : 0, z > .06 ? fade(oval(x, y, 0, -.47, .215, .2), .04) : 0];
 };
@@ -122,21 +122,8 @@ function handField(x, y, z) {
 /* ---------- build ---------- */
 export const FURS = { Charcoal: '#4a4856', Cocoa: '#6b4330', Ember: '#c4512d', Honey: '#dc9a33', Moss: '#5f8a3a', Lagoon: '#2b87a3', Plum: '#7d4a9c', Snow: '#dfe3e6' };
 
-export function makeGorilla() {
-  const root = new THREE.Group(); root.name = 'Gorilla';
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: 0 });
-  // A soft bright edge where the surface turns away, like a cartoon render.
-  mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float rim = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.6); outgoingLight += (diffuseColor.rgb * 1.1 + .05) * rim * .85;\n#include <opaque_fragment>'); };
-  const geos = [];
-  const part = (name, parent, geo) => {
-    const g = new THREE.Group(); g.name = name; parent.add(g);
-    const m = new THREE.Mesh(geo, mat); m.name = name + '_mesh'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m);
-    if (!geos.includes(geo)) geos.push(geo);
-    return g;
-  };
-  const body = part('Body', root, sculpt(bodyField, [-.5, -.95, -.32], [.5, .06, .4], .032, bodyRegion));
-  const head = part('Head', root, sculpt(headField, [-.33, -.25, -.33], [.33, .38, .3], .0135, headRegion));
-
+/** Eyes, lids, brows, mouth and nostrils, shared by the player and the dummy. */
+export function addFace(head) {
   // Eyes: amber iris, dark pupil, a catch-light, and lids that can blink.
   const ball = (r, c, rough, em = 0) => new THREE.Mesh(new THREE.SphereGeometry(r, r > .02 ? 48 : 12, r > .02 ? 32 : 8), new THREE.MeshStandardMaterial({ color: c, roughness: rough, emissive: c, emissiveIntensity: em }));
   const eyes = [], lids = [], lidMat = new THREE.MeshStandardMaterial({ roughness: .8, side: THREE.DoubleSide }), browMat = new THREE.MeshStandardMaterial({ roughness: .8 });
@@ -157,6 +144,27 @@ export function makeGorilla() {
   const mouth = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 32, .0058, 8), dark); mouth.name = 'Mouth'; head.add(mouth);
   for (const p of [line[0], line[16]]) { const end = new THREE.Mesh(new THREE.SphereGeometry(.0078, 10, 8), dark); end.position.copy(p); mouth.add(end); }
   for (const s of [-1, 1]) { const n = new THREE.Mesh(new THREE.SphereGeometry(.0115, 12, 8), dark); n.name = 'Nostril'; n.scale.set(1.15, .8, .5); n.position.copy(onFace(s * .02, -.032)); n.position.z += .003; head.add(n); }
+  return { eyes, lids, lidMat, browMat, ball };
+}
+export const skinTone = (base, out) => out.set('#dba47c').lerp(base, .14);
+export const silverTone = (base, out) => { const l = base.getHSL({}).l; return out.copy(base).lerp(new THREE.Color(l > .7 ? '#8d98a5' : '#d3d6da'), .68); };
+
+export function makeGorilla() {
+  const root = new THREE.Group(); root.name = 'Gorilla';
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: 0 });
+  // A soft bright edge where the surface turns away, like a cartoon render.
+  mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float rim = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.6); outgoingLight += (diffuseColor.rgb * 1.1 + .05) * rim * .85;\n#include <opaque_fragment>'); };
+  const geos = [];
+  const part = (name, parent, geo) => {
+    const g = new THREE.Group(); g.name = name; parent.add(g);
+    const m = new THREE.Mesh(geo, mat); m.name = name + '_mesh'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m);
+    if (!geos.includes(geo)) geos.push(geo);
+    return g;
+  };
+  const body = part('Body', root, sculpt(bodyField, [-.5, -.95, -.32], [.5, .06, .4], .032, bodyRegion));
+  const head = part('Head', root, sculpt(headField, [-.33, -.25, -.33], [.33, .38, .3], .0135, headRegion));
+
+  const { eyes, lids, lidMat, browMat, ball } = addFace(head);
   const upG = sculpt(upperField, [-.19, -.62, -.2], [.19, .17, .19], .03, () => [0, 0]);
   const foG = sculpt(foreField, [-.19, -.6, -.19], [.19, .15, .19], .03, () => [0, 0]);
   const haG = sculpt(handField, [-.16, -.09, -.29], [.2, .11, .15], .0135, (x, y, z) => [fade(z - .05, .012), 0]);

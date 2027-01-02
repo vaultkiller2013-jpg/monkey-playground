@@ -5,6 +5,9 @@ Every sound here was made from a real recording that its author released to the 
 | Used for | Recording | Author |
 |---|---|---|
 | Tearing, stretching, wet landings, chest beat | "Melon" micro pack (a melon being slapped, hammered and ripped apart) | Ben Burnes / Abstraction, commissioned by CaptSubtle |
+| Shaving, stretchy strands | "Melon" micro pack (peeling and gooshing) | Ben Burnes / Abstraction |
+| Spine pulling out | The same wood cracking and melon recordings, layered | lavender.pet CC0 collection, Ben Burnes / Abstraction |
+| Switchblade opening and landing | RPG Audio, kenney.nl | Kenney |
 | Snapping bone | "100 CC0 wood/metal SFX" (wood cracking) | from the lavender.pet CC0 collection |
 | Eye pop | Mouth pop, Freesound 258269 | jcallison |
 | Hands on wood and grass, body thuds | Impact Sounds, kenney.nl | Kenney |
