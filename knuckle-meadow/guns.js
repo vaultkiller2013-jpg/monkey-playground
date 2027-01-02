@@ -1,6 +1,6 @@
 // Shotgun, pistol and chainsaw. A shot does something different depending on what it hits.
 import * as THREE from 'three';
-import { ray, DUMMY } from './world.js?v=11';
+import { ray, DUMMY } from './world.js?v=12';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, abs, sin, cos, PI, hypot, random, exp } = Math, rnd = (a, b) => a + random() * (b - a), UP = V(0, 1, 0), t1 = V(), t2 = V(), inv = new THREE.Matrix4(), m1 = new THREE.Matrix4(), q1 = new THREE.Quaternion();
 
 export function makeGuns(D) {

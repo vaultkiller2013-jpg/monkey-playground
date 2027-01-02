@@ -2,13 +2,13 @@
 // Arms, head (with the whole spine), fingers and eyes tear off, and a switchblade shaves it.
 // It is a prop. It never moves by itself, reacts or feels anything; it only wobbles on its post.
 import * as THREE from 'three';
-import { K, sculpt, ell, cap, join, carve, bodyField, headField, bodyRegion, headRegion, addFace, skinTone, silverTone, SMALL, small } from './gorilla.js?v=11';
-import { splitGeo, section, joinLoops, fillRim, refine, balls } from './cut.js?v=11';
-import { insideMaterial, setInside } from './inside.js?v=11';
-import { makeTools } from './tools.js?v=11';
-import { makeFlesh } from './flesh.js?v=11';
-import { makeGuns } from './guns.js?v=11';
-import { sdf, normal, material, height, log, drum, DUMMY } from './world.js?v=11';
+import { K, sculpt, ell, cap, join, carve, bodyField, headField, bodyRegion, headRegion, addFace, skinTone, silverTone, SMALL, small } from './gorilla.js?v=12';
+import { splitGeo, section, joinLoops, fillRim, refine, balls } from './cut.js?v=12';
+import { insideMaterial, setInside } from './inside.js?v=12';
+import { makeTools } from './tools.js?v=12';
+import { makeFlesh } from './flesh.js?v=12';
+import { makeGuns } from './guns.js?v=12';
+import { sdf, normal, material, height, log, drum, DUMMY } from './world.js?v=12';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, abs, sin, cos, PI, hypot, random, exp, sqrt } = Math;
 const rnd = (a, b) => a + random() * (b - a), pick = a => a[random() * a.length | 0], Z = V(0, 0, 1), UP = V(0, 1, 0);

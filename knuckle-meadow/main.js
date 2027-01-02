@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { makeGorilla, poseArm, FURS, ARM, K } from './gorilla.js?v=11';
-import { buildWorld, sdf, ray, height, focus } from './world.js?v=11';
-import { Mover } from './locomotion.js?v=11';
-import { makeDummy } from './dummy.js?v=11';
-import { makeHands, HS, INDEX, THUMB, ORDER } from './hands.js?v=11';
-import { makePaint } from './paint.js?v=11';
-import { makeNet } from './net.js?v=11';
-import { makeFriend } from './friend.js?v=11';
-import { makeComputer } from './computer.js?v=11';
-import { makeSurgery } from './surgery.js?v=11';
+import { makeGorilla, poseArm, FURS, ARM, K } from './gorilla.js?v=12';
+import { buildWorld, sdf, ray, height, focus } from './world.js?v=12';
+import { Mover } from './locomotion.js?v=12';
+import { makeDummy } from './dummy.js?v=12';
+import { makeHands, HS, INDEX, THUMB, ORDER } from './hands.js?v=12';
+import { makePaint } from './paint.js?v=12';
+import { makeNet } from './net.js?v=12';
+import { makeFriend } from './friend.js?v=12';
+import { makeComputer } from './computer.js?v=12';
+import { makeSurgery } from './surgery.js?v=12';
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), { min, max, exp, sin, cos, PI, atan2, hypot } = Math;
 const coarse = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;

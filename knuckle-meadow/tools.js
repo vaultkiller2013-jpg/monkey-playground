@@ -1,8 +1,8 @@
 // Drill, scalpel and rocks, and the mess they make: dents, bored holes, flying chunks and a rope of guts.
 import * as THREE from 'three';
-import { splitGeo, refine } from './cut.js?v=11';
-import { insideMaterial, setInside } from './inside.js?v=11';
-import { sdf, normal, height, drum, DUMMY } from './world.js?v=11';
+import { splitGeo, refine } from './cut.js?v=12';
+import { insideMaterial, setInside } from './inside.js?v=12';
+import { sdf, normal, height, drum, DUMMY } from './world.js?v=12';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, abs, sin, cos, PI, hypot, random, exp } = Math;
 const rnd = (a, b) => a + random() * (b - a), pick = a => a[random() * a.length | 0], UP = V(0, 1, 0), t1 = V(), t2 = V(), n1 = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), inv = new THREE.Matrix4();
@@ -19,7 +19,7 @@ export function makeTools(D) {
     const s = new THREE.Shape(); [[0, .006], [.045, .007], [.068, -.002], [.06, -.011], [.03, -.012], [0, -.006]].forEach(([a, b], i) => i ? s.lineTo(a, b) : s.moveTo(a, b)); const bl = new THREE.ExtrudeGeometry(s, { depth: .0014, bevelEnabled: true, bevelThickness: .0006, bevelSize: .0008, bevelSegments: 1 }); bl.translate(0, 0, -.0007); bl.rotateY(PI / 2); const b = new THREE.Mesh(bl, steel); b.castShadow = true; scalpelNode.add(b); const h = new THREE.Mesh(new THREE.CapsuleGeometry(.0065, .125, 4, 10).rotateX(PI / 2), steel); h.scale.x = .55; h.position.z = .068; h.castShadow = true; scalpelNode.add(h); for (let i = 0; i < 7; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(.0085, .0145, .002), black); r.position.z = .02 + i * .006; scalpelNode.add(r); } }
   const R = .0105, TIP = -.25, drill = tool('drill', 'drill', drillNode, { grip: new THREE.Matrix4().makeTranslation(0, .055, -.045), pts: [V(0, -.06, .05), V(0, 0, .03)], com: V(0, -.03, .03), col: [[V(0, 0, .07), .036], [V(0, 0, -.03), .032], [V(0, -.135, .066), .03], [V(0, 0, -.22), .01]], e: [0, 0, 0, 0], spin: 0, bore: null, twist: false,
     home: () => { drillNode.position.set(spot.x, top + .04, spot.z); drillNode.quaternion.setFromEuler(new THREE.Euler(0, DUMMY.yaw + 2.4, PI / 2, 'YXZ')); drillNode.position.add(V(-.05, 0, .06).applyAxisAngle(UP, DUMMY.yaw)); } });
-  const scalpel = tool('scalpel', 'scalpel', scalpelNode, { slide: true, edge: [-.009, -.05, .012], mid: .056, R: .0095, rate: 46, grip: new THREE.Matrix4().makeTranslation(0, .012, -.075), pts: [V(0, 0, .09), V(0, 0, .02)], com: V(0, 0, .05), col: [[V(0, 0, .13), .008], [V(0, 0, .03), .008], [V(0, 0, -.05), .007]], I: .002, e: [0, 0, 0, 0], reach: .07,
+  const scalpel = tool('scalpel', 'scalpel', scalpelNode, { slide: true, edge: [-.009, -.05, .012], mid: .056, R: .0085, rate: 115, grip: new THREE.Matrix4().makeTranslation(0, .012, -.075), pts: [V(0, 0, .09), V(0, 0, .02)], com: V(0, 0, .05), col: [[V(0, 0, .13), .008], [V(0, 0, .03), .008], [V(0, 0, -.05), .007]], I: .002, e: [0, 0, 0, 0], reach: .07,
     home: () => { scalpelNode.position.set(spot.x, top + .012, spot.z); scalpelNode.quaternion.setFromEuler(new THREE.Euler(0, DUMMY.yaw - .5, PI / 2, 'YXZ')); scalpelNode.position.add(V(.13, 0, -.02).applyAxisAngle(UP, DUMMY.yaw)); } });
   const rockMat = new THREE.MeshStandardMaterial({ color: '#8b9094', roughness: .92, flatShading: true }), rocks = [0, 1, 2, 3, 4, 5].map(i => {
     const r = [.072, .06, .082, .064, .075, .058][i], g = new THREE.IcosahedronGeometry(r, 2), p = g.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j) / r, y = p.getY(j) / r, z = p.getZ(j) / r, k = 1 + .13 * sin(x * 3.1 + i) * sin(y * 3.7 + i * 2) + .09 * sin(z * 5 + x * 4 + i); p.setXYZ(j, x * r * k * 1.15, y * r * k * .85, z * r * k); } g.computeVertexNormals();

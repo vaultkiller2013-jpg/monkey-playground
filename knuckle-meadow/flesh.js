@@ -1,10 +1,10 @@
 // What happens to a body before anything comes off: bruises, skin that splits and peels, holes that open onto real organs,
 // joints that stretch and tear a bit at a time.
 import * as THREE from 'three';
-import { splitGeo, refine, balls } from './cut.js?v=11';
-import { insideMaterial, setInside } from './inside.js?v=11';
-import { ORGANS, organGeo, meat } from './organs.js?v=11';
-import { small, SMALL, K } from './gorilla.js?v=11';
+import { splitGeo, refine, balls } from './cut.js?v=12';
+import { insideMaterial, setInside } from './inside.js?v=12';
+import { ORGANS, organGeo, meat } from './organs.js?v=12';
+import { small, SMALL, K } from './gorilla.js?v=12';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, abs, sin, cos, PI, hypot, random, exp, sqrt, atan2 } = Math;
 const rnd = (a, b) => a + random() * (b - a), UP = V(0, 1, 0), Z = V(0, 0, 1), t1 = V(), t2 = V(), t3 = V(), inv = new THREE.Matrix4(), one = V(1, 1, 1), q1 = new THREE.Quaternion();
@@ -90,7 +90,7 @@ export function makeFlesh(D) {
     const T = trail; if (T.sh !== sh || (T.L.length && T.L[T.L.length - 1].distanceTo(l) > .09)) { T.sh = sh; T.L = []; } const last = T.L[T.L.length - 1]; if (last && last.distanceTo(l) < .006) return; T.L.push(l.clone()); if (T.L.length > 260) T.L.shift(); let len = 0;
     for (let i = T.L.length - 2; i >= 0; i--) { len += T.L[i].distanceTo(T.L[i + 1]); if (len < .13 || T.L[i].distanceTo(l) > .02) continue; const L = T.L.slice(i); T.L = []; const c = V(); for (const p of L) c.add(p); c.divideScalar(L.length); dig(sh, c); const n = grad(sh, c, V()), S = shape({ a: c, n, R: [1], D: 1, q: 2 }), N = 24, R = new Array(N).fill(0); for (let j = 0; j < L.length; j++) for (let k = 0; k < 6; k++) { t1.lerpVectors(L[j], L[(j + 1) % L.length], k / 6).sub(c); const x = t1.dot(S.u), y = t1.dot(S.w), b = ((Math.round(atan2(y, x) / (PI * 2) * N) % N) + N) % N; R[b] = max(R[b], hypot(x, y)); }
       if (R.filter(Boolean).length < N * .6) return; for (let j = 0; j < N; j++) if (!R[j]) { let a = 1, b = 1; while (!R[(j - a + N) % N]) a++; while (!R[(j + b) % N]) b++; R[j] = (R[(j - a + N) % N] * b + R[(j + b) % N] * a) / (a + b); } const r = R.reduce((a, b) => a + b) / N; if (r < .02) return;
-      const C = carve(sh, { a: c, n, R, D: D.KIND(sh.p) === 3 ? min(.11, .03 + r) : min(.035, .012 + r * .4), q: 6 }, { id: D.newId() }); if (C) { sfx('goo', 1); sfx('wet', 1); spray(C.at, C.out, lite ? 20 : 45, 1.1, .6, .005); } return; }
+      const C = carve(sh, { a: c, n, R, D: D.KIND(sh.p) === 3 ? min(.13, .065 + r) : min(.035, .012 + r * .4), q: 6 }, { id: D.newId() }); if (C) { sfx('goo', 1); sfx('wet', 1); spray(C.at, C.out, lite ? 20 : 45, 1.1, .6, .005); } return; }
   }
 
   /* ---------- punches ---------- */

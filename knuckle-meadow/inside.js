@@ -1,7 +1,7 @@
 // What the body looks like inside, worked out for any point in it. However a piece is turned and cut, every face shows
 // the same bone, muscle, fat and organs in the same place, and nothing ever sticks through.
 import * as THREE from 'three';
-import { SMALL, full } from './gorilla.js?v=11';
+import { SMALL, full } from './gorilla.js?v=12';
 
 const BARS = 10, V4 = () => new THREE.Vector4(0, 0, 0, 0);
 const GLSL = /* glsl */`
