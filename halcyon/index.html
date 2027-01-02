@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Halcyon</title>
+<meta name="claude:search" content="A liminal Frutiger Aero dreamcore VR game for Meta Quest and other WebXR headsets. You swing through a golden-hour meadow, an empty sunlit pool hall, an endless corridor and quiet pool rooms with Gorilla Tag style arm movement, and collect nine glowing bubbles. It also plays on a computer or phone. Warm, glossy, realistic light, aqua tiles, glass and bubbles.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Hind;font-weight:400;src:url(fonts/hind-latin-400-normal.woff2)}@font-face{font-family:Hind;font-weight:600;src:url(fonts/hind-latin-600-normal.woff2)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#e9c894;color:#fff;font:400 17px/1.45 Hind,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+#load{position:fixed;inset:0;display:grid;place-items:end center;padding:0 20px max(7vh,28px);background:#e9c894 url(assets/loading.webp) center/cover;transition:opacity 1.6s;text-align:center;overflow:hidden}
+#load.gone{opacity:0;pointer-events:none}#load::before{content:"";position:absolute;inset:-20%;background:radial-gradient(circle at 33% 40%,#fff3c9aa,#ffdf9a33 24%,#0000 52%);animation:sun 9s ease-in-out infinite alternate}@keyframes sun{to{transform:scale(1.07);opacity:.72}}
+#box{position:relative;width:min(440px,100%)}h1{margin:0;font-size:clamp(54px,11vw,92px);line-height:1;font-weight:600;letter-spacing:-.02em;text-shadow:0 2px 24px #7a4d1466,0 1px 2px #7a4d1455}
+#say{margin:6px 0 22px;font-size:19px;text-shadow:0 1px 8px #5c3a0ecc,0 0 2px #5c3a0e99}
+#bar{height:22px;border-radius:12px;padding:3px;background:linear-gradient(#ffffff55,#ffffff22);border:1px solid #ffffffcc;box-shadow:0 2px 14px #7a4d1440,inset 0 1px 4px #6b4a2055}#fill{height:100%;width:3%;border-radius:9px;background:linear-gradient(#d9fbd0,#8fe07f 48%,#4fc04a 52%,#8ff07a);box-shadow:0 0 14px #b9ff9a;transition:width .3s}
+#go{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}[hidden]{display:none!important}
+button{font:600 18px/1 Hind,"Segoe UI",sans-serif;color:#0d4a5c;min-height:50px;padding:4px 26px 0;border-radius:26px;border:1px solid #ffffffdd;cursor:pointer;background:linear-gradient(#fffffff2,#e8fbffdd 48%,#bfeaf2dd 52%,#e6fdffee);box-shadow:0 4px 18px #6b431055,0 0 22px #fff6,inset 0 1px 0 #fff}button:hover{filter:brightness(1.05)}button:focus-visible{outline:3px solid #0d7f98;outline-offset:3px}
+#vr{background:linear-gradient(#eaffdf,#b6ee9d 48%,#7fd76a 52%,#c6f7ae);color:#1d4d12}#tip{margin:16px 0 0;font-size:15px;text-shadow:0 1px 6px #4a2e0acc,0 0 2px #4a2e0a}
+#hud{position:fixed;inset:16px 16px auto;display:flex;justify-content:space-between;align-items:start;pointer-events:none}#hud>*{pointer-events:auto}#count{padding:8px 16px 5px;border-radius:20px;background:linear-gradient(#ffffff66,#ffffff2b);border:1px solid #ffffff99;text-shadow:0 1px 4px #2a4a52cc;font-weight:600}
+#hud button{min-height:44px;font-size:16px;padding:3px 18px 0}#stick,#jump{position:fixed;bottom:34px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#ffffff88,#ffffff22);border:1px solid #ffffff99}#stick{left:28px;width:118px;height:118px}#nub{position:absolute;left:34px;top:34px;width:48px;height:48px;border-radius:50%;background:#ffffffaa}#jump{right:30px;width:92px;height:92px;min-height:0;padding:0;color:#fff;text-shadow:0 1px 4px #2a4a52}
+@media(prefers-reduced-motion:reduce){#load::before{animation:none}}
+</style></head><body><canvas id="c" tabindex="0"></canvas>
+<div id="hud" hidden><div id="count">0 of 9 found</div><button id="mute" aria-pressed="false">Sound on</button></div>
+<div id="stick" hidden><div id="nub"></div></div><button id="jump" hidden>Jump</button>
+<div id="load"><div id="box"><h1>Halcyon</h1><p id="say">It is always four in the afternoon</p><div id="bar" role="progressbar" aria-label="Loading"><div id="fill"></div></div><div id="go" hidden><button id="vr" hidden>Enter VR</button><button id="play">Play here</button></div><p id="tip"></p></div></div>
+<script type="module" src="game.js"></script></body></html>
