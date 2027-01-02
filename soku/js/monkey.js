@@ -1,5 +1,5 @@
-// The monkey: an implicit surface (smoothly blended blobs) turned into one closed skinned
-// mesh with a painted plush texture. No legs, long arms, three digits per hand.
+// Specimen 09: an original pale, long-muzzled lab monkey with dark skin, a crest and a tail.
+// An implicit surface (smoothly blended blobs) turned into one closed skinned mesh.
 import * as THREE from 'three';
 import { patch } from './shade.js';
 
@@ -7,14 +7,14 @@ const SIZE = .78, S = [.166, -.272, .02], A = [.64, -.76837, 0], L1 = .41, L2 = 
 const at = d => [S[0] + A[0] * d, S[1] + A[1] * d, S[2] + A[2] * d];
 const E = at(L1), W = at(L1 + L2), Q = [-.76837, -.64, 0];                        // elbow, wrist, palm normal
 const hp = (f, s, q = 0) => [W[0] + A[0] * f + Q[0] * q, W[1] + A[1] * f + Q[1] * q, W[2] + s]; // point in the hand: forward, side, palmward
-const DIG = [ // three stubby tapering digits: [knuckle, middle, tip, radius]
-  [hp(.08, .032), hp(.14, .058, -.006), hp(.19, .074, .01), .03],
-  [hp(.085, -.016), hp(.15, -.024, -.006), hp(.205, -.028, .01), .03],
-  [hp(.03, -.04, .002), hp(.066, -.086, 0), hp(.1, -.116, .01), .028],
+const DIG = [ // three long tapering digits: [knuckle, middle, tip, radius]
+  [hp(.08, .034), hp(.145, .058, -.012), hp(.208, .072, .012), .027],
+  [hp(.085, -.016), hp(.158, -.024, -.012), hp(.224, -.028, .012), .027],
+  [hp(.03, -.04, .002), hp(.07, -.088, -.004), hp(.108, -.122, .012), .026],
 ];
-const EYE = [.0725, .03], MOUTH = -.08;
-// the open part of the eye: a circle with its lower inner side hidden behind the cheek
-const eyeOpen = (x, y) => { const a = x - EYE[0], b = y - EYE[1]; return smax(Math.hypot(a, b) - .035, -(a * .5 + b * .866) - .0155, .012); };
+const EYE = [.048, .018], EYER = .021; let EYEZ = 0;      // small eyes, set deep under the brow
+const mouthY = z => -.083 + (z + .17) * -.3;              // the lip line sinks toward its corners
+const TAIL = Array.from({ length: 11 }, (_, i) => { const t = i / 10, u = 1 - t, b = (p, q, r, v) => u * u * u * p + 3 * u * u * t * q + 3 * u * t * t * r + t * t * t * v; return [0, b(-.52, -.56, -.74, -.86), b(.07, .31, .2, .3), .034 - .022 * t]; });
 const noEyes = { v: false };
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
 const smax = (a, b, k) => -smin(-a, -b, k);
@@ -28,29 +28,52 @@ const cap = (x, y, z, a, b, ra, rb) => {
   const t = Math.min(1, Math.max(0, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz)));
   return Math.hypot(px - dx * t, py - dy * t, pz - dz * t) - (ra + (rb - ra) * t);
 };
-const mouth = (x, y, z) => Math.max(Math.hypot(y - MOUTH, Math.max(Math.abs(x) - .07, 0)) - .0055, z + .155); // a wide, flat slot
-const rbox = (x, y, z, a, b, c, q) => { x = Math.abs(x) - a + q; y = Math.abs(y) - b + q; z = Math.abs(z) - c + q; return Math.hypot(Math.max(x, 0), Math.max(y, 0), Math.max(z, 0)) + Math.min(Math.max(x, y, z), 0) - q; };
 function sdf(X, y, z) {
   const x = Math.abs(X);
-  // plain stand-in body while the new monkey is being designed
-  let d = ell(x, y, z, 0, .0, 0, .13, .15, .14);
-  d = smin(d, cap(x, y, z, [0, -.06, .03], [0, -.28, .03], .07, .08), .04);
-  d = smin(d, smin(ell(x, y, z, 0, -.43, .02, .15, .22, .12), cap(x, y, z, [0, -.262, .022], S, .075, .076), .07), .06);
-  // arm: an even, thick tube from shoulder to wrist
-  let a = cap(x, y, z, S, W, .077, .063);
+  // head: a narrow skull, longer than wide, with a low crest running back
+  let d = ell(x, y, z, 0, .045, .012, .118, .118, .145);
+  d = smin(d, cap(x, y, z, [0, .135, -.02], [0, .125, .07], .02, .03), .08);
+  d = smin(d, ell(x, y, z, .062, -.045, -.03, .062, .075, .085), .06);                          // cheeks
+  // muzzle: nose and upper jaw reach far out, lower jaw just behind
+  d = smin(d, cap(x, y, z, [0, -.034, -.08], [0, -.05, -.168], .074, .054), .05);
+  d = smin(d, cap(x, y, z, [0, -.088, -.05], [0, -.106, -.15], .06, .042), .03);
+  d = smin(d, cap(x, y, z, [.03, .0, -.115], [.032, -.028, -.172], .016, .022), .03);             // ridges beside the nose
+  d = smin(d, ell(x, y, z, 0, -.026, -.208, .03, .017, .02), .025);                            // nose
+  d = smin(d, cap(x, y, z, [0, .05, -.122], [.08, .05, -.098], .024, .022), .035);            // brow
+  if (!noEyes.v) d = smax(d, -(Math.hypot(x - EYE[0], y - EYE[1], z - EYEZ) - EYER - .0015), .006);
+  d = smin(d, cap(x, y, z, [.108, .012, .025], [.14, .05, .055], .036, .022), .014);                // swept-back ears
+  if (z < -.09) d = smax(d, -Math.max(Math.abs(y - mouthY(z)) - .0045, -d - .016, z + .1), .004);
+  // neck, deep chest, narrow waist, round belly
+  d = smin(d, cap(x, y, z, [0, -.05, .045], [0, -.27, .035], .078, .092), .05);
+  let t = ell(x, y, z, 0, -.365, .022, .158, .128, .125);
+  t = smin(t, ell(x, y, z, 0, -.335, -.055, .135, .075, .07), .07);                           // chest muscle
+  t = smin(t, ell(x, y, z, 0, -.53, -.006, .112, .11, .112), .07);                              // belly
+  t = smin(t, cap(x, y, z, [0, -.262, .025], S, .07, .08), .07);
+  d = smin(d, t, .06);
+  // tail: long and thin, sweeping out and down behind
+  if (x < .12 && z > .02) { let l = 9; for (let i = 0; i < 10; i++) l = Math.min(l, cap(x, y, z, TAIL[i], TAIL[i + 1], TAIL[i][3], TAIL[i + 1][3])); d = smin(d, l, .05); }
+  // arm: round shoulder, slim elbow, heavy forearm
+  let a = cap(x, y, z, S, E, .078, .056);
+  a = smin(a, cap(x, y, z, at(L1 + .1), W, .064, .05), .08);
   // hand
   const hx = x - W[0], hy = y - W[1], f = hx * A[0] + hy * A[1], q = hx * Q[0] + hy * Q[1];
-  let h = ell(f, z - S[2], q, .045, 0, 0, .075, .06, .036);
+  let h = ell(f, z - S[2], q, .045, 0, 0, .075, .058, .034);
+  h = smin(h, ell(f, z - S[2], q, .078, .008, -.014, .026, .05, .026), .03);                     // knuckles
   for (const g of DIG) h = smin(h, Math.min(cap(x, y, z, g[0], g[1], g[3], g[3] * .93), cap(x, y, z, g[1], g[2], g[3] * .93, g[3] * .84)), .016);
   a = smin(a, h, .06);
   return smin(d, a, .05);
 }
-// 0 green, 1 grey: heart-shaped face, ears, chest patch, palms
-function region() { return 0; }
+// 0 fur, 1 bare skin: face and muzzle, ears, hands up past the wrist
+function region(X, y, z) {
+  const x = Math.abs(X), f = (x - W[0]) * A[0] + (y - W[1]) * A[1];
+  if (x > .3) return f > -.05 ? 1 : 0;
+  if (y > -.17 && z < -.05 && (z < -.14 || (y < -.05 && z < -.085) || Math.hypot(x / .088, (y + .022) / .09) < 1)) return 1;
+  return x > .135 && y > -.03 && y < .1 && z < .06 ? 1 : 0;
+}
 
 /* surface nets over the implicit surface */
 function mesh(cell = .0105) {
-  const lo = [-1.06, -1.32, -.25], hi = [1.06, .25, .25];
+  const lo = [-1.06, -1.32, -.3], hi = [1.06, .25, .34];
   const n = lo.map((l, i) => Math.ceil((hi[i] - l) / cell) + 1), [nx, ny, nz] = n, B = 6;
   const F = new Float32Array(nx * ny * nz).fill(1), id = (i, j, k) => i + nx * (j + ny * k);
   for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
@@ -130,6 +153,7 @@ const noise3 = /* glsl */`
                mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 
 export function buildMonkey() {
+  noEyes.v = true; EYEZ = -.3; for (let i = 0; i < 80; i++) EYEZ += sdf(EYE[0], EYE[1], EYEZ) * .7; EYEZ += .0155; noEyes.v = false;
   const { P, N, I } = mesh(.0078), n = P.length / 3, reg = new Float32Array(n), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) {
     const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; 
@@ -139,7 +163,7 @@ export function buildMonkey() {
   const geo = new THREE.BufferGeometry(); geo.setIndex(I);
   for (const [k, a] of Object.entries({ position: new THREE.Float32BufferAttribute(P, 3), normal: new THREE.Float32BufferAttribute(N, 3), region: new THREE.BufferAttribute(reg, 1), skinIndex: new THREE.BufferAttribute(si, 4), skinWeight: new THREE.BufferAttribute(sw, 4) })) geo.setAttribute(k, a);
 
-  const U = { uFur: { value: new THREE.Color('#8d9297') }, uHeadPos: { value: new THREE.Vector3() }, uPlush: { value: plush() } };
+  const U = { uFur: { value: new THREE.Color('#d8d0bf') }, uHeadPos: { value: new THREE.Vector3() }, uPlush: { value: plush() } };
   const mat = patch(new THREE.MeshStandardMaterial({ roughness: .82, metalness: 0, envMapIntensity: .6 }), { key: 'plush', ao: .8, body: true, before(s) {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -159,16 +183,22 @@ export function buildMonkey() {
         pTex = tx*tw.x + ty*tw.y + tz*tw.z;
         float nap = pTex.r, soft = n3(vRest*13.), edge = vReg + (nap-.45)*.5 + (n3(vRest*60.)-.5)*.25;
         float g = smoothstep(.27, .73, edge);
-        vec3 green = uFur*mix(.68, 1.3, nap)*mix(.93, 1.07, soft); green = mix(green, green*vec3(1.1, 1.04, .9), smoothstep(.5, .75, nap));
-        vec3 grey = vec3(.45, .485, .54)*mix(.66, 1.34, nap)*mix(.96, 1.04, soft);
-        vec3 c = mix(green, grey, g);
-        if (false) {
-          vec2 e = vec2(abs(vRest.x)-.0725, vRest.y-.03); float nq = length((vec2(abs(vRest.x), vRest.y)-vec2(.0155, -.034))*vec2(1., .85));
-          float er = length(e)-.035, lid = -(e.x*.5+e.y*.866)-.0155;
-          c *= mix(1., .1, (1.-smoothstep(.001, .0055, er))*(1.-smoothstep(-.001, .003, lid))*smoothstep(-.02, .012, e.x*.8+e.y*.35)); // dark line along the outer rim
-          c = mix(vec3(.01), c, smoothstep(.0036, .0054, nq));                                           // two small nostrils
-          float mq = length(vec2(vRest.y+.08, max(abs(vRest.x)-.07, 0.)));
-          c = mix(mix(vec3(.05, .045, .05), vec3(.006), smoothstep(.0008, .0022, abs(vRest.y+.0815))), c, smoothstep(.006, .0078, mq));
+        vec3 fur = uFur*mix(.68, 1.25, nap)*mix(.88, 1.06, soft);
+        vec3 bare = vec3(.15, .034, .036)*mix(.75, 1.25, nap)*mix(.75, 1.25, soft);
+        vec3 c = mix(fur, bare, g);
+        float ax = abs(vRest.x);
+        if (vRest.z < -.09 && vRest.y > -.17) {
+          c = mix(c, vec3(.3, .075, .06), .6*smoothstep(.006, .0, abs(ax-.027))*smoothstep(-.115, -.14, vRest.z)*smoothstep(-.2, -.18, vRest.z)*smoothstep(-.045, -.035, vRest.y)*smoothstep(.02, .005, vRest.y)); // raw stripes down the muzzle
+          c = mix(c, c*.55, smoothstep(-.19, -.215, vRest.z)*smoothstep(-.05, -.04, vRest.y));
+          c = mix(vec3(.006), c, max(smoothstep(.0045, .0075, length((vec2(ax, vRest.y)-vec2(.0145+(vRest.y+.03)*.5, -.031))*vec2(.75, 1.))), step(-.17, vRest.z))); // flared nostrils
+          c *= smoothstep(.003, .0085, abs(vRest.y-(-.083-(vRest.z+.17)*.3)) + step(-.1, vRest.z));               // mouth
+          c *= mix(.25, 1., smoothstep(.016, .034, length(vec2(ax-.048, vRest.y-.018))));                             // sunken eyes
+        }
+        if (vRest.z < .0 && vRest.y < -.27 && ax < .05) { // the long sewn-up cut
+          float w = vRest.x - .006*sin(vRest.y*38.), on = smoothstep(-.56, -.54, vRest.y)*smoothstep(-.3, -.32, vRest.y);
+          float st = abs(fract(vRest.y*38.)-.5)/38.;
+          c = mix(c, vec3(.3, .05, .045), on*.75*smoothstep(.013, .003, abs(w)));
+          c = mix(c, vec3(.03, .01, .01), on*max(smoothstep(.0035, .0015, abs(w)), smoothstep(.0028, .0014, st)*smoothstep(.021, .019, abs(w))));
         }
         diffuseColor.rgb = c;`)
       .replace('#include <normal_fragment_maps>', `{ vec2 b = pTex.gb*2.-1.; vec3 up = normalize((viewMatrix*vec4(0., 1., 0., 0.)).xyz), sx = cross(up, normal);
@@ -185,24 +215,23 @@ export function buildMonkey() {
   skin.castShadow = skin.receiveShadow = true;
   for (const b of bones) b.matrixAutoUpdate = false;
 
-  /* eyes: shallow white domes just under the skin, seen through the openings in the face */
-  const eyes = [], head = bones[1], J1 = JOINT[1], RE = .085, blinkU = { value: 0 }, eyeTex = s => {
-    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#f6f5f2'; x.fillRect(0, 0, 256, 256);
-    x.fillStyle = '#030303'; x.beginPath(); x.ellipse(128 + s * 31, 128 + 14, 78, 80, 0, 0, 7); x.fill();
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  /* eyes: amber balls in dark sockets, and two fangs */
+  const head = bones[1], J1 = JOINT[1], blinkU = { value: 0 }, whites = [];
+  const eyeTex = glow => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = glow ? '#000' : '#1a0d08'; x.fillRect(0, 0, 128, 128);
+    const g = x.createRadialGradient(64, 64, 8, 64, 64, 42); g.addColorStop(0, '#ffd75a'); g.addColorStop(.7, '#e08a12'); g.addColorStop(1, '#5a2504'); x.fillStyle = g; x.beginPath(); x.arc(64, 64, 42, 0, 7); x.fill();
+    x.fillStyle = '#000'; x.beginPath(); x.arc(64, 64, 15, 0, 7); x.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   };
-  const whites = [];
-  noEyes.v = true;
+  const em = new THREE.MeshPhysicalMaterial({ map: eyeTex(false), emissiveMap: eyeTex(true), emissive: '#ffffff', emissiveIntensity: .3, roughness: .2, envMapIntensity: .4, clearcoat: .5 });
+  const fm = new THREE.MeshStandardMaterial({ color: '#e6d9b4', roughness: .4, map: null }); whites.push(em);
   for (const s of [-1, 1]) {
-    let z = -.25; for (let i = 0; i < 60; i++) z += sdf(EYE[0], EYE[1], z) * .7; // skin above the eye
-    const h = .004, nr = new THREE.Vector3(sdf(EYE[0] + h, EYE[1], z) - sdf(EYE[0] - h, EYE[1], z), sdf(EYE[0], EYE[1] + h, z) - sdf(EYE[0], EYE[1] - h, z), sdf(EYE[0], EYE[1], z + h) - sdf(EYE[0], EYE[1], z - h)).normalize();
-    nr.x *= s; const g = new THREE.SphereGeometry(RE, 32, 14, 0, Math.PI * 2, 0, .56), p = g.attributes.position, uv = g.attributes.uv; g.rotateX(-Math.PI / 2);
-    for (let i = 0; i < p.count; i++) uv.setXY(i, .5 - p.getX(i) / .08, p.getY(i) / .08 + .5); // flat projection, mirrored because the face looks along -z
-    const m = new THREE.MeshPhysicalMaterial({ map: eyeTex(s), roughness: .3, envMapIntensity: .35, clearcoat: .35, clearcoatRoughness: .1 }); whites.push(m);
-    const o = new THREE.Mesh(g, m); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), nr); o.userData.q = o.quaternion.clone();
-    o.position.set(s * EYE[0] - J1[0], EYE[1] - J1[1], z - J1[2]).addScaledVector(nr, -RE - .002); eyes.push({ o, s });
+    const g = new THREE.SphereGeometry(EYER, 24, 16), p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, .5 - p.getX(i) / EYER / 2, .5 + p.getY(i) / EYER / 2); // flat projection along the gaze
+    const o = new THREE.Mesh(g, em); o.position.set(s * EYE[0] - J1[0], EYE[1] - J1[1], EYEZ - J1[2]); head.add(o);
+    const fx = .03, fy = mouthY(-.19) + .004; let z = -.3; for (let i = 0; i < 80; i++) z += sdf(fx, fy + .006, z) * .7;
+    const t = new THREE.Mesh(new THREE.ConeGeometry(.0055, .026, 10).rotateX(Math.PI), fm); t.position.set(s * fx - J1[0], fy - .008 - J1[1], z + .006 - J1[2]); head.add(t);
   }
-  noEyes.v = false;
 
   /* ---- posing ---- */
   const v = () => new THREE.Vector3(), q = () => new THREE.Quaternion(), M = new THREE.Matrix4();
@@ -270,10 +299,14 @@ export function buildMonkey() {
     blinkU.value = shut;
     first = false;
   }
+  patch(fm, { key: 'fang', ao: .2, body: true, before(s) {
+    s.uniforms.uHeadPos = U.uHeadPos;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHeadPos;').replace('#include <color_fragment>', 'if (distance(cameraPosition, uHeadPos) < .3) discard;\n#include <color_fragment>');
+  } });
   for (const m of whites) patch(m, { key: 'eye', ao: .2, body: true, before(s) { // hidden from the camera that looks out of them
     s.uniforms.uHeadPos = U.uHeadPos; s.uniforms.uBlink = blinkU;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHeadPos; uniform float uBlink;')
-      .replace('#include <color_fragment>', 'if (distance(cameraPosition, uHeadPos) < .3) discard;\n#include <color_fragment>\nif (vMapUv.y > 1. - uBlink*1.0) diffuseColor.rgb = vec3(.3, .31, .33);');
+      .replace('#include <color_fragment>', 'if (distance(cameraPosition, uHeadPos) < .3) discard;\n#include <color_fragment>\nif (vMapUv.y > 1. - uBlink*1.0) diffuseColor.rgb = vec3(.07, .018, .018);');
   } });
 ;
 
