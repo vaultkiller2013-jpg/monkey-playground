@@ -11,7 +11,7 @@ const store = { get: k => { try { return localStorage.getItem(k); } catch { retu
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
 let dpr = min(devicePixelRatio, coarse ? 1.4 : 1.75); renderer.setPixelRatio(dpr);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.xr.enabled = true; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .05, 500), rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 
@@ -116,8 +116,27 @@ $('furs').onchange = e => { setFur(e.target.value); hop = 1; }; let hop = 0; set
 /* ---------- VR: real hands drive the same solver ---------- */
 const grips = [0, 1].map(i => { const g = renderer.xr.getControllerGrip(i); rig.add(g); g.addEventListener('connected', e => { g.src = e.data; }); g.addEventListener('disconnected', () => { g.src = null; }); return g; });
 const vr = { on: false, ready: false, last: V(), delta: V(), off: [V(), V()], yaw: 0, snap: false }, q = new THREE.Quaternion(), Y = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V();
-navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => { $('vr').hidden = !ok; if (ok) $('note').textContent = 'In VR your real hands do everything: touch the ground and shove. The right stick turns. At the dummy, squeeze to grab a part and pull; A or X puts it back together.'; }).catch(() => { });
-$('vr').onclick = async () => { audio(); try { const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }); renderer.xr.setFoveation(1); await renderer.xr.setSession(s); vr.on = true; vr.ready = false; playing = true; vr.yaw = view.yaw; document.body.classList.add('playing'); const keep = world.grass.instanceCount; world.grass.instanceCount = min(keep, headset ? 26000 : 60000); s.addEventListener('end', () => { vr.on = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); world.grass.instanceCount = keep; size(); stop(); }); } catch { $('note').textContent = 'The headset did not start. Check that it is awake, then try again.'; } };
+const LIVE = 'https://vaultkiller2013-jpg.github.io/monkey-playground/knuckle-meadow/', say = t => { $('note').textContent = t; };
+let canVR = false;
+/** Why VR can't start here, in words a player can act on. Empty when it can. */
+async function whyNotVR() {
+  if (!navigator.xr) return window.self !== window.top || !isSecureContext ? `VR can't start from this page. Open ${LIVE} in your headset's browser.` : headset ? 'This headset browser has VR turned off for this page. Update the browser, then reload.' : `This browser has no VR. Open ${LIVE} in the headset's own browser, or use Chrome or Edge on a PC with the headset connected.`;
+  try { if (await navigator.xr.isSessionSupported('immersive-vr')) return ''; } catch { return `VR is blocked on this page. Open ${LIVE} directly in your headset's browser.`; }
+  return headset ? 'The headset says VR is not available. Close other VR apps, then reload this page.' : `No headset found on this computer. Open ${LIVE} in the headset's own browser. For a headset plugged into a PC, start Quest Link, SteamVR or its own app first, then press Enter VR again.`;
+}
+const checkVR = async () => { const why = await whyNotVR(); canVR = !why; if (canVR && !vr.on) say('VR is ready. Touch the ground and shove to move; the right stick turns. At the dummy, squeeze to grab and pull; A or X puts him back together.'); return why; };
+checkVR(); navigator.xr?.addEventListener?.('devicechange', checkVR);
+$('vr').onclick = async () => {
+  audio(); if (!canVR) { const why = await checkVR(); if (why) return say(why); }
+  let s; try { s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }); }
+  catch (e) { return say(e.name === 'SecurityError' ? 'The browser needs a fresh press. Press Enter VR once more.' : `VR did not start (${e.name}: ${e.message}). If the browser asked for permission, allow it, then press Enter VR again.`); }
+  try {
+    renderer.xr.setReferenceSpaceType((s.enabledFeatures ? s.enabledFeatures.includes('local-floor') : true) ? 'local-floor' : 'local'); await renderer.xr.setSession(s); renderer.xr.setFoveation(1);
+  } catch (e) { s.end().catch(() => { }); return say(`VR opened but the game could not draw in it (${e.name}: ${e.message}).`); }
+  vr.on = true; vr.ready = false; playing = true; vr.yaw = view.yaw; document.body.classList.add('playing');
+  const keep = world.grass.instanceCount; world.grass.instanceCount = min(keep, headset ? 26000 : 60000);
+  s.addEventListener('end', () => { vr.on = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.scale.set(1, 1, 1); world.grass.instanceCount = keep; size(); stop(); });
+};
 function readVR(frame) {
   const space = renderer.xr.getReferenceSpace(), pose = frame?.getViewerPose(space); if (!pose) return null;
   const p = pose.transform.position, o = pose.transform.orientation; a1.set(p.x, p.y, p.z); if (!vr.ready) { vr.last.copy(a1); vr.ready = true; }

@@ -14,7 +14,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #title>*{pointer-events:auto;max-width:460px}.go button{padding:0 16px}#play{padding:0 30px!important}
 .playing #title{opacity:0;visibility:hidden}
 h1{margin:0;font:400 clamp(44px,6.4vw,82px)/.92 "Lilita One",Impact,sans-serif;text-wrap:balance}
-p{margin:0}
+p{margin:0}#note{overflow-wrap:anywhere}#note:empty{display:none}
 .go{display:flex;gap:12px;flex-wrap:wrap}
 button{font:800 17px/1 Nunito,system-ui,sans-serif;color:inherit;border:0;border-radius:14px;min-height:48px;padding:0 20px;cursor:pointer;background:#0d2f20b8}
 button:hover{background:#0d2f20e6}
@@ -55,7 +55,7 @@ dl.touch,#pads{display:none}
 <main id="title">
 <h1>Knuckle Meadow</h1>
 <p>No legs, no walk button. Your hands stick to what they touch, so push, pull and fling yourself around.</p>
-<div class="go"><button id="play">Play</button><button id="vr" hidden>Enter VR</button><button id="sound">Sound on</button><button id="blood">Blood on</button><button id="fix">Fix dummy</button></div>
+<div class="go"><button id="play">Play</button><button id="vr">Enter VR</button><button id="sound">Sound on</button><button id="blood">Blood on</button><button id="fix">Fix dummy</button></div>
 <fieldset><legend>Fur</legend><div id="furs"></div></fieldset>
 <dl class="mouse">
 <dt>W A S D</dt><dd>Knuckle run, Shift to sprint</dd>
