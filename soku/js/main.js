@@ -9,7 +9,7 @@ import { buildMonkey } from './monkey.js';
 import { SH, setLite } from './shade.js';
 import { Sound } from './sound.js';
 
-const $ = id => document.getElementById(id), STEP = 1 / 120, SHELLS = 18, VR_SHELLS = 8;
+const $ = id => document.getElementById(id), STEP = 1 / 120;
 const say = async s => { $('load').textContent = s; await new Promise(r => setTimeout(r, 30)); };
 
 async function boot() {
@@ -22,7 +22,7 @@ async function boot() {
   await say('Building the hall'); const hall = buildFacility(renderer); scene.add(hall.scene);
   await say('Lighting it');
   { const pm = new THREE.PMREMGenerator(renderer), room = new THREE.Scene(); hall.mirror.visible = false; hall.scene.position.set(0, -4.2, 0); room.add(hall.scene); room.updateMatrixWorld(true); scene.environment = pm.fromScene(room, .015, .1, 40).texture; hall.scene.position.set(0, 0, 0); scene.add(hall.scene); hall.mirror.visible = true; scene.environmentIntensity = .75; }
-  await say('Growing fur'); const ape = buildMonkey({ shells: SHELLS }); scene.add(ape.group);
+  await say('Waking the monkey'); const ape = buildMonkey(); scene.add(ape.group);
   const sound = new Sound(), pl = new Player(hall.world, { x: 0, y: 1.5, z: 0 }, 0);
   const setFur = c => { ape.uniforms.uFur.value.set(c); hall.info.color = c; try { localStorage.setItem('soku-fur', c); } catch {} };
   try { const c = localStorage.getItem('soku-fur'); if (c && /^#[0-9a-f]{6}$/.test(c)) setFur(c); } catch {}
@@ -50,10 +50,10 @@ async function boot() {
   addEventListener('mousedown', e => { if (mode === 'play' && e.button !== 1) grab[e.button ? 1 : 0] = true; }); addEventListener('mouseup', e => { if (e.button !== 1) grab[e.button ? 1 : 0] = false; }); addEventListener('contextmenu', e => e.preventDefault());
 
   /* ---- headset ---- */
-  const vr = { prev: null, yaw: 0, turned: false, off: [new THREE.Vector3(-.25, -.5, -.2), new THREE.Vector3(.25, -.5, -.2)], old: null, q: [new THREE.Quaternion(), new THREE.Quaternion()], pads: [null, null] };
+  const vr = { prev: null, yaw: 0, turned: false, off: [new THREE.Vector3(-.25, -.5, -.2), new THREE.Vector3(.25, -.5, -.2)], old: null, aims: [-1, 1].map(s => ({ fwd: new THREE.Vector3(0, 0, -1), back: new THREE.Vector3(s, 0, 0) })), pads: [null, null] };
   const xrOk = navigator.xr ? await navigator.xr.isSessionSupported('immersive-vr').catch(() => false) : false;
   document.body.dataset.xr = xrOk ? 'yes' : 'no';
-  const setQuality = lite => { setLite(lite); hall.lite(lite); ape.quality(lite, lite ? VR_SHELLS : SHELLS); renderer.shadowMap.enabled = !lite; ape.coat.material.needsUpdate = ape.skin.material.needsUpdate = true; hall.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); };
+  const setQuality = lite => { setLite(lite); hall.lite(lite); renderer.shadowMap.enabled = !lite; ape.skin.material.needsUpdate = true; hall.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); };
   $('vr').onclick = async () => {
     $('note').textContent = ''; sound.start();
     try {
@@ -74,7 +74,11 @@ async function boot() {
     if (Math.abs(sx) > .7 && !vr.turned) { vr.turned = true; snap = sx > 0 ? -Math.PI / 4 : Math.PI / 4; vr.yaw += snap; } else if (Math.abs(sx) < .3) vr.turned = false;
     R.setFromAxisAngle(Y, vr.yaw);
     const headNow = A.set(hl.x, hl.y, hl.z).clone(), moved = vr.prev && !snap ? headNow.clone().sub(vr.prev).applyQuaternion(R) : new THREE.Vector3(); if (moved.length() > .5) moved.set(0, 0, 0); vr.prev = headNow;
-    pads.forEach((p, i) => { const g = p && frame.getPose(p.gripSpace || p.targetRaySpace, ref); if (!g) return; const q = g.transform; vr.off[i].set(q.position.x, q.position.y, q.position.z).sub(headNow).applyQuaternion(R); vr.q[i].set(q.orientation.x, q.orientation.y, q.orientation.z, q.orientation.w).premultiply(R); });
+    pads.forEach((p, i) => { const g = p && frame.getPose(p.gripSpace || p.targetRaySpace, ref); if (!g) return; const q = g.transform; vr.off[i].set(q.position.x, q.position.y, q.position.z).sub(headNow).applyQuaternion(R);
+      // fingers follow where the controller points; the back of the hand comes from how it is gripped, eased a little towards level
+      const ray = frame.getPose(p.targetRaySpace, ref)?.transform.orientation || q.orientation, a = vr.aims[i], k = i ? 1 : -1; Q.set(ray.x, ray.y, ray.z, ray.w).premultiply(R); a.fwd.set(0, 0, -1).applyQuaternion(Q);
+      Q.set(q.orientation.x, q.orientation.y, q.orientation.z, q.orientation.w).premultiply(R); a.back.set(k, 0, 0).applyQuaternion(Q); a.back.y += 1.3 * Math.min(1, a.back.y + 1); a.back.normalize();
+    });
     Q.set(ho.x, ho.y, ho.z, ho.w).premultiply(R); E.setFromQuaternion(Q, 'YXZ'); pl.yaw = E.y; pl.pitch = E.x; vr.roll = E.z;
     if (snap || !vr.old) { vr.old = vr.off.map(o => o.clone()); pl.hands.forEach((h, i) => { h.touch = false; h.next = null; h.pos = pl.w.cast(pl.p, { x: pl.p.x + vr.off[i].x, y: pl.p.y + vr.off[i].y, z: pl.p.z + vr.off[i].z }, CFG.handR).p; }); pl.hist.length = 0; }
     const n = Math.max(1, Math.min(8, Math.round(dt / STEP))), h = dt / n, part = { x: moved.x / n, y: moved.y / n, z: moved.z / n };
@@ -89,22 +93,22 @@ async function boot() {
 
   const pressed = new Set();
   function frameStep(dt) { // things shared by every mode
-    const sp = Math.hypot(pl.v.x, pl.v.y, pl.v.z); hall.info.speed = sp; hall.info.height = Math.max(0, pl.p.y - .85);
+    const sp = Math.hypot(pl.v.x, pl.v.y, pl.v.z); hall.info.speed = sp; hall.info.height = Math.max(0, pl.p.y - .715);
     if (mode !== 'menu') { hall.info.top = Math.max(hall.info.top, sp); hall.info.high = Math.max(hall.info.high, hall.info.height); }
     pl.hands.forEach((h, i) => {
       if (h.hit) { const k = Math.min(1, h.hit); h.hit = 0; if (mode !== 'menu') { sound.slap(h.tag, k, h.s * .5); vr.pads[i]?.gamepad?.hapticActuators?.[0]?.pulse?.(.25 + k * .6, 35); } }
-      SH.uBlob.value[i].set(h.pos.x, h.pos.y + .02, h.pos.z, .085);
+      SH.uBlob.value[i].set(h.pos.x, h.pos.y + .02, h.pos.z, .07);
       hall.buttons.forEach((b, j) => { const d = Math.hypot(h.pos.x - b.pos.x, (h.pos.y - b.pos.y) * .8, h.pos.z - b.pos.z), id = i * 10 + j; if (d < .15 && mode !== 'menu') { if (!pressed.has(id) && ![...pressed].some(q => q / 10 | 0 === i)) { setFur(b.color); sound.beep(j); b.t = 1; } pressed.add(id); } else if (d > .2) pressed.delete(id); });
     });
     hall.buttons.forEach(b => { b.t = Math.max(0, (b.t || 0) - dt * 4); b.mesh.position.y = b.y - .035 * b.t; b.mesh.material.emissiveIntensity = .35 + b.t * 2; });
-    SH.uBlob.value[2].set(pl.p.x, pl.p.y - .4, pl.p.z, .24);
+    SH.uBlob.value[2].set(pl.p.x, pl.p.y - .32, pl.p.z, .19);
     if (pl.impact) { dip = Math.max(dip, pl.impact); sound.slap(pl.hands[0].tag, pl.impact, 0); pl.impact = 0; } if (pl.jumped) { pl.jumped = false; sound.slap(pl.hands[0].tag, .8, 0); }
     sound.wind(sp);
   }
 
   const look = new THREE.Vector3(), side = new THREE.Vector3();
   function pose(dt) {
-    const s = { p: pl.p, v: pl.v, yaw: pl.yaw, pitch: pl.pitch, hands: pl.hands, mode: pl.mode, quats: mode === 'vr' ? vr.q : null, roll: mode === 'vr' ? vr.roll : 0, glance: mode === 'menu' ? Math.sin(time * .7) * .35 : 0 };
+    const s = { p: pl.p, v: pl.v, yaw: pl.yaw, pitch: pl.pitch, hands: pl.hands, mode: pl.mode, aims: mode === 'vr' ? vr.aims : null, roll: mode === 'vr' ? vr.roll : 0, glance: mode === 'menu' ? Math.sin(time * .7) * .35 : 0 };
     ape.pose(s, dt);
   }
   function tick(now, frame) {
@@ -127,7 +131,7 @@ async function boot() {
     if (mode === 'vr') {
       const d = Math.hypot(pl.p.x - mp.x, pl.p.y - mp.y, pl.p.z - mp.z), cy = -Math.sin(pl.yaw) * (mp.x - pl.p.x) - Math.cos(pl.yaw) * (mp.z - pl.p.z);
       hall.mirror.visible = d < 11;
-      if (d < 7 && cy > -.5 && (mirrorTick++ % 2 === 0 || d < 2.5)) { mono.position.set(pl.p.x, pl.p.y, pl.p.z); mono.lookAt(mp); mono.updateMatrixWorld(true); scene.updateMatrixWorld(); mirrorDraw(renderer, scene, mono); }
+      if (cy > -.5 && (mirrorTick++ % (d < 2.5 ? 1 : d < 7 ? 2 : 6) === 0)) { mono.position.set(pl.p.x, pl.p.y, pl.p.z); mono.lookAt(mp); mono.updateMatrixWorld(true); scene.updateMatrixWorld(); mirrorDraw(renderer, scene, mono); }
       renderer.render(scene, camera); return;
     }
     hall.mirror.visible = true; dip *= Math.exp(-7 * dt);

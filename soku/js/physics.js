@@ -108,8 +108,8 @@ export class World {
 
 /* ---------- player ---------- */
 export const CFG = {
-  gravity: 9.8, handR: 0.055, headR: 0.2, torsoR: 0.19, torsoY: -0.38,
-  ride: 0.8, reach: 0.97, grabReach: 1.16, walk: 4.3, run: 7, climb: 2.9, jump: 5.7, maxSpeed: 9, vrSpeed: 7, handSpeed: 13,
+  gravity: 9.8, handR: 0.055, headR: 0.2, torsoR: 0.17, torsoY: -0.3,
+  ride: 0.66, reach: 0.97, grabReach: 1.16, walk: 4.3, run: 7, climb: 2.9, jump: 5.7, maxSpeed: 9, vrSpeed: 7, handSpeed: 13,
 };
 const makeHand = s => ({ s, off: V(s * 0.38, -CFG.ride, -0.2), pos: V(), touch: false, n: V(0, 1, 0), tag: 'metal',
   grip: false, held: false, view: null, step: 0, from: null, latch: false, hit: 0, air: 0, toward: 0.5, err: null });
@@ -171,7 +171,7 @@ export class Player {
     const speed = (inp.run ? CFG.run : CFG.walk) * Math.min(1, ml);
     let S, duty;
     if (wall) { S = 0.72; duty = 0.56; this.phase += dt * CFG.climb * duty / S; }
-    else if (moving) { S = inp.run ? 1.12 : 0.9; duty = inp.run ? 0.4 : 0.48; this.phase += dt * Math.max(1.5, speed) * duty / S; }
+    else if (moving) { S = inp.run ? 0.98 : 0.8; duty = inp.run ? 0.4 : 0.48; this.phase += dt * Math.max(1.5, speed) * duty / S; }
     this.phase %= 1;
     this.mode = holding ? 'hold' : wall ? 'climb' : moving ? 'run' : 'idle';
     const side = wall ? V(-wall.n.z, 0, wall.n.x) : right; // viewer's right when facing the wall

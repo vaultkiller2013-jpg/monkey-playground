@@ -1,16 +1,16 @@
-// The monkey: an implicit surface (smoothly blended blobs) turned into one skinned
-// mesh, covered with shells of fur. No legs, long arms, three digits per hand.
+// The monkey: an implicit surface (smoothly blended blobs) turned into one closed skinned
+// mesh with a painted plush texture. No legs, long arms, three digits per hand.
 import * as THREE from 'three';
 import { patch } from './shade.js';
 
-const S = [.2, -.29, .02], A = [.8, -.6, 0], L1 = .44, L2 = .42;            // right shoulder, arm axis, bone lengths
+const SIZE = .78, S = [.17, -.265, .02], A = [.64, -.76837, 0], L1 = .48, L2 = .46;            // right shoulder, arm axis, bone lengths
 const at = d => [S[0] + A[0] * d, S[1] + A[1] * d, S[2] + A[2] * d];
-const E = at(L1), W = at(L1 + L2), Q = [-.6, -.8, 0];                        // elbow, wrist, palm normal
+const E = at(L1), W = at(L1 + L2), Q = [-.76837, -.64, 0];                        // elbow, wrist, palm normal
 const hp = (f, s, q = 0) => [W[0] + A[0] * f + Q[0] * q, W[1] + A[1] * f + Q[1] * q, W[2] + s]; // point in the hand: forward, side, palmward
 const DIG = [ // three chunky digits: [knuckle, middle, tip, radius]
-  [hp(.095, .034), hp(.165, .056, -.006), hp(.222, .068, .02), .028],
-  [hp(.1, -.022), hp(.178, -.034, -.006), hp(.238, -.036, .02), .028],
-  [hp(.03, -.045, .004), hp(.072, -.098, .002), hp(.112, -.128, .02), .026],
+  [hp(.095, .034), hp(.15, .05, -.004), hp(.197, .06, .014), .029],
+  [hp(.1, -.022), hp(.16, -.03, -.004), hp(.21, -.032, .014), .029],
+  [hp(.03, -.045, .004), hp(.068, -.09, .002), hp(.102, -.116, .014), .027],
 ];
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
 const smax = (a, b, k) => -smin(-a, -b, k);
@@ -42,29 +42,29 @@ function sdf(X, y, z) {
   d = smin(d, ear, .02);
   d = smax(d, -mouth(X, y, z), .006);
   // trunk: wide shoulders, rounded off where legs would be
-  d = smin(d, cap(x, y, z, [0, -.08, .03], [0, -.27, .03], .1, .118), .08);
-  let t = ell(x, y, z, 0, -.33, .025, .215, .13, .135);
-  t = smin(t, ell(x, y, z, 0, -.455, .01, .176, .175, .142), .09);
-  t = smin(t, ell(x, y, z, .068, -.345, -.055, .09, .075, .05), .05);        // pecs
-  d = smin(d, t, .06);
-  // arm
-  let a = cap(x, y, z, S, E, .088, .063);
-  a = smin(a, cap(x, y, z, at(.12), at(.3), .07, .064), .05);
-  a = smin(a, cap(x, y, z, E, at(L1 + .17), .06, .072), .05);                // heavy forearm
-  a = smin(a, cap(x, y, z, at(L1 + .17), W, .072, .046), .04);
+  // neck, shoulders and egg-shaped trunk flow into each other, rounded off where legs would be
+  d = smin(d, cap(x, y, z, [0, -.08, .02], [0, -.25, .025], .096, .135), .09);
+  let t = ell(x, y, z, 0, -.345, .02, .19, .17, .135);
+  t = smin(t, ell(x, y, z, 0, -.47, .012, .168, .175, .138), .12);
+  t = smin(t, cap(x, y, z, [0, -.215, .025], S, .085, .092), .1);
+  d = smin(d, t, .09);
+  // arm: one tapering tube with a full forearm
+  let a = cap(x, y, z, S, E, .09, .068);
+  a = smin(a, cap(x, y, z, E, at(L1 + .2), .068, .07), .06);
+  a = smin(a, cap(x, y, z, at(L1 + .2), W, .07, .05), .05);
   // hand
   const hx = x - W[0], hy = y - W[1], f = hx * A[0] + hy * A[1], q = hx * Q[0] + hy * Q[1];
   let h = ell(f, z - S[2], q, .05, 0, 0, .075, .06, .034);
   for (const g of DIG) h = smin(h, Math.min(cap(x, y, z, g[0], g[1], g[3], g[3] * .93), cap(x, y, z, g[1], g[2], g[3] * .93, g[3] * .84)), .016);
-  a = smin(a, h, .035);
-  return smin(d, a, .05);
+  a = smin(a, h, .05);
+  return smin(d, a, .1);
 }
 // 0 green fur, 1 grey fur, 2 dark
 function region(X, y, z) {
   const x = Math.abs(X);
   if (ell(x, y, z, .0125, -.022, -.178, .0065, .006, .014) < .001) return 2;
   const f = (x - W[0]) * A[0] + (y - W[1]) * A[1];
-  if (x > .3 && f > -.035) return 1;
+  if (x > .3 && f > -.02) return 1;
   if (z < .02 && y > -.15) {
     const e = Math.hypot((x - .047) / .068, (y - .03) / .064), m = Math.hypot(x / .122, (y + .062) / .088);
     if (e < 1 || m < 1) return 1;
@@ -76,7 +76,7 @@ function region(X, y, z) {
 
 /* surface nets over the implicit surface */
 function mesh(cell = .0105) {
-  const lo = [-1.13, -.99, -.25], hi = [1.13, .25, .25];
+  const lo = [-1.06, -1.25, -.25], hi = [1.06, .25, .25];
   const n = lo.map((l, i) => Math.ceil((hi[i] - l) / cell) + 1), [nx, ny, nz] = n, B = 6;
   const F = new Float32Array(nx * ny * nz).fill(1), id = (i, j, k) => i + nx * (j + ny * k);
   for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
@@ -113,102 +113,97 @@ function mesh(cell = .0105) {
   return { P, N, I };
 }
 
-// bones: 0 trunk, 1 head, then per side (left, right): upper arm, forearm, hand, fingers, thumb
-const JOINT = [[0, -.35, 0], [0, -.06, .01]];
-for (const s of [-1, 1]) for (const j of [S, E, W, hp(.085, .006), DIG[2][0]]) JOINT.push([s * j[0], j[1], j[2]]);
+// bones: 0 trunk, 1 head, then per side: shoulder, upper arm, elbow, forearm, wrist, hand, fingers, thumb.
+// Shoulder, elbow and wrist are half-way bones: they turn half as far as the joint, so skin never pinches or tears.
+const JOINT = [[0, -.35, 0], [0, -.1, .015]], SIDE = 8;
+for (const s of [-1, 1]) for (const j of [S, S, E, E, W, W, hp(.085, .006), DIG[2][0]]) JOINT.push([s * j[0], j[1], j[2]]);
 const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 function weights(X, y, z) {
-  const x = Math.abs(X), o = X < 0 ? 2 : 7, f = (x - S[0]) * A[0] + (y - S[1]) * A[1];
-  const off = Math.hypot(x - S[0] - A[0] * f, y - S[1] - A[1] * f, z - S[2]);
-  const arm = sm(-.1, .13, f - Math.max(0, off - .09) * 1.5) * sm(.12, .2, x);
-  const w = new Map(), put = (b, v) => v > .001 && w.set(b, (w.get(b) || 0) + v);
-  const head = sm(-.21, -.12, y) * (1 - arm); put(1, head); put(0, 1 - arm - head);
-  const fore = sm(L1 - .075, L1 + .075, f), hand = sm(L1 + L2 - .05, L1 + L2 + .03, f), g = f - L1 - L2;
-  const th = sm(-.055, -.085, z - S[2]) * sm(.01, .04, g), fi = sm(.075, .115, g) * (1 - th);
-  put(o, arm * (1 - fore)); put(o + 1, arm * (fore - hand)); put(o + 2, arm * hand * (1 - th - fi)); put(o + 3, arm * hand * fi); put(o + 4, arm * hand * th);
+  const x = Math.abs(X), o = X < 0 ? 2 : 2 + SIDE, f = (x - S[0]) * A[0] + (y - S[1]) * A[1], w = new Map();
+  const put = (b, v) => v > .0005 && w.set(b, (w.get(b) || 0) + v);
+  const chain = (t, a, mid, b, k) => { put(a, k * Math.max(0, 1 - 2 * t)); put(mid, k * (1 - Math.abs(2 * t - 1))); return k * Math.max(0, 2 * t - 1); };
+  const head = sm(-.24, -.11, y) * sm(.24, .17, x); put(1, head);
+  let k = chain(sm(-.15, .17, f + Math.max(0, x - S[0]) * .25) * sm(.03, .15, x), 0, o, o + 1, 1 - head);
+  if (k) k = chain(sm(L1 - .12, L1 + .12, f), o + 1, o + 2, o + 3, k);
+  if (k) {
+    k = chain(sm(L1 + L2 - .2, L1 + L2 + .045, f), o + 3, o + 4, o + 5, k);
+    const g = f - L1 - L2, th = sm(-.045, -.08, z - S[2]) * sm(.0, .05, g), fi = sm(.065, .12, g) * (1 - th);
+    w.delete(o + 5); put(o + 5, k * (1 - th - fi)); put(o + 6, k * fi); put(o + 7, k * th);
+  }
   const l = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4), t = l.reduce((a, b) => a + b[1], 0);
   while (l.length < 4) l.push([0, 0]);
   return [l.map(a => a[0]), l.map(a => a[1] / t)];
 }
 
-const FUR_V = /* glsl */`
-  attribute float region; attribute float furLen;
-  varying vec3 vRest; varying vec3 vRN; varying float vReg; varying float vH; varying float vHead;`;
-const FUR_F = /* glsl */`
-  uniform vec3 uFur; uniform vec3 uHeadPos;
-  varying vec3 vRest; varying vec3 vRN; varying float vReg; varying float vH; varying float vHead;
-  vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
-  float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-    return mix(mix(mix(h33(i).x,h33(i+vec3(1,0,0)).x,f.x),mix(h33(i+vec3(0,1,0)).x,h33(i+vec3(1,1,0)).x,f.x),f.y),
-               mix(mix(h33(i+vec3(0,0,1)).x,h33(i+vec3(1,0,1)).x,f.x),mix(h33(i+vec3(0,1,1)).x,h33(i+vec3(1,1,1)).x,f.x),f.y),f.z); }`;
-
-function coatGeometry(cell) {
-  const { P, N, I } = mesh(cell), n = P.length / 3, reg = new Float32Array(n), fl = new Float32Array(n), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) {
-    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], r = region(x, y, z), ax = Math.abs(x);
-    reg[i] = r;
-    const sock = sm(.034, .052, Math.hypot(ax - .052, y - .03, (z + .158) * .9)), dark = sm(.004, .02, mouth(x, y, z));
-    const g = (ax - W[0]) * A[0] + (y - W[1]) * A[1], hand = ax > .3 ? sm(.06, -.06, g) : 1;
-    const face = z < -.02 && y > -.16 ? sm(.1, .17, Math.hypot(ax * .9, y + .01)) : 1;
-    fl[i] = r === 2 ? 0 : .0165 * sock * dark * (.2 + .8 * hand) * (.3 + .7 * face);
-    const [b, w] = weights(x, y, z); si.set(b, i * 4); sw.set(w, i * 4);
+// short plush: thousands of soft downward strokes -> height, then a normal map. Tiles.
+function plush() {
+  const n = 512, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.fillStyle = '#5a5a5a'; x.fillRect(0, 0, n, n); x.lineCap = 'round';
+  let q = 5; const R = () => (q = q * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 15000; i++) {
+    const X = R() * n, Y = R() * n, l = 9 + R() * 17, b = (R() - .5) * 8, v = 20 + R() * 225 | 0; x.strokeStyle = `rgba(${v},${v},${v},.62)`; x.lineWidth = 1.2 + R() * 1.8;
+    for (const ox of [0, -n, n]) for (const oy of [0, -n, n]) { if (X + ox < -30 || X + ox > n + 30 || Y + oy < -30 || Y + oy > n + 30) continue; x.beginPath(); x.moveTo(X + ox, Y + oy); x.quadraticCurveTo(X + ox + b, Y + oy + l * .5, X + ox + b * .4, Y + oy + l); x.stroke(); }
   }
-  const attrs = { position: new THREE.Float32BufferAttribute(P, 3), normal: new THREE.Float32BufferAttribute(N, 3),
-    region: new THREE.BufferAttribute(reg, 1), furLen: new THREE.BufferAttribute(fl, 1),
-    skinIndex: new THREE.BufferAttribute(si, 4), skinWeight: new THREE.BufferAttribute(sw, 4) };
-  return { attrs, I, n };
+  const d = x.getImageData(0, 0, n, n), h = new Float32Array(n * n); for (let i = 0; i < h.length; i++) h[i] = d.data[i * 4] / 255;
+  for (let y = 0; y < n; y++) for (let X = 0; X < n; X++) { const i = y * n + X; d.data[i * 4 + 1] = 128 + 190 * (h[y * n + (X + 1) % n] - h[y * n + (X + n - 1) % n]); d.data[i * 4 + 2] = 128 - 190 * (h[(y + 1) % n * n + X] - h[(y + n - 1) % n * n + X]); d.data[i * 4 + 3] = 255; }
+  x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 
-export function buildMonkey({ shells = 18 } = {}) {
-  const fine = coatGeometry(.0105), rough = coatGeometry(.0165); // the rough one is for headsets
-  const fill = (g, { attrs, I }) => { for (const k in attrs) g.setAttribute(k, attrs[k]); g.setIndex(I); return g; };
-  const base = fill(new THREE.BufferGeometry(), fine), fur = fill(new THREE.InstancedBufferGeometry(), fine), baseLo = fill(new THREE.BufferGeometry(), rough), furLo = fill(new THREE.InstancedBufferGeometry(), rough);
-  const quality = (lite, n) => { skin.geometry = lite ? baseLo : base; coat.geometry = lite ? furLo : fur; fur.instanceCount = furLo.instanceCount = U.uShells.value = n; };
-  fur.instanceCount = shells;
+const noise3 = /* glsl */`
+  float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+  float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+    return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
+               mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 
-  const U = { uFur: { value: new THREE.Color('#55c832') }, uHeadPos: { value: new THREE.Vector3() }, uMove: { value: new THREE.Vector3() }, uShells: { value: shells } };
-  const material = shell => {
-    const m = new THREE.MeshStandardMaterial({ roughness: .88, metalness: 0, envMapIntensity: .55 });
-    return patch(m, { key: shell ? 'shell' : 'skin', ao: .8, body: true, before(s) {
-      Object.assign(s.uniforms, U);
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uShells; uniform vec3 uMove;${FUR_V}`)
-        .replace('#include <begin_vertex>', `
-          vH = ${shell ? '(float(gl_InstanceID)+1.)/uShells' : '0.'};
-          vRest = position; vRN = normal; vReg = region;
-          vHead = (skinIndex.x==1.?skinWeight.x:0.)+(skinIndex.y==1.?skinWeight.y:0.)+(skinIndex.z==1.?skinWeight.z:0.);
-          vec3 swirl = vec3(sin(position.y*23.+position.z*17.), -1.1, sin(position.x*21.+position.y*13.)*.8) + uMove;
-          vec3 comb = swirl - normal*dot(swirl,normal);
-          vec3 transformed = position + normal*furLen*vH + comb*furLen*vH*vH*.55;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FUR_F}`)
-        .replace('#include <color_fragment>', `
-          // the first-person camera sits inside the head, so the head is skipped for it only
-          if ((vHead > .02 || (vRest.y > -.31 && abs(vRest.x) < .2)) && distance(cameraPosition, uHeadPos) < .34) discard;
-          vec3 cp = vRest*265., ci = floor(cp), rnd = h33(ci), dv = cp - (ci+.25+.5*rnd);
-          float strand = length(dv - vRN*dot(dv,vRN));
-          float tuft = n3(vRest*46.), broad = n3(vRest*11.+4.);
-          float hh = (.45+.55*rnd.z)*(.62+.55*tuft);
-          ${shell ? 'if (vReg > 1.2 || vH > hh || strand > mix(.78,.16,vH/hh)) discard;' : ''}
-          float g = smoothstep(.28,.72, vReg + (rnd.x-.5)*.55);
-          vec3 green = uFur*mix(.62,1.18,tuft)*mix(.82,1.12,broad);
-          green = mix(green, green*vec3(1.35,1.16,.75), rnd.y*.35);
-          vec3 grey = vec3(.5,.51,.52)*mix(.72,1.2,tuft)*mix(.9,1.1,rnd.y);
-          vec3 c = mix(green, grey, g);
-          c *= mix(.34, 1.28, ${shell ? 'vH' : 'clamp(1.-vReg*.0,0.,1.)*.12'});
-          float mq = length(vec2(vRest.y+.083+vRest.x*vRest.x*3.2, max(abs(vRest.x)-.042,0.)));
-          if (vReg > 1.2 || (vRest.z < -.1 && mq < .0078)) c = vec3(.012,.008,.008);
-          diffuseColor.rgb = c;`)
-        .replace('#include <opaque_fragment>', `
-          float rim = pow(1.-clamp(dot(normalize(vNormal), normalize(vViewPosition)),0.,1.), 2.6);
-          outgoingLight += diffuseColor.rgb*rim*${shell ? 'vH*.55' : '.05'}*(.3+dot(reflectedLight.indirectDiffuse,vec3(1.)));
-          #include <opaque_fragment>`);
-    } });
-  };
+export function buildMonkey() {
+  const { P, N, I } = mesh(.0092), n = P.length / 3, reg = new Float32Array(n), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; 
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) reg[i] += Math.min(1, region(x + a * .009, y + b * .009, z + c * .009)) / 27; // soft colour borders
+    const [b, w] = weights(x, y, z); si.set(b, i * 4); sw.set(w, i * 4);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setIndex(I);
+  for (const [k, a] of Object.entries({ position: new THREE.Float32BufferAttribute(P, 3), normal: new THREE.Float32BufferAttribute(N, 3), region: new THREE.BufferAttribute(reg, 1), skinIndex: new THREE.BufferAttribute(si, 4), skinWeight: new THREE.BufferAttribute(sw, 4) })) geo.setAttribute(k, a);
+
+  const U = { uFur: { value: new THREE.Color('#55c832') }, uHeadPos: { value: new THREE.Vector3() }, uPlush: { value: plush() } };
+  const mat = patch(new THREE.MeshStandardMaterial({ roughness: .82, metalness: 0, envMapIntensity: .6 }), { key: 'plush', ao: .8, body: true, before(s) {
+    Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+        uniform vec3 uHeadPos; attribute float region; varying vec3 vRest; varying vec3 vRN; varying float vReg; bool own;
+        float bi(float i){ return own && i == 1. ? 0. : i; }`)
+      // seen through its own eyes the head folds down into a closed shoulder line, so there is never a hole to look into
+      .replace('#include <beginnormal_vertex>', `own = distance(cameraPosition, uHeadPos) < .3;
+        vec3 objectNormal = own && position.y > -.235 && abs(position.x) < .19 ? normalize(vec3(normal.x*.3, 1., normal.z*.3)) : normal;`)
+      .replace('#include <skinbase_vertex>', THREE.ShaderChunk.skinbase_vertex.replace(/getBoneMatrix\( (skinIndex\.\w) \)/g, 'getBoneMatrix( bi($1) )'))
+      .replace('#include <begin_vertex>', `vRest = position; vRN = normal; vReg = region; vec3 transformed = position;
+        if (own && position.y > -.235 && abs(position.x) < .19) { transformed.y = -.235 + (position.y + .235)*.04; transformed.xz = vec2(0., .025) + (position.xz - vec2(0., .025))*min(1., .125/max(length(position.xz - vec2(0., .025)), .001)); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        uniform vec3 uFur; uniform sampler2D uPlush; varying vec3 vRest; varying vec3 vRN; varying float vReg; vec3 pTex; vec2 pBump; ${noise3}`)
+      .replace('#include <color_fragment>', `
+        vec3 tw = pow(abs(normalize(vRN)), vec3(5.)); tw /= tw.x+tw.y+tw.z;
+        vec3 tx = texture2D(uPlush, vRest.zy*2.7).rgb, ty = texture2D(uPlush, vRest.xz*2.7).rgb, tz = texture2D(uPlush, vRest.xy*2.7 + .37).rgb;
+        pTex = tx*tw.x + ty*tw.y + tz*tw.z;
+        float nap = pTex.r, soft = n3(vRest*13.), edge = vReg + (nap-.45)*.5 + (n3(vRest*60.)-.5)*.25;
+        float g = smoothstep(.36, .64, edge);
+        vec3 green = uFur*mix(.38, 1.2, nap)*mix(.86, 1.1, soft); green = mix(green, green*vec3(1.22, 1.08, .8), smoothstep(.5, .75, nap));
+        vec3 grey = vec3(.43, .44, .46)*mix(.45, 1.3, nap)*mix(.9, 1.08, soft);
+        vec3 c = mix(green, grey, g);
+        float mq = length(vec2(vRest.y+.083+vRest.x*vRest.x*3.2, max(abs(vRest.x)-.042, 0.)));
+        float nq = length((vec3(abs(vRest.x), vRest.yz)-vec3(.0125, -.022, -.178))*vec3(1., 1.1, .4));
+        if (vRest.z < -.1) c = mix(vec3(.012, .008, .008), c, smoothstep(.0062, .0088, mq)*smoothstep(.005, .0068, nq));
+        diffuseColor.rgb = c;`)
+      .replace('#include <normal_fragment_maps>', `{ vec2 b = pTex.gb*2.-1.; vec3 up = normalize((viewMatrix*vec4(0., 1., 0., 0.)).xyz), sx = cross(up, normal);
+        if (length(sx) > .05) { sx = normalize(sx); normal = normalize(normal - (sx*b.x + cross(normal, sx)*b.y)*.5); } }`)
+      .replace('#include <opaque_fragment>', `
+        float rim = pow(1.-clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.), 3.);
+        outgoingLight += diffuseColor.rgb*rim*.35*(.3+dot(reflectedLight.indirectDiffuse, vec3(1.)));
+        #include <opaque_fragment>`);
+  } });
   const bones = JOINT.map(j => { const b = new THREE.Bone(); b.position.set(...j); return b; });
   const group = new THREE.Group(); group.add(...bones); group.updateMatrixWorld(true);
   const skel = new THREE.Skeleton(bones);
-  const skin = new THREE.SkinnedMesh(base, material(false)), coat = new THREE.SkinnedMesh(fur, material(true));
-  for (const m of [skin, coat]) { m.frustumCulled = false; m.bind(skel, new THREE.Matrix4()); group.add(m); }
-  skin.castShadow = true; skin.receiveShadow = coat.receiveShadow = true;
+  const skin = new THREE.SkinnedMesh(geo, mat); skin.frustumCulled = false; skin.bind(skel, new THREE.Matrix4()); group.add(skin);
+  skin.castShadow = skin.receiveShadow = true;
+  for (const b of bones) b.matrixAutoUpdate = false;
 
   /* eyes: big wet white balls, heavy lids, black pupils */
   const eyes = [], head = bones[1], J = JOINT[1];
@@ -226,61 +221,64 @@ export function buildMonkey({ shells = 18 } = {}) {
   /* ---- posing ---- */
   const v = () => new THREE.Vector3(), q = () => new THREE.Quaternion(), M = new THREE.Matrix4();
   const basis = (f, u, out) => { const z = f.clone().normalize(), x = v().crossVectors(u, z).normalize(), y = v().crossVectors(z, x); return out.setFromRotationMatrix(M.makeBasis(x, y, z)); };
-  const rest = [-1, 1].map(s => ({
-    arm: basis(new THREE.Vector3(s * A[0], A[1], 0), new THREE.Vector3(0, 0, 1), q()).invert(),
-    hand: basis(new THREE.Vector3(s * A[0], A[1], 0), new THREE.Vector3(-s * Q[0], -Q[1], 0), q()).invert(),
-  }));
-  const handQ = [q(), q()], bodyQ = q(), t1 = v(), t2 = v(), curl = [0, 0]; let blink = 2, first = true, bodyYaw = 0;
+  const rest = [-1, 1].map(s => basis(new THREE.Vector3(s * A[0], A[1], 0), new THREE.Vector3(-s * Q[0], -Q[1], 0), q()).invert());
+  // place a bone: joint position, turn, and a stretch along the arm so over-reaching lengthens skin evenly
+  const one = new THREE.Vector3(SIZE, SIZE, SIZE), SM = new THREE.Matrix4();
+  const place = (b, pos, turn, s = 0, k = 1) => {
+    const m = bones[b].matrix.compose(pos, turn, one);
+    if (k !== 1) { const x = s * A[0], y = A[1], e = k - 1; m.multiply(SM.set(1 + e * x * x, e * x * y, 0, 0, e * x * y, 1 + e * y * y, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)); }
+    bones[b].matrixWorldNeedsUpdate = true; bones[b].position.copy(pos); bones[b].quaternion.copy(turn);
+  };
+  const handQ = [q(), q()], bodyQ = q(), t1 = v(), t2 = v(), curl = [0, 0], FORE = L1 * SIZE, AFT = L2 * SIZE; let blink = 2, first = true, bodyYaw = 0;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
   // st: {p, v, yaw, pitch, hands:[{pos,n,touch,grip,held}], mode}
   function pose(st, dt) {
-    const p = t1.set(st.p.x + Math.sin(st.yaw) * .09, st.p.y, st.p.z + Math.cos(st.yaw) * .09).clone(), k = first ? 1 : 1 - Math.exp(-10 * dt);
+    const p = t1.set(st.p.x + Math.sin(st.yaw) * .085, st.p.y - .02, st.p.z + Math.cos(st.yaw) * .085).clone(), k = first ? 1 : 1 - Math.exp(-10 * dt);
     bodyYaw = first ? st.yaw : bodyYaw + wrap(st.yaw - bodyYaw) * k;
     const cy = Math.cos(-bodyYaw), sy = Math.sin(-bodyYaw), fs = -(st.v.z * cy - st.v.x * sy * -1) ;
     const lean = st.mode === 'climb' ? .12 : THREE.MathUtils.clamp(fs * .035, -.15, .3) + (st.mode === 'run' ? .08 : 0);
     const want = q().setFromEuler(new THREE.Euler(-lean, bodyYaw, 0, 'YXZ')); bodyQ.slerp(want, k);
     if (first) bodyQ.copy(want);
-    bones[0].position.set(...JOINT[0]).applyQuaternion(bodyQ).add(p); bones[0].quaternion.copy(bodyQ);
-    const hq = q().setFromEuler(new THREE.Euler(st.pitch * (st.quats ? 1 : .75), st.yaw, st.roll || 0, 'YXZ'));
-    bones[1].position.set(...JOINT[1]).applyQuaternion(hq).add(p); bones[1].quaternion.copy(hq);
+    const J = (j, turn) => v().set(...JOINT[j]).multiplyScalar(SIZE).applyQuaternion(turn).add(p);
+    place(0, J(0, bodyQ), bodyQ);
+    const hq = q().setFromEuler(new THREE.Euler(st.pitch * (st.aims ? 1 : .75), st.yaw, st.roll || 0, 'YXZ'));
+    place(1, J(1, bodyQ), hq);
     U.uHeadPos.value.set(st.p.x, st.p.y + .03, st.p.z);
     const fw = v().set(-Math.sin(st.yaw), 0, -Math.cos(st.yaw));
     st.hands.forEach((h, i) => {
-      const s = i ? 1 : -1, b = i ? 7 : 2, n = v().set(h.n.x, h.n.y, h.n.z), pos = v().set(h.pos.x, h.pos.y, h.pos.z);
-      const sh = v().set(s * S[0], S[1], S[2]).applyQuaternion(bodyQ).add(p), right = v().set(-fw.z, 0, fw.x);
-      const reach = pos.clone().sub(sh), contact = h.touch || h.grip;
-      // palm lies on the surface; digits point forward, or up when the surface is a wall
-      const up = contact ? n.clone() : v().set(0, 1, 0).addScaledVector(reach.clone().normalize(), -.3);
-      let f = contact && Math.abs(n.y) < .6 ? v().set(0, 1, 0).addScaledVector(right, s * .25) : fw.clone().addScaledVector(right, s * .32).addScaledVector(v().copy(reach).normalize(), contact ? .15 : .8);
-      if (st.quats) { // open hand as tracked: fingers run along the grip's -Y, palm faces inward
-        const g = st.quats[i], tf = v().set(0, -1, 0).applyQuaternion(g), tu = v().set(s, 0, 0).applyQuaternion(g);
-        if (!contact) { up.copy(tu); f.copy(tf); } else if (Math.abs(tf.dot(n)) < .85) f.copy(tf);
+      const s = i ? 1 : -1, b = 2 + i * SIDE, n = v().set(h.n.x, h.n.y, h.n.z), pos = v().set(h.pos.x, h.pos.y, h.pos.z), contact = h.touch || h.grip;
+      const sh = v().set(s * S[0], S[1], S[2]).multiplyScalar(SIZE).applyQuaternion(bodyQ).add(p), right = v().set(-fw.z, 0, fw.x), Yup = v().set(0, 1, 0);
+      const reach = pos.clone().sub(sh).normalize();
+      // back of the hand, and where the fingers point
+      const up = v(), f = v();
+      if (st.aims) { up.copy(st.aims[i].back); f.copy(st.aims[i].fwd); } else { up.copy(Yup).addScaledVector(reach, -.3); f.copy(fw).addScaledVector(reach, contact ? 0 : .8).addScaledVector(right, s * .08); }
+      if (contact) { // flat on the surface, fingers forward on floors and upward on walls
+        up.copy(n); const wall = 1 - Math.min(1, Math.abs(n.y) / .7);
+        if (!st.aims) f.lerp(Yup, wall); else if (Math.abs(f.dot(n)) > .8) f.copy(wall > .3 ? Yup : fw);
       }
-      up.normalize(); f.addScaledVector(up, -f.dot(up)); if (f.lengthSq() < .01) f.copy(right); f.normalize();
-      const hw = basis(f, up, q()); handQ[i].slerp(hw, first ? 1 : 1 - Math.exp(-(contact ? 28 : 14) * dt));
+      up.normalize(); f.addScaledVector(up, -f.dot(up)); if (f.lengthSq() < .01) f.copy(fw).addScaledVector(up, -fw.dot(up)); f.normalize();
+      // a wrist only bends so far sideways: pull the fingers back in line with the arm
+      const arm = reach.clone().addScaledVector(up, -reach.dot(up));
+      if (arm.lengthSq() > .06) { arm.normalize(); const ang = Math.atan2(v().crossVectors(arm, f).dot(up), arm.dot(f)), lim = THREE.MathUtils.clamp(ang, -.6, .6); if (Math.abs(ang) < 2.4) f.copy(arm).applyAxisAngle(up, lim); }
+      handQ[i].slerp(basis(f, up, q()), first ? 1 : 1 - Math.exp(-(contact ? 28 : st.aims ? 40 : 14) * dt));
       const hf = v().set(0, 0, 1).applyQuaternion(handQ[i]), hu = v().set(0, 1, 0).applyQuaternion(handQ[i]);
-      const wr = pos.clone().addScaledVector(hf, -.07).addScaledVector(hu, -.014);
-      // two-bone arm, elbow out to the side and back
-      const d = v().subVectors(wr, sh), L = d.length(), st2 = Math.max(1, L / (L1 + L2 - .004)), a = L1 * st2, c = L2 * st2; d.normalize();
-      const pole = right.clone().multiplyScalar(s).addScaledVector(fw, -.55).addScaledVector(v().set(0, 1, 0), st.mode === 'climb' ? -.5 : .15);
-      pole.addScaledVector(d, -pole.dot(d)); if (pole.lengthSq() < 1e-3) pole.set(0, 1, 0).addScaledVector(d, -d.y); pole.normalize();
+      const wr = pos.clone().addScaledVector(hf, -.06).addScaledVector(hu, -.013);
+      // two-bone arm; the elbow hangs down and back, only a little out
+      const d = v().subVectors(wr, sh), L = d.length(), st2 = Math.max(1, L / (FORE + AFT - .003)), a = FORE * st2, c = AFT * st2; d.normalize();
+      const pole = right.clone().multiplyScalar(s * .7).addScaledVector(fw, -.6).addScaledVector(Yup, -.35);
+      pole.addScaledVector(d, -pole.dot(d)); if (pole.lengthSq() < 1e-3) pole.copy(Yup).addScaledVector(d, -d.y); pole.normalize();
       const cs = THREE.MathUtils.clamp((a * a + L * L - c * c) / (2 * a * Math.max(L, .05)), -1, 1), sn = Math.sqrt(1 - cs * cs);
-      const el = sh.clone().addScaledVector(d, cs * a).addScaledVector(pole, sn * a), back = pole.clone().negate().addScaledVector(d, .001);
-      bones[b].position.copy(sh); basis(v().subVectors(el, sh), back, bones[b].quaternion).multiply(rest[i].arm);
-      bones[b + 1].position.copy(el); basis(v().subVectors(wr, el), back, bones[b + 1].quaternion);
-      // let the forearm twist halfway with the hand
-      const ax = v().subVectors(wr, el).normalize(), side = v().crossVectors(hu, hf).multiplyScalar(s); side.addScaledVector(ax, -side.dot(ax));
-      if (side.lengthSq() > .02) basis(ax, side.normalize().multiplyScalar(-s * s).lerp(back, .35), bones[b + 1].quaternion);
-      bones[b + 1].quaternion.multiply(rest[i].arm);
-      bones[b + 2].position.copy(wr); bones[b + 2].quaternion.copy(handQ[i]).multiply(rest[i].hand);
-      curl[i] += ((h.held && h.grip ? .55 : contact ? 0 : h.held ? .1 : .42) - curl[i]) * (1 - Math.exp(-16 * dt));
-      const rel = j => t2.set(...JOINT[j]).sub(v().set(...JOINT[b + 2])).applyQuaternion(bones[b + 2].quaternion).add(wr);
-      const cu = q().setFromAxisAngle(v().crossVectors(hu, hf).normalize(), curl[i]);
-      bones[b + 3].position.copy(rel(b + 3)); bones[b + 3].quaternion.copy(cu).multiply(bones[b + 2].quaternion);
-      bones[b + 4].position.copy(rel(b + 4)); bones[b + 4].quaternion.copy(q().setFromAxisAngle(hf, curl[i] * s * .8)).multiply(bones[b + 2].quaternion);
+      const el = sh.clone().addScaledVector(d, cs * a).addScaledVector(pole, sn * a), ua = v().subVectors(el, sh).normalize(), fa = v().subVectors(wr, el).normalize();
+      // swing each bone without twisting it; all the twist is shared out along the forearm
+      const q0 = q().setFromUnitVectors(t2.set(s * A[0], A[1], 0).applyQuaternion(bodyQ), ua).multiply(bodyQ), q1 = q().setFromUnitVectors(ua, fa).multiply(q0), qh = handQ[i].clone().multiply(rest[i]);
+      const half = (x, y) => x.clone().slerp(y, .5);
+      place(b, sh, half(bodyQ, q0), s, 1); place(b + 1, sh, q0, s, st2); place(b + 2, el, half(q0, q1), s, st2); place(b + 3, el, q1, s, st2); place(b + 4, wr, half(q1, qh), s, 1); place(b + 5, wr, qh);
+      curl[i] += ((h.held && h.grip ? .5 : contact ? 0 : h.held ? .1 : .32) - curl[i]) * (1 - Math.exp(-16 * dt));
+      const rel = j => v().set(...JOINT[j]).sub(t2.set(...JOINT[b + 5])).multiplyScalar(SIZE).applyQuaternion(qh).add(wr);
+      place(b + 6, rel(b + 6), q().setFromAxisAngle(v().crossVectors(hu, hf).normalize(), curl[i]).multiply(qh));
+      place(b + 7, rel(b + 7), q().setFromAxisAngle(hf, curl[i] * s * .7).multiply(qh));
     });
-    U.uMove.value.lerp(t2.set(-st.v.x, -st.v.y * .8, -st.v.z).applyQuaternion(bodyQ.clone().invert()).multiplyScalar(.3).clampLength(0, 2), k);
     blink -= dt; if (blink < -.16) blink = 1.5 + Math.random() * 4;
     const shut = blink < 0 ? Math.sin(Math.PI * Math.min(1, -blink / .16)) : 0;
     for (const e of eyes) {
@@ -292,7 +290,7 @@ export function buildMonkey({ shells = 18 } = {}) {
   for (const m of [white, dark, lidM]) m.onBeforeCompile = s => { // hidden from the camera that looks out of them
     s.uniforms.uHeadPos = U.uHeadPos;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHeadPos;')
-      .replace('#include <color_fragment>', 'if (distance(cameraPosition, uHeadPos) < .34) discard;\n#include <color_fragment>');
+      .replace('#include <color_fragment>', 'if (distance(cameraPosition, uHeadPos) < .3) discard;\n#include <color_fragment>');
   };
-  return { group, pose, uniforms: U, coat, skin, quality, count: fine.n, snap: () => { first = true; } };
+  return { group, pose, uniforms: U, skin, count: n, snap: () => { first = true; } };
 }
