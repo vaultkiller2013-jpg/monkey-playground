@@ -1,8 +1,8 @@
 // The practice dummy: a T-posed mannequin whose arms, head, fingers and eyes tear off when pulled.
 // It is a prop. It never moves by itself, reacts or feels anything; it only wobbles on its stand.
 import * as THREE from 'three';
-import { sculpt, ell, cap, join, carve, fade } from './gorilla.js';
-import { sdf, normal, material, height, log, DUMMY } from './world.js';
+import { sculpt, ell, cap, join, carve, fade } from './gorilla.js?v=4';
+import { sdf, normal, material, height, log, DUMMY } from './world.js?v=4';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, abs, sin, cos, PI, hypot, random, exp } = Math;
 const K = .8, rnd = (a, b) => a + random() * (b - a), pick = a => a[random() * a.length | 0], Z = V(0, 0, 1);

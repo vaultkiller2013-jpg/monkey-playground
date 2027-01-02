@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { makeGorilla, poseArm, FURS, ARM } from './gorilla.js';
-import { buildWorld, sdf, ray, height, focus } from './world.js';
-import { Mover } from './locomotion.js';
-import { makeDummy } from './dummy.js';
+import { makeGorilla, poseArm, FURS, ARM } from './gorilla.js?v=4';
+import { buildWorld, sdf, ray, height, focus } from './world.js?v=4';
+import { Mover } from './locomotion.js?v=4';
+import { makeDummy } from './dummy.js?v=4';
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), { min, max, exp, sin, cos, PI, atan2, hypot } = Math;
 const coarse = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;

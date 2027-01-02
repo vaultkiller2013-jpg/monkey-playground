@@ -68,11 +68,12 @@ dl.touch,#pads{display:none}
 <dl class="touch">
 <dt>Left thumb</dt><dd>Knuckle run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Climb</dt><dd>Look up a trunk, alternate Left and Right</dd><dt>Dummy</dt><dd>Follow the sign, aim at a part, hold Left or Right</dd>
 </dl>
+<p id="ver">Version 4</p>
 <p id="note" role="status"></p>
 </main>
 <div id="hud"><div id="dot"></div><div id="what"></div><button id="menuBtn">Menu</button><div id="stick"><i></i></div>
 <div id="pads" class="touch"><button id="tV">View</button><button id="tJ">Jump</button><button id="tL">Left</button><button id="tR">Right</button></div></div>
 <div id="wait">Growing the grass…</div>
 <script>addEventListener('error',e=>{if(!document.body.classList.contains('ready'))document.getElementById('wait').textContent='The meadow could not load. This game needs WebGL and a connection; try reloading.'},true)</script>
-<script type="module" src="main.js"></script>
+<script type="module" src="main.js?v=4"></script>
 </body></html>
