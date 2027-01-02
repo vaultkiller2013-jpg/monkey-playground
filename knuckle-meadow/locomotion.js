@@ -1,11 +1,11 @@
 // Arm-only locomotion. A hand that touches something sticks to it; moving that hand moves the body the
 // opposite way; letting go keeps the speed you built up. VR, mouse and touch all drive this same solver.
 import * as THREE from 'three';
-import { sdf, normal, material, ray, floorAt, focus, height, RIM } from './world.js?v=7';
+import { sdf, normal, material, ray, floorAt, focus, height, RIM } from './world.js?v=8';
 
 const V = () => new THREE.Vector3(), { min, max, hypot, sin, PI, ceil } = Math;
 const HAND = .07, MAX_SPEED = 9.5, LAUNCH = 1.12, GRAVITY = 9.8, REST = .92, STAND = -(REST - HAND);
-const SKULL = .23;   // only the head and the hands are solid; the torso passes through everything
+const LOW = .26;     // only the hands are solid: head and body pass through everything, but you can't sink under the floor
 const t1 = V(), t2 = V(), t3 = V(), nrm = V(), want = V(), corr = V();
 
 export class Mover {
@@ -25,7 +25,7 @@ export class Mover {
       if (a.tether || a.ghost) a.quiet = true; else if (a.quiet) { t1.copy(this.head).add(vr.off[k]); if (sdf(t1.x, t1.y, t1.z) > HAND + .01) { a.quiet = false; a.p.copy(t1); } }
       a.prev.copy(a.off); a.active = !a.quiet && !(a.gone > 1); a.grip = false; a.mode = 'vr';
     });
-    this.tall = vr ? max(.3, min(REST, vr.tall ?? REST)) : REST;
+    this.stand = !vr; this.work = vr && vr.work ? max(.45, min(REST, vr.tall)) : 0;   // near the dummy, the table and the computer you stand at your real height, so both hands are free
     for (let i = 1; i <= n; i++) {
       if (vr) { this.hands.forEach((a, k) => a.off.copy(a.prev).lerp(vr.off[k], i / n).clampLength(0, 1.5)); this.head.addScaledVector(vr.delta, 1 / n); }
       else this.drive(h);
@@ -77,20 +77,21 @@ export class Mover {
   }
   collide(h, touching) {
     this.grounded = false;
-    for (let k = 0; k < 3; k++) {
-      const q = sdf(this.head.x, this.head.y, this.head.z) - SKULL; if (q >= 0) break;
-      normal(this.head, nrm); this.head.addScaledVector(nrm, -q); const into = this.vel.dot(nrm); if (into < 0 && !touching) this.vel.addScaledVector(nrm, -into);
-    }
-    // You still stand on the ground: whatever is straight below the head holds it up, with nothing in between to bump into.
-    const tall = this.tall, floor = this.below(tall); if (floor === null) { this.air = true; return; }
-    const sink = floor + tall - this.head.y; if (sink > -.004) {
-      this.grounded = true; if (!touching) { if (this.vel.y < 0) this.vel.y = 0; this.head.y += this.air && sink < .35 ? sink : min(sink, 2.8 * h); } if (sink < .01) this.air = false;
+    let floor = height(this.head.x, this.head.z); const under = this.under(); if (under !== null) floor = max(floor, under);
+    this.clear = this.head.y - floor;
+    if (this.clear < LOW) { this.head.y = floor + LOW; if (this.vel.y < 0) this.vel.y = 0; this.grounded = true; }
+    // With a mouse, keys or a phone nobody holds your arms out for you, so resting hands keep you up. In VR only your real hands do.
+    if (this.stand || this.work) {
+      const REST = this.work || .92; let top = this.work ? height(this.head.x, this.head.z) : -99; if (!this.work) for (const a of this.hands) { if (a.gone > 1) continue; this.local(a.s * .36, 0, -.2, t1); const x = this.head.x + t1.x, z = this.head.z + t1.z, y = this.head.y - .25; top = max(top, sdf(x, y, z) < .03 ? height(x, z) : floorAt(x, y, z)); } if (top < -98) top = floor;
+      const sink = top + REST - this.head.y; if (sink > -.004) {
+        this.grounded = true; if (!touching) { if (this.vel.y < 0) this.vel.y = 0; this.head.y += this.air && sink < .35 ? sink : min(sink, 2.8 * h); } if (sink < .01) this.air = false;
+      } else this.air = true;
     }
     if (this.grounded && !touching) { const f = Math.exp(-5.5 * h); this.vel.x *= f; this.vel.z *= f; }
   }
 
-  /** Height of the first surface straight under the head, or null if there is none within `far`. */
-  below(far) { let y = this.head.y - SKULL * .9; const end = this.head.y - far - .01, { x, z } = this.head; for (let i = 0; i < 60 && y > end; i++) { const d = sdf(x, y, z); if (d < .006) return y - d; y -= max(.01, d * .92); } return null; }
+  /** Top of something you are right above (a deck, a log, a stump). Nothing counts once you are inside it or beside it. */
+  under() { const { x, y, z } = this.head; let d = sdf(x, y, z); if (d < .03 || d > LOW + .02) return null; let q = y; for (let i = 0; i < 20; i++) { if (d < .006) { normal(t1.set(x, q, z), nrm); return nrm.y > .75 ? q : null; } q -= max(.01, d * .92); if (q < y - LOW - .02) return null; d = sdf(x, q, z); } return null; }
 
   /* ----- mouse, keyboard and touch: pose the arms, then let the physics above do the moving ----- */
   shoulder(a, out) { return out.set(a.s * .3 * Math.cos(this.yaw), -.27, -a.s * .3 * Math.sin(this.yaw)); }

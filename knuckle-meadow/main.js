@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { makeGorilla, poseArm, FURS, ARM, K } from './gorilla.js?v=7';
-import { buildWorld, sdf, ray, height, focus } from './world.js?v=7';
-import { Mover } from './locomotion.js?v=7';
-import { makeDummy } from './dummy.js?v=7';
-import { makeHands, HS, INDEX, THUMB, ORDER } from './hands.js?v=7';
-import { makePaint } from './paint.js?v=7';
+import { makeGorilla, poseArm, FURS, ARM, K } from './gorilla.js?v=8';
+import { buildWorld, sdf, ray, height, focus } from './world.js?v=8';
+import { Mover } from './locomotion.js?v=8';
+import { makeDummy } from './dummy.js?v=8';
+import { makeHands, HS, INDEX, THUMB, ORDER } from './hands.js?v=8';
+import { makePaint } from './paint.js?v=8';
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), { min, max, exp, sin, cos, PI, atan2, hypot } = Math;
 const coarse = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -29,8 +29,8 @@ let playing = false, clock = 0, fur = store.get('km-fur') || 'Charcoal';
 
 /* ---------- sound: real recordings, credited in sounds/CREDITS.md ---------- */
 let ac, out, muted = store.get('km-mute') === '1';
-const SETS = { grass: ['grass1', 'grass3'], wood: ['wood1', 'wood2'], stone: ['rock1', 'rock2'], dummy: ['wet2', 'wet3'], saw: ['saw1', 'saw2', 'saw3', 'saw4'], crunch: ['crunch1', 'crunch2', 'crunch3', 'crunch4'], chop: ['chop1', 'chop2'], chest: ['chest1', 'chest2'], rip: ['rip1', 'rip2', 'rip3'], stretch: ['squish1', 'squish2', 'squish3', 'squish4', 'squish5', 'squish6'], pop: ['pop1'], snap: ['snap1', 'snap2'], wet: ['wet1', 'wet2', 'wet3'], drip: ['drip1', 'drip2'], shave: ['shave1', 'shave2', 'shave3', 'shave4'], open: ['open1'], clink: ['clink1'], spine: ['spine1'], goo: ['goo1'], bird: ['tweet1', 'tweet2', 'tweet3'], wind: ['wind1'] }, clips = {}, lastAt = {}, wind = {};
-const LOUD = { grass: .55, wood: .8, stone: .9, dummy: .6, chest: .9, rip: 1, stretch: .5, pop: 1, snap: .9, wet: .8, drip: .5, shave: .7, open: .9, clink: .7, spine: .9, goo: .8, saw: .75, crunch: .95, chop: 1, bird: .16, wind: .05 }, GAP = { drip: .09, wet: .07, stretch: .07, shave: .2, spine: .05, saw: .11, crunch: .12, chop: .08 };
+const SETS = { grass: ['grass1', 'grass3'], wood: ['wood1', 'wood2'], stone: ['rock1', 'rock2'], dummy: ['wet2', 'wet3'], saw: ['saw1', 'saw2', 'saw3', 'saw4'], crunch: ['crunch1', 'crunch2', 'crunch3', 'crunch4'], chop: ['chop1', 'chop2'], smash: ['smash1', 'smash2', 'smash3'], zap: ['zap1', 'zap2'], glug: ['glug1'], chime: ['chime1'], key: ['key1'], beep: ['beep1'], drill: ['drill1'], chest: ['chest1', 'chest2'], rip: ['rip1', 'rip2', 'rip3'], stretch: ['squish1', 'squish2', 'squish3', 'squish4', 'squish5', 'squish6'], pop: ['pop1'], snap: ['snap1', 'snap2'], wet: ['wet1', 'wet2', 'wet3'], drip: ['drip1', 'drip2'], shave: ['shave1', 'shave2', 'shave3', 'shave4'], open: ['open1'], clink: ['clink1'], spine: ['spine1'], goo: ['goo1'], bird: ['tweet1', 'tweet2', 'tweet3'], wind: ['wind1'] }, clips = {}, lastAt = {}, wind = {};
+const LOUD = { grass: .55, wood: .8, stone: .9, dummy: .6, chest: .9, rip: 1, stretch: .5, pop: 1, snap: .9, wet: .8, drip: .5, shave: .7, open: .9, clink: .7, spine: .9, goo: .8, saw: .75, crunch: .95, chop: 1, smash: 1, zap: .6, glug: .7, chime: .5, key: .8, beep: .12, drill: .6, bird: .16, wind: .05 }, GAP = { drip: .09, wet: .07, stretch: .07, shave: .2, spine: .05, saw: .11, crunch: .12, chop: .08, smash: .07, zap: .12 };
 const fetched = {}; for (const n of new Set(Object.values(SETS).flat())) fetched[n] = fetch(window.KM_SOUNDS?.[n] || `sounds/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).catch(() => null);
 function audio() {
   if (ac) return void ac.resume();
@@ -43,6 +43,7 @@ function play(kind, loud = 1) {
   const n = SETS[kind], b = clips[n[Math.random() * n.length | 0]]; if (!b) return;
   const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner(); s.buffer = b; s.playbackRate.value = .92 + Math.random() * .17; g.gain.value = LOUD[kind] * min(1, loud); p.pan.value = kind === 'bird' ? Math.random() * 1.6 - .8 : Math.random() * .2 - .1; s.connect(g).connect(p).connect(out); s.start(t);
 }
+const motor = {}; function runMotor(v, rate) { if (!ac || !clips.drill1) return; if (!motor.s) { if (v <= 0) return; const s = motor.s = ac.createBufferSource(), g = motor.g = ac.createGain(); s.buffer = clips.drill1; s.loop = true; s.loopStart = .1; s.loopEnd = 1.3; g.gain.value = 0; s.connect(g).connect(out); s.start(); } motor.g.gain.setTargetAtTime(v * .5, ac.currentTime, .06); motor.s.playbackRate.setTargetAtTime(rate, ac.currentTime, .05); }
 let nextBird = 3;
 
 /* ---------- flecks kicked up by each slap ---------- */
@@ -78,7 +79,7 @@ addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyC') dra
 addEventListener('mousemove', e => { if (playing && !coarse) turn(e.movementX, e.movementY, .0023); });
 $('view').addEventListener('mousedown', e => { if (!playing || coarse) return; if (!document.pointerLockElement) try { Promise.resolve($('view').requestPointerLock()).catch(() => { }); } catch { } if (e.button === 0) me.reach(0, true); if (e.button === 2) me.reach(1, true); });
 addEventListener('mouseup', e => { if (e.button === 0) me.reach(0, false); if (e.button === 2) me.reach(1, false); });
-addEventListener('wheel', e => { if (playing && (armed(0) || armed(1))) roll += Math.sign(e.deltaY) * PI / 8; }, { passive: true }); let roll = 0;
+addEventListener('wheel', e => { if (playing && (armed(0) || armed(1))) roll += Math.sign(e.deltaY) * PI / 8; }, { passive: true }); let roll = 0; const say2 = () => { const T = dummy.hold.find(h => h?.part.kind === 'tool')?.part; return T?.rock ? 'click him to smash, click away to throw' : T === dummy.drill ? 'hold on him to drill through' : T?.slide ? 'hold and drag over him to slice' : 'hold on him to cut, wheel to tilt the blade, G to drop'; };
 addEventListener('contextmenu', e => { if (playing) e.preventDefault(); });
 const flip = () => { view.first = !view.first; store.set('km-first', view.first ? '1' : '0'); };
 let beats = 0; const beat = () => { if (!me.touching && me.emote <= 0) { me.emote = 1.5; beats = 0; } };
@@ -94,14 +95,17 @@ for (const [id, on, off] of [['tL', () => me.reach(0, true), () => me.reach(0, f
 
 /* ---------- the rip-apart dummy ---------- */
 const dummy = makeDummy(scene, (k, v) => { if (dummyNear) play(k, v); }, headset || coarse), grips3 = [0, 1].map(() => ({ p: V(), q: new THREE.Quaternion(), last: V(), v: V() })), aimO = V(), GP = V(0, -.016, -.068); let dummyNear = true, drawing = false;
+dummy.kit.motor = (v, r) => runMotor(dummyNear ? v : 0, r);
 const own = makeHands(ape, dummy, headset || coarse), paint = makePaint(scene, headset || coarse);
 const armed = k => dummy.hold[k]?.part.kind === 'tool', gone = k => own.gone(k);
 me.onGrab = k => {
   if (gone(k)) return false;
   const s = me.shoulder(me.hands[k], V()).add(me.head); if (dummy.hold[k]?.stow) { me.hands[k].inking = true; return true; }
-  if (armed(k)) { if (me.head.distanceTo(dummy.root.position) < 4) { me.hands[k].shaving = true; roll = me.hands[k].roll || 0; return true; } putDown(k); }
+  if (dummy.hold[k]?.part.rock && !dummy.surface(camera.getWorldPosition(aimO), me.look, s)) { throwIt(k); return false; }
+  if (armed(k)) { if (dummy.hold[k].part.rock || me.head.distanceTo(dummy.root.position) < 4) { me.hands[k].shaving = true; roll = me.hands[k].roll || 0; return true; } putDown(k); }
   const h = dummy.aimed(camera.getWorldPosition(aimO), me.look, s); if (!h) return false; grabPart(k, h); return true; };
 function grabPart(k, h) { const p = dummy.take(k, h), a = me.hands[k]; a.tether = p.on; a.carry = !p.on; a.high = p.kind === 'head'; a.grabAt = h.grab.clone().applyMatrix4(p.node.matrixWorld); play('stretch', .5); }
+const throwIt = k => { const a = me.hands[k]; a.carry = a.shaving = a.guide = a.tether = a.inking = false; dummy.drop(k, me.look.clone().multiplyScalar(10.5).add(V(0, 1.1, 0)).add(me.vel)); };
 const putDown = k => { const a = me.hands[k]; a.carry = a.shaving = a.guide = a.tether = a.inking = false; dummy.drop(k, me.look.clone().setY(0).multiplyScalar(1.2)); };
 me.onRelease = k => { const h = dummy.hold[k], a = me.hands[k]; if (h?.stow && !vr.on) { a.inking = a.guide = a.tether = false; a.carry = true; return; } if (armed(k) && !vr.on) { a.shaving = a.guide = a.tether = false; a.carry = true; dummy.hold[k].part.plan = null; return; } a.tether = a.carry = a.high = false; if (!h) return; if (!h.part.on) play('stretch', .3); dummy.drop(k, vr.on ? grips3[k].v.clone().multiplyScalar(1.3) : me.look.clone().multiplyScalar(5.5).add(me.vel).add(V(0, 2, 0))); };
 function updateDummy(dt) {
@@ -114,9 +118,9 @@ function updateDummy(dt) {
   for (let k = 0; k < 2; k++) {                                            // mouse and touch: lay the blade where you point and drag it
     const a = me.hands[k]; if (!a.shaving || !armed(k)) { if (!a.pen && !self) a.guide = false; continue; }
     const T = dummy.hold[k].part, from = me.shoulder(a, V()).add(me.head), hit = T.plan ? null : dummy.surface(camera.getWorldPosition(aimO), me.look, from); a.gp ||= V(); a.gq ||= new THREE.Quaternion(); let posed = false;
-    if (T !== dummy.razor) { posed = dummy.toolPose(T, hit, from, me.look, roll, dt, a.gp, a.gq); if (posed === 'over') { a.shaving = a.guide = a.tether = false; a.carry = true; continue; } }
+    if (!T.slide) { posed = dummy.toolPose(T, hit, from, me.look, roll, dt, a.gp, a.gq); if (posed === 'over') { a.shaving = a.guide = a.tether = false; a.carry = true; continue; } }
     if (!hit && !posed) { if (a.guide && (a.lost = (a.lost || 0) + dt) > .25) { a.guide = a.tether = false; } continue; }
-    a.lost = 0; if (T === dummy.razor) dummy.bladePose(hit, a.s, a.gp, a.gq); else if (!posed) { a.guide = false; continue; } a.guide = a.tether = true; a.carry = true; a.mode = 'hold'; a.grabAt = GP.clone().negate().applyQuaternion(a.gq).add(a.gp); const g = grips3[k], h = ape.arms[k].hand, near = a.p.distanceTo(a.grabAt) < .1; h.quaternion.slerp(a.gq, .7); if (near) { h.quaternion.copy(a.gq); h.position.lerp(a.grabAt, 1); } g.q.copy(h.quaternion); g.p.copy(GP).applyQuaternion(g.q).add(h.position);
+    a.lost = 0; if (T.slide) dummy.bladePose(hit, a.s, a.gp, a.gq, T); else if (!posed) { a.guide = false; continue; } a.guide = a.tether = true; a.carry = true; a.mode = 'hold'; a.grabAt = GP.clone().negate().applyQuaternion(a.gq).add(a.gp); const g = grips3[k], h = ape.arms[k].hand, near = a.p.distanceTo(a.grabAt) < .1; h.quaternion.slerp(a.gq, .7); if (near) { h.quaternion.copy(a.gq); h.position.lerp(a.grabAt, 1); } g.q.copy(h.quaternion); g.p.copy(GP).applyQuaternion(g.q).add(h.position);
   }
   dummy.mode.free = vr.on; own.sync(); const had = [gone(0), gone(1)], stroke = dummy.update(dt, grips3);
   for (let k = 0; k < 2; k++) {
@@ -199,14 +203,14 @@ const vr = { on: false, ready: false, last: V(), delta: V(), off: [V(), V()], ro
 // A controller's grip has +Y running up the forearm and X out of the back of the hand; the model has fingers on -Z and its back on +Y.
 const GRIPQ = [-1, 1].map(s => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, s), V(s, 0, 0), V(0, 1, 0))).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, s, 0), .5)));   // eased toward where the controller points
 const LIVE = 'https://vaultkiller2013-jpg.github.io/monkey-playground/knuckle-meadow/', say = t => { $('note').textContent = t; };
-let canVR = false;
+let canVR = false; const workSpots = [dummy.root.position];
 /** Why VR can't start here, in words a player can act on. Empty when it can. */
 async function whyNotVR() {
   if (!navigator.xr) return window.self !== window.top || !isSecureContext ? `VR can't start from this page. Open ${LIVE} in your headset's browser.` : headset ? 'This headset browser has VR turned off for this page. Update the browser, then reload.' : `This browser has no VR. Open ${LIVE} in the headset's own browser, or use Chrome or Edge on a PC with the headset connected.`;
   try { if (await navigator.xr.isSessionSupported('immersive-vr')) return ''; } catch { return `VR is blocked on this page. Open ${LIVE} directly in your headset's browser.`; }
   return headset ? 'The headset says VR is not available. Close other VR apps, then reload this page.' : `No headset found on this computer. Open ${LIVE} in the headset's own browser. For a headset plugged into a PC, start Quest Link, SteamVR or its own app first, then press Enter VR again.`;
 }
-const checkVR = async () => { const why = await whyNotVR(); canVR = !why; if (canVR && !vr.on) say('VR is ready. Touch the ground and shove to move; the right stick turns. At the dummy, squeeze to grab and pull, or pick up the switchblade, saw or knife. Push the saw back and forth, swing the knife; A or X puts him back together. Grab your own finger, hand, forearm or upper arm and pull to take it off; draw with the torn end, or dip a fingertip in blood. B or Y grows you back.'); return why; };
+const checkVR = async () => { const why = await whyNotVR(); canVR = !why; if (canVR && !vr.on) say('VR is ready. Touch the ground and shove to move; the right stick turns. At the dummy, squeeze to grab and pull, or pick up a blade, the drill or a rock. Push the saw, swing the knife, press the drill in, hit or throw with the rock; A or X puts him back together. Grab your own finger, hand, forearm or upper arm and pull to take it off; draw with the torn end, or dip a fingertip in blood. B or Y grows you back.'); return why; };
 checkVR(); navigator.xr?.addEventListener?.('devicechange', checkVR);
 $('vr').onclick = async () => {
   audio(); if (!canVR) { const why = await checkVR(); if (why) return say(why); }
@@ -222,7 +226,7 @@ $('vr').onclick = async () => {
 function readVR(frame) {
   const space = renderer.xr.getReferenceSpace(), pose = frame?.getViewerPose(space); if (!pose) return null;
   const p = pose.transform.position, o = pose.transform.orientation; a1.set(p.x, p.y, p.z); if (!vr.ready) { vr.last.copy(a1); vr.ready = true; }
-  q.setFromAxisAngle(Y, vr.yaw); vr.delta.subVectors(a1, vr.last).clampLength(0, .4).applyQuaternion(q); vr.last.copy(a1); vr.top = max(a1.y, (vr.top || a1.y) - .00015); vr.tall = .92 - max(0, vr.top - a1.y - .08);   // crouch for real and you get closer to the ground
+  q.setFromAxisAngle(Y, vr.yaw); vr.delta.subVectors(a1, vr.last).clampLength(0, .4).applyQuaternion(q); vr.last.copy(a1); vr.top = max(a1.y, (vr.top || a1.y) - .00015); vr.tall = .92 - max(0, vr.top - a1.y - .08); vr.work = workSpots.some(s => s.distanceTo(me.head) < 3);
   for (const g of grips) {
     if (!g.src?.gripSpace) continue; const k = g.src.handedness === 'left' ? 0 : 1, gp = frame.getPose(g.src.gripSpace, space); me.hands[k].pad = g.src.gamepad;
     if (gp) vr.off[k].set(gp.transform.position.x, gp.transform.position.y, gp.transform.position.z).sub(a1).applyQuaternion(q); if (gp) { const r = gp.transform.orientation; vr.rot[k].set(r.x, r.y, r.z, r.w).premultiply(q).multiply(GRIPQ[k]); }
@@ -239,7 +243,7 @@ function wrap(a) { return atan2(sin(a), cos(a)); }
 function pose(dt) {
   py += wrap(me.yaw - py) * (1 - exp(-20 * dt));
   const k = 1 - exp(-9 * dt), c = cos(py), s = sin(py), f = -(me.vel.x * s + me.vel.z * c), r = me.vel.x * c - me.vel.z * s;
-  lean.x += (max(-.3, min(.5, .1 + f * .062)) - lean.x) * k; lean.z += (max(-.3, min(.3, -r * .05)) - lean.z) * k;
+  const near = playing ? max(0, min(1, (1.02 - (me.clear ?? 1)) / .6)) : 0; lean.x += (max(-.3, min(PI / 4, .1 + f * .062 + near * PI / 4)) - lean.x) * k;   // the closer to the ground, the further the body swings out behind, up to 45 degrees lean.z += (max(-.3, min(.3, -r * .05)) - lean.z) * k;
   hop = max(0, hop - dt * 2.4); const lift = sin(hop * PI) * .22, breath = sin(clock * 1.9);
   shown.copy(me.head); shown.y += lift + (playing ? 0 : breath * .006);
   ape.body.position.copy(shown); ape.body.quaternion.copy(bodyQ.setFromEuler(e1.set(-lean.x, py, lean.z))); ape.body.scale.set((1 + breath * .008) * K, K, (1 + breath * .018) * K);
@@ -307,7 +311,7 @@ function step(dt, frame) {
   me.update(dt, v);
   if (me.emote > 0 && Math.floor((1.5 - me.emote) * 17 / PI) > beats) { beats++; play('chest', .9); }
   if (self) selfStep(dt); pose(dt); updateDummy(dt); moveFingers(dt); aimPen(); ink(dt); aimCamera(dt);
-  if (playing && !vr.on && (holdT -= dt) < 0) { holdT = .1; const blade = armed(0) || armed(1), at = dummy.hold.some(h => h && h.part.kind !== 'tool') || blade && dummy.hold[0] && dummy.hold[1] ? null : dummy.aimed(camera.getWorldPosition(aimO), me.look, a1.copy(me.head).setY(me.head.y - .27)); $('what').textContent = noBlood ? 'dip it in blood first' : blade && me.head.distanceTo(dummy.root.position) < 2.6 ? (coarse ? 'hold on him to cut' : 'hold on him to cut, wheel to tilt the blade, G to drop') : at ? (at.part.on && dummy.zoneOf(at.part, at.grab)?.label) || at.part.label : ''; $('dot').classList.toggle('rip', !!at); $('dot').classList.toggle('on', !!me.findHold(me.hands[1]) || !!me.findHold(me.hands[0])); }
+  if (playing && !vr.on && (holdT -= dt) < 0) { holdT = .1; const blade = armed(0) || armed(1), at = dummy.hold.some(h => h && h.part.kind !== 'tool') || blade && dummy.hold[0] && dummy.hold[1] ? null : dummy.aimed(camera.getWorldPosition(aimO), me.look, a1.copy(me.head).setY(me.head.y - .27)); $('what').textContent = noBlood ? 'dip it in blood first' : blade && me.head.distanceTo(dummy.root.position) < 2.6 ? (coarse ? (dummy.hold.some(h => h?.part.rock) ? 'tap him to smash, tap elsewhere to throw' : 'hold on him to use it') : say2()) : at ? (at.part.on && dummy.zoneOf(at.part, at.grab)?.label) || at.part.label : ''; $('dot').classList.toggle('rip', !!at); $('dot').classList.toggle('on', !!me.findHold(me.hands[1]) || !!me.findHold(me.hands[0])); }
 
   const U = world.uniforms, mid = playing ? me.head : camPos; U.uTime.value = clock; U.uMid.value.copy(mid); U.uPush.value[0].set(me.head.x, me.head.y - .7, me.head.z, .62); me.hands.forEach((h, i) => U.uPush.value[i + 1].set(h.p.x, h.p.y, h.p.z, .34));
   world.sky.position.copy(vr.on ? me.head : camPos);

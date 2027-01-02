@@ -11,6 +11,13 @@ Every sound here was made from a real recording that its author released to the 
 | Snapping bone | "100 CC0 wood/metal SFX" (wood cracking) | from the lavender.pet CC0 collection |
 | Saw strokes | Freesound 452587 (crowbar dragged on concrete) and 667284 (stone scrape), with cracking wood and pebbles | kyles, alegemaate, lavender.pet CC0 collection, Anilan |
 | Crunches and chops | Freesound 840916 (walking on pebbles), cracking wood, a hammer through a melon | Anilan, lavender.pet CC0 collection, Ben Burnes / Abstraction |
+| Drill | Freesound 754556 (a rattling ventilation unit), sped up | HECKFRICKER |
+| Rock hits | The crunch, chop, rock and melon recordings above and below, layered | as listed |
+| Electric zap | Freesound 136542 | JoelAudio |
+| Heartbeat | Freesound 332820 | loudernoises |
+| Chime | Freesound 348924 | cabled_mess |
+| Key clicks | Freesound 412751 | blukotek |
+| Monitor beep | A synthesizer beep from the lavender.pet CC0 collection (not a recording) | lavender.pet |
 | Eye pop | Mouth pop, Freesound 258269 | jcallison |
 | Hands on wood and grass, body thuds | Impact Sounds, kenney.nl | Kenney |
 | Hands on rock | Freesound 813622, 545543, 419165 | SecureSubset, rsellick, 14GPanskaHonc_Petr |

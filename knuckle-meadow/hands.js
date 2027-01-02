@@ -1,6 +1,6 @@
 // The player's own hands: a palm, three fingers and a thumb that bend, and that can be pulled off like the dummy's.
 import * as THREE from 'three';
-import { ell, cap, join, fade, skinTone, upperField, foreField } from './gorilla.js?v=7';
+import { ell, cap, join, fade, skinTone, upperField, foreField } from './gorilla.js?v=8';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, exp, sin, hypot } = Math, X = V(1, 0, 0);
 export const HS = .88, JZ = -.078;                                          // hand size, and where the fingers start
