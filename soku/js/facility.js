@@ -6,7 +6,7 @@ import { World } from './physics.js';
 import { patch, bakeField, bakeLight, SH } from './shade.js';
 import { makeTextures, sign, wear } from './textures.js';
 
-export const SWATCHES = ['#55c832', '#e0431b', '#2374e1', '#f2b211', '#8d3bd6', '#e8e4da'];
+export const SWATCHES = ['#46a81f', '#e0431b', '#2374e1', '#f2b211', '#8d3bd6', '#e8e4da'];
 const H = 8, TALL = 16, FONT = '"Saira Stencil One", Impact, sans-serif', BODY = '"Saira Semi Condensed", "Arial Narrow", sans-serif';
 
 // a box with bevelled edges that catch the light: 44 triangles
@@ -234,7 +234,7 @@ export function buildFacility(renderer) {
   // desk
   wbox('w', 'paint', 4.6, .45, .62, 2.3, .9, .9, '#4b5254', { bevel: .04 }); wbox('w', 'metal', 4.6, .93, .68, 2.44, .07, 1.06, STEEL); wbox('w', 'rubber', 4.6, 1.5, .38, 1.5, 1.05, .6, '#c9c1a6', { bevel: .06 }); wbox('w', 'rubber', 4.6, 1.54, .67, 1.26, .8, .06, '#1a1917', { bevel: .03, solid: false }); crt('w', 4.6, 1.54, .702, 1.16, .7, 0);
   for (let r = 0; r < 4; r++) for (let k = 0; k < 13; k++) wbox('w', 'rubber', 4.02 + k * .07 + r * .012, 1.0, .82 + r * .07, .058, .035, .058, r === 1 && k === 12 ? RED : '#b7b09a', { solid: false, bevel: .01 });
-  const buttons = SWATCHES.map((c, i) => { const p = at('w', 3.72 + i * .32, 1.02, 1.12), m = new THREE.Mesh(new THREE.CylinderGeometry(.1, .11, .08, 28), new THREE.MeshStandardMaterial({ color: c, roughness: .3, emissive: c, emissiveIntensity: .35 })); m.position.set(...p); m.castShadow = true; scene.add(m); drum('metal', p[0], .96, p[2], .13, .04, DARK, { solid: false, seg: 28 }); return { mesh: m, pos: new THREE.Vector3(...p), y: p[1], color: c }; });
+  const buttons = SWATCHES.map((c, i) => { const p = at('w', 3.72 + i * .32, 1.02, 1.12), m = new THREE.Mesh(new THREE.CylinderGeometry(.1, .11, .08, 28), patch(new THREE.MeshStandardMaterial({ color: c, roughness: .3, emissive: c, emissiveIntensity: .35 }), { key: 'btn', ao: .4 })); m.position.set(...p); m.castShadow = true; scene.add(m); drum('metal', p[0], .96, p[2], .13, .04, DARK, { solid: false, seg: 28 }); return { mesh: m, pos: new THREE.Vector3(...p), y: p[1], color: c }; });
   wdecal('w', sign(1024, 160, x => { text(x, 'PUNCH A BUTTON TO DYE YOUR FUR', 62, 512, 80, '#efe9d8'); }), 2.1, .33, 4.6, .62, 1.076);
   // server racks
   for (const u of [-2.1, -1.25]) { wbox('w', 'metal', u, 1.15, .52, .8, 2.3, .8, '#2c2d2d', { bevel: .03 }); for (let k = 0; k < 10; k++) { wbox('w', 'metal', u, .25 + k * .205, .93, .7, .18, .03, k % 3 ? '#4a4a48' : '#77756e', { solid: false }); for (let q = 0; q < 5; q++) if (rnd() > .3) wbox('w', 'glow', u - .28 + q * .05, .25 + k * .205, .95, .022, .022, .012, glow(rnd() > .75 ? '#ff5a28' : '#a4efcf', 3), { solid: false, bevel: 0 }); } hang(at('w', u, 2.3, .5), at('w', u + .3, 4.8, .3), -.1, .03); }
@@ -294,7 +294,7 @@ export function buildFacility(renderer) {
   const key = new THREE.SpotLight('#ffe3bf', 900, 30, .78, .55, 2); key.position.set(1.6, 15.2, 3.2); key.target.position.set(0, 0, -.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.camera.near = 1.5; key.shadow.camera.far = 18; key.shadow.bias = -.0004; key.shadow.normalBias = .03; key.shadow.radius = 4; scene.add(key, key.target);
   for (const [x, y, z] of lamps) { const l = new THREE.PointLight('#ffd6a0', 42, 13, 2); l.position.set(x, y - .6, z); scene.add(l); }
   const ml = new THREE.PointLight('#fff0d8', 9, 6, 2); ml.position.set(...at('w', 1.1, 3, 1.5)); scene.add(ml);
-  const padL = new THREE.PointLight('#ffcf90', 1.1, 4.5, 2); padL.position.set(0, .7, 0); scene.add(padL);
+  const padL = new THREE.PointLight('#ffcf90', .3, 4.5, 2); padL.position.set(0, .34, 0); scene.add(padL);
   scene.add(new THREE.HemisphereLight('#c9d6d2', '#6a5b4a', 1.15));
 
   scene.updateMatrixWorld(true); const lights = []; scene.traverse(o => { if (o.isPointLight || o.isSpotLight) lights.push(o); });
