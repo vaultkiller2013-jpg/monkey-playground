@@ -73,9 +73,10 @@ export function fillRim(L, n, rough, deep) {
   const flat = L.map(p => new THREE.Vector2(q.copy(p).sub(c).dot(u), q.dot(w))), tris = THREE.ShapeUtils.triangulateShape(flat, []); if (!tris.length) return null; let area = 0, r = 0; const turn = THREE.ShapeUtils.isClockWise(flat);
   for (const [a, b, d] of tris) area += abs((flat[b].x - flat[a].x) * (flat[d].y - flat[a].y) - (flat[b].y - flat[a].y) * (flat[d].x - flat[a].x)) / 2; r = Math.sqrt(area / PI);
   let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.flatMap(p => [p.x, p.y, p.z]), 3)); g.setIndex(tris.flatMap(([a, b, d]) => turn ? [a, d, b] : [a, b, d])); g = refine(g, () => true, max(.007, min(.024, r / 5)), 7);
-  const P = g.attributes.position, D = new Float32Array(P.count), M = L.length; for (let i = 0; i < P.count; i++) {
+  const P = g.attributes.position, D = new Float32Array(P.count), M = L.length, S = new Float64Array(M * 5); let far = 0; for (let j = 0; j < M; j++) { const a = flat[j], b = flat[(j + 1) % M], dx = b.x - a.x, dy = b.y - a.y; S.set([a.x, a.y, dx, dy, 1 / (dx * dx + dy * dy || 1)], j * 5); far = max(far, abs(dx), abs(dy)); } far += .02;   // the rim as plain numbers: only how near the edge is matters, and only within 2 cm
+  for (let i = 0; i < P.count; i++) {
     q.fromBufferAttribute(P, i); if (i >= M) {                                // dish the middle in a little, and tear it up if it was torn
-      const x = q.clone().sub(c).dot(u), y = q.clone().sub(c).dot(w); let e = 9; for (let j = 0; j < M; j++) { const a = flat[j], b = flat[(j + 1) % M], dx = b.x - a.x, dy = b.y - a.y, t = max(0, min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); e = min(e, hypot(x - a.x - dx * t, y - a.y - dy * t)); }
+      const x = q.clone().sub(c).dot(u), y = q.clone().sub(c).dot(w); let e = .0004; for (let j = 0; j < M * 5; j += 5) { const ex = x - S[j], ey = y - S[j + 1]; if (abs(ex) > far || abs(ey) > far) continue; const t = max(0, min(1, (ex * S[j + 2] + ey * S[j + 3]) * S[j + 4])), fx = ex - S[j + 2] * t, fy = ey - S[j + 3] * t, d = fx * fx + fy * fy; if (d < e) e = d; } e = Math.sqrt(e);
       const in_ = min(1, e / .018), lump = .55 + .45 * sin(x * 130 + 1) * sin(y * 115 + 2) + .3 * sin(x * 260 - y * 210); q.addScaledVector(n, -in_ * (.0012 + rough * .014 * max(0, lump))); P.setXYZ(i, q.x, q.y, q.z);
     } D[i] = deep(q.x, q.y, q.z);
   }

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 const { abs, min, max, sqrt, hypot, floor } = Math;
 export const K = .84;                                   // overall size of the monkeys
-export const ARM = { upper: 0.46, fore: 0.46, shoulder: new THREE.Vector3(0.3, -0.27, 0.05).multiplyScalar(K) };
+export const ARM = { upper: 0.46, fore: 0.46, shoulder: new THREE.Vector3(0.262, -0.245, 0.05).multiplyScalar(K) };
 
 /* ---------- distance-field helpers ---------- */
 export const ell = (x, y, z, c, r) => {
@@ -96,17 +96,23 @@ export const headRegion = (X, y, z) => {
   const ear = z < .045 ? fade(oval(x, y, .232, .055, .034, .044)) : 0;
   return [max(ear, z < .01 ? fade(mask) : 0), 0];
 };
-export function bodyField(X, y, z) {
+/** The torso is sculpted at full size and then shrunk around the neck, so the arms come out a good deal longer than it is. */
+export const SMALL = { x: .84, y: .78, z: .84, r: .82, cy: -.145, cz: .05 };
+export const small = v => v.set(v.x * SMALL.x, SMALL.cy + (v.y - SMALL.cy) * SMALL.y, SMALL.cz + (v.z - SMALL.cz) * SMALL.z), full = v => v.set(v.x / SMALL.x, SMALL.cy + (v.y - SMALL.cy) / SMALL.y, SMALL.cz + (v.z - SMALL.cz) / SMALL.z);
+const big = f => (x, y, z) => f(x / SMALL.x, SMALL.cy + (y - SMALL.cy) / SMALL.y, SMALL.cz + (z - SMALL.cz) / SMALL.z);
+export function fullBody(X, y, z) {
   const x = abs(X);
   let d = ell(x, y, z, [0, -.41, .05], [.27, .24, .205]);                          // chest
   d = join(d, ell(x, y, z, [0, -.18, .06], [.15, .14, .135]), .14);                // neck
   d = join(d, ell(x, y, z, [.265, -.285, .05], [.135, .13, .13]), .12);            // shoulders
   return join(d, ell(x, y, z, [0, -.645, .03], [.245, .215, .215]), .16);          // round belly
 }
-export const bodyRegion = (X, y, z) => {
+const shrunk = big(fullBody); export const bodyField = (x, y, z) => shrunk(x, y, z) * SMALL.r;
+export const fullRegion = (X, y, z) => {
   const x = abs(X);
   return [z < 0 ? fade(join(oval(x, y, .075, -.4, .12, .1), oval(x, y, 0, -.6, .165, .175), .07), .024) : 0, z > .06 ? fade(oval(x, y, 0, -.47, .215, .2), .04) : 0];
 };
+export const bodyRegion = big(fullRegion);
 // Arm pieces hang down -Y from their joint.
 export const upperField = (x, y, z) => join(cap(x, y, z, [0, 0, 0], [0, -ARM.upper, 0], .108, .09), ell(x, y, z, [0, -.16, 0], [.114, .16, .112]), .08);
 export const foreField = (x, y, z) => join(cap(x, y, z, [0, 0, 0], [0, -ARM.fore, 0], .09, .076), ell(x, y, z, [0, -.3, .005], [.122, .17, .118]), .08);
@@ -140,21 +146,10 @@ export function addFace(head) {
 export const skinTone = (base, out) => out.set('#dba47c').lerp(base, .14);
 export const silverTone = (base, out) => { const l = base.getHSL({}).l; return out.copy(base).lerp(new THREE.Color(l > .7 ? '#8d98a5' : '#d3d6da'), .68); };
 
+/** The body and head start empty: hands.js gives them the same kind of skin as the dummy, so they can be hurt the same way. */
 export function makeGorilla() {
   const root = new THREE.Group(); root.name = 'Gorilla';
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: 0 });
-  // A soft bright edge where the surface turns away, like a cartoon render.
-  mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float rim = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.6); outgoingLight += (diffuseColor.rgb * 1.1 + .05) * rim * .85;\n#include <opaque_fragment>'); };
-  const geos = [];
-  const part = (name, parent, geo) => {
-    const g = new THREE.Group(); g.name = name; parent.add(g);
-    const m = new THREE.Mesh(geo, mat); m.name = name + '_mesh'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m);
-    if (!geos.includes(geo)) geos.push(geo);
-    return g;
-  };
-  const body = part('Body', root, sculpt(bodyField, [-.5, -.95, -.32], [.5, .06, .4], .032, bodyRegion));
-  const head = part('Head', root, sculpt(headField, [-.33, -.25, -.33], [.33, .38, .3], .0135, headRegion));
-
+  const body = new THREE.Group(), head = new THREE.Group(); body.name = 'Body'; head.name = 'Head'; root.add(body, head);
   const { eyes, lids, lidMat, browMat, ball } = addFace(head);
   const arms = [-1, 1].map(s => {
     const t = s < 0 ? '_L' : '_R';
@@ -169,21 +164,15 @@ export function makeGorilla() {
   for (let i = 0; i < 7; i++) { const a = i / 6 * Math.PI * 2, m = i === 6, p = ball(m ? .016 : .0155, m ? '#ffc928' : '#ffffff', .7); p.position.set(-.136, m ? 0 : Math.sin(a) * .024, m ? 0 : Math.cos(a) * .024); p.scale.x = m ? .8 : .5; band.add(p); }
   arms[0].fore.add(band);
 
-  const c = new THREE.Color(), base = new THREE.Color(), silver = new THREE.Color(), skin = new THREE.Color();
+  const base = new THREE.Color(), skin = new THREE.Color();
   function setFur(hex) {
     base.set(hex); const l = base.getHSL({}).l;
-    silver.copy(base).lerp(c.set(l > .7 ? '#8d98a5' : '#d3d6da'), .68);
     skin.set('#dba47c').lerp(base, .14);
     lidMat.color.copy(skin).multiplyScalar(.86); browMat.color.copy(base).multiplyScalar(l > .7 ? .5 : .6);
-    for (const g of geos) {
-      const a = g.attributes.color, w = g.userData;
-      for (let i = 0; i < w.skin.length; i++) { c.copy(base).lerp(silver, w.silver[i]).lerp(skin, w.skin[i]); a.setXYZ(i, c.r, c.g, c.b); }
-      a.needsUpdate = true;
-    }
   }
   setFur(FURS.Charcoal);
   head.scale.setScalar(K);
-  return { root, body, head, eyes, lids, arms, setFur };
+  return { root, body, head, looks: { eyes, lids }, lids, arms, setFur };
 }
 
 /* ---------- two-bone arm pose, all in world space ---------- */

@@ -11,7 +11,7 @@ body{margin:0;overflow:hidden;color-scheme:light;background:#8cc4dd;color:#fffdf
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
 #title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:safe center;overflow:auto;gap:20px;padding:28px clamp(20px,5.5vw,84px);pointer-events:none;transition:opacity .3s,visibility .3s}
 #title::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#123f2bea 0,#123f2bbd 30%,#123f2b00 62%)}
-#title>*{pointer-events:auto;max-width:460px}.go button{padding:0 16px}#play{padding:0 30px!important}
+#title>*{pointer-events:auto;max-width:520px}.go button{padding:0 16px}#play{padding:0 30px!important}
 .playing #title{opacity:0;visibility:hidden}
 h1{margin:0;font:400 clamp(44px,6.4vw,82px)/.92 "Lilita One",Impact,sans-serif;text-wrap:balance}
 p{margin:0}#note{overflow-wrap:anywhere}#note:empty{display:none}
@@ -49,6 +49,7 @@ dl.touch,#pads{display:none}
 #title{justify-content:flex-end;gap:13px;padding:20px}#title::before{background:linear-gradient(0deg,#123f2bf5 0,#123f2bd9 42%,#123f2b00 66%)}
 #title>*{max-width:560px}h1{font-size:clamp(38px,11vw,64px)}#furs span{width:34px;height:34px}#furs label{font-size:0}dl{font-size:14px;gap:2px 12px}}
 @media(max-height:780px) and (min-aspect-ratio:105/100){h1{font-size:60px}#title{gap:16px}}
+@media(max-height:900px) and (pointer:fine){h1{font-size:46px}#title{gap:10px;padding-top:14px;padding-bottom:14px}dl{font-size:13px;gap:2px 12px}}
 @media(max-height:600px){#title{gap:11px}h1{font-size:40px}dl{font-size:13px;gap:1px 12px}#play{min-height:48px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.184.0/build/three.module.min.js"}}</script>
@@ -65,22 +66,24 @@ dl.touch,#pads{display:none}
 <dt>Left / right click</dt><dd>Grab with that hand and pull (or Q / E)</dd>
 <dt>Climb</dt><dd>Face a trunk, look up, alternate clicks</dd>
 <dt>Dummy</dt><dd>Follow the sign, hold click on a part to rip it</dd>
-<dt>Tools</dt><dd>Click a blade, drill or rock, then hold on him. Wheel tilts, G drops, click away throws a rock</dd>
-<dt>Surgery</dt><dd>Follow the SURGERY sign and press START. The screen says what to do. Click a tool, then hold over him</dd>
-<dt>1, 2, 3, 4</dt><dd>Pull off your own finger, hand, forearm or arm</dd>
-<dt>Friend</dt><dd>Use the little computer by the start. HOST makes a 2-digit code</dd>
+<dt>Hurt him</dt><dd>Tap to punch, hold bare skin to peel it, J or K rips him in half</dd>
+<dt>Guns</dt><dd>Click one to pick it up, click to shoot, G to drop</dd>
+<dt>Tools</dt><dd>Click one, then hold on him. Wheel tilts, G drops, click away throws a rock</dd>
+<dt>Surgery</dt><dd>Follow the SURGERY sign, press START and do what the screen says</dd>
+<dt>1, 2, 3, 4, 5</dt><dd>Pull off your own finger, hand, forearm, arm or head</dd>
+<dt>Friend</dt><dd>HOST on the little computer by the start makes a 2-digit code</dd>
 <dt>Hold C</dt><dd>Draw with a torn finger, or a fingertip dipped in blood</dd>
 <dt>V, F, H, T</dt><dd>View, chest beat, grow back, reset it all</dd>
 </dl>
 <dl class="touch">
-<dt>Left thumb</dt><dd>Knuckle run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Climb</dt><dd>Look up a trunk, alternate Left and Right</dd><dt>Dummy</dt><dd>Follow the sign, aim at a part, hold Left or Right. Same for the tools and rocks, then hold on him to use one</dd><dt>Surgery</dt><dd>Follow the SURGERY sign, press START, pick up the tool it asks for and hold over him</dd><dt>Friend</dt><dd>The little computer by the start makes a 2-digit code</dd><dt>Yourself</dt><dd>Finger and Arm pull yours off. Hold Draw to paint with it, or with a fingertip dipped in blood</dd>
+<dt>Left thumb</dt><dd>Knuckle run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Climb</dt><dd>Look up a trunk, alternate Left and Right</dd><dt>Dummy</dt><dd>Follow the sign, aim at a part, hold Left or Right; a quick tap punches, and Half rips him in two. Same for the tools and rocks, then hold on him to use one</dd><dt>Surgery</dt><dd>Follow the SURGERY sign, press START, pick up the tool it asks for and hold over him</dd><dt>Friend</dt><dd>The little computer by the start makes a 2-digit code</dd><dt>Yourself</dt><dd>Finger, Arm and Head pull yours off. Hold Draw to paint with it, or with a fingertip dipped in blood</dd>
 </dl>
-<p id="ver">Version 10</p>
+<p id="ver">Version 11</p>
 <p id="note" role="status"></p>
 </main>
 <div id="hud"><div id="ouch"></div><div id="dot"></div><div id="what"></div><button id="menuBtn">Menu</button><div id="stick"><i></i></div>
-<div id="pads" class="touch"><button id="tG">Drop</button><button id="tA">Arm</button><button id="tX">Finger</button><button id="tD">Draw</button><button id="tV">View</button><button id="tJ">Jump</button><button id="tL">Left</button><button id="tR">Right</button></div></div>
+<div id="pads" class="touch"><button id="tG">Drop</button><button id="tA">Arm</button><button id="tX">Finger</button><button id="tH">Head</button><button id="tK">Half</button><button id="tD">Draw</button><button id="tV">View</button><button id="tJ">Jump</button><button id="tL">Left</button><button id="tR">Right</button></div></div>
 <div id="wait">Growing the grass…</div>
 <script>addEventListener('error',e=>{if(!document.body.classList.contains('ready'))document.getElementById('wait').textContent='The meadow could not load. This game needs WebGL and a connection; try reloading.'},true)</script>
-<script type="module" src="main.js?v=10"></script>
+<script type="module" src="main.js?v=11"></script>
 </body></html>

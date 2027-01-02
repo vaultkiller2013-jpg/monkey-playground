@@ -18,6 +18,10 @@ Every sound here was made from a real recording that its author released to the 
 | Chime | Freesound 348924 | cabled_mess |
 | Key clicks | Freesound 412751 | blukotek |
 | Monitor beep | A synthesizer beep from the lavender.pet CC0 collection (not a recording) | lavender.pet |
+| Chainsaw | Freesound 118972 (revving) and 149294 (ticking over), through the ESC-50 dataset | esperri, Vocalphobic |
+| Shotgun and pistol | "25 CC0 bang SFX" (shots, bangs and small cannons), layered | from the lavender.pet CC0 collection |
+| Shotgun pump | RPG Audio, kenney.nl | Kenney |
+| Punches | Impact Sounds, kenney.nl, with a melon slap under it | Kenney, Ben Burnes / Abstraction |
 | Eye pop | Mouth pop, Freesound 258269 | jcallison |
 | Hands on wood and grass, body thuds | Impact Sounds, kenney.nl | Kenney |
 | Hands on rock | Freesound 813622, 545543, 419165 | SecureSubset, rsellick, 14GPanskaHonc_Petr |
@@ -25,4 +29,4 @@ Every sound here was made from a real recording that its author released to the 
 | Birds | Freesound 849624, 628951, 582178, 519110, 519105 | freemaster2, Kimskell, denalwa, LilMati |
 | Wind | Freesound 560554 and bigsoundbank.com | BaDoink, Joseph Sardin |
 
-The melon, wood and pop recordings came through https://github.com/Robj1925/free-sfx-library. The rest were already in ST. Monk's `sounds/` folder, whose CREDITS.md has the full links.
+The melon, wood, pop, punch and gun recordings came through https://github.com/Robj1925/free-sfx-library. The rest were already in ST. Monk's `sounds/` folder, whose CREDITS.md has the full links.

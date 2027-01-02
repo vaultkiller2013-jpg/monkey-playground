@@ -1,7 +1,7 @@
 // Arm-only locomotion. A hand that touches something sticks to it; moving that hand moves the body the
 // opposite way; letting go keeps the speed you built up. VR, mouse and touch all drive this same solver.
 import * as THREE from 'three';
-import { sdf, normal, material, ray, floorAt, focus, height, RIM } from './world.js?v=10';
+import { sdf, normal, material, ray, floorAt, focus, height, RIM } from './world.js?v=11';
 
 const V = () => new THREE.Vector3(), { min, max, hypot, sin, PI, ceil } = Math;
 const HAND = .07, MAX_SPEED = 9.5, LAUNCH = 1.12, GRAVITY = 9.8, REST = .92, STAND = -(REST - HAND);

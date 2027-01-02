@@ -1,8 +1,8 @@
 // Drill, scalpel and rocks, and the mess they make: dents, bored holes, flying chunks and a rope of guts.
 import * as THREE from 'three';
-import { splitGeo, refine } from './cut.js?v=10';
-import { insideMaterial, setInside } from './inside.js?v=10';
-import { sdf, normal, height, drum, DUMMY } from './world.js?v=10';
+import { splitGeo, refine } from './cut.js?v=11';
+import { insideMaterial, setInside } from './inside.js?v=11';
+import { sdf, normal, height, drum, DUMMY } from './world.js?v=11';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, abs, sin, cos, PI, hypot, random, exp } = Math;
 const rnd = (a, b) => a + random() * (b - a), pick = a => a[random() * a.length | 0], UP = V(0, 1, 0), t1 = V(), t2 = V(), n1 = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), inv = new THREE.Matrix4();
@@ -40,15 +40,15 @@ export function makeTools(D) {
 
   /* ---------- guts that slide out and drape over whatever is below ---------- */
   const NP = lite ? 20 : 30, SEG = .046, SI = 8, pink = new THREE.MeshStandardMaterial({ color: '#a8443f', roughness: .12 }), ropes = [0, 1].map(() => { const g = new THREE.BufferGeometry(), ix = []; for (let i = 0; i < (NP - 1) * 3; i++) for (let j = 0; j < SI; j++) { const a = i * SI + j, b = i * SI + (j + 1) % SI; ix.push(a, a + SI, b, b, a + SI, b + SI); } const rows = (NP - 1) * 3 + 1; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(rows * SI * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(rows * SI * 3), 3)); g.setIndex(ix); const m = new THREE.Mesh(g, pink); m.frustumCulled = false; m.castShadow = true; m.visible = false; scene.add(m); return { m, g, rows, on: false, host: null, at: V(), out: V(), n: Array.from({ length: NP }, () => ({ p: V(), o: V() })), len: 0, t: 0, still: 0 }; }); let ri = 0;
-  function spill(host, at, out, r) { if (!D.gore()) return; const R0 = ropes[ri = (ri + 1) % 2]; Object.assign(R0, { on: true, host, t: 0, len: 2, r, still: 0 }); R0.at.copy(at); R0.out.copy(out); host.updateWorldMatrix(true, false); const w = host.localToWorld(at.clone()); for (const q of R0.n) { q.p.copy(w).add(t1.set(rnd(-.01, .01), 0, rnd(-.01, .01))); q.o.copy(q.p); } R0.m.visible = true; sfx('goo', 1); }
+  function spill(host, at, out, r, pin = null) { if (!D.gore()) return; const R0 = ropes[ri = (ri + 1) % 2]; Object.assign(R0, { on: true, host, t: 0, len: 2, r, still: 0, pin }); R0.at.copy(at); R0.out.copy(out); host.updateWorldMatrix(true, false); const w = host.localToWorld(at.clone()); for (const q of R0.n) { q.p.copy(w).add(t1.set(rnd(-.01, .01), 0, rnd(-.01, .01))); q.o.copy(q.p); } R0.m.visible = true; sfx('goo', 1); }
   const cr = [V(), V(), V(), V()], cat = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
   function ropeStep(S, dt) {
-    if (!S.on || S.still > 90) return; let top = S.host; while (top.parent) top = top.parent; if (top !== scene) { S.on = S.m.visible = false; return; }
+    if (!S.on || (S.still > 90 && !(S.pin && S.pin.held >= 0))) return; let top = S.host; while (top.parent) top = top.parent; if (top !== scene) { S.on = S.m.visible = false; return; }
     S.t += dt; S.len = min(NP, 2 + S.t * 24); S.host.updateWorldMatrix(true, false); const a = S.host.localToWorld(t1.copy(S.at)).clone(), o = V().copy(S.out).transformDirection(S.host.matrixWorld), N = S.n, out = S.len | 0, h = dt / 2; let moved = 0; const him = D.balls();
     for (let s = 0; s < 2; s++) { for (let i = 1; i < NP; i++) { const q = N[i]; if (i >= out) { q.p.copy(a); q.o.copy(a).addScaledVector(o, -.011).add(t2.set(rnd(-.004, .004), 0, rnd(-.004, .004))); continue; } const x = q.p.x, y = q.p.y, z = q.p.z; q.p.x += (x - q.o.x) * .97; q.p.y += (y - q.o.y) * .97 - 9.8 * h * h; q.p.z += (z - q.o.z) * .97; q.o.set(x, y, z); }
-      for (let it = 0; it < 8; it++) { N[0].p.copy(a); for (let i = 1; i < out; i++) { const A = N[i - 1].p, B = N[i].p; t1.subVectors(B, A); const l = t1.length() || 1e-5, e = (l - SEG) / l, w = i === 1 ? 1 : .5; if (i > 1) A.addScaledVector(t1, e * .5); B.addScaledVector(t1, -e * w); } }
+      for (let it = 0; it < 8; it++) { N[0].p.copy(a); for (let i = 1; i < out; i++) { const A = N[i - 1].p, B = N[i].p; t1.subVectors(B, A); const l = t1.length() || 1e-5, e = (l - SEG) / l, w = i === 1 ? 1 : .5; if (i > 1) A.addScaledVector(t1, e * .5); B.addScaledVector(t1, -e * w); } if (S.pin && out > 3) { const g = S.pin.node.getWorldPosition(t1); if (S.pin.on || g.distanceTo(a) > out * SEG * 1.15 && out >= NP) { S.pin = null; sfx('snap', .6); } else N[out - 1].p.copy(g); } }
       for (let i = 1; i < out; i++) { const q = N[i], d = sdf(q.p.x, q.p.y, q.p.z) - .021; if (d < 0) { normal(q.p, n1); q.p.addScaledVector(n1, -d); q.o.lerp(q.p, .6); } if (i > 2) for (const b of him) { n1.set(q.p.x - b.x, q.p.y - b.y, q.p.z - b.z); const e = n1.length(); if (e < b.w + .012) { q.p.addScaledVector(n1, (b.w + .012 - e) / (e || 1)); q.o.lerp(q.p, .3); } } moved = max(moved, q.p.distanceTo(q.o)); } }
-    S.still = S.t > 3 && moved < .0006 ? S.still + 1 : 0; const P = S.g.attributes.position.array, Q = S.g.attributes.normal.array, u = V(1, 0, 0), w = V(), d = V(), c = V(), e = V();
+    S.still = S.t > 3 && moved < .0006 && !(S.pin && S.pin.held >= 0) ? S.still + 1 : 0; const P = S.g.attributes.position.array, Q = S.g.attributes.normal.array, u = V(1, 0, 0), w = V(), d = V(), c = V(), e = V();
     for (let i = 0; i < S.rows; i++) { const s = i / 3, k = min(NP - 2, s | 0), t = s - k; cr[0].copy(N[max(0, k - 1)].p); cr[1].copy(N[k].p); cr[2].copy(N[k + 1].p); cr[3].copy(N[min(NP - 1, k + 2)].p); for (const x of ['x', 'y', 'z']) { c[x] = cat(cr[0][x], cr[1][x], cr[2][x], cr[3][x], t); e[x] = cat(cr[0][x], cr[1][x], cr[2][x], cr[3][x], min(1, t + .06)) - cat(cr[0][x], cr[1][x], cr[2][x], cr[3][x], max(0, t - .06)); }
       if (e.lengthSq() > 1e-10) d.copy(e).normalize(); u.addScaledVector(d, -u.dot(d)); if (u.lengthSq() < .01) u.set(0, 0, 1).addScaledVector(d, -d.z); u.normalize(); w.crossVectors(d, u); const r = (k >= out ? .002 : .019) * (1 + .2 * sin(i * 1.45) + .1 * sin(i * .5)) * (i > S.rows - 4 ? (S.rows - i) / 4 : 1);
       for (let j = 0; j < SI; j++) { const an = j / SI * PI * 2, x = cos(an), y = sin(an), z = (i * SI + j) * 3; Q[z] = u.x * x + w.x * y; Q[z + 1] = u.y * x + w.y * y; Q[z + 2] = u.z * x + w.z * y; P[z] = c.x + Q[z] * r; P[z + 1] = c.y + Q[z + 1] * r; P[z + 2] = c.z + Q[z + 2] * r; } }
@@ -68,16 +68,18 @@ export function makeTools(D) {
     for (const e of parts) if (e.kind === 'eye' && e.on && e.parent === src && e.home.distanceTo(at) < R0 * .9 && pow > .35 && !quiet) D.popOut(e, dir);
     const c0 = at.clone().addScaledVector(dir, deep - R0 * .9), f = sh.f, r2 = R0 * .9; sh.f = (x, y, z) => max(f(x, y, z), r2 - hypot(x - c0.x, y - c0.y, z - c0.z));
     src.updateWorldMatrix(true, false); const w = src.localToWorld(at.clone()), o = dir.clone().transformDirection(src.matrixWorld).negate();
-    spray(w, o, (lite ? 20 : 55) * (.4 + pow), 2.1, 1.3, .006); chip(w, o, (lite ? 5 : 14) * (.4 + pow), 1.8); gibs(w, o, pow > .6 ? 2 + random() * 3 | 0 : 1, 1.7, p.skull && p.dmg > 1 ? 1 : 0); sfx('smash', .45 + pow * .5); if (p.skull) sfx('crunch', .5 + pow * .4); if (!p.own) { sway.vx -= o.z * pow * 1.6; sway.vz += o.x * pow * 1.6; }
+    spray(w, o, (lite ? 20 : 55) * (.4 + pow), 2.1, 1.3, .006); chip(w, o, (lite ? 5 : 14) * (.4 + pow), 1.8); gibs(w, o, pow > .6 ? 2 + random() * 3 | 0 : 1, 1.7, p.skull && p.dmg > 1 ? 1 : 0); sfx('smash', .45 + pow * .5); if (p.skull) sfx('crunch', .5 + pow * .4); if (!p.own) { sway.vx -= o.z * pow * 1.6; sway.vz += o.x * pow * 1.6; } else if (!quiet) D.shove(p, o, pow);
     p.dmg = (p.dmg || 0) + .35 + pow; if (quiet) return; const lim = p.skull ? 3.4 : p.kind === 'torso' || p.torso ? 7 : p.kind === 'finger' || p.small ? .8 : 3;
     if (p.dmg > lim) { p.dmg = 0; p.skull ? burst(sh, w, o) : breakOff(sh, at, w, o); }
   }
   function breakOff(sh, at, w, o) { const p = sh.p, n = (p.axis || UP).clone().add(V(rnd(-.15, .15), rnd(-.15, .15), rnd(-.15, .15))).normalize(), p2 = cutPiece(sh, n, n.dot(at), 'tear'); gibs(w, o, lite ? 5 : 9, 2.4); if (p2) { p2.v.addScaledVector(o, -1.4); p2.v.y += .8; } }
+  /** Heavy work that can wait a frame. */
+  const jobs = [], later = f => jobs.push(f);
   /** A head that has taken too much. */
   function burst(sh, w, o) {
     const c = V(); sh.m.geometry.computeBoundingBox(); sh.m.geometry.boundingBox.getCenter(c); let list = [sh.p]; const base = V(0, 1, 0);
-    for (let i = 0; i < 3; i++) { const n = base.clone().set(...[[0, 1, .15], [1, .1, .2], [.1, .2, 1]][i]).add(V(rnd(-.35, .35), rnd(-.35, .35), rnd(-.35, .35))).normalize(); for (const p of [...list]) { const s = shells.find(x => x.p === p); if (!s) continue; const p2 = cutPiece(s, n, n.dot(c) + rnd(-.02, .02) - (i ? 0 : .03), 'tear'); if (p2) list.push(p2); } }
-    for (const p of list) if (!p.on && p.held < 0) { p.v.set(rnd(-1, 1), rnd(.6, 1.6), rnd(-1, 1)).multiplyScalar(1.5).addScaledVector(o, -1.2); p.w.set(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)); p.still = 0; }
+    const own = o.clone(), fling = p => { if (p.on || p.held >= 0) return; p.v.set(rnd(-1, 1), rnd(.6, 1.6), rnd(-1, 1)).multiplyScalar(1.5).addScaledVector(own, -1.2); p.w.set(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)); p.still = 0; };
+    const round = i => { const n = base.clone().set(...[[0, 1, .15], [1, .1, .2], [.1, .2, 1]][i]).add(V(rnd(-.35, .35), rnd(-.35, .35), rnd(-.35, .35))).normalize(); for (const p of [...list]) { const cut = () => { const s = shells.find(x => x.p === p); if (!s || p.void) return; const p2 = cutPiece(s, n, n.dot(c) + rnd(-.02, .02) - (i ? 0 : .03), 'tear'); if (p2) { list.push(p2); fling(p); fling(p2); } }; i ? later(cut) : cut(); } if (i < (lite ? 1 : 2)) later(() => round(i + 1)); }; round(0);   // one cut a frame, so the picture never hangs
     gibs(w, V(0, 1, 0), lite ? 14 : 26, 2.9, lite ? 7 : 13); spray(w, V(0, 1, 0), lite ? 90 : 220, 3.2, 2, .0078); for (const k of ['smash', 'crunch', 'rip', 'goo', 'pop']) sfx(k, 1);
   }
 
@@ -95,7 +97,7 @@ export function makeTools(D) {
     for (let i = 0; i <= rows; i++) for (let j = 0; j < SG; j++) { const an = j / SG * PI * 2, t = s0[j] + (max(s1[j], s0[j]) - s0[j]) * i / rows; p.copy(a).addScaledVector(d, t).addScaledVector(u, cos(an) * r).addScaledVector(w, sin(an) * r); P.push(p.x, p.y, p.z); A.push(-fs(p.x, p.y, p.z)); if (i < rows) { const b = i * SG + j, c = i * SG + (j + 1) % SG; ix.push(b, c, b + SG, c, c + SG, b + SG); } }
     if (!H.through) { p.copy(a).addScaledVector(d, H.depth + r * .5); P.push(p.x, p.y, p.z); A.push(-fs(p.x, p.y, p.z)); const z = P.length / 3 - 1; for (let j = 0; j < SG; j++) ix.push(rows * SG + j, rows * SG + (j + 1) % SG, z); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(A, 1)); g.setIndex(ix); g.computeVertexNormals();
-    if (H.mesh?.parent) { H.mesh.geometry.dispose(); H.mesh.geometry = g; } else { const mat = setInside(insideMaterial(gore1), D.KIND(sh.p), sh.p.axis, sh.p.sk || [], boneNear(a, d)), face = H.mesh = new THREE.Mesh(g, D.gore() ? mat : plain); face.name = 'Inside'; face.userData = { solid: true, mat }; src.add(face); caps.push({ G: new THREE.Group(), extra: new THREE.Group(), face, r, mid: a.clone(), host: src }); }
+    if (H.mesh?.parent) { H.mesh.geometry.dispose(); H.mesh.geometry = g; } else { const mat = setInside(insideMaterial(gore1), D.KIND(sh.p), sh.p.axis, sh.p.sk || [], boneNear(a, d), sh.p.orgs), face = H.mesh = new THREE.Mesh(g, D.gore() ? mat : plain); face.name = 'Inside'; face.userData = { solid: true, mat }; src.add(face); caps.push({ G: new THREE.Group(), extra: new THREE.Group(), face, r, mid: a.clone(), host: src }); }
   }
   function bore(sh, a, d, r) { const f0 = sh.f, H = { a: a.clone(), d: d.clone(), r, depth: .008, shown: 0, f0, mesh: null, through: false }; (sh.holes ||= []).push(H); punch(sh, H, -.03, .02); tunnel(sh, H); sh.f = (x, y, z) => { const v = f0(x, y, z); if (v > r) return v; x -= a.x; y -= a.y; z -= a.z; const t = x * d.x + y * d.y + z * d.z; return t > H.depth ? v : max(v, r - Math.sqrt(max(0, x * x + y * y + z * z - t * t))); }; emit({ t: 'bore', p: sh.p.id, a: a.toArray(), d: d.toArray(), r }); return H; }
   function deepen(sh, H, depth) {
@@ -108,7 +110,7 @@ export function makeTools(D) {
     T.node.updateWorldMatrix(true, false); tipW.set(0, 0, TIP).applyMatrix4(T.node.matrixWorld); axW.set(0, 0, -1).transformDirection(T.node.matrixWorld);
     const into = sh => { sh.m.updateWorldMatrix(true, false); inv.copy(sh.m.matrixWorld).invert(); lt.copy(tipW).applyMatrix4(inv); ld.copy(axW).transformDirection(inv); };
     if (!T.bore) for (const sh of shells) {
-      if (!sh.p || sh.p.gone || sh.side === T.held || sh.p.held === T.held) continue; into(sh); if (lt.x < sh.lo[0] || lt.y < sh.lo[1] || lt.z < sh.lo[2] || lt.x > sh.hi[0] || lt.y > sh.hi[1] || lt.z > sh.hi[2]) continue;
+      if (!sh.p || sh.p.gone || sh.safe || sh.side === T.held || sh.p.held === T.held) continue; into(sh); if (lt.x < sh.lo[0] || lt.y < sh.lo[1] || lt.z < sh.lo[2] || lt.x > sh.hi[0] || lt.y > sh.hi[1] || lt.z > sh.hi[2]) continue;
       const old = sh.holes?.find(h => { t1.subVectors(lt, h.a); const t = t1.dot(h.d); return h.d.dot(ld) > .85 && t > -.01 && t1.addScaledVector(h.d, -t).length() < .02; }); if (old) { T.bore = { sh, H: old }; break; }
       if (sh.f(lt.x, lt.y, lt.z) > -.001) continue; const a = lt.clone(); for (let i = 0; i < 80 && sh.f(a.x, a.y, a.z) < 0; i++) a.addScaledVector(ld, -.004); T.bore = { sh, H: bore(sh, a, ld, R) }; sfx('wet', .8); break;
     }
@@ -123,10 +125,10 @@ export function makeTools(D) {
   function rockStep(T, dt) {
     rw.copy(T.node.position); rd.subVectors(rw, T.prev); const was = T.was; T.prev.copy(rw); T.was = true; T.cool -= dt; if (!was) return 0; const v = min(14, rd.length() / dt), held = T.held >= 0; if (v < (held ? 1.5 : 2.2) || T.cool > 0 || (held && hold[T.held].ease < .9)) return 0; rd.normalize(); const n = max(1, Math.ceil(v * dt / .03));
     for (const sh of shells) {
-      if (!sh.p || sh.p.gone || (held && (sh.side === T.held || sh.p.held === T.held)) || !sh.m.parent?.parent) continue; sh.m.updateWorldMatrix(true, false); inv.copy(sh.m.matrixWorld).invert(); const e = T.r / .84;
+      if (!sh.p || sh.p.gone || sh.safe || (held && (sh.side === T.held || sh.p.held === T.held)) || !sh.m.parent?.parent) continue; sh.m.updateWorldMatrix(true, false); inv.copy(sh.m.matrixWorld).invert(); const e = T.r / .84;
       for (let i = 1; i <= n; i++) { lt.copy(rw).addScaledVector(rd, -v * dt * (1 - i / n)).applyMatrix4(inv); if (lt.x < sh.lo[0] - e || lt.y < sh.lo[1] - e || lt.z < sh.lo[2] - e || lt.x > sh.hi[0] + e || lt.y > sh.hi[1] + e || lt.z > sh.hi[2] + e) continue; if (sh.f(lt.x, lt.y, lt.z) > e * .7) continue;
         hit(T, sh, lt, rd, min(1.5, v / (held ? 5 : 7))); return .1; }
-    } const f = held ? null : D.friendHit?.(rw, rd, v, T); if (f) { T.cool = .3; T.v.reflect(f).multiplyScalar(.35); T.c.addScaledVector(T.v, dt); } return 0;
+    } return 0;
   }
   function hit(T, sh, l, dirW, pow) {                                       // l: local point near the skin
     ld.copy(dirW).transformDirection(inv.copy(sh.m.matrixWorld).invert()); const a = l.clone(); for (let i = 0; i < 40; i++) { const d = sh.f(a.x, a.y, a.z); if (abs(d) < .002) break; a.addScaledVector(ld, max(-.03, min(.03, d * .8))); if (d > 0 && i > 30) break; } T.cool = .28; smash(sh, a, ld.clone(), pow);
@@ -142,7 +144,7 @@ export function makeTools(D) {
     m1.compose(pos, q1, one).multiply(MK.copy(T.grip).invert()); m1.decompose(outP, outQ, t1); return true;
   }
 
-  function step(dt) { let felt = drillStep(dt); for (const T of rocks) if (T.remote) T.was = false; else if (T.held >= 0 || T.still < 2 || !T.was) felt = max(felt, rockStep(T, dt)); else T.prev.copy(T.node.position); flyGibs(dt); for (const S of ropes) ropeStep(S, dt); return felt; }
-  function clear() { for (const S of sets) { for (const b of S.G) { b.live = false; b.s = 0; b.p.y = -99; } S.dirty = true; } for (const S of ropes) S.on = S.m.visible = false; for (const T of rocks) T.was = false; drill.bore = null; }
-  return { tools, drill, scalpel, rocks, gibs, gib, spill, smash, bore, deepen, step, clear, pose, show: on => { for (const S of sets) S.m.visible = on; for (const S of ropes) S.m.visible = on && S.on; } };
+  function step(dt) { jobs.shift()?.(); let felt = drillStep(dt); for (const T of rocks) if (T.remote) T.was = false; else if (T.held >= 0 || T.still < 2 || !T.was) felt = max(felt, rockStep(T, dt)); else T.prev.copy(T.node.position); flyGibs(dt); for (const S of ropes) ropeStep(S, dt); return felt; }
+  function clear() { jobs.length = 0; for (const S of sets) { for (const b of S.G) { b.live = false; b.s = 0; b.p.y = -99; } S.dirty = true; } for (const S of ropes) S.on = S.m.visible = false; for (const T of rocks) T.was = false; drill.bore = null; }
+  return { tools, drill, scalpel, rocks, gibs, gib, spill, later, burst, breakOff, popOut: D.popOut, smash, bore, deepen, step, clear, pose, show: on => { for (const S of sets) S.m.visible = on; for (const S of ropes) S.m.visible = on && S.on; } };
 }
