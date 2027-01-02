@@ -32,18 +32,10 @@ const mouth = (x, y, z) => Math.max(Math.hypot(y - MOUTH, Math.max(Math.abs(x) -
 const rbox = (x, y, z, a, b, c, q) => { x = Math.abs(x) - a + q; y = Math.abs(y) - b + q; z = Math.abs(z) - c + q; return Math.hypot(Math.max(x, 0), Math.max(y, 0), Math.max(z, 0)) + Math.min(Math.max(x, y, z), 0) - q; };
 function sdf(X, y, z) {
   const x = Math.abs(X);
-  // head: round and wide above, narrowing softly to a small round chin
-  let d = ell(x, y, z, 0, .024, 0, .16, .163, .15);
-  d = smin(d, ell(x, y, z, 0, -.062, -.045, .112, .09, .112), .11);
-  d = smin(d, ell(x, y, z, 0, -.073, -.118, .101, .066, .088), .05);                           // muzzle: nose and mouth stand out from the face
-  if (!noEyes.v && z < -.05 && x < .13) d = smax(d, -Math.max(eyeOpen(x, y), -d - .02), .004);   // eye openings
-  d = smin(d, ell(x, y, z, .17, .03, .024, .024, .056, .05), .012);                              // round ears
-  d = smax(d, -mouth(X, y, z), .004);
-  // short neck, sloping shoulders, and a trunk like a soft rounded box
-  d = smin(d, cap(x, y, z, [0, -.06, .035], [0, -.28, .03], .088, .1), .04);
-  let t = rbox(x, y + .435, z - .02, .15, .21, .118, .1);
-  t = smin(t, cap(x, y, z, [0, -.262, .022], S, .075, .076), .07);
-  d = smin(d, t, .06);
+  // plain stand-in body while the new monkey is being designed
+  let d = ell(x, y, z, 0, .0, 0, .13, .15, .14);
+  d = smin(d, cap(x, y, z, [0, -.06, .03], [0, -.28, .03], .07, .08), .04);
+  d = smin(d, smin(ell(x, y, z, 0, -.43, .02, .15, .22, .12), cap(x, y, z, [0, -.262, .022], S, .075, .076), .07), .06);
   // arm: an even, thick tube from shoulder to wrist
   let a = cap(x, y, z, S, W, .077, .063);
   // hand
@@ -54,14 +46,7 @@ function sdf(X, y, z) {
   return smin(d, a, .05);
 }
 // 0 green, 1 grey: heart-shaped face, ears, chest patch, palms
-function region(X, y, z) {
-  const x = Math.abs(X), hx = x - W[0], hy = y - W[1], f = hx * A[0] + hy * A[1];
-  if (x > .3 && f > -.01) return hx * Q[0] + hy * Q[1] > .007 + .07 * Math.max(0, f - .12) ? 1 : 0;
-  if (z < .01 && y > -.15 && (Math.hypot(x - .06, y - .022) < .065 || Math.hypot(x / (y > -.038 ? .118 : .108), (y + .038) / .1) < 1)) return 1;
-  if (x > .157 && Math.hypot((y - .03) / .06, (z - .024) / .054) < 1) return 1;
-  if (z < -.03 && (x / .088) ** 2.5 + (Math.abs(y + .43) / .145) ** 2.5 < 1) return 1;
-  return 0;
-}
+function region() { return 0; }
 
 /* surface nets over the implicit surface */
 function mesh(cell = .0105) {
@@ -154,7 +139,7 @@ export function buildMonkey() {
   const geo = new THREE.BufferGeometry(); geo.setIndex(I);
   for (const [k, a] of Object.entries({ position: new THREE.Float32BufferAttribute(P, 3), normal: new THREE.Float32BufferAttribute(N, 3), region: new THREE.BufferAttribute(reg, 1), skinIndex: new THREE.BufferAttribute(si, 4), skinWeight: new THREE.BufferAttribute(sw, 4) })) geo.setAttribute(k, a);
 
-  const U = { uFur: { value: new THREE.Color('#69b043') }, uHeadPos: { value: new THREE.Vector3() }, uPlush: { value: plush() } };
+  const U = { uFur: { value: new THREE.Color('#8d9297') }, uHeadPos: { value: new THREE.Vector3() }, uPlush: { value: plush() } };
   const mat = patch(new THREE.MeshStandardMaterial({ roughness: .82, metalness: 0, envMapIntensity: .6 }), { key: 'plush', ao: .8, body: true, before(s) {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -177,7 +162,7 @@ export function buildMonkey() {
         vec3 green = uFur*mix(.68, 1.3, nap)*mix(.93, 1.07, soft); green = mix(green, green*vec3(1.1, 1.04, .9), smoothstep(.5, .75, nap));
         vec3 grey = vec3(.45, .485, .54)*mix(.66, 1.34, nap)*mix(.96, 1.04, soft);
         vec3 c = mix(green, grey, g);
-        if (vRest.z < -.08) {
+        if (false) {
           vec2 e = vec2(abs(vRest.x)-.0725, vRest.y-.03); float nq = length((vec2(abs(vRest.x), vRest.y)-vec2(.0155, -.034))*vec2(1., .85));
           float er = length(e)-.035, lid = -(e.x*.5+e.y*.866)-.0155;
           c *= mix(1., .1, (1.-smoothstep(.001, .0055, er))*(1.-smoothstep(-.001, .003, lid))*smoothstep(-.02, .012, e.x*.8+e.y*.35)); // dark line along the outer rim
@@ -215,7 +200,7 @@ export function buildMonkey() {
     for (let i = 0; i < p.count; i++) uv.setXY(i, .5 - p.getX(i) / .08, p.getY(i) / .08 + .5); // flat projection, mirrored because the face looks along -z
     const m = new THREE.MeshPhysicalMaterial({ map: eyeTex(s), roughness: .3, envMapIntensity: .35, clearcoat: .35, clearcoatRoughness: .1 }); whites.push(m);
     const o = new THREE.Mesh(g, m); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), nr); o.userData.q = o.quaternion.clone();
-    o.position.set(s * EYE[0] - J1[0], EYE[1] - J1[1], z - J1[2]).addScaledVector(nr, -RE - .002); head.add(o); eyes.push({ o, s });
+    o.position.set(s * EYE[0] - J1[0], EYE[1] - J1[1], z - J1[2]).addScaledVector(nr, -RE - .002); eyes.push({ o, s });
   }
   noEyes.v = false;
 
