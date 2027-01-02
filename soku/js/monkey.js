@@ -28,13 +28,14 @@ const cap = (x, y, z, a, b, ra, rb) => {
   const t = Math.min(1, Math.max(0, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz)));
   return Math.hypot(px - dx * t, py - dy * t, pz - dz * t) - (ra + (rb - ra) * t);
 };
-const mouth = (x, y, z) => Math.max(Math.hypot(y - MOUTH, Math.max(Math.abs(x) - .07, 0)) - .0055, z + .1); // a wide, flat slot
+const mouth = (x, y, z) => Math.max(Math.hypot(y - MOUTH, Math.max(Math.abs(x) - .07, 0)) - .0055, z + .155); // a wide, flat slot
 const rbox = (x, y, z, a, b, c, q) => { x = Math.abs(x) - a + q; y = Math.abs(y) - b + q; z = Math.abs(z) - c + q; return Math.hypot(Math.max(x, 0), Math.max(y, 0), Math.max(z, 0)) + Math.min(Math.max(x, y, z), 0) - q; };
 function sdf(X, y, z) {
   const x = Math.abs(X);
   // head: round and wide above, narrowing softly to a small round chin
   let d = ell(x, y, z, 0, .024, 0, .16, .163, .15);
   d = smin(d, ell(x, y, z, 0, -.062, -.045, .112, .09, .112), .11);
+  d = smin(d, ell(x, y, z, 0, -.073, -.118, .101, .066, .088), .05);                           // muzzle: nose and mouth stand out from the face
   if (!noEyes.v && z < -.05 && x < .13) d = smax(d, -Math.max(eyeOpen(x, y), -d - .02), .004);   // eye openings
   d = smin(d, ell(x, y, z, .17, .03, .024, .024, .056, .05), .012);                              // round ears
   d = smax(d, -mouth(X, y, z), .004);
