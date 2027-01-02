@@ -24,7 +24,7 @@ If the relay is down, public rooms say so and you play alone. A private room the
 | `uGlow` in `kit.js` | Strength of the glow (0 = off) |
 | `SWEATERS` in `people.js` | Sweater colors |
 
-`kit.js` is what all places share, `world.js` is the meadow and pools, `places.js` the laundry and the house, `below.js` the ruined house on the cliff and the hill with the doorway, `road.js` the night road, `circus.js` the toadstool wood and the tent with Kinger, `mall.js` the mall after closing (its `HARD` line sets how hard it is), `sea.js` the ocean in the sky past the water tower, `giant.js` the sunset street and the one who hunts you there (the `HARD` line at the top sets how hard it is), `people.js` the player model, `physics.js` the arm movement, `rooms.js` online rooms, `computer.js` the start screen, `game.js` runs it all.
+`kit.js` is what all places share, `world.js` is the meadow and pools, `places.js` the laundry and the house, `below.js` the ruined house on the cliff and the hill with the doorway, `road.js` the night road, `circus.js` the toadstool wood and the tent with Kinger, `train.js` the last train, `playground.js` the islands in the sky, `watchtower.js` the lookout and the campfire (its `HARD` line sets how fast you are chased), `observatory.js` the hall with the mirrors, `mall.js` the mall after closing (its `HARD` line sets how hard it is), `sea.js` the ocean in the sky past the water tower, `giant.js` the sunset street and the one who hunts you there (the `HARD` line at the top sets how hard it is), `people.js` the player model, `physics.js` the arm movement, `rooms.js` online rooms, `computer.js` the start screen, `game.js` runs it all.
 Licenses: font Hind (`fonts/HIND-LICENSE`), three.js (`lib/LICENSE`), PeerJS (`lib/peerjs-license.txt`).
 
 ## Fan content
@@ -34,3 +34,7 @@ Kinger is a character from The Amazing Digital Circus by Glitch Productions. Thi
 ## Putting a new version online
 
 This folder is made by `build/release.mjs`. It gives every file its own version in its address and writes `version.json`, so the game notices a newer version by itself.
+
+## Models that came from elsewhere
+
+The figure in `watchtower.js` is a fan model of Siren Head, a character created by Trevor Henderson. The winged eye is the "Glazik" observer eye model. Both were supplied as downloads without an author or licence in the files, so check where they came from before using them in anything you sell.

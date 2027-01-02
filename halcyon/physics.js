@@ -40,18 +40,19 @@ export class Solids {
 const G = 9.8, HAND = .055, HEAD = .17, FOOT = .2;
 export class Mover {
   constructor(solids) { this.s = solids; this.pos = [0, 0, 0]; this.yaw = 0; this.vel = [0, 0, 0]; this.head = [0, 0, 0]; this.lastHead = null; this.drop = .42; this.grounded = false; this.wall = null; this.water = () => -1e3; this.onTap = () => {};
-    this.hands = [0, 1].map(() => ({ p: [0, 0, 0], cur: [0, 0, 0], prev: [0, 0, 0], touch: false, ok: false })); this.hist = []; this.held = false; this.ladders = []; this.squeeze = [0, 0]; this.onHold = () => {}; }
+    this.hands = [0, 1].map(() => ({ p: [0, 0, 0], cur: [0, 0, 0], prev: [0, 0, 0], touch: false, ok: false })); this.hist = []; this.held = false; this.ladders = []; this.squeeze = [0, 0]; this.free = 0; this.launch = null; this.onHold = () => {}; }
   world(l) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return [this.pos[0] + l[0] * c + l[2] * s, this.pos[1] + l[1], this.pos[2] - l[0] * s + l[2] * c]; }
   turn(a, headL) { const b = this.world(headL); this.yaw += a; const n = this.world(headL); this.pos[0] += b[0] - n[0]; this.pos[2] += b[2] - n[2]; for (const h of this.hands) h.ok = false; }
-  teleport(p, yaw, headL) { this.yaw = yaw; this.pos = [0, 0, 0]; const h = this.world(headL); this.pos = [p[0] - h[0], p[1] - h[1], p[2] - h[2]]; this.vel = [0, 0, 0]; this.hist.length = 0; for (const q of this.hands) q.ok = false; this.head = this.world(headL); this.lastHead = null; }
+  teleport(p, yaw, headL) { this.yaw = yaw; this.pos = [0, 0, 0]; const h = this.world(headL); this.pos = [p[0] - h[0], p[1] - h[1], p[2] - h[2]]; this.vel = [0, 0, 0]; this.free = 0; this.hist.length = 0; for (const q of this.hands) q.ok = false; this.head = this.world(headL); this.lastHead = null; }
   reach(l, head) { const p = this.world(l), d = [p[0] - head[0], p[1] - head[1], p[2] - head[2]], L = hypot(...d), m = 1.4; return L > m ? d.map((v, i) => head[i] + v * m / L) : p; }
   update(dt, headL, handsL, drive) {
     dt = min(dt, .05); const S = this.s, start = [...this.pos]; let head = this.world(headL), moves = [], any = false;
     if (this.ride) { const p = this.ride(dt); for (let j = 0; j < 3; j++) this.pos[j] += p[j]; this.vel = [0, 0, 0]; this.grounded = true; this.head = this.world(headL); this.lastHead = [...this.head]; this.hands.forEach((h, i) => { const l = handsL[i]; if (l) { h.p = this.reach(l, this.head); h.ok = h.touch = false; } }); return; }
+    if (this.free > 0) { this.free -= dt; if (drive) drive = { move: [0, 0], jump: false, hold: false, pitch: drive.pitch }; } const up = this.launch?.(head, this.vel); if (up) { this.vel = [...up.v]; this.free = up.t; this.grounded = false; this.hist.length = 0; this.pos[1] += .05; }
     if (this.climb(dt, headL, handsL, drive, head, start)) return;
     /* 1: hands that press on something push the body the other way */
     this.hands.forEach((h, i) => { const l = handsL[i]; if (!l) { h.ok = h.touch = false; return; } h.cur = this.reach(l, head); if (!h.ok) { h.p = [...head]; const d = h.cur.map((v, k) => v - h.p[k]), k = S.sweep(h.p, d, HAND); h.p = h.p.map((v, j) => v + d[j] * k); h.ok = true; h.touch = false; }
-      const d = h.cur.map((v, k) => v - h.p[k]); d[1] -= 2 * G * dt * dt; const k = S.sweep(h.p, d, HAND);
+      const d = h.cur.map((v, k) => v - h.p[k]); d[1] -= 2 * G * dt * dt; const k = this.free > 0 ? 1 : S.sweep(h.p, d, HAND);
       if (k < 1) { const at = h.touch ? h.p : h.p.map((v, j) => v + d[j] * k); moves.push(at.map((v, j) => v - h.cur[j])); if (!h.touch) { h.mat = S.mat; this.onTap(i, S.mat, min(1, hypot(...d) / dt / 3 + .15), at); } h.now = true; any = true; } else h.now = false; });
     let m = [0, 0, 0]; if (moves.length) { for (const q of moves) for (let j = 0; j < 3; j++) m[j] += q[j] / moves.length; }
     const was = this.held; this.held = any;

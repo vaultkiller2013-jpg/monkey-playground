@@ -16,6 +16,10 @@ vec3 airColor(vec3 d){ float c=max(dot(normalize(vec3(d.x,max(d.y,0.),d.z)),SUN)
 vec3 air(vec3 c, vec3 d, float l){ float f=1.-exp(-l*uAirK-l*l*.0000011); c=mix(c,airColor(d),f); return c+uHaze*(1.-exp(-l*uHazeK)); }
 // the glow: edges facing away from you soften into warm light, and bright things spill a little
 vec3 glowRim(vec3 c, float nv, vec3 tint){ float r=1.-nv; float l=dot(c,vec3(.333)); return c+uGlow*tint*((r*r*r*.17+.016)*(.35+l)+c*smoothstep(.55,1.8,l)*.10); }
+#ifdef FIRE
+uniform vec4 uFire,uTorch; uniform vec3 uTorchD;
+vec3 fireAt(vec3 P,vec3 N){ vec3 s=vec3(0.); if(uFire.w>.001){ vec3 d=uFire.xyz-P; float l=length(d); s+=vec3(1.,.40,.11)*uFire.w*(.2+.8*max(dot(N,d/l),0.))/(1.+l*l*.10)*smoothstep(34.,18.,l); } if(uTorch.w>.001){ vec3 d=P-uTorch.xyz; float l=length(d); d/=l; float c=dot(d,uTorchD); s+=vec3(1.,.93,.78)*uTorch.w*(smoothstep(.86,.97,c)+.10*smoothstep(.4,.95,c))*(.15+.85*max(dot(N,-d),0.))/(1.+l*l*.018); } return s; }
+#endif
 vec3 boxed(vec3 p, vec3 r, vec3 lo, vec3 hi, vec3 o){ vec3 a=(lo-p)/r,b=(hi-p)/r,m=max(a,b); float t=max(min(min(m.x,m.y),m.z),0.); return p+r*t-o; }
 `;
 export const out = /* glsl */`
