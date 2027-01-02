@@ -98,5 +98,5 @@ export class Mover {
     /* A floor straight below holds you up, so you do not sink until your head touches it. Nothing sideways counts. */
     const p = this.world(headL), low = this.drop + FOOT, e = this.s.d(p[0], p[1] - low, p[2]); if (e < 0 && e > -.35) { this.mat = this.s.hit ?? this.mat; this.s.normal([p[0], p[1] - low, p[2]], n); if (n[1] > .6) { const v = this.vel[1]; this.pos[1] += min(-e / n[1], 2.5 * dt + max(0, -v * dt)); if (v < 0) this.vel[1] = 0; this.land(v, dt, drive, p); } } 
     if (drive) { const q = this.world(headL); q[1] -= .2; const g = this.s.d(...q); if (g < .32) { this.s.normal(q, n); if (abs(n[1]) < .5) this.wall = [...n]; } } }
-  land(v, dt, drive, p) { if (!this.grounded && v < -2) this.onTap(2, this.mat, min(1, -v / 7), p); this.grounded = true; if (!drive) { const k = Math.exp(-dt * 7); this.vel[0] *= k; this.vel[2] *= k; } }
+  land(v, dt, drive, p) { if (!this.grounded && v < -2) this.onTap(2, this.mat, min(1, -v / 7), p); if (this.mat === 'cap' && v < -2) { this.vel[1] = min(9.5, 3.4 - v * .75); this.grounded = false; return; } this.grounded = true; if (!drive) { const k = Math.exp(-dt * 7); this.vel[0] *= k; this.vel[2] *= k; } }
 }
