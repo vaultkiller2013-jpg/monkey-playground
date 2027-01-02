@@ -109,7 +109,7 @@ export class World {
 /* ---------- player ---------- */
 export const CFG = {
   gravity: 9.8, handR: 0.055, headR: 0.2, torsoR: 0.17, torsoY: -0.35,
-  ride: 0.66, reach: 0.97, grabReach: 1.16, walk: 4.3, run: 7, climb: 2.9, jump: 5.7, maxSpeed: 9, vrSpeed: 7, handSpeed: 13,
+  ride: 0.7, reach: 0.97, grabReach: 1.16, walk: 4.3, run: 7, climb: 2.9, jump: 5.7, maxSpeed: 9, vrSpeed: 7, handSpeed: 13,
 };
 const makeHand = s => ({ s, off: V(s * 0.38, -CFG.ride, -0.2), pos: V(), touch: false, n: V(0, 1, 0), tag: 'metal',
   grip: false, held: false, view: null, step: 0, from: null, latch: false, hit: 0, air: 0, toward: 0.5, err: null });
@@ -233,7 +233,7 @@ export class Player {
         h.push = stance && dot(sub(h.off, old), dir) <= 0; continue;
       }
       /* idle: stay planted, and re-step when the body has turned or slid away */
-      const home = add(add(mul(right, h.s * 0.36), fwd, 0.24), UP, -CFG.ride);
+      const home = add(add(mul(right, h.s * 0.29), fwd, 0.2), UP, -CFG.ride);
       if (h.step > 0) {
         h.step = Math.max(0, h.step - dt / 0.17); const k = 1 - h.step;
         h.off = add(add(mul(h.from, 1 - k), home, k), UP, 0.16 * Math.sin(Math.PI * k)); h.push = h.step === 0;

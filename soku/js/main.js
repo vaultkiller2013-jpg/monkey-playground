@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Player, CFG } from './physics.js';
-import { buildFacility } from './facility.js';
+import { buildFacility, SWATCHES } from './facility.js';
 import { buildMonkey } from './monkey.js';
 import { SH, setLite } from './shade.js';
 import { Sound } from './sound.js';
@@ -25,7 +25,7 @@ async function boot() {
   await say('Waking the monkey'); const ape = buildMonkey(); scene.add(ape.group);
   const sound = new Sound(), pl = new Player(hall.world, { x: 0, y: 1.5, z: 0 }, 0);
   const setFur = c => { ape.uniforms.uFur.value.set(c); hall.info.color = c; try { localStorage.setItem('soku-fur', c); } catch {} };
-  try { const c = localStorage.getItem('soku-fur'); if (c && /^#[0-9a-f]{6}$/.test(c)) setFur(c); } catch {}
+  try { const c = localStorage.getItem('soku-fur'); if (SWATCHES.includes(c)) setFur(c); } catch {}
 
   /* ---- desktop picture: bloom and film output ---- */
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
