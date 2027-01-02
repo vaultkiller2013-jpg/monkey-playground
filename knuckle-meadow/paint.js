@@ -15,7 +15,7 @@ export function makePaint(scene, lite) {
   };
   const geo = new THREE.PlaneGeometry(1, 1), mesh = new THREE.InstancedMesh(geo, mat, MAX); geo.setAttribute('aInk', amount); mesh.count = 0; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = 1; scene.add(mesh);
   let next = 0, used = 0; const pens = new Map(), m = new THREE.Matrix4(), ex = V(), ey = V(), c = V();
-  function lay(a, b, n, w, ink) {                                            // one rounded dab from a to b
+  function lay(a, b, n, w, ink, far) { if (!far) api.onLay?.(a, b, n, w, ink);                                            // one rounded dab from a to b
     ey.subVectors(b, a); ey.addScaledVector(n, -ey.dot(n)); const len = ey.length(); if (len < 1e-4) { ey.set(1, 0, 0); if (Math.abs(n.x) > .8) ey.set(0, 0, 1); ey.addScaledVector(n, -ey.dot(n)); } ey.normalize(); ex.crossVectors(ey, n);
     c.addVectors(a, b).multiplyScalar(.5).addScaledVector(n, .003); m.makeBasis(ex.clone().multiplyScalar(w), ey.clone().multiplyScalar(len + w), n); m.setPosition(c); mesh.setMatrixAt(next, m); amount.setXYZ(next, (len + w) / w, ink, random() * 40);
     mesh.instanceMatrix.addUpdateRange(next * 16, 16); amount.addUpdateRange(next * 3, 3); mesh.instanceMatrix.needsUpdate = amount.needsUpdate = true; next = (next + 1) % MAX; used = min(MAX, used + 1); mesh.count = used;
@@ -39,8 +39,8 @@ export function makePaint(scene, lite) {
   const ray = new THREE.Ray();
   function aim(o, d, far) { let best = far, got = null; ray.set(o, d); for (const t of tris) { const h = ray.intersectTriangle(t.a, t.b, t.c, true, q); if (!h) continue; const l = q.distanceTo(o); if (l < best) { best = l; got = { p: q.clone(), n: t.n }; } } return got; }
 
-  return {
-    mesh, gather, touch, aim, get count() { return used; },
+  const api = {
+    lay, mesh, gather, touch, aim, get count() { return used; },
     /** Returns metres drawn since the last call for this pen. */
     draw(pen, p, n, w, ink) {
       const s = pens.get(pen); if (!s || s.p.distanceTo(p) > .3 || s.n.dot(n) < .2) { pens.set(pen, { p: p.clone(), n: n.clone() }); lay(p, p, n, w, ink); return .01; }
@@ -48,5 +48,5 @@ export function makePaint(scene, lite) {
       s.p.copy(p); s.n.copy(n); return l;
     },
     lift(pen) { pens.delete(pen); }, clear() { next = used = mesh.count = 0; pens.clear(); }
-  };
+  }; return api;
 }

@@ -1,8 +1,8 @@
 // Drill, scalpel and rocks, and the mess they make: dents, bored holes, flying chunks and a rope of guts.
 import * as THREE from 'three';
-import { splitGeo, refine } from './cut.js?v=8';
-import { insideMaterial, setInside } from './inside.js?v=8';
-import { sdf, normal, height, drum, DUMMY } from './world.js?v=8';
+import { splitGeo, refine } from './cut.js?v=9';
+import { insideMaterial, setInside } from './inside.js?v=9';
+import { sdf, normal, height, drum, DUMMY } from './world.js?v=9';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, abs, sin, cos, PI, hypot, random, exp } = Math;
 const rnd = (a, b) => a + random() * (b - a), pick = a => a[random() * a.length | 0], UP = V(0, 1, 0), t1 = V(), t2 = V(), n1 = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), inv = new THREE.Matrix4();
@@ -142,7 +142,7 @@ export function makeTools(D) {
     m1.compose(pos, q1, one).multiply(MK.copy(T.grip).invert()); m1.decompose(outP, outQ, t1); return true;
   }
 
-  function step(dt) { let felt = drillStep(dt); for (const T of rocks) if (T.held >= 0 || T.still < 2 || !T.was) felt = max(felt, rockStep(T, dt)); else T.prev.copy(T.node.position); flyGibs(dt); for (const S of ropes) ropeStep(S, dt); return felt; }
+  function step(dt) { let felt = drillStep(dt); for (const T of rocks) if (T.remote) T.was = false; else if (T.held >= 0 || T.still < 2 || !T.was) felt = max(felt, rockStep(T, dt)); else T.prev.copy(T.node.position); flyGibs(dt); for (const S of ropes) ropeStep(S, dt); return felt; }
   function clear() { for (const S of sets) { for (const b of S.G) { b.live = false; b.s = 0; b.p.y = -99; } S.dirty = true; } for (const S of ropes) S.on = S.m.visible = false; for (const T of rocks) T.was = false; drill.bore = null; }
   return { tools, drill, scalpel, rocks, gibs, gib, spill, smash, bore, deepen, step, clear, pose, show: on => { for (const S of sets) S.m.visible = on; for (const S of ropes) S.m.visible = on && S.on; } };
 }

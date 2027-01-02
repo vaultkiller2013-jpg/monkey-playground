@@ -1,10 +1,13 @@
 import * as THREE from 'three';
-import { makeGorilla, poseArm, FURS, ARM, K } from './gorilla.js?v=8';
-import { buildWorld, sdf, ray, height, focus } from './world.js?v=8';
-import { Mover } from './locomotion.js?v=8';
-import { makeDummy } from './dummy.js?v=8';
-import { makeHands, HS, INDEX, THUMB, ORDER } from './hands.js?v=8';
-import { makePaint } from './paint.js?v=8';
+import { makeGorilla, poseArm, FURS, ARM, K } from './gorilla.js?v=9';
+import { buildWorld, sdf, ray, height, focus } from './world.js?v=9';
+import { Mover } from './locomotion.js?v=9';
+import { makeDummy } from './dummy.js?v=9';
+import { makeHands, HS, INDEX, THUMB, ORDER } from './hands.js?v=9';
+import { makePaint } from './paint.js?v=9';
+import { makeNet } from './net.js?v=9';
+import { makeFriend } from './friend.js?v=9';
+import { makeComputer } from './computer.js?v=9';
 
 const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), { min, max, exp, sin, cos, PI, atan2, hypot } = Math;
 const coarse = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -72,6 +75,7 @@ addEventListener('blur', () => { keys.clear(); drawing = false; for (const h of 
 addEventListener('keydown', e => {
   if (!playing || e.metaKey || e.ctrlKey) return; if (e.code === 'Escape') return stop();
   if (/^(Space|Arrow|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; keys.add(e.code);
+  if (me.head.distanceTo(computer.spot) < 1.9 && net.state === 'off') { const d = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (d) return computer.press(d[1]); if (/Enter$/.test(e.code)) return computer.press('JOIN'); if (e.code === 'Backspace') return computer.press('DEL'); }
   if (e.code === 'Space') me.jump(); if (e.code === 'KeyQ') me.reach(0, true); if (e.code === 'KeyE') me.reach(1, true);
   if (e.code === 'KeyV') flip(); if (e.code === 'KeyF') beat(); if (e.code === 'KeyM') mute(); if (e.code === 'KeyT') fixDummy(); if (e.code === 'KeyG') for (const k of [0, 1]) if (armed(k) || dummy.hold[k]?.stow) putDown(k); if (e.code === 'KeyX' || e.code === 'Digit1') pullOwn(0); if (e.code === 'Digit2') pullOwn(1); if (e.code === 'Digit3') pullOwn(2); if (e.code === 'Digit4') pullOwn(3); if (e.code === 'KeyC') drawing = true; if (e.code === 'KeyH') heal(); if (e.code === 'KeyR') { me.spawn(0, 2.5); }
 });
@@ -99,6 +103,7 @@ dummy.kit.motor = (v, r) => runMotor(dummyNear ? v : 0, r);
 const own = makeHands(ape, dummy, headset || coarse), paint = makePaint(scene, headset || coarse);
 const armed = k => dummy.hold[k]?.part.kind === 'tool', gone = k => own.gone(k);
 me.onGrab = k => {
+  { const c = computer.aim(camera.getWorldPosition(aimO), me.look, me.head); if (c && !vr.on) { const a = me.hands[k]; a.grabAt = c.p.clone().add(V(0, .05, 0)); a.tether = false; computer.press(c.t); return true; } }
   if (gone(k)) return false;
   const s = me.shoulder(me.hands[k], V()).add(me.head); if (dummy.hold[k]?.stow) { me.hands[k].inking = true; return true; }
   if (dummy.hold[k]?.part.rock && !dummy.surface(camera.getWorldPosition(aimO), me.look, s)) { throwIt(k); return false; }
@@ -130,10 +135,38 @@ function updateDummy(dt) {
   for (let k = 0; k < 2; k++) { const h = dummy.hold[k], a = me.hands[k]; if (h?.ripped && a.tether && !a.guide) { a.tether = false; a.carry = true; a.t = 1; a.p.copy(me.head).add(a.off); if (gore) own.bloody(k, h.part.small ? .5 : 1.1); a.pad?.hapticActuators?.[0]?.pulse?.(1, h.part.small ? 90 : 260); } else if (a.tether && h) a.pad?.hapticActuators?.[0]?.pulse?.(min(.7, h.tug / h.part.need * .6), 20); }
 }
 const free = () => { self = null; for (const a of me.hands) a.tether = a.carry = a.high = a.guide = a.shaving = a.inking = false; };
-function fixDummy() { free(); dummy.reset(); regrown(); own.wash(); paint.clear(); play('wood', 1); }
+function fixDummy(far) { if (far !== true) net.op({ t: 'reset' }); friend?.hands.wash(); free(); dummy.reset(); regrown(); own.wash(); paint.clear(); play('wood', 1); }
 /** Grow your own fingers back, leaving the dummy and the drawings alone. */
 const regrown = () => { me.hands.forEach((h, k) => { h.gone = 0; h.quiet = true; }); };
-function heal() { free(); for (const k of [0, 1]) if (dummy.hold[k] && dummy.hold[k].part.own) dummy.drop(k, V()); dummy.mend(true); regrown(); own.wash(); play('pop', .6); }
+function heal() { net.op({ t: 'mend' }); free(); for (const k of [0, 1]) if (dummy.hold[k] && dummy.hold[k].part.own === true) dummy.drop(k, V()); dummy.mend(true); regrown(); own.wash(); play('pop', .6); }
+
+/* ---------- playing with a friend ---------- */
+let friend = null, sendT = 0;
+const net = makeNet({
+  status: () => computer.status(),
+  join(first) { friend ||= makeFriend(scene, dummy, headset || coarse); dummy.net.tag = first ? 'h' : 'g'; fixDummy(true); friend.come(); dummy.setNet(o => net.op(o)); say('Your friend is here.'); },
+  leave() { dummy.setNet(null); for (const p of [...dummy.parts, ...dummy.tools]) if (p.remote) { p.remote = p.fheld = false; p.still = 0; } dummy.mend('fr'); friend?.go(); },
+  pose(m) { if (!friend) return; friend.take(m); dummy.kit.moved(m.l); },
+  op(o) {
+    const o2 = typeof o.p === 'string' ? { ...o, p: o.p.replace(/^(my|fr)(?=[LR])/, s => s === 'my' ? 'fr' : 'my') } : o;
+    try {
+      if (o.t === 'reset') dummy.applying(() => fixDummy(true)); else if (o.t === 'mend') dummy.applying(() => { dummy.mend('fr'); friend?.hands.wash(); });
+      else if (o.t === 'ink') { if (gore && Array.isArray(o.l)) for (const a of o.l.slice(0, 60)) if (Array.isArray(a) && a.length === 11 && a.every(Number.isFinite)) paint.lay(V(a[0], a[1], a[2]), V(a[3], a[4], a[5]), V(a[6], a[7], a[8]).normalize(), min(.2, a[9]), a[10], true); }
+      else if (o.t === 'bonk') bonked(o); else dummy.kit.apply(o2);
+    } catch (e) { console.warn('from friend', o.t, e); }
+  }
+}, window.KM_NET), computer = makeComputer(scene, net, (k, v) => play(k, v));
+const inked = []; paint.onLay = (a, b, n, w, k) => { if (net.together) inked.push([...a.toArray(), ...b.toArray(), ...n.toArray(), w, k].map(x => Math.round(x * 1e4) / 1e4)); };
+/** A rock in the friend's face, and the other way round. */
+dummy.kit.friendHit = (p, d, v, T) => { if (!friend?.on) return null; const n = V().subVectors(p, friend.head), head = n.length() < .2 + T.r, b = V(0, -.42, .05).applyQuaternion(friend.ape.body.quaternion).add(friend.head), body = !head && p.distanceTo(b) < .22 + T.r; if (!head && !body) return null; if (body) n.subVectors(p, b); n.normalize(); const w = min(1.5, v / 7); hitFx(p, n, w); friend.hurt = .5; net.op({ t: 'bonk', a: p.toArray(), d: d.toArray(), w, h: head ? 1 : 0 }); return n; };
+const hitFx = (p, n, w) => { dummy.kit.spray(p.clone(), n, 30 * w + 8, 2, 1.1, .006); dummy.kit.gibs(p.clone(), n, 1, 1.4); play('smash', .5 + w * .4); play('wet', .6); };
+function bonked(o) { const ok = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite); if (!ok(o.a) || !ok(o.d)) return; const d = V(...o.d).normalize(), w = max(0, min(1.5, +o.w || 0)); if (V(...o.a).distanceTo(me.head) > 2.5) return; hitFx(V(...o.a), d.clone().negate(), w); me.vel.addScaledVector(d, 2.2 * w); me.vel.y += 1.2 * w; ouch = 1; for (const h of me.hands) h.pad?.hapticActuators?.[0]?.pulse?.(1, 250); }
+let ouch = 0;
+function netStep(dt) {
+  friend?.update(dt, clock); computer.update(dt, clock); ouch = max(0, ouch - dt * 1.6); if (!vr.on) { $('ouch').style.opacity = gore ? ouch * .7 : 0; } if (me.head.distanceTo(computer.spot) < 2.5 && vr.on) { const tips = []; for (let k = 0; k < 2; k++) { const d = !gone(k) && pens[k][ORDER.find(i => pens[k][i].on)]; tips.push(d ? own.tip(d).clone() : V(0, -99, 0)); } const h = computer.touch(tips); if (h) me.hands[h.i].pad?.hapticActuators?.[0]?.pulse?.(.5, 40); }
+  if (!net.together) return; if (inked.length) { net.op({ t: 'ink', l: inked.splice(0, 60) }); } net.flush(); if ((sendT -= dt) > 0) return; sendT = .05; const r = x => Math.round(x * 1e3) / 1e3;
+  net.pose({ h: shown.toArray().map(r), b: [py, lean.x, lean.z].map(r), k: [headYaw, Math.asin(max(-1, min(1, me.look.y)))].map(r), a: [0, 1].map(k => { const h = ape.arms[k].hand; return [...h.position.toArray(), ...h.quaternion.toArray()].map(r); }), c: own.hands.map(h => h.want.map(r)), f: fur, l: dummy.kit.moving() });
+}
 
 /* ---------- pulling off your own fingers, and drawing with what is left ---------- */
 let self = null;
@@ -190,7 +223,7 @@ function moveFingers(dt) {
   own.pose(dt, clock);
 }
 let gore = store.get('km-gore') !== '0'; const setGore = on => { gore = on; dummy.setGore(on); store.set('km-gore', on ? '1' : '0'); $('blood').textContent = on ? 'Blood on' : 'Blood off'; paint.mesh.visible = on; if (!on) own.wash(); };
-$('blood').onclick = () => setGore(!gore); $('fix').onclick = fixDummy;
+$('blood').onclick = () => setGore(!gore); $('fix').onclick = () => fixDummy();
 
 /* ---------- fur picker ---------- */
 $('furs').innerHTML = Object.entries(FURS).map(([n, c]) => `<label style="--c:${c}"><input type="radio" name="fur" value="${n}" id="fur-${n}"><span></span>${n}</label>`).join('');
@@ -203,7 +236,7 @@ const vr = { on: false, ready: false, last: V(), delta: V(), off: [V(), V()], ro
 // A controller's grip has +Y running up the forearm and X out of the back of the hand; the model has fingers on -Z and its back on +Y.
 const GRIPQ = [-1, 1].map(s => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, s), V(s, 0, 0), V(0, 1, 0))).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, s, 0), .5)));   // eased toward where the controller points
 const LIVE = 'https://vaultkiller2013-jpg.github.io/monkey-playground/knuckle-meadow/', say = t => { $('note').textContent = t; };
-let canVR = false; const workSpots = [dummy.root.position];
+let canVR = false; const workSpots = [dummy.root.position, computer.spot];
 /** Why VR can't start here, in words a player can act on. Empty when it can. */
 async function whyNotVR() {
   if (!navigator.xr) return window.self !== window.top || !isSecureContext ? `VR can't start from this page. Open ${LIVE} in your headset's browser.` : headset ? 'This headset browser has VR turned off for this page. Update the browser, then reload.' : `This browser has no VR. Open ${LIVE} in the headset's own browser, or use Chrome or Edge on a PC with the headset connected.`;
@@ -310,8 +343,8 @@ function step(dt, frame) {
   }
   me.update(dt, v);
   if (me.emote > 0 && Math.floor((1.5 - me.emote) * 17 / PI) > beats) { beats++; play('chest', .9); }
-  if (self) selfStep(dt); pose(dt); updateDummy(dt); moveFingers(dt); aimPen(); ink(dt); aimCamera(dt);
-  if (playing && !vr.on && (holdT -= dt) < 0) { holdT = .1; const blade = armed(0) || armed(1), at = dummy.hold.some(h => h && h.part.kind !== 'tool') || blade && dummy.hold[0] && dummy.hold[1] ? null : dummy.aimed(camera.getWorldPosition(aimO), me.look, a1.copy(me.head).setY(me.head.y - .27)); $('what').textContent = noBlood ? 'dip it in blood first' : blade && me.head.distanceTo(dummy.root.position) < 2.6 ? (coarse ? (dummy.hold.some(h => h?.part.rock) ? 'tap him to smash, tap elsewhere to throw' : 'hold on him to use it') : say2()) : at ? (at.part.on && dummy.zoneOf(at.part, at.grab)?.label) || at.part.label : ''; $('dot').classList.toggle('rip', !!at); $('dot').classList.toggle('on', !!me.findHold(me.hands[1]) || !!me.findHold(me.hands[0])); }
+  if (self) selfStep(dt); pose(dt); updateDummy(dt); moveFingers(dt); aimPen(); ink(dt); netStep(dt); aimCamera(dt);
+  if (playing && !vr.on && (holdT -= dt) < 0) { holdT = .1; const blade = armed(0) || armed(1), at = dummy.hold.some(h => h && h.part.kind !== 'tool') || blade && dummy.hold[0] && dummy.hold[1] ? null : dummy.aimed(camera.getWorldPosition(aimO), me.look, a1.copy(me.head).setY(me.head.y - .27)); const ck = computer.aim(aimO, me.look, me.head); $('what').textContent = ck ? (ck.t.length > 1 ? ck.t.toLowerCase() : 'press ' + ck.t) : noBlood ? 'dip it in blood first' : blade && me.head.distanceTo(dummy.root.position) < 2.6 ? (coarse ? (dummy.hold.some(h => h?.part.rock) ? 'tap him to smash, tap elsewhere to throw' : 'hold on him to use it') : say2()) : at ? (at.part.on && dummy.zoneOf(at.part, at.grab)?.label) || at.part.label : ''; $('dot').classList.toggle('rip', !!at); $('dot').classList.toggle('on', !!me.findHold(me.hands[1]) || !!me.findHold(me.hands[0])); }
 
   const U = world.uniforms, mid = playing ? me.head : camPos; U.uTime.value = clock; U.uMid.value.copy(mid); U.uPush.value[0].set(me.head.x, me.head.y - .7, me.head.z, .62); me.hands.forEach((h, i) => U.uPush.value[i + 1].set(h.p.x, h.p.y, h.p.z, .34));
   world.sky.position.copy(vr.on ? me.head : camPos);
@@ -331,4 +364,4 @@ function boot(saved) {
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ at: me.head.toArray(), yaw: me.yaw, look: view.yaw }));
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
-window.meadow = { me, view, ape, scene, camera, renderer, step, start, stop, world, keys, sdf, focus, dummy, clips, vr, own, paint, heal, pullOwn };
+window.meadow = { me, view, ape, scene, camera, renderer, step, start, stop, world, keys, sdf, focus, dummy, clips, vr, own, paint, heal, pullOwn, net, computer, get friend() { return friend; } };

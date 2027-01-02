@@ -34,6 +34,7 @@ dt{font-weight:800;color:#ffe07a}dd{margin:0}
 #dot{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;opacity:.55;box-shadow:0 0 0 1.5px #0005;transition:transform .12s,background .12s}
 #dot.on{transform:scale(2);background:#ffd23e;opacity:1}
 #dot.rip{background:#e01b24;opacity:1;transform:scale(2.2)}#what{position:absolute;left:50%;top:calc(50% + 16px);transform:translateX(-50%);font-weight:800;text-shadow:0 1px 3px #000a}
+#ouch{position:absolute;inset:0;opacity:0;background:radial-gradient(#8a000000 30%,#8a0000e0)}
 #menuBtn{position:absolute;right:14px;top:14px}
 #stick{position:absolute;width:104px;height:104px;margin:-52px;border-radius:50%;border:3px solid #fff8;opacity:0}#stick i{position:absolute;inset:26px;border-radius:50%;background:#fffc}
 #pads{position:absolute;right:16px;bottom:20px;grid-template-columns:repeat(2,74px);gap:12px}
@@ -66,18 +67,19 @@ dl.touch,#pads{display:none}
 <dt>Dummy</dt><dd>Follow the sign, hold click on a part to rip it</dd>
 <dt>Tools</dt><dd>Click a blade, drill or rock, then hold on him. Wheel tilts, G drops, click away throws a rock</dd>
 <dt>1, 2, 3, 4</dt><dd>Pull off your own finger, hand, forearm or arm</dd>
+<dt>Friend</dt><dd>Use the little computer by the start. HOST makes a 2-digit code</dd>
 <dt>Hold C</dt><dd>Draw with a torn finger, or a fingertip dipped in blood</dd>
 <dt>V, F, H, T</dt><dd>View, chest beat, grow back, reset it all</dd>
 </dl>
 <dl class="touch">
-<dt>Left thumb</dt><dd>Knuckle run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Climb</dt><dd>Look up a trunk, alternate Left and Right</dd><dt>Dummy</dt><dd>Follow the sign, aim at a part, hold Left or Right. Same for the tools and rocks, then hold on him to use one</dd><dt>Yourself</dt><dd>Finger and Arm pull yours off. Hold Draw to paint with it, or with a fingertip dipped in blood</dd>
+<dt>Left thumb</dt><dd>Knuckle run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Climb</dt><dd>Look up a trunk, alternate Left and Right</dd><dt>Dummy</dt><dd>Follow the sign, aim at a part, hold Left or Right. Same for the tools and rocks, then hold on him to use one</dd><dt>Friend</dt><dd>The little computer by the start makes a 2-digit code</dd><dt>Yourself</dt><dd>Finger and Arm pull yours off. Hold Draw to paint with it, or with a fingertip dipped in blood</dd>
 </dl>
-<p id="ver">Version 8</p>
+<p id="ver">Version 9</p>
 <p id="note" role="status"></p>
 </main>
-<div id="hud"><div id="dot"></div><div id="what"></div><button id="menuBtn">Menu</button><div id="stick"><i></i></div>
+<div id="hud"><div id="ouch"></div><div id="dot"></div><div id="what"></div><button id="menuBtn">Menu</button><div id="stick"><i></i></div>
 <div id="pads" class="touch"><button id="tG">Drop</button><button id="tA">Arm</button><button id="tX">Finger</button><button id="tD">Draw</button><button id="tV">View</button><button id="tJ">Jump</button><button id="tL">Left</button><button id="tR">Right</button></div></div>
 <div id="wait">Growing the grass…</div>
 <script>addEventListener('error',e=>{if(!document.body.classList.contains('ready'))document.getElementById('wait').textContent='The meadow could not load. This game needs WebGL and a connection; try reloading.'},true)</script>
-<script type="module" src="main.js?v=8"></script>
+<script type="module" src="main.js?v=9"></script>
 </body></html>
