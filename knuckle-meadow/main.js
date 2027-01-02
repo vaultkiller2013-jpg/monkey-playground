@@ -1,0 +1,208 @@
+import * as THREE from 'three';
+import { makeGorilla, poseArm, FURS, ARM } from './gorilla.js';
+import { buildWorld, sdf, ray, height, focus } from './world.js';
+import { Mover } from './locomotion.js';
+
+const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), { min, max, exp, sin, cos, PI, atan2, hypot } = Math;
+const coarse = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const headset = /OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent);
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+let dpr = min(devicePixelRatio, coarse ? 1.4 : 1.75); renderer.setPixelRatio(dpr);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .05, 500), rig = new THREE.Group(); rig.add(camera); scene.add(rig);
+
+const world = buildWorld(scene, { blades: headset ? 26000 : coarse ? 24000 : 85000 });
+scene.add(new THREE.HemisphereLight('#d4ecff', '#93ab62', 1.9));
+const sun = new THREE.DirectionalLight('#fff0cf', 3.1); sun.castShadow = true; sun.shadow.mapSize.setScalar(headset ? 1024 : 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .035;
+Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 90 }); scene.add(sun, sun.target);
+
+const ape = makeGorilla(); scene.add(ape.root);
+const me = new Mover(); me.spawn(0, 2.5); me.yaw = PI;
+const view = { yaw: 0, pitch: -.12, first: store.get('km-first') === '1', dist: 3.3 }, camPos = V(0, 3, 9), camAim = V();
+let playing = false, clock = 0, fur = store.get('km-fur') || 'Charcoal';
+
+/* ---------- sound, all synthesised ---------- */
+let ac, out, muted = store.get('km-mute') === '1';
+function audio() {
+  if (ac) return void ac.resume();
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+  out = ac.createGain(); out.gain.value = muted ? 0 : .8; out.connect(ac.destination);
+  const buf = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { b = b * .97 + (Math.random() * 2 - 1) * .03; d[i] = b * 3; }
+  audio.noise = buf; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = audio.wind = ac.createGain(); s.buffer = buf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = .5; g.gain.value = .05; s.connect(f).connect(g).connect(out); s.start();
+}
+function thud(kind, loud) {
+  if (!ac) return; const t = ac.currentTime, v = min(1, loud), [f0, f1, hp, len] = { grass: [120, 55, 1400, .11], wood: [330, 170, 900, .09], stone: [210, 120, 3200, .05], chest: [105, 62, 300, .17] }[kind];
+  const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f0 * (.92 + Math.random() * .16), t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(.5 * v, t); g.gain.exponentialRampToValueAtTime(.001, t + len * 1.5); o.connect(g).connect(out); o.start(t); o.stop(t + len * 1.6);
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), n = ac.createGain(); s.buffer = audio.noise; f.type = 'highpass'; f.frequency.value = hp; n.gain.setValueAtTime(.7 * v, t); n.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(f).connect(n).connect(out); s.start(t, Math.random() * 2, len * 1.2);
+}
+let nextBird = 3;
+function bird() {
+  if (!ac) return; const t = ac.currentTime, base = 2300 + Math.random() * 1500, pan = ac.createStereoPanner(); pan.pan.value = Math.random() * 1.6 - .8; pan.connect(out);
+  for (let i = 0, n = 2 + Math.random() * 4 | 0; i < n; i++) { const o = ac.createOscillator(), g = ac.createGain(), a = t + i * .13; o.frequency.setValueAtTime(base, a); o.frequency.exponentialRampToValueAtTime(base * (1.25 + Math.random() * .3), a + .05); o.frequency.exponentialRampToValueAtTime(base * .9, a + .1); g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(.022, a + .02); g.gain.linearRampToValueAtTime(0, a + .11); o.connect(g).connect(pan); o.start(a); o.stop(a + .12); }
+}
+
+/* ---------- flecks kicked up by each slap ---------- */
+const FL = 90, flecks = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(.032), new THREE.MeshLambertMaterial({ flatShading: true }), FL), bits = Array.from({ length: FL }, () => ({ p: V(0, -99, 0), v: V(0, 0, 0), l: 0 })); let fi = 0;
+const tint = { grass: ['#8fc43e', '#5f9f35', '#a7d65a'], wood: ['#b98a55', '#8a6140'], stone: ['#c5c9c8', '#9ba09f'] }, tc = new THREE.Color(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), ax = V(.6, .7, .3).normalize();
+flecks.frustumCulled = false; for (let i = 0; i < FL; i++) flecks.setColorAt(i, tc.set('#8fc43e')); scene.add(flecks);
+me.onTouch = (a, mat, speed) => {
+  if (!playing) return;
+  thud(mat, .25 + speed * .05);
+  const n = min(9, 2 + speed * .6 | 0); for (let i = 0; i < n; i++) { const b = bits[fi = (fi + 1) % FL]; b.p.copy(a.p); b.v.copy(a.n).multiplyScalar(1 + Math.random() * 1.8).add(V(Math.random() - .5, Math.random() * .6, Math.random() - .5).multiplyScalar(2.2)); b.l = .7; flecks.setColorAt(fi, tc.set(tint[mat][Math.random() * tint[mat].length | 0])); }
+  flecks.instanceColor.needsUpdate = true;
+  const pad = a.pad?.hapticActuators?.[0]; pad?.pulse?.(min(1, .25 + speed * .06), 35);
+};
+
+/* ---------- input ---------- */
+const keys = new Set(), stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, lookT = { id: null, x: 0, y: 0 };
+const turn = (dx, dy, k) => { view.yaw -= dx * k; view.pitch = max(-1.35, min(1.35, view.pitch - dy * k)); };
+function start() {
+  audio(); playing = true; document.body.classList.add('playing'); $('play').blur();
+  if (!coarse) { try { Promise.resolve($('view').requestPointerLock()).catch(() => { }); } catch { } }
+}
+function stop() { playing = false; keys.clear(); me.move.set(0, 0, 0); for (const h of me.hands) h.held = false; document.body.classList.remove('playing'); $('play').textContent = 'Keep playing'; if (document.pointerLockElement) document.exitPointerLock(); }
+$('play').onclick = start; $('menuBtn').onclick = stop;
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && playing && !coarse) stop(); });
+addEventListener('blur', () => { keys.clear(); for (const h of me.hands) h.held = false; });
+addEventListener('keydown', e => {
+  if (!playing || e.metaKey || e.ctrlKey) return; if (e.code === 'Escape') return stop();
+  if (/^(Space|Arrow|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; keys.add(e.code);
+  if (e.code === 'Space') me.jump(); if (e.code === 'KeyQ') me.reach(0, true); if (e.code === 'KeyE') me.reach(1, true);
+  if (e.code === 'KeyV') flip(); if (e.code === 'KeyF') beat(); if (e.code === 'KeyM') mute(); if (e.code === 'KeyR') { me.spawn(0, 2.5); }
+});
+addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyQ') me.reach(0, false); if (e.code === 'KeyE') me.reach(1, false); });
+addEventListener('mousemove', e => { if (playing && !coarse) turn(e.movementX, e.movementY, .0023); });
+$('view').addEventListener('mousedown', e => { if (!playing || coarse) return; if (!document.pointerLockElement) try { Promise.resolve($('view').requestPointerLock()).catch(() => { }); } catch { } if (e.button === 0) me.reach(0, true); if (e.button === 2) me.reach(1, true); });
+addEventListener('mouseup', e => { if (e.button === 0) me.reach(0, false); if (e.button === 2) me.reach(1, false); });
+addEventListener('contextmenu', e => { if (playing) e.preventDefault(); });
+const flip = () => { view.first = !view.first; store.set('km-first', view.first ? '1' : '0'); };
+let beats = 0; const beat = () => { if (!me.touching && me.emote <= 0) { me.emote = 1.5; beats = 0; } };
+const mute = () => { muted = !muted; store.set('km-mute', muted ? '1' : '0'); if (out) out.gain.value = muted ? 0 : .8; $('sound').textContent = muted ? 'Sound off' : 'Sound on'; };
+$('sound').onclick = mute; $('sound').textContent = muted ? 'Sound off' : 'Sound on';
+$('view').addEventListener('touchstart', e => { e.preventDefault(); if (!playing) return; for (const t of e.changedTouches) { if (t.clientX < innerWidth * .42 && stick.id === null) Object.assign(stick, { id: t.identifier, ox: t.clientX, oy: t.clientY, x: 0, y: 0 }); else if (lookT.id === null) Object.assign(lookT, { id: t.identifier, x: t.clientX, y: t.clientY }); } nub(); }, { passive: false });
+$('view').addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) { if (t.identifier === stick.id) { const x = (t.clientX - stick.ox) / 52, y = (t.clientY - stick.oy) / 52, l = max(1, hypot(x, y)); stick.x = x / l; stick.y = y / l; } if (t.identifier === lookT.id) { turn(t.clientX - lookT.x, t.clientY - lookT.y, .0062); lookT.x = t.clientX; lookT.y = t.clientY; } } nub(); }, { passive: false });
+for (const k of ['touchend', 'touchcancel']) $('view').addEventListener(k, e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) Object.assign(stick, { id: null, x: 0, y: 0 }); if (t.identifier === lookT.id) lookT.id = null; } nub(); });
+function nub() { const s = $('stick'); s.style.opacity = stick.id === null ? 0 : 1; s.style.left = stick.ox + 'px'; s.style.top = stick.oy + 'px'; s.firstElementChild.style.transform = `translate(${stick.x * 34}px,${stick.y * 34}px)`; }
+for (const [id, on, off] of [['tL', () => me.reach(0, true), () => me.reach(0, false)], ['tR', () => me.reach(1, true), () => me.reach(1, false)], ['tJ', () => me.jump()], ['tV', flip]]) {
+  $(id).addEventListener('pointerdown', e => { e.preventDefault(); $(id).setPointerCapture(e.pointerId); on(); }); if (off) for (const k of ['pointerup', 'pointercancel']) $(id).addEventListener(k, off);
+}
+
+/* ---------- fur picker ---------- */
+$('furs').innerHTML = Object.entries(FURS).map(([n, c]) => `<label style="--c:${c}"><input type="radio" name="fur" value="${n}" id="fur-${n}"><span></span>${n}</label>`).join('');
+const setFur = n => { if (!FURS[n]) n = 'Charcoal'; fur = n; ape.setFur(FURS[n]); $('fur-' + n).checked = true; store.set('km-fur', n); };
+$('furs').onchange = e => { setFur(e.target.value); hop = 1; }; let hop = 0; setFur(fur);
+
+/* ---------- VR: real hands drive the same solver ---------- */
+const grips = [0, 1].map(i => { const g = renderer.xr.getControllerGrip(i); rig.add(g); g.addEventListener('connected', e => { g.src = e.data; }); g.addEventListener('disconnected', () => { g.src = null; }); return g; });
+const vr = { on: false, ready: false, last: V(), delta: V(), off: [V(), V()], yaw: 0, snap: false }, q = new THREE.Quaternion(), Y = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V();
+navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => { $('vr').hidden = !ok; if (ok) $('note').textContent = 'In VR your real hands do everything: touch the ground and shove. The right stick turns.'; }).catch(() => { });
+$('vr').onclick = async () => { audio(); try { const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }); renderer.xr.setFoveation(1); await renderer.xr.setSession(s); vr.on = true; vr.ready = false; playing = true; vr.yaw = view.yaw; document.body.classList.add('playing'); const keep = world.grass.instanceCount; world.grass.instanceCount = min(keep, headset ? 26000 : 60000); s.addEventListener('end', () => { vr.on = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); world.grass.instanceCount = keep; size(); stop(); }); } catch { $('note').textContent = 'The headset did not start. Check that it is awake, then try again.'; } };
+function readVR(frame) {
+  const space = renderer.xr.getReferenceSpace(), pose = frame?.getViewerPose(space); if (!pose) return null;
+  const p = pose.transform.position, o = pose.transform.orientation; a1.set(p.x, p.y, p.z); if (!vr.ready) { vr.last.copy(a1); vr.ready = true; }
+  q.setFromAxisAngle(Y, vr.yaw); vr.delta.subVectors(a1, vr.last).clampLength(0, .4).applyQuaternion(q); vr.last.copy(a1);
+  for (const g of grips) {
+    if (!g.src?.gripSpace) continue; const k = g.src.handedness === 'left' ? 0 : 1, gp = frame.getPose(g.src.gripSpace, space); me.hands[k].pad = g.src.gamepad;
+    if (gp) vr.off[k].set(gp.transform.position.x, gp.transform.position.y, gp.transform.position.z).sub(a1).applyQuaternion(q);
+    const x = g.src.gamepad?.axes?.[2] || 0; if (k === 1) { if (Math.abs(x) > .7 && !vr.snap) { vr.yaw -= Math.sign(x) * PI / 6; vr.snap = true; } else if (Math.abs(x) < .3) vr.snap = false; }
+  }
+  a2.set(0, 0, -1).applyQuaternion(new THREE.Quaternion(o.x, o.y, o.z, o.w)).applyQuaternion(q); me.look.copy(a2); if (hypot(a2.x, a2.z) > .3) me.yaw = atan2(-a2.x, -a2.z);
+  return vr;
+}
+
+/* ---------- posing the gorilla ---------- */
+const lean = { x: 0, z: 0 }, bodyQ = new THREE.Quaternion(), headQ = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), sh = V(), wr = V(), pole = V(), hn = [V(0, 1, 0), V(0, 1, 0)], fwd = V(), rt = V(), hm = new THREE.Matrix4(), hq = new THREE.Quaternion(), shown = me.head.clone();
+let blink = 2, headYaw = PI, py = PI;
+function wrap(a) { return atan2(sin(a), cos(a)); }
+function pose(dt) {
+  py += wrap(me.yaw - py) * (1 - exp(-20 * dt));
+  const k = 1 - exp(-9 * dt), c = cos(py), s = sin(py), f = -(me.vel.x * s + me.vel.z * c), r = me.vel.x * c - me.vel.z * s;
+  lean.x += (max(-.3, min(.5, .1 + f * .062)) - lean.x) * k; lean.z += (max(-.3, min(.3, -r * .05)) - lean.z) * k;
+  hop = max(0, hop - dt * 2.4); const lift = sin(hop * PI) * .22, breath = sin(clock * 1.9);
+  shown.copy(me.head); shown.y += lift + (playing ? 0 : breath * .006);
+  ape.body.position.copy(shown); ape.body.quaternion.copy(bodyQ.setFromEuler(e1.set(-lean.x, py, lean.z))); ape.body.scale.set(1 + breath * .008, 1, 1 + breath * .018);
+  let ty = atan2(-me.look.x, -me.look.z), tp = Math.asin(max(-1, min(1, me.look.y)));
+  if (!playing) { ty = py + sin(clock * .6) * .22 + sin(clock * 1.7) * .05; tp = .03 + sin(clock * .9) * .05; }
+  const rel = max(-1.15, min(1.15, wrap(ty - py))); headYaw += wrap(py + rel - headYaw) * (1 - exp(-12 * dt));
+  ape.head.position.copy(shown); ape.head.quaternion.copy(headQ.setFromEuler(e1.set(tp * .8, headYaw, playing ? 0 : sin(clock * .8) * .05)));
+  blink -= dt; if (blink < -.13) blink = 1.5 + Math.random() * 3.5; for (const l of ape.lids) l.rotation.x = blink < 0 ? -.75 : .72;
+  const first = vr.on || (playing && view.first); ape.head.visible = !first; ape.body.visible = !vr.on;
+  me.hands.forEach((h, i) => {
+    const arm = ape.arms[i]; sh.copy(ARM.shoulder); sh.x *= arm.s; sh.applyQuaternion(ape.body.quaternion).add(shown);
+    // Turn the hand to lie flat on what it touches; otherwise follow the arm.
+    const rest = h.touch || (me.grounded && h.mode === 'idle' && me.emote <= 0) || h.mode === 'gait';
+    a3.copy(h.touch ? h.n : Y); fwd.set(-sin(py), 0, -cos(py));
+    if (!rest) { a1.subVectors(h.p, sh).normalize(); fwd.lerp(a1, .75).normalize(); a3.copy(Y).addScaledVector(fwd, -fwd.y).normalize(); if (me.emote > 0) { fwd.set(-cos(py) * arm.s, .5, sin(py) * arm.s).normalize(); a3.set(-sin(py), 0, -cos(py)); } }
+    else if (Math.abs(a3.y) < .6) fwd.copy(Y);
+    hn[i].lerp(a3, 1 - exp(-22 * dt)).normalize();
+    fwd.addScaledVector(hn[i], -fwd.dot(hn[i])).normalize(); rt.crossVectors(hn[i], fwd).negate(); hm.makeBasis(rt, hn[i], fwd.negate()); hq.setFromRotationMatrix(hm); arm.hand.quaternion.slerp(hq, 1 - exp(-24 * dt));
+    arm.hand.position.copy(h.p).addScaledVector(hn[i], -.022);
+    wr.set(0, .035, .085).applyQuaternion(arm.hand.quaternion).add(arm.hand.position);
+    pole.set(c * arm.s * 1, -.15, -s * arm.s * 1); pole.x += s * .75; pole.z += c * .75; poseArm(arm, sh, wr, pole.normalize());
+  });
+}
+
+/* ---------- camera ---------- */
+const dir = V(), side = V(), eye = V(), tgt = V();
+function aimCamera(dt) {
+  dir.set(-sin(view.yaw) * cos(view.pitch), sin(view.pitch), -cos(view.yaw) * cos(view.pitch));
+  if (vr.on) { q.setFromAxisAngle(Y, vr.yaw); rig.quaternion.copy(q); rig.position.copy(me.head).sub(a1.copy(vr.last).applyQuaternion(q)); return; }
+  if (!playing) {                                                            // title shot: low hero angle on the gorilla's face
+    const wide = innerWidth / innerHeight > 1.05, a = me.yaw + PI + (calm ? 0 : sin(clock * .17) * .16) + .32, d = wide ? 2.75 : 3.5;
+    fwd.set(sin(a), 0, cos(a)).negate(); side.set(-fwd.z, 0, fwd.x);
+    eye.copy(me.head).addScaledVector(fwd, -d); eye.y = max(me.head.y - .12, height(eye.x, eye.z) + .45);
+    tgt.copy(me.head).addScaledVector(side, wide ? -.78 : 0); tgt.y += wide ? -.26 : -.95;
+  } else if (view.first) { eye.copy(me.head).addScaledVector(dir, .1); eye.y += .05; tgt.copy(eye).add(dir); camPos.copy(eye); camAim.copy(tgt); }
+  else {
+    side.set(cos(view.yaw), 0, -sin(view.yaw)); a1.copy(me.head).addScaledVector(side, .28); a1.y += .38; const lift = view.pitch > 0 ? view.pitch * .45 : view.pitch; a2.set(sin(view.yaw) * cos(lift), -sin(lift), cos(view.yaw) * cos(lift));
+    const hit = ray(a1, a2, view.dist, .16); eye.copy(a1).addScaledVector(a2, hit < 0 ? view.dist : max(.35, hit)); tgt.copy(a1).addScaledVector(dir, 6);
+  }
+  const k = playing ? 1 - exp(-26 * dt) : 1 - exp(-4.5 * dt); camPos.lerp(eye, k); camAim.lerp(tgt, k);
+  camera.position.copy(camPos); camera.lookAt(camAim);
+  const wantFov = (playing ? (view.first ? 94 : 64) : 44) + (playing ? min(9, me.vel.length()) * .9 : 0); camera.fov += (wantFov - camera.fov) * (1 - exp(-6 * dt)); camera.updateProjectionMatrix();
+}
+
+/* ---------- the loop ---------- */
+let last = performance.now(), slow = 0, frames = 0, holdT = 0;
+const size = () => { if (renderer.xr.isPresenting) return; renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+function step(dt, frame) {
+  clock += dt;
+  let v = null;
+  if (vr.on) { v = readVR(frame); if (!v) return; }
+  else {
+    const x = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + stick.x, z = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0) + stick.y, c = cos(view.yaw), s = sin(view.yaw);
+    turn((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0), 2.1 * dt);
+    me.move.set(x * c + z * s, 0, -x * s + z * c).clampLength(0, 1); me.run = keys.has('ShiftLeft') || keys.has('ShiftRight') || (stick.id !== null && hypot(stick.x, stick.y) > .97);
+    if (playing) {
+      dir.set(-sin(view.yaw) * cos(view.pitch), sin(view.pitch), -cos(view.yaw) * cos(view.pitch)); me.look.copy(dir);
+      const busy = me.hands.some(h => h.mode !== 'idle' && h.mode !== 'gait'), to = busy || view.first ? view.yaw : me.move.lengthSq() > .01 ? atan2(-me.move.x, -me.move.z) : me.yaw;
+      me.yaw += wrap(to - me.yaw) * (1 - exp(-10 * dt));
+    }
+  }
+  me.update(dt, v);
+  if (me.emote > 0 && Math.floor((1.5 - me.emote) * 17 / PI) > beats) { beats++; thud('chest', .9); }
+  pose(dt); aimCamera(dt);
+  if (playing && !vr.on && (holdT -= dt) < 0) { holdT = .1; $('dot').classList.toggle('on', !!me.findHold(me.hands[1]) || !!me.findHold(me.hands[0])); }
+
+  const U = world.uniforms, mid = playing ? me.head : camPos; U.uTime.value = clock; U.uMid.value.copy(mid); U.uPush.value[0].set(me.head.x, me.head.y - .7, me.head.z, .62); me.hands.forEach((h, i) => U.uPush.value[i + 1].set(h.p.x, h.p.y, h.p.z, .34));
+  world.sky.position.copy(vr.on ? me.head : camPos);
+  sun.target.position.set(Math.round(mid.x), Math.round(mid.y), Math.round(mid.z)); sun.position.copy(sun.target.position).addScaledVector(world.sun, 45);
+  bits.forEach((b, i) => { if (b.l > 0) { b.l -= dt; b.v.y -= 7 * dt; b.p.addScaledVector(b.v, dt); } const s = max(0, b.l) * 1.5; m4.compose(b.p, q4.setFromAxisAngle(ax, clock * 9 + i), a3.set(s, s, s)); flecks.setMatrixAt(i, m4); }); flecks.instanceMatrix.needsUpdate = true;
+  if (ac) { audio.wind.gain.setTargetAtTime(.05 + min(.3, me.vel.length() * .022), ac.currentTime, .15); if ((nextBird -= dt) < 0) { nextBird = 2 + Math.random() * 7; bird(); } }
+}
+function tick(now, frame) {
+  const raw = (now - last) / 1000, dt = min(.05, max(.001, raw)); last = now; step(dt, frame); renderer.render(scene, camera);
+  if (!vr.on && raw < .3 && document.visibilityState === 'visible') {          // ease off on slow machines
+    slow += raw; if (++frames === 50) { const avg = slow / 50; slow = frames = 0; if (avg > .024 && clock > 2) { if (dpr > .8) { dpr = max(.8, dpr * .82); renderer.setPixelRatio(dpr); size(); } else world.grass.instanceCount = max(9000, world.grass.instanceCount * .75 | 0); } }
+  }
+}
+function boot(saved) {
+  if (saved?.at) { me.head.fromArray(saved.at); me.yaw = saved.yaw; view.yaw = saved.look; }
+  for (let i = 0; i < 30; i++) me.update(1 / 60); pose(1); aimCamera(1); document.body.classList.add('ready'); renderer.setAnimationLoop(tick);
+}
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ at: me.head.toArray(), yaw: me.yaw, look: view.yaw }));
+hot?.ready ? hot.ready(boot) : boot(hot?.data);
+window.meadow = { me, view, ape, scene, camera, renderer, step, start, stop, world, keys, sdf, focus };

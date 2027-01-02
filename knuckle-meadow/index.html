@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Knuckle Meadow</title>
+<meta name="claude:search" content="Knuckle Meadow, a playable 3D browser game with an original smooth cartoon gorilla in a sunny grass meadow. The player moves only by pushing off things with the gorilla's arms: run on knuckles, slap-jump, climb trees and cross log bridges. Inspired by Gorilla Tag style arm locomotion. Mouse, keyboard, touch and VR headset controls, with a fur colour picker.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;overflow:hidden;color-scheme:light;background:#8cc4dd;color:#fffdf2;font:600 16px/1.45 Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:20px;padding:28px clamp(20px,5.5vw,84px);pointer-events:none;transition:opacity .3s,visibility .3s}
+#title::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#123f2bea 0,#123f2bbd 30%,#123f2b00 62%)}
+#title>*{pointer-events:auto;max-width:430px}
+.playing #title{opacity:0;visibility:hidden}
+h1{margin:0;font:400 clamp(44px,6.4vw,82px)/.92 "Lilita One",Impact,sans-serif;text-wrap:balance}
+p{margin:0}
+.go{display:flex;gap:12px;flex-wrap:wrap}
+button{font:800 17px/1 Nunito,system-ui,sans-serif;color:inherit;border:0;border-radius:14px;min-height:48px;padding:0 20px;cursor:pointer;background:#0d2f20b8}
+button:hover{background:#0d2f20e6}
+#play{background:#ffd23e;color:#33240a;font:400 24px/1 "Lilita One",Impact,sans-serif;min-height:58px;padding:0 34px;box-shadow:0 5px 0 #b87d10}
+#play:hover{background:#ffdc62}#play:active{transform:translateY(4px);box-shadow:0 1px 0 #b87d10}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:6px;font-weight:800}
+#furs{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:430px}
+#furs label{display:grid;justify-items:center;gap:4px;font-size:13px;cursor:pointer;position:relative}
+#furs input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+#furs span{width:40px;height:40px;border-radius:50%;background:var(--c);border:3px solid #ffffff59}
+#furs input:checked+span{border-color:#fff;box-shadow:0 0 0 3px #ffd23e}
+#furs input:focus-visible+span{outline:3px solid #fff;outline-offset:5px}
+dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:5px 14px;font-size:15px}
+dt{font-weight:800;color:#ffe07a}dd{margin:0}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .3s}.playing #hud{opacity:1}
+#dot{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;opacity:.55;box-shadow:0 0 0 1.5px #0005;transition:transform .12s,background .12s}
+#dot.on{transform:scale(2);background:#ffd23e;opacity:1}
+#menuBtn{position:absolute;right:14px;top:14px}
+#stick{position:absolute;width:104px;height:104px;margin:-52px;border-radius:50%;border:3px solid #fff8;opacity:0}#stick i{position:absolute;inset:26px;border-radius:50%;background:#fffc}
+#pads{position:absolute;right:16px;bottom:20px;grid-template-columns:repeat(2,74px);gap:12px}
+#pads button{height:74px;padding:0;border-radius:50%;touch-action:none;font-size:15px;border:3px solid #fff8}
+.playing #pads button,.playing #menuBtn{pointer-events:auto}
+dl.touch,#pads{display:none}
+@media(pointer:coarse){dl.touch{display:grid}dl.mouse{display:none}#pads{display:grid!important}}
+@media(pointer:fine){#menuBtn{display:none}}
+#wait{position:fixed;inset:0;display:grid;place-items:center;background:#1c5a3b;font:400 26px "Lilita One",Impact,sans-serif;text-align:center;padding:24px;transition:opacity .4s,visibility .4s}.ready #wait{opacity:0;visibility:hidden}
+@media(max-aspect-ratio:105/100){
+#title{justify-content:flex-end;gap:13px;padding:20px}#title::before{background:linear-gradient(0deg,#123f2bf5 0,#123f2bd9 42%,#123f2b00 66%)}
+#title>*{max-width:560px}h1{font-size:clamp(38px,11vw,64px)}#furs span{width:34px;height:34px}#furs label{font-size:0}dl{font-size:14px;gap:2px 12px}}
+@media(max-height:600px){#title{gap:11px}h1{font-size:40px}dl{font-size:13px;gap:1px 12px}#play{min-height:48px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.184.0/build/three.module.min.js"}}</script>
+</head><body>
+<canvas id="view" tabindex="-1" aria-label="3D meadow with your gorilla"></canvas>
+<main id="title">
+<h1>Knuckle Meadow</h1>
+<p>No legs, no walk button. Your hands stick to what they touch, so push, pull and fling yourself around.</p>
+<div class="go"><button id="play">Play</button><button id="vr" hidden>Enter VR</button><button id="sound">Sound on</button></div>
+<fieldset><legend>Fur</legend><div id="furs"></div></fieldset>
+<dl class="mouse">
+<dt>W A S D</dt><dd>Knuckle run, Shift to sprint</dd>
+<dt>Space</dt><dd>Slap the ground to jump, or leap off a hold</dd>
+<dt>Left / right click</dt><dd>Grab with that hand and pull (or Q / E)</dd>
+<dt>Climb</dt><dd>Face a trunk, look up, alternate clicks</dd>
+<dt>V, F, R</dt><dd>First person, chest beat, back to start</dd>
+</dl>
+<dl class="touch">
+<dt>Left thumb</dt><dd>Knuckle run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Climb</dt><dd>Look up a trunk, alternate Left and Right</dd>
+</dl>
+<p id="note" role="status"></p>
+</main>
+<div id="hud"><div id="dot"></div><button id="menuBtn">Menu</button><div id="stick"><i></i></div>
+<div id="pads" class="touch"><button id="tV">View</button><button id="tJ">Jump</button><button id="tL">Left</button><button id="tR">Right</button></div></div>
+<div id="wait">Growing the grass…</div>
+<script>addEventListener('error',e=>{if(!document.body.classList.contains('ready'))document.getElementById('wait').textContent='The meadow could not load. This game needs WebGL and a connection; try reloading.'},true)</script>
+<script type="module" src="main.js"></script>
+</body></html>
