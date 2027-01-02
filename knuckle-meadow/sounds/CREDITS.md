@@ -9,6 +9,8 @@ Every sound here was made from a real recording that its author released to the 
 | Spine pulling out | The same wood cracking and melon recordings, layered | lavender.pet CC0 collection, Ben Burnes / Abstraction |
 | Switchblade opening and landing | RPG Audio, kenney.nl | Kenney |
 | Snapping bone | "100 CC0 wood/metal SFX" (wood cracking) | from the lavender.pet CC0 collection |
+| Saw strokes | Freesound 452587 (crowbar dragged on concrete) and 667284 (stone scrape), with cracking wood and pebbles | kyles, alegemaate, lavender.pet CC0 collection, Anilan |
+| Crunches and chops | Freesound 840916 (walking on pebbles), cracking wood, a hammer through a melon | Anilan, lavender.pet CC0 collection, Ben Burnes / Abstraction |
 | Eye pop | Mouth pop, Freesound 258269 | jcallison |
 | Hands on wood and grass, body thuds | Impact Sounds, kenney.nl | Kenney |
 | Hands on rock | Freesound 813622, 545543, 419165 | SecureSubset, rsellick, 14GPanskaHonc_Petr |

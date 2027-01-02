@@ -1,11 +1,11 @@
 // Arm-only locomotion. A hand that touches something sticks to it; moving that hand moves the body the
 // opposite way; letting go keeps the speed you built up. VR, mouse and touch all drive this same solver.
 import * as THREE from 'three';
-import { sdf, normal, material, ray, floorAt, focus, height, RIM } from './world.js?v=6';
+import { sdf, normal, material, ray, floorAt, focus, height, RIM } from './world.js?v=7';
 
 const V = () => new THREE.Vector3(), { min, max, hypot, sin, PI, ceil } = Math;
 const HAND = .07, MAX_SPEED = 9.5, LAUNCH = 1.12, GRAVITY = 9.8, REST = .92, STAND = -(REST - HAND);
-const SPHERES = [[0, 0, 0, .23], [0, -.34, 0, .29], [0, -.63, 0, .29]];   // body collider, hanging under the head
+const SKULL = .23;   // only the head and the hands are solid; the torso passes through everything
 const t1 = V(), t2 = V(), t3 = V(), nrm = V(), want = V(), corr = V();
 
 export class Mover {
@@ -23,8 +23,9 @@ export class Mover {
     const n = max(1, ceil(dt * 90)), h = dt / n;
     if (vr) this.hands.forEach((a, k) => {                 // a hand that was busy (holding, drawing) stays passive until it is clear of every surface, so letting go never flings you
       if (a.tether || a.ghost) a.quiet = true; else if (a.quiet) { t1.copy(this.head).add(vr.off[k]); if (sdf(t1.x, t1.y, t1.z) > HAND + .01) { a.quiet = false; a.p.copy(t1); } }
-      a.prev.copy(a.off); a.active = !a.quiet; a.grip = false; a.mode = 'vr';
+      a.prev.copy(a.off); a.active = !a.quiet && !(a.gone > 1); a.grip = false; a.mode = 'vr';
     });
+    this.tall = vr ? max(.3, min(REST, vr.tall ?? REST)) : REST;
     for (let i = 1; i <= n; i++) {
       if (vr) { this.hands.forEach((a, k) => a.off.copy(a.prev).lerp(vr.off[k], i / n).clampLength(0, 1.5)); this.head.addScaledVector(vr.delta, 1 / n); }
       else this.drive(h);
@@ -37,7 +38,7 @@ export class Mover {
     const start = t3.copy(this.head); corr.set(0, 0, 0); let touching = 0;
     for (const a of this.hands) {
       want.copy(this.head).add(a.off); const was = a.touch; a.touch = false;
-      if (!a.active) { a.p.copy(want); continue; }
+      if (!a.active || a.gone > 1) { a.touch = false; a.p.copy(want); continue; }
       if (was && a.grip) { a.touch = true; }
       else {
         // The small downward bias lets a resting hand keep its hold on the ground.
@@ -76,15 +77,20 @@ export class Mover {
   }
   collide(h, touching) {
     this.grounded = false;
-    for (let k = 0; k < 3; k++) for (const s of SPHERES) {
-      t1.set(this.head.x, this.head.y + s[1], this.head.z); const q = sdf(t1.x, t1.y, t1.z) - s[3];
-      if (q >= 0) continue;
-      normal(t1, nrm); this.head.addScaledVector(nrm, -q);
-      const into = this.vel.dot(nrm); if (into < 0 && !touching) this.vel.addScaledVector(nrm, -into);
-      if (nrm.y > .55) this.grounded = true;
+    for (let k = 0; k < 3; k++) {
+      const q = sdf(this.head.x, this.head.y, this.head.z) - SKULL; if (q >= 0) break;
+      normal(this.head, nrm); this.head.addScaledVector(nrm, -q); const into = this.vel.dot(nrm); if (into < 0 && !touching) this.vel.addScaledVector(nrm, -into);
+    }
+    // You still stand on the ground: whatever is straight below the head holds it up, with nothing in between to bump into.
+    const tall = this.tall, floor = this.below(tall); if (floor === null) { this.air = true; return; }
+    const sink = floor + tall - this.head.y; if (sink > -.004) {
+      this.grounded = true; if (!touching) { if (this.vel.y < 0) this.vel.y = 0; this.head.y += this.air && sink < .35 ? sink : min(sink, 2.8 * h); } if (sink < .01) this.air = false;
     }
     if (this.grounded && !touching) { const f = Math.exp(-5.5 * h); this.vel.x *= f; this.vel.z *= f; }
   }
+
+  /** Height of the first surface straight under the head, or null if there is none within `far`. */
+  below(far) { let y = this.head.y - SKULL * .9; const end = this.head.y - far - .01, { x, z } = this.head; for (let i = 0; i < 60 && y > end; i++) { const d = sdf(x, y, z); if (d < .006) return y - d; y -= max(.01, d * .92); } return null; }
 
   /* ----- mouse, keyboard and touch: pose the arms, then let the physics above do the moving ----- */
   shoulder(a, out) { return out.set(a.s * .3 * Math.cos(this.yaw), -.27, -a.s * .3 * Math.sin(this.yaw)); }
@@ -101,7 +107,7 @@ export class Mover {
     return best;
   }
   reach(k, down) {
-    const a = this.hands[k]; if (down && a.guide && !a.carry) return; a.held = down; if (!down) { this.onRelease(k); if (a.mode === 'hold') this.free(a); return; } if (a.mode === 'push') return;
+    if (this.hands[k].gone) { if (this.hands[1 - k].gone) return; k = 1 - k; } const a = this.hands[k]; if (down && a.guide && !a.carry) return; a.held = down; if (!down) { this.onRelease(k); if (a.mode === 'hold') this.free(a); return; } if (a.mode === 'push') return;
     if (hypot(this.look.x, this.look.z) > .05) this.yaw = Math.atan2(-this.look.x, -this.look.z);   // square up to the hold
     if (this.onGrab(k)) { this.free(a); a.mode = 'hold'; a.t = 0; return; }
     a.mode = 'reach'; a.t = 0; a.active = true; a.grip = true; a.touch = false; a.p.copy(this.head).add(a.off);

@@ -39,6 +39,7 @@ dt{font-weight:800;color:#ffe07a}dd{margin:0}
 #pads{position:absolute;right:16px;bottom:20px;grid-template-columns:repeat(2,74px);gap:12px}
 #pads button{height:74px;padding:0;border-radius:50%;touch-action:none;font-size:15px;border:3px solid #fff8}
 .playing #pads button,.playing #menuBtn{pointer-events:auto}
+@media(max-height:480px){#pads{grid-template-columns:repeat(4,62px);gap:9px}#pads button{height:62px;font-size:13px}}
 dl.touch,#pads{display:none}
 @media(pointer:coarse){dl.touch{display:grid}dl.mouse{display:none}#pads{display:grid!important}}
 @media(pointer:fine){#menuBtn{display:none}}
@@ -63,20 +64,20 @@ dl.touch,#pads{display:none}
 <dt>Left / right click</dt><dd>Grab with that hand and pull (or Q / E)</dd>
 <dt>Climb</dt><dd>Face a trunk, look up, alternate clicks</dd>
 <dt>Dummy</dt><dd>Follow the sign, hold click on a part to rip it</dd>
-<dt>Switchblade</dt><dd>Click it on the stump, then hold and drag to shave</dd>
-<dt>X, then hold C</dt><dd>Pull off one of your fingers, then draw with it</dd>
-<dt>Hold C</dt><dd>Draw with a fingertip, after dipping it in blood</dd>
-<dt>V, F, H, T</dt><dd>View, chest beat, grow fingers back, reset it all</dd>
+<dt>Blades</dt><dd>Click one on a stump, then hold on him. Wheel tilts, G drops</dd>
+<dt>1, 2, 3, 4</dt><dd>Pull off your own finger, hand, forearm or arm</dd>
+<dt>Hold C</dt><dd>Draw with a torn finger, or a fingertip dipped in blood</dd>
+<dt>V, F, H, T</dt><dd>View, chest beat, grow back, reset it all</dd>
 </dl>
 <dl class="touch">
-<dt>Left thumb</dt><dd>Knuckle run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Climb</dt><dd>Look up a trunk, alternate Left and Right</dd><dt>Dummy</dt><dd>Follow the sign, aim at a part, hold Left or Right. Same for the switchblade, then drag to shave</dd><dt>Fingers</dt><dd>Finger pulls one of yours off. Hold Draw to paint with it, or with a fingertip dipped in blood</dd>
+<dt>Left thumb</dt><dd>Knuckle run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Climb</dt><dd>Look up a trunk, alternate Left and Right</dd><dt>Dummy</dt><dd>Follow the sign, aim at a part, hold Left or Right. Same for the blades, then hold on him to cut</dd><dt>Yourself</dt><dd>Finger and Arm pull yours off. Hold Draw to paint with it, or with a fingertip dipped in blood</dd>
 </dl>
-<p id="ver">Version 6</p>
+<p id="ver">Version 7</p>
 <p id="note" role="status"></p>
 </main>
 <div id="hud"><div id="dot"></div><div id="what"></div><button id="menuBtn">Menu</button><div id="stick"><i></i></div>
-<div id="pads" class="touch"><button id="tX">Finger</button><button id="tD">Draw</button><button id="tV">View</button><button id="tJ">Jump</button><button id="tL">Left</button><button id="tR">Right</button></div></div>
+<div id="pads" class="touch"><button id="tG">Drop</button><button id="tA">Arm</button><button id="tX">Finger</button><button id="tD">Draw</button><button id="tV">View</button><button id="tJ">Jump</button><button id="tL">Left</button><button id="tR">Right</button></div></div>
 <div id="wait">Growing the grass…</div>
 <script>addEventListener('error',e=>{if(!document.body.classList.contains('ready'))document.getElementById('wait').textContent='The meadow could not load. This game needs WebGL and a connection; try reloading.'},true)</script>
-<script type="module" src="main.js?v=6"></script>
+<script type="module" src="main.js?v=7"></script>
 </body></html>

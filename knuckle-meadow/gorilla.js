@@ -108,8 +108,8 @@ export const bodyRegion = (X, y, z) => {
   return [z < 0 ? fade(join(oval(x, y, .075, -.4, .12, .1), oval(x, y, 0, -.6, .165, .175), .07), .024) : 0, z > .06 ? fade(oval(x, y, 0, -.47, .215, .2), .04) : 0];
 };
 // Arm pieces hang down -Y from their joint.
-const upperField = (x, y, z) => join(cap(x, y, z, [0, 0, 0], [0, -ARM.upper, 0], .108, .09), ell(x, y, z, [0, -.16, 0], [.114, .16, .112]), .08);
-const foreField = (x, y, z) => join(cap(x, y, z, [0, 0, 0], [0, -ARM.fore, 0], .09, .076), ell(x, y, z, [0, -.3, .005], [.122, .17, .118]), .08);
+export const upperField = (x, y, z) => join(cap(x, y, z, [0, 0, 0], [0, -ARM.upper, 0], .108, .09), ell(x, y, z, [0, -.16, 0], [.114, .16, .112]), .08);
+export const foreField = (x, y, z) => join(cap(x, y, z, [0, 0, 0], [0, -ARM.fore, 0], .09, .076), ell(x, y, z, [0, -.3, .005], [.122, .17, .118]), .08);
 /* ---------- build ---------- */
 export const FURS = { Charcoal: '#4a4856', Cocoa: '#6b4330', Ember: '#c4512d', Honey: '#dc9a33', Moss: '#5f8a3a', Lagoon: '#2b87a3', Plum: '#7d4a9c', Snow: '#dfe3e6' };
 
@@ -133,7 +133,7 @@ export function addFace(head) {
   const dark = new THREE.MeshStandardMaterial({ color: '#1d1214', roughness: .7 }), line = [];
   for (let i = -8; i <= 8; i++) { const t = i / 8; line.push(onFace(t * .096, -.118 + t * t * .036 + max(0, t) * .01)); }
   const mouth = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 32, .0058, 8), dark); mouth.name = 'Mouth'; head.add(mouth);
-  for (const p of [line[0], line[16]]) { const end = new THREE.Mesh(new THREE.SphereGeometry(.0078, 10, 8), dark); end.position.copy(p); mouth.add(end); }
+  for (const p of [line[0], line[16]]) { const end = new THREE.Mesh(new THREE.SphereGeometry(.0078, 10, 8), dark); end.position.copy(p); head.add(end); }
   for (const s of [-1, 1]) { const n = new THREE.Mesh(new THREE.SphereGeometry(.0115, 12, 8), dark); n.name = 'Nostril'; n.scale.set(1.15, .8, .5); n.position.copy(onFace(s * .02, -.032)); n.position.z += .003; head.add(n); }
   return { eyes, lids, lidMat, browMat, ball };
 }
@@ -156,11 +156,9 @@ export function makeGorilla() {
   const head = part('Head', root, sculpt(headField, [-.33, -.25, -.33], [.33, .38, .3], .0135, headRegion));
 
   const { eyes, lids, lidMat, browMat, ball } = addFace(head);
-  const upG = sculpt(upperField, [-.19, -.62, -.2], [.19, .17, .19], .03, () => [0, 0]);
-  const foG = sculpt(foreField, [-.19, -.6, -.19], [.19, .15, .19], .03, () => [0, 0]);
   const arms = [-1, 1].map(s => {
     const t = s < 0 ? '_L' : '_R';
-    const upper = part('UpperArm' + t, root, upG), fore = part('Forearm' + t, root, foG), hand = new THREE.Group(); hand.name = 'Hand' + t; root.add(hand);       // hands.js fills the hands in
+    const upper = new THREE.Group(), fore = new THREE.Group(), hand = new THREE.Group(); upper.name = 'UpperArm' + t; fore.name = 'Forearm' + t; root.add(upper, fore); hand.name = 'Hand' + t; root.add(hand);       // hands.js fills the hands in
     upper.rotation.order = 'YXZ';
     return { s, upper, fore, hand };
   });

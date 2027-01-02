@@ -1,6 +1,6 @@
 // The player's own hands: a palm, three fingers and a thumb that bend, and that can be pulled off like the dummy's.
 import * as THREE from 'three';
-import { ell, cap, join, fade, skinTone } from './gorilla.js?v=6';
+import { ell, cap, join, fade, skinTone, upperField, foreField } from './gorilla.js?v=7';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, exp, sin, hypot } = Math, X = V(1, 0, 0);
 export const HS = .88, JZ = -.078;                                          // hand size, and where the fingers start
@@ -39,11 +39,38 @@ export function makeHands(ape, dummy, lite) {
       p.onRip = off => { P.array.set(off ? cut : base); P.needsUpdate = true; if (!off) { clean(m); p.wet = p.shown = 0; } };
       return Object.assign(p, { m, b1, b2, L, r, curl: 0, wet: 0, shown: 0, tip: V() });
     });
-    return { s, palm, digits, want: [0, 0, 0, 0] };
+    return { s, k, palm, digits, want: [0, 0, 0, 0], gone: 0 };
   });
+  const limbs = hands.map(h => growArm(h));
 
   const fur = new THREE.Color(), base = new THREE.Color(), skin = new THREE.Color(), c = new THREE.Color();
-  function setFur(hex) { base.set(hex); skinTone(base, skin); for (const m of skins) { const a = m.geometry.attributes.color, w = m.geometry.userData.skin; for (let i = 0; i < a.count; i++) { c.copy(base).lerp(skin, w[i]); a.setXYZ(i, c.r, c.g, c.b); } a.needsUpdate = true; } }
+  function setFur(hex) { base.set(hex); skinTone(base, skin); for (const m of [...skins, ...dummy.parts.filter(p => p.dyn && p.own).flatMap(p => p.skins)]) { const a = m.geometry.attributes.color, w = m.geometry.userData.skin; for (let i = 0; i < a.count; i++) { c.copy(base).lerp(skin, w[i]); a.setXYZ(i, c.r, c.g, c.b); } a.needsUpdate = true; } }
+  /* ---------- the arm behind the hand: a forearm and an upper arm that can come off at the wrist, elbow or shoulder, or wherever a blade goes ---------- */
+  function growArm(h) {
+    const { k, s } = h, arm = ape.arms[k], H = arm.hand, ghost = new THREE.Group(), kit = dummy.kit, bone = (x, z, r, a, b) => ({ a: V(x, a, z), b: V(x, b, z), r }), none = () => [0, 0], Y = V(0, 1, 0), away = { H, ghost };
+    const make = (name, node, f, hi, cutAt, label, sk, pts) => {
+      const c = lite ? .025 : .0185, lo = [-.19, -.62, -.2], m = skinMesh(f, lo, hi, c, none, true); m.name = node.name + '_skin'; node.add(m); skins.push(m); const sh = { m, f, f0: f, lo, hi, kerfs: [], side: k };
+      const p = { name: `my${k ? 'R' : 'L'}${name}`, kind: 'limb', limb: true, bake: true, own: true, side: k, label, node, parent: ape.root, home: V(), homeQ: new THREE.Quaternion(), skins: [m], soak: m, stump: new THREE.Group(), cap: new THREE.Group(), on: true, held: -1, v: V(), w: V(), still: 0, bleed: 0, t: 0, k: 1, need: .22, pts, rad: .13, aim: .08, anchor: V(), com: V(0, -.25, 0), col: [0, .12, .24, .36, .46].map(y => [V(0, -y, 0), .085]), I: .05, dir: V(0, -1, 0), axis: Y, sk, wr: .08, sr: .12 };
+      p.cutAt = cutAt; sh.p = p; kit.shells.push(sh); kit.parts.push(p); p.onMend = () => { p.gone = false; }; return Object.assign(p, { sh });
+    };
+    const upper = make('upper', arm.upper, upperField, [.19, .17, .19], .07, 'your whole arm', [bone(0, 0, .028, -.01, -.45)], [V(0, -.1, 0), V(0, -.2, 0), V(0, -.3, 0)]);
+    const fore = make('fore', arm.fore, foreField, [.19, .15, .19], .425, 'your forearm', [bone(.026, .01, .0175, -.01, -.46), bone(-.026, -.008, .016, -.01, -.46)], [V(0, -.12, 0), V(0, -.22, 0), V(0, -.32, 0)]);
+    const hand = { ...fore, name: `my${k ? 'R' : 'L'}hand`, label: 'your hand', node: H, home: V(), homeQ: new THREE.Quaternion(), skins: [h.palm], soak: h.palm, stump: new THREE.Group(), cap: new THREE.Group(), v: V(), w: V(), pts: [V(0, .01, .04), V(0, .01, -.02)], rad: .1, bake: false, sh: null }; kit.parts.push(hand);
+    upper.sever = how => kit.cutPiece(upper.sh, V(0, -1, 0), upper.cutAt, how);                       // leave a stub at the shoulder
+    fore.sever = how => kit.cutPiece(upper.sh, V(0, -1, 0), .41, how);
+    hand.sever = how => kit.cutPiece(fore.sh, V(0, -1, 0), fore.cutAt, how);
+    const join2 = (n2, p2, obj, pts, r) => { n2.updateWorldMatrix(true, false); obj.updateWorldMatrix(true, false); for (const v of pts) { const w = n2.worldToLocal(obj.localToWorld(v.clone())); p2.col.push([w, r]); p2.pts.push(w.clone()); } n2.attach(obj); };
+    const takeHand = (n2, p2) => { if (hand.gone) return; hand.gone = true; ghost.position.copy(H.position); ghost.quaternion.copy(H.quaternion); join2(n2, p2, H, [V(0, .01, .04), V(0, .01, -.07)], .05); arm.hand = ghost; for (const d of h.digits) if (d.on) p2.col.push([p2.node.worldToLocal(d.node.localToWorld(V(0, 0, -d.L))), .032]); };
+    fore.follow = (n2, p2) => { takeHand(n2, p2); p2.label = 'your hand'; fore.short = true; h.gone = max(h.gone, 1); };
+    upper.follow = (n2, p2) => {
+      if (!fore.gone) { fore.gone = true; const F = arm.fore, G = new THREE.Group(); F.updateWorldMatrix(true, false); F.matrixWorld.decompose(G.position, G.quaternion, G.scale); ape.root.add(G); for (const c of [...F.children]) G.add(c); for (const q of kit.parts) if (q.dyn && q.stump.parent === G) q.parent = G; join2(n2, p2, G, [V(0, -.08, 0), V(0, -.24, 0), V(0, -.4, 0)], .08); }
+      takeHand(n2, p2); upper.gone = true; p2.label = 'your arm'; h.gone = 2;
+    };
+    hand.onMend = () => { hand.gone = false; fore.short = false; h.gone = 0; arm.hand = H; ape.root.add(H); H.scale.setScalar(HS); H.position.copy(ghost.position); }; for (const p of [upper, fore, hand]) kit.remember(p);
+    return { upper, fore, hand, away };
+  }
+  /** The arms move every frame, so a limb's resting place is wherever it was just posed. */
+  const sync = () => { for (const L of limbs) for (const p of [L.upper, L.fore, L.hand]) if (!p.gone) { p.home.copy(p.node.position); p.homeQ.copy(p.node.quaternion); p.spring = 0; } };
   const wash = () => { skins.forEach(clean); for (const h of hands) for (const d of h.digits) d.wet = d.shown = 0; };
   /** Red up one hand after a rip. */
   function bloody(k, amt) { const H = hands[k]; for (const m of [H.palm, ...H.digits.map(d => d.m)]) { const B = m.geometry.attributes.aB, P = m.geometry.attributes.position; for (let i = 0; i < B.count; i++) { const n = .5 + .5 * sin(P.getX(i) * 70 + P.getZ(i) * 43) * sin(P.getZ(i) * 61 - P.getX(i) * 29), v = min(.9, amt * n * (P.getY(i) < .02 ? 1.3 : .6) * (m === H.palm && P.getZ(i) > .05 ? .4 : 1)); if (v > B.getX(i)) B.setX(i, v); } B.needsUpdate = true; } }
@@ -60,5 +87,5 @@ export function makeHands(ape, dummy, lite) {
   const q = new THREE.Quaternion();
   /** World position of each fingertip (or of the torn end of a loose finger). */
   const tip = d => d.b2.updateWorldMatrix(true, false) || d.tip.set(0, -.006, -d.L * .24 - d.r * .6).applyMatrix4(d.b2.matrixWorld);
-  return { hands, pose, setFur, wash, bloody, dipped, tip, skins };
+  return { hands, limbs, sync, gone: k => hands[k].gone, pose, setFur, wash, bloody, dipped, tip, skins };
 }
