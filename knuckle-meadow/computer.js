@@ -1,6 +1,6 @@
 // The little computer by the start: type a 2-digit code with your fingertips to play with a friend.
 import * as THREE from 'three';
-import { height } from './world.js?v=9';
+import { height } from './world.js?v=10';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { PI, abs, min, max } = Math;
 
 export function makeComputer(scene, net, play, at = [1.95, .55]) {

@@ -1,7 +1,7 @@
 // The meadow: terrain, trees, rocks, grass, sky, and one distance function that says where solid things are.
 import * as THREE from 'three';
 
-const { min, max, hypot, abs, sin, cos, PI, floor, sqrt } = Math;
+const { min, max, hypot, abs, sin, cos, PI, floor, sqrt, atan2 } = Math;
 let seed = 20;
 const rnd = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const t = seed / 2147483647; return b === undefined ? t * a : a + t * (b - a); };
 const smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -42,6 +42,12 @@ export function drum(c, r, h) {                  // upright cylinder, c is its c
     return min(max(a, b), 0) + hypot(max(a, 0), max(b, 0));
   }, 'wood');
 }
+/** A flat box, turned by yaw. half: half its width, height and depth. */
+export function slab(c, half, yaw) {
+  const s = sin(yaw), k = cos(yaw); addSolid(c.x, c.y, c.z, hypot(...half), (x, y, z) => { const X = x - c.x, Zz = z - c.z, a = abs(X * k - Zz * s) - half[0], b = abs(y - c.y) - half[1], d = abs(X * s + Zz * k) - half[2]; return min(max(a, b, d), 0) + hypot(max(a, 0), max(b, 0), max(d, 0)); }, 'wood');
+}
+/** Where the operating table stands. buildWorld finds the spot. */
+export const TABLE = { x: 0, z: 0, yaw: 0 };
 function boulder(c, r, yaw) {
   const s = sin(yaw), k = cos(yaw);
   addSolid(c[0], c[1], c[2], max(...r), (x, y, z) => {
@@ -164,13 +170,18 @@ export function buildWorld(scene, { blades }) {
     if (i % 2) { const r = rnd(.38, .6), h = rnd(.5, 1.1); drum([x, y + h / 2 - .2, z], r, h / 2 + .2); tube(wood, [x, y - .4, z], [x, y + h, z], r * 1.06, r, BARK, 11, 2); wood.add(new THREE.CylinderGeometry(r * .9, r * .9, .03, 11), new THREE.Matrix4().makeTranslation(x, y + h, z), PALE); }
     else { const b = rnd(6), L = rnd(1.6, 2.4), r = rnd(.28, .42), p = [x - cos(b) * L, 0, z - sin(b) * L], q = [x + cos(b) * L, 0, z + sin(b) * L]; p[1] = height(p[0], p[2]) + r * .7; q[1] = height(q[0], q[2]) + r * .7; log(p, q, r, r * .85); tube(wood, p, q, r, r * .85, BARK, 10, 4); }
   }
+  {                                                                         // a level, open spot for the operating table, not far from the dummy
+    let best = 1e9; for (let d = 6.5; d < 15; d += .5) for (let i = 0; i < 40; i++) { const a = i / 40 * PI * 2, x = DUMMY.x + cos(a) * d, z = DUMMY.z + sin(a) * d; if (hypot(x, z) < 15 || hypot(x, z) > 48 || !free(x, z, 2.1)) continue; let lo = 99, hi = -99; for (let j = 0; j < 8; j++) { const y = height(x + cos(j * .785) * 1.6, z + sin(j * .785) * 1.6); lo = min(lo, y); hi = max(hi, y); } const s = (hi - lo) * 9 + d * .25 + hypot(x, z) * .12; if (s < best) { best = s; TABLE.x = x; TABLE.z = z; } }
+    TABLE.yaw = atan2(TABLE.x, TABLE.z); spots.push([TABLE.x, TABLE.z, 2.5]);
+  }
   {                                                                         // signpost by the start, pointing the way
-    const x = -3.1, z = 1.1, y = height(x, z), a = Math.atan2(-(DUMMY.z - z), DUMMY.x - x), m = new THREE.Matrix4(); log([x, y, z], [x, y + 1.35, z], .07, .06); tube(wood, [x, y - .3, z], [x, y + 1.5, z], .07, .055, BARK, 8);
-    const s = new THREE.Shape([[-.35, -.15], [.5, -.15], [.72, 0], [.5, .15], [-.35, .15]].map(p => new THREE.Vector2(...p))), g = new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: false }).translate(0, 0, .05); m.makeRotationY(a).setPosition(x, y + 1.22, z); wood.add(g, m, PALE, .06);
-    const c = document.createElement('canvas'); c.width = 256; c.height = 72; const k = c.getContext('2d'); k.fillStyle = '#4a1410'; k.font = '60px "Lilita One", Impact, sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('DUMMY', 128, 40);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    for (const f of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.78, .22), new THREE.MeshLambertMaterial({ map: t, transparent: true })); p.position.set(.06, 0, f > 0 ? .104 : .046); if (f < 0) p.rotation.y = PI; p.updateMatrix(); p.applyMatrix4(m); scene.add(p); }
-    spots.push([x, z, .3]);
+    const x = -3.1, z = 1.1, y = height(x, z); log([x, y, z], [x, y + 1.35, z], .07, .06); tube(wood, [x, y - .3, z], [x, y + 1.5, z], .07, .055, BARK, 8);
+    for (const [name, to, h, ink] of [['DUMMY', DUMMY, 1.22, '#4a1410'], ['SURGERY', TABLE, .84, '#123f5c']]) {
+      const a = atan2(-(to.z - z), to.x - x), m = new THREE.Matrix4(), s = new THREE.Shape([[-.35, -.15], [.5, -.15], [.72, 0], [.5, .15], [-.35, .15]].map(p => new THREE.Vector2(...p))), g = new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: false }).translate(0, 0, .05); m.makeRotationY(a).setPosition(x, y + h, z); wood.add(g, m, PALE, .06);
+      const c = document.createElement('canvas'); c.width = 256; c.height = 72; const k = c.getContext('2d'); k.fillStyle = ink; k.font = `${name.length > 5 ? 50 : 60}px "Lilita One", Impact, sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(name, 128, 40);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      for (const f of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.78, .22), new THREE.MeshLambertMaterial({ map: t, transparent: true })); p.position.set(.06, 0, f > 0 ? .104 : .046); if (f < 0) p.rotation.y = PI; p.updateMatrix(); p.applyMatrix4(m); scene.add(p); }
+    } spots.push([x, z, .3]);
   }
   for (const m of [wood.mesh(), stone.mesh()]) { m.userData.paint = true; scene.add(m); } scene.add(leaves.mesh());
 

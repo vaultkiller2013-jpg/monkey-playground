@@ -1,8 +1,8 @@
 // Drill, scalpel and rocks, and the mess they make: dents, bored holes, flying chunks and a rope of guts.
 import * as THREE from 'three';
-import { splitGeo, refine } from './cut.js?v=9';
-import { insideMaterial, setInside } from './inside.js?v=9';
-import { sdf, normal, height, drum, DUMMY } from './world.js?v=9';
+import { splitGeo, refine } from './cut.js?v=10';
+import { insideMaterial, setInside } from './inside.js?v=10';
+import { sdf, normal, height, drum, DUMMY } from './world.js?v=10';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, abs, sin, cos, PI, hypot, random, exp } = Math;
 const rnd = (a, b) => a + random() * (b - a), pick = a => a[random() * a.length | 0], UP = V(0, 1, 0), t1 = V(), t2 = V(), n1 = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), inv = new THREE.Matrix4();

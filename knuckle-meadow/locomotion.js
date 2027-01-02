@@ -1,7 +1,7 @@
 // Arm-only locomotion. A hand that touches something sticks to it; moving that hand moves the body the
 // opposite way; letting go keeps the speed you built up. VR, mouse and touch all drive this same solver.
 import * as THREE from 'three';
-import { sdf, normal, material, ray, floorAt, focus, height, RIM } from './world.js?v=9';
+import { sdf, normal, material, ray, floorAt, focus, height, RIM } from './world.js?v=10';
 
 const V = () => new THREE.Vector3(), { min, max, hypot, sin, PI, ceil } = Math;
 const HAND = .07, MAX_SPEED = 9.5, LAUNCH = 1.12, GRAVITY = 9.8, REST = .92, STAND = -(REST - HAND);
@@ -25,7 +25,7 @@ export class Mover {
       if (a.tether || a.ghost) a.quiet = true; else if (a.quiet) { t1.copy(this.head).add(vr.off[k]); if (sdf(t1.x, t1.y, t1.z) > HAND + .01) { a.quiet = false; a.p.copy(t1); } }
       a.prev.copy(a.off); a.active = !a.quiet && !(a.gone > 1); a.grip = false; a.mode = 'vr';
     });
-    this.stand = !vr; this.work = vr && vr.work ? max(.45, min(REST, vr.tall)) : 0;   // near the dummy, the table and the computer you stand at your real height, so both hands are free
+    this.stand = !vr; this.work = vr && vr.work ? max(.45, min(REST, vr.tall)) + (vr.lift || 0) : 0;   // near the dummy, the table and the computer you stand at your real height, so both hands are free
     for (let i = 1; i <= n; i++) {
       if (vr) { this.hands.forEach((a, k) => a.off.copy(a.prev).lerp(vr.off[k], i / n).clampLength(0, 1.5)); this.head.addScaledVector(vr.delta, 1 / n); }
       else this.drive(h);

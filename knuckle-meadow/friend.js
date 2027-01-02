@@ -1,7 +1,7 @@
 // The other player: a second gorilla with real hands, posed from what arrives over the network and smoothed in between.
 import * as THREE from 'three';
-import { makeGorilla, poseArm, FURS, ARM, K } from './gorilla.js?v=9';
-import { makeHands } from './hands.js?v=9';
+import { makeGorilla, poseArm, FURS, ARM, K } from './gorilla.js?v=10';
+import { makeHands } from './hands.js?v=10';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = () => new THREE.Quaternion(), ok = (a, n) => Array.isArray(a) && a.length === n && a.every(x => Number.isFinite(x) && Math.abs(x) < 500);
 
 export function makeFriend(scene, dummy, lite) {

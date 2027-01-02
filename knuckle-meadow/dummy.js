@@ -2,11 +2,11 @@
 // Arms, head (with the whole spine), fingers and eyes tear off, and a switchblade shaves it.
 // It is a prop. It never moves by itself, reacts or feels anything; it only wobbles on its post.
 import * as THREE from 'three';
-import { K, sculpt, ell, cap, join, carve, bodyField, headField, bodyRegion, headRegion, addFace, skinTone, silverTone } from './gorilla.js?v=9';
-import { splitGeo, section, joinLoops, fillRim, refine, balls } from './cut.js?v=9';
-import { insideMaterial, setInside } from './inside.js?v=9';
-import { makeTools } from './tools.js?v=9';
-import { sdf, normal, material, height, log, drum, DUMMY } from './world.js?v=9';
+import { K, sculpt, ell, cap, join, carve, bodyField, headField, bodyRegion, headRegion, addFace, skinTone, silverTone } from './gorilla.js?v=10';
+import { splitGeo, section, joinLoops, fillRim, refine, balls } from './cut.js?v=10';
+import { insideMaterial, setInside } from './inside.js?v=10';
+import { makeTools } from './tools.js?v=10';
+import { sdf, normal, material, height, log, drum, DUMMY } from './world.js?v=10';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, abs, sin, cos, PI, hypot, random, exp, sqrt } = Math;
 const rnd = (a, b) => a + random() * (b - a), pick = a => a[random() * a.length | 0], Z = V(0, 0, 1), UP = V(0, 1, 0);
@@ -281,7 +281,7 @@ export function makeDummy(scene, sfx, lite) {
   const saw = tool('saw', 'saw', sawNode, { grip: new THREE.Matrix4().makeTranslation(0, .004, -.064), pts: [V(0, 0, .065), V(0, 0, -.05), V(0, 0, -.2)], com: V(0, 0, -.06), col: [[V(0, 0, .1), .03], [V(0, -.01, -.1), .02], [V(0, 0, -.38), .016]], e: [-.058, -.028, .02, .385], rate: .36, home: () => { sawNode.position.set(spot2.x, top2 + .018, spot2.z); sawNode.quaternion.setFromEuler(new THREE.Euler(0, DUMMY.yaw - .9, PI / 2, 'YXZ')); sawNode.position.add(V(.07, 0, .1).applyAxisAngle(UP, DUMMY.yaw)); } });
   const knife = tool('knife', 'knife', knifeNode, { grip: new THREE.Matrix4().makeTranslation(0, .006, -.066), pts: [V(0, 0, .065), V(0, 0, .02)], com: V(0, 0, .01), col: [[V(0, 0, .11), .018], [V(0, 0, -.1), .016], [V(0, 0, -.22), .01]], e: [-.038, -.03, .01, .2], rate: .17, home: () => { knifeNode.position.set(spot2.x, top2 + .17, spot2.z); knifeNode.quaternion.setFromEuler(new THREE.Euler(-PI / 2 + .12, DUMMY.yaw + .5, 0, 'YXZ')); knifeNode.position.add(V(-.1, 0, -.1).applyAxisAngle(UP, DUMMY.yaw)); } }), tools = [razor, saw, knife]; Object.assign(razor, { slide: true, edge: [-.016, -.02, BL - .03], R: .036, rate: 9, reach: BL });
 
-  const razorHome = () => { for (const T of tools) { T.remote = false; if (T === razor) continue; T.home(); T.still = 99; T.held = -1; T.cut = T.plan = null; T.was = false; sync(T); } razorNode.position.set(spot.x, top + .027, spot.z); razorNode.quaternion.setFromEuler(new THREE.Euler(0, DUMMY.yaw + .9, PI / 2, 'YXZ')); razor.still = 99; razor.held = -1; razor.open = 0; sync(razor); };
+  const razorHome = () => { for (const T of tools) { if (T.med) continue; T.remote = false; if (T === razor) continue; T.home(); T.still = 99; T.held = -1; T.cut = T.plan = null; T.was = false; sync(T); } razorNode.position.set(spot.x, top + .027, spot.z); razorNode.quaternion.setFromEuler(new THREE.Euler(0, DUMMY.yaw + .9, PI / 2, 'YXZ')); razor.still = 99; razor.held = -1; razor.open = 0; sync(razor); };
 
   /* skin that comes away in curls */
   const NC = lite ? 36 : 70, curlGeo = (() => { const g = new THREE.BufferGeometry(), P = [], ix = [], U = 9, W = 3; for (const side of [0, 1]) for (let i = 0; i <= U; i++) for (let j = 0; j <= W; j++) { const a = i / U * 4.1, r = .0125 + a * .0024 - side * .0022, w = (j / W - .5) * .036 * (1 - .25 * sin(i * 2.1)); P.push(w, sin(a) * r, cos(a) * r); } for (const side of [0, 1]) for (let i = 0; i < U; i++) for (let j = 0; j < W; j++) { const a = side * (U + 1) * (W + 1) + i * (W + 1) + j, b = a + W + 1; side ? ix.push(a, b, a + 1, a + 1, b, b + 1) : ix.push(a, a + 1, b, a + 1, b + 1, b); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(P.length), 3)); g.setIndex(ix); g.computeVertexNormals(); return g; })();

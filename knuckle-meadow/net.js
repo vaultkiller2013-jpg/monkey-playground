@@ -1,7 +1,7 @@
 // Two players, one 2-digit code. The PeerJS service only introduces the browsers; after that the game talks straight from one to the other,
 // through a relay when one is free, so that neither player learns the other's internet address.
-import { createRelay, guard } from './relay.js?v=9';
-const ROOM = 'knuckle-meadow-two-', PROTO = 9, QUIET = 25000, wait = ms => new Promise(r => setTimeout(r, ms));
+import { createRelay, guard } from './relay.js?v=10';
+const ROOM = 'knuckle-meadow-two-', PROTO = 10, QUIET = 25000, wait = ms => new Promise(r => setTimeout(r, ms));
 let lib; const load = () => lib ??= new Promise((ok, no) => { if (window.Peer) return ok(); const s = document.createElement('script'); s.src = 'lib/peerjs.min.js'; s.onload = ok; s.onerror = () => { lib = null; no(Error('lib')); }; document.head.append(s); });
 
 /** on: {status(), join(first), leave(), op(o), pose(p)} */
