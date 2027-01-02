@@ -1,8 +1,8 @@
 // Drill, scalpel and rocks, and the mess they make: dents, bored holes, flying chunks and a rope of guts.
 import * as THREE from 'three';
-import { splitGeo, refine } from './cut.js?v=12';
-import { insideMaterial, setInside } from './inside.js?v=12';
-import { sdf, normal, height, drum, DUMMY } from './world.js?v=12';
+import { splitGeo, refine } from './cut.js?v=13';
+import { insideMaterial, setInside } from './inside.js?v=13';
+import { sdf, normal, height, drum, DUMMY } from './world.js?v=13';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, abs, sin, cos, PI, hypot, random, exp } = Math;
 const rnd = (a, b) => a + random() * (b - a), pick = a => a[random() * a.length | 0], UP = V(0, 1, 0), t1 = V(), t2 = V(), n1 = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), inv = new THREE.Matrix4();
@@ -74,7 +74,7 @@ export function makeTools(D) {
   }
   function breakOff(sh, at, w, o) { const p = sh.p, n = (p.axis || UP).clone().add(V(rnd(-.15, .15), rnd(-.15, .15), rnd(-.15, .15))).normalize(), p2 = cutPiece(sh, n, n.dot(at), 'tear'); gibs(w, o, lite ? 5 : 9, 2.4); if (p2) { p2.v.addScaledVector(o, -1.4); p2.v.y += .8; } }
   /** Heavy work that can wait a frame. */
-  const jobs = [], later = f => jobs.push(f);
+  const jobs = [], later = f => { const v = D.loud.v; jobs.push(() => { const o = D.loud.v; D.loud.v = v; f(); D.loud.v = o; }); };
   /** A head that has taken too much. */
   function burst(sh, w, o) {
     const c = V(); sh.m.geometry.computeBoundingBox(); sh.m.geometry.boundingBox.getCenter(c); let list = [sh.p]; const base = V(0, 1, 0);
@@ -146,5 +146,5 @@ export function makeTools(D) {
 
   function step(dt) { jobs.shift()?.(); let felt = drillStep(dt); for (const T of rocks) if (T.remote) T.was = false; else if (T.held >= 0 || T.still < 2 || !T.was) felt = max(felt, rockStep(T, dt)); else T.prev.copy(T.node.position); flyGibs(dt); for (const S of ropes) ropeStep(S, dt); return felt; }
   function clear() { jobs.length = 0; for (const S of sets) { for (const b of S.G) { b.live = false; b.s = 0; b.p.y = -99; } S.dirty = true; } for (const S of ropes) S.on = S.m.visible = false; for (const T of rocks) T.was = false; drill.bore = null; }
-  return { tools, drill, scalpel, rocks, gibs, gib, spill, later, burst, breakOff, popOut: D.popOut, smash, bore, deepen, step, clear, pose, show: on => { for (const S of sets) S.m.visible = on; for (const S of ropes) S.m.visible = on && S.on; } };
+  return { tools, drill, scalpel, rocks, gibs, gib, spill, later, jobs, burst, breakOff, popOut: D.popOut, smash, bore, deepen, step, clear, pose, show: on => { for (const S of sets) S.m.visible = on; for (const S of ropes) S.m.visible = on && S.on; } };
 }

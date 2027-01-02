@@ -1,6 +1,6 @@
 // The organs, as solid shapes. The operating table and every body in the meadow use the same ones.
 import * as THREE from 'three';
-import { sculpt, ell, cap, join, carve } from './gorilla.js?v=12';
+import { sculpt, ell, cap, join, carve } from './gorilla.js?v=13';
 const { sin, abs, max, sqrt } = Math, V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 /* at: where it sits in the body (in the body's full-size space), b: half its box, r: roughly how big a ball it is */

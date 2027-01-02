@@ -1,10 +1,10 @@
 // What happens to a body before anything comes off: bruises, skin that splits and peels, holes that open onto real organs,
 // joints that stretch and tear a bit at a time.
 import * as THREE from 'three';
-import { splitGeo, refine, balls } from './cut.js?v=12';
-import { insideMaterial, setInside } from './inside.js?v=12';
-import { ORGANS, organGeo, meat } from './organs.js?v=12';
-import { small, SMALL, K } from './gorilla.js?v=12';
+import { splitGeo, refine, balls } from './cut.js?v=13';
+import { insideMaterial, setInside } from './inside.js?v=13';
+import { ORGANS, organGeo, meat } from './organs.js?v=13';
+import { small, SMALL, K } from './gorilla.js?v=13';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, abs, sin, cos, PI, hypot, random, exp, sqrt, atan2 } = Math;
 const rnd = (a, b) => a + random() * (b - a), UP = V(0, 1, 0), Z = V(0, 0, 1), t1 = V(), t2 = V(), t3 = V(), inv = new THREE.Matrix4(), one = V(1, 1, 1), q1 = new THREE.Quaternion();
@@ -75,7 +75,7 @@ export function makeFlesh(D) {
     const src = sh.m.parent, p = sh.p, node = new THREE.Group(), P = g.attributes.position, u = V(); node.name = 'Skin'; src.matrixWorld.decompose(node.position, node.quaternion, node.scale); const s = node.scale.clone(), k = (s.x + s.y + s.z) / 3; node.scale.setScalar(1); scene.add(node);
     for (let i = 0; i < P.count; i++) { u.fromBufferAttribute(P, i).sub(H.a); const h = u.dot(H.n); t1.copy(u).addScaledVector(H.n, -h); const r2 = t1.lengthSq(); u.addScaledVector(H.n, r2 * 5).add(H.a).multiply(s); P.setXYZ(i, u.x, u.y, u.z); } g.computeVertexNormals(); g.boundingSphere = null;
     const m = new THREE.Mesh(g, sh.m.material), back = new THREE.Mesh(g, raw); m.castShadow = m.receiveShadow = true; m.frustumCulled = back.frustumCulled = false; node.add(m, back); const com = V(); for (let i = 0; i < P.count; i++) com.add(t1.fromBufferAttribute(P, i)); com.divideScalar(P.count || 1); const stump = new THREE.Group(), cap = new THREE.Group(); stump.position.copy(H.a); stump.quaternion.setFromUnitVectors(Z, H.n); src.add(stump); cap.position.copy(com); node.add(cap); caps.push({ G: stump, face: new THREE.Mesh(), extra: new THREE.Group(), r: .01, mid: H.a.clone(), host: src });
-    const c = { id, name: 'skin', kind: 'chunk', label: 'skin', node, parent: src, on: false, dyn: true, own: p.own, remote: D.applying(), skins: [m], stump, cap, held: -1, v: out.clone().multiplyScalar(.7), w: V(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)), still: 0, t: 0, k: 1, axis: UP, need: .3, rad: .14, aim: .08, com, pts: [com.clone()], col: balls(g).map(([l, r]) => [l, max(.012, min(r, .03))]), I: .003, small: true, wr: .03, sr: .02, bleed: 2, run2: .05, soak: null }; parts.push(c); D.sync(c); return c;
+    const c = { id, name: 'skin', kind: 'chunk', label: 'skin', node, parent: src, on: false, dyn: true, own: p.own, remote: D.applying(), skins: [m], stump, cap, held: -1, v: out.clone().multiplyScalar(.7), w: V(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)), still: 0, t: 0, k: 1, axis: UP, need: .3, rad: .14, aim: .08, com, pts: [com.clone()], col: balls(g).map(([l, r]) => [l, max(.012, min(r, .03))]), I: .003, small: true, wr: .03, sr: .02, bleed: 2, run2: .05, soak: null }; parts.push(c); D.sync(c); D.goo(c); return c;
   }
   const ragged = (r, n = 16, rough = .3) => { const a = random() * 9, b = random() * 9; return Array.from({ length: n }, (_, i) => { const t = i / n * PI * 2; return r * (1 + rough * (.45 * sin(t * 2 + a) + .35 * sin(t * 3 + b) + rnd(-.35, .35))); }); };
   /** Is the skin already broken here? */
@@ -104,6 +104,9 @@ export function makeFlesh(D) {
   const was = [new Map(), new Map()], cool = [0, 0];
   /** Fists in VR: a quick hand that runs into somebody. */
   function fists(dt, hands, free) { for (let k = 0; k < 2; k++) { cool[k] -= dt; if (!free || hold[k] || cool[k] > 0) continue; const h = hands[k], v = h.v.length(); if (v < 1.7) continue; for (const sh of shells) { if (sh.safe || typeof sh.side === 'number' || !sh.p || sh.p.gone || !sh.m.parent?.parent) continue; sh.m.updateWorldMatrix(true, false); inv.copy(sh.m.matrixWorld).invert(); t1.copy(h.p).applyMatrix4(inv); if (t1.x < sh.lo[0] - .05 || t1.y < sh.lo[1] - .05 || t1.z < sh.lo[2] - .05 || t1.x > sh.hi[0] + .05 || t1.y > sh.hi[1] + .05 || t1.z > sh.hi[2] + .05 || sh.f(t1.x, t1.y, t1.z) > .05) continue; const d = h.v.clone().normalize().transformDirection(inv); if (d.dot(grad(sh, t1, t2)) > .1) continue; cool[k] = .24; punch(sh, dig(sh, t1.clone()), d, min(1.5, v / 3.4)); h.thud = min(1, v / 4); break; } } }
+
+  /** A quick small wound: torn skin and blood, without opening the body up. */
+  function nick(sh, a, r) { emit({ t: 'nick', p: sh.p.id, a: a.toArray().map(r4), r }); const g = sh.m.geometry, P = g.attributes.position, C = g.attributes.aCut, B = g.attributes.aB; if (!C) return; for (let i = 0; i < P.count; i++) { const d = hypot(P.getX(i) - a.x, P.getY(i) - a.y, P.getZ(i) - a.z); if (d > r * 2.6) continue; if (d < r * 1.3) C.setX(i, max(C.getX(i), .95 - d / r * .35)); B.setX(i, max(B.getX(i), 1.2 - d / r * .4)); } C.needsUpdate = B.needsUpdate = true; D.soak(sh.m, a, r * 1.3, .14); }
 
   /* ---------- joints that give way a bit at a time ---------- */
   /** Redden and split a ring of skin. at: middle, n: the joint's own axis, r: how wide, v: 0..1 how far it has torn. */
@@ -163,5 +166,5 @@ export function makeFlesh(D) {
     return 0;
   }
   const clear = () => { bleeders.length = 0; trail.L = []; for (const h of hold) if (h) { back(h); h.st = null; } };
-  return { fill, organs, expose, eject, show, onCut, carve, peel, slice, punch, strain, stretch, slack, grip, skins, split, halve, step, clear, ragged, dig, grad, shape };
+  return { fill, organs, expose, eject, show, onCut, carve, peel, slice, punch, nick, strain, stretch, slack, grip, skins, split, halve, step, clear, ragged, dig, grad, shape };
 }

@@ -1,6 +1,6 @@
 // The little computer by the start: type a 2-digit code with your fingertips to play with a friend.
 import * as THREE from 'three';
-import { height } from './world.js?v=12';
+import { height } from './world.js?v=13';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { PI, abs, min, max } = Math;
 
 export function makeComputer(scene, net, play, at = [1.95, .55]) {
@@ -14,19 +14,23 @@ export function makeComputer(scene, net, play, at = [1.95, .55]) {
   const label = (t, bg, fg) => { const c = document.createElement('canvas'); c.width = t.length > 2 ? 256 : 128; c.height = 128; const k = c.getContext('2d'); k.fillStyle = bg; k.fillRect(0, 0, c.width, 128); k.fillStyle = fg; k.font = `${t.length > 2 ? 74 : 92}px "Lilita One", Impact, sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(t, c.width / 2, 70); const e = new THREE.CanvasTexture(c); e.colorSpace = THREE.SRGBColorSpace; return e; };
   const keys = [], key = (t, px, pz, w, bg = '#f4eeda', fg = '#2b2f33') => { const s = new THREE.MeshStandardMaterial({ color: bg, roughness: .55 }), top = new THREE.MeshStandardMaterial({ map: label(t, bg, fg), roughness: .55 }), m = new THREE.Mesh(new THREE.BoxGeometry(w, .03, .066), [s, s, top, s, s, s]); m.position.set(px, .03, pz); m.castShadow = true; pad.add(m); keys.push({ t, m, w, down: 0, in: false }); };
   '12345'.split('').forEach((t, i) => key(t, -.275 + i * .076, -.085, .066)); '67890'.split('').forEach((t, i) => key(t, -.275 + i * .076, -.008, .066)); key('DEL', -.237, .072, .142, '#c9bfa2');
-  key('HOST', .2, -.085, .19, '#f0b21c', '#33240a'); key('JOIN', .2, -.008, .19, '#3e9b4f', '#ffffff'); key('LEAVE', .2, .072, .19, '#b5332e', '#ffffff'); key('0 0', -.04, .072, 0); keys.pop().m.removeFromParent();
-  let typed = '', note = '', dots = 0; const WHY = { none: 'No room with that code', slow: 'Could not reach it, try again', full: 'That room is full', old: 'Both of you: reload the page', left: 'Your friend left', lib: 'Only works on the live page', net: 'No connection, try again' };
+  key('HOST', .2, -.085, .19, '#f0b21c', '#33240a'); key('JOIN', .2, -.008, .19, '#3e9b4f', '#ffffff'); key('LEAVE', .2, .072, .19, '#b5332e', '#ffffff'); key('LOCK', -.055, .072, .19, '#3f6f96', '#ffffff');
+  let asked = -1, typed = '', note = '', dots = 0; const WHY = { none: 'No room with that code', lock: 'The host locked that room', kick: 'The host removed you', slow: 'Could not reach it, try again', full: 'That room is full', old: 'Both of you: reload the page', left: 'Your friend left', lib: 'Only works on the live page', net: 'No connection, try again' };
   function draw() {
     x.fillStyle = '#06251a'; x.fillRect(0, 0, 512, 384); x.fillStyle = '#0a3324'; for (let y = 0; y < 384; y += 6) x.fillRect(0, y, 512, 2); const T = (s, y, px, c = '#8dffb0') => { x.fillStyle = c; x.font = `${px}px "Lilita One", Impact, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, 256, y); };
     if (net.state === 'busy') { T(net.host || !net.code ? 'Making a code' : 'Calling ' + net.code, 160, 50); T('. '.repeat(1 + dots % 4), 230, 60); }
-    else if (net.state === 'wait') { T('YOUR CODE', 62, 42); T(net.code, 180, 170, '#ffe07a'); T('Your friend types it here', 296, 34); T('on their own computer', 338, 34); }
-    else if (net.state === 'on') { T('CONNECTED', 78, 60, '#ffe07a'); T('Playing together', 158, 42); T(net.host ? 'Not your friend? Press LEAVE' : 'LEAVE ends it', 222, 32); T(net.hidden ? 'Room shut. Addresses hidden' : 'Room shut. Direct connection', 312, 28, '#5fc98a'); T(net.hidden ? 'by a relay' : 'no relay free right now', 346, 28, '#5fc98a'); }
+    else if (net.state === 'wait') { T('YOUR CODE', 50, 40); T(net.code, 150, 150, '#ffe07a'); T('Up to 3 friends type it', 256, 34); T('on their own computers', 296, 34); T(net.locked ? 'LOCKED: nobody can join' : 'Press LOCK to shut the door', 350, 28, net.locked ? '#ffb199' : '#5fc98a'); }
+    else if (net.state === 'on') {
+      T(net.host ? 'ROOM ' + net.code : 'CONNECTED', 42, 46, '#ffe07a'); T(`${net.players.length + 1} of 4 players`, 92, 32);
+      if (net.host) { net.players.forEach((p, i) => T(asked === p ? `Press ${p + 1} again to remove` : `${p + 1}: player ${p + 1}${net.furOf?.(p) ? ', ' + net.furOf(p) : ''}`, 142 + i * 38, 32, asked === p ? '#ffb199' : '#8dffb0')); T('Press a number to remove them', 262, 28, '#5fc98a'); T(net.locked ? 'LOCKED: nobody else can join' : 'OPEN: press LOCK to shut it', 300, 30, net.locked ? '#ffe07a' : '#8dffb0'); }
+      else { T('Playing together', 170, 42); T('LEAVE ends it', 230, 32); } T(net.hidden ? 'Addresses hidden by a relay' : 'Direct connection, no relay free', 352, 26, '#5fc98a');
+    }
     else { T('PLAY WITH A FRIEND', 52, 46); T((typed + '__').slice(0, 2).split('').join(' '), 160, 120, '#ffe07a'); T(note || 'Press HOST for a code', 262, 36, note ? '#ffb199' : '#8dffb0'); T('or type theirs, then JOIN', 312, 34); }
     tex.needsUpdate = true;
   }
   function press(t) {
     const k = keys.find(k => k.t === t); if (!k) return; k.down = 1; play('key', 1); note = '';
-    if (t === 'HOST') { typed = ''; if (net.state === 'off') net.host(); } else if (t === 'LEAVE') { typed = ''; if (net.state !== 'off') net.leave(); } else if (t === 'JOIN') { if (net.state === 'off' || net.state === 'wait') { if (typed.length === 2) net.join(typed); else note = 'Type 2 numbers first'; } } else if (t === 'DEL') typed = typed.slice(0, -1); else if (net.state === 'off') typed = (typed.length > 1 ? '' : typed) + t; draw();
+    if (t === 'HOST') { typed = ''; if (net.state === 'off') net.host(); } else if (t === 'LEAVE') { typed = ''; if (net.state !== 'off') net.leave(); } else if (t === 'JOIN') { if (net.state === 'off' || net.state === 'wait') { if (typed.length === 2) net.join(typed); else note = 'Type 2 numbers first'; } } else if (t === 'LOCK') { if (net.host && net.state !== 'off') net.lock(); else note = 'Only for the host'; } else if (net.state === 'on' && net.host && /\d/.test(t)) { const p = +t - 1; if (net.players.includes(p)) { if (asked === p) { asked = -1; net.kick(p); } else asked = p; } } else if (t === 'DEL') typed = typed.slice(0, -1); else if (net.state === 'off') typed = (typed.length > 1 ? '' : typed) + t; draw();
   }
   const l = V(), inv = new THREE.Matrix4(), ray = new THREE.Raycaster(); g.updateMatrixWorld(true); draw(); document.fonts?.load('40px "Lilita One"').then(() => { draw(); }).catch(() => { });
   return {

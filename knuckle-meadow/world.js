@@ -30,10 +30,10 @@ export function height(x, z) {
 const solids = [];                       // each: {b:[x,y,z,r] bounding sphere, d:(x,y,z)=>distance, m:'wood'|'stone'}
 function addSolid(x, y, z, r, d, m) { solids.push({ b: [x, y, z, r], d, m }); }
 export function log(a, b, r1, r2, m = 'wood') {
-  const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], L = bx * bx + by * by + bz * bz;
+  const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], L = bx * bx + by * by + bz * bz, [ax, ay, az] = a;
   addSolid((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, sqrt(L) / 2 + max(r1, r2), (x, y, z) => {
-    const px = x - a[0], py = y - a[1], pz = z - a[2], t = max(0, min(1, (px * bx + py * by + pz * bz) / L));
-    return hypot(px - bx * t, py - by * t, pz - bz * t) - (r1 + (r2 - r1) * t);
+    let px = x - ax, py = y - ay, pz = z - az; const t = max(0, min(1, (px * bx + py * by + pz * bz) / L)); px -= bx * t; py -= by * t; pz -= bz * t;
+    return sqrt(px * px + py * py + pz * pz) - (r1 + (r2 - r1) * t);
   }, m);
 }
 export function drum(c, r, h) {                  // upright cylinder, c is its centre, h half height
@@ -48,6 +48,8 @@ export function slab(c, half, yaw) {
 }
 /** Where the operating table stands. buildWorld finds the spot. */
 export const TABLE = { x: 0, z: 0, yaw: 0 };
+/** The roulette table, the war board, and where the two teams start. buildWorld finds the spots. */
+export const ROULETTE = { x: 0, z: 0, y: 0, yaw: 0, r: .62, top: .56 }, WAR = { x: 0, z: 0, yaw: 0 }, BASES = [{ x: 0, z: 0 }, { x: 0, z: 0 }], COVER = [];
 function boulder(c, r, yaw) {
   const s = sin(yaw), k = cos(yaw);
   addSolid(c[0], c[1], c[2], max(...r), (x, y, z) => {
@@ -57,13 +59,14 @@ function boulder(c, r, yaw) {
   }, 'stone');
 }
 let near = solids;
-export function focus(p, r) { near = solids.filter(s => hypot(p.x - s.b[0], p.y - s.b[1], p.z - s.b[2]) < s.b[3] + r); }
+export function focus(p, r) { near = []; for (const s of solids) { const b = s.b, x = p.x - b[0], y = p.y - b[1], z = p.z - b[2], q = b[3] + r; if (x * x + y * y + z * z < q * q) near.push(s); } return near; }
+export const refocus = list => { near = list; };                             // the same, from a list kept earlier
 let lastMat = 'grass';
 export function sdf(x, y, z) {
   const e = .3, hx = height(x + e, z) - height(x - e, z), hz = height(x, z + e) - height(x, z - e);
   let d = (y - height(x, z)) / sqrt(1 + (hx * hx + hz * hz) / (4 * e * e));
   lastMat = 'grass';
-  for (const s of near) { const q = s.d(x, y, z); if (q < d) { d = q; lastMat = s.m; } }
+  for (const s of near) { const b = s.b, X = x - b[0], Y = y - b[1], W = z - b[2], R = b[3] + max(d, 0); if (X * X + Y * Y + W * W > R * R) continue; const q = s.d(x, y, z); if (q < d) { d = q; lastMat = s.m; } }
   return d;
 }
 export const material = p => (sdf(p.x, p.y, p.z), lastMat);
@@ -174,11 +177,26 @@ export function buildWorld(scene, { blades }) {
     let best = 1e9; for (let d = 6.5; d < 15; d += .5) for (let i = 0; i < 40; i++) { const a = i / 40 * PI * 2, x = DUMMY.x + cos(a) * d, z = DUMMY.z + sin(a) * d; if (hypot(x, z) < 15 || hypot(x, z) > 48 || !free(x, z, 2.1)) continue; let lo = 99, hi = -99; for (let j = 0; j < 8; j++) { const y = height(x + cos(j * .785) * 1.6, z + sin(j * .785) * 1.6); lo = min(lo, y); hi = max(hi, y); } const s = (hi - lo) * 9 + d * .25 + hypot(x, z) * .12; if (s < best) { best = s; TABLE.x = x; TABLE.z = z; } }
     TABLE.yaw = atan2(TABLE.x, TABLE.z); spots.push([TABLE.x, TABLE.z, 2.5]);
   }
+  {                                                                         // the roulette table, the war board, two bases and something to hide behind
+    const flat = (x, z, r) => { let lo = 99, hi = -99; for (let j = 0; j < 8; j++) { const y = height(x + cos(j * .785) * r, z + sin(j * .785) * r); lo = min(lo, y); hi = max(hi, y); } return hi - lo; };
+    const find = (to, d0, d1, r, want) => { let best = 1e9; for (let d = d0; d <= d1; d += .5) for (let i = 0; i < 48; i++) { const a = i / 48 * PI * 2, x = cos(a) * d, z = sin(a) * d; if (!free(x, z, r) || hypot(x - 1.95, z - .55) < r + .9 || hypot(x + 3.1, z - 1.1) < r + .4) continue; const s = flat(x, z, r * .8) * 9 + hypot(x - want[0], z - want[1]) * .35; if (s < best) { best = s; to.x = x; to.z = z; } } };
+    find(ROULETTE, 5, 10, 2, [-5, 6]); ROULETTE.yaw = atan2(ROULETTE.x, ROULETTE.z); spots.push([ROULETTE.x, ROULETTE.z, 2]);
+    { const { x, z, r, top } = ROULETTE, y = ROULETTE.y = height(x, z); drum([x, y + top - .05, z], r, .05); drum([x, y + .2, z], .17, .35); wood.add(new THREE.CylinderGeometry(.13, .2, top, 11), new THREE.Matrix4().makeTranslation(x, y + top / 2 - .03, z), BARK, .2); wood.add(new THREE.CylinderGeometry(r, r * .95, .1, 24), new THREE.Matrix4().makeTranslation(x, y + top - .05, z), PALE, .1); }
+    spots.push([ROULETTE.x, ROULETTE.z, 4.6]); find(WAR, 4, 9, .8, [5, 7]); spots.pop(); WAR.yaw = atan2(-WAR.x, 2.5 - WAR.z); spots.push([WAR.x, WAR.z, .9]);
+    let best = 1e9, dir = 0; for (let i = 0; i < 36; i++) { const a = i / 36 * PI; let s = 0; for (const k of [1, -1]) { const x = cos(a) * 25 * k, z = sin(a) * 25 * k; s += flat(x, z, 2.5) * 3 + (free(x, z, 1.5) ? 0 : 6) + (hypot(x - DUMMY.x, z - DUMMY.z) < 14 ? 9 : 0) + (hypot(x - TABLE.x, z - TABLE.z) < 8 ? 9 : 0); } if (s < best) { best = s; dir = a; } }
+    BASES.forEach((b, i) => { const k = i ? -1 : 1; b.x = cos(dir) * 25 * k; b.z = sin(dir) * 25 * k; b.yaw = atan2(b.x, b.z); spots.push([b.x, b.z, 1.6]); });
+    const c = cos(dir), s = sin(dir); for (const [u, v, long] of [[19.5, -3, 1], [19.5, 3, 1], [-19.5, -3, 1], [-19.5, 3, 1], [14.5, 0, 1], [-14.5, 0, 1], [8, 6.5, 0], [-8, -6.5, 0], [8, -6.5, 0], [-8, 6.5, 0], [0, 7.5, 1], [0, -7.5, 1], [14, 9, 0], [-14, -9, 0], [14, -9, 0], [-14, 9, 0]]) {
+      const x = c * u - s * v, z = s * u + c * v, half = long ? [.14, .5, 1.25] : [.5, .5, .5]; if (!free(x, z, long ? 1 : .6)) continue; const y = height(x, z) + .36, yaw = -dir; spots.push([x, z, long ? 1 : .7]); COVER.push({ x, z }); slab({ x, y, z }, half, yaw);
+      const m = new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z), put = (w, h, d, a, b, e, col) => wood.add(new THREE.BoxGeometry(w, h, d), new THREE.Matrix4().makeTranslation(a, b, e).premultiply(m), col, .2);
+      if (long) { for (let i = 0; i < 4; i++) put(.16, .235, 2.5, 0, -.375 + i * .25, 0, PALE); for (const e of [-1, 0, 1]) put(.28, 1.02, .14, 0, .01, e * 1.1, BARK); }
+      else { put(.96, .96, .96, 0, 0, 0, PALE); for (const a of [-1, 1]) for (const e of [-1, 1]) { put(.12, 1.02, .12, a * .46, 0, e * .46, BARK); put(1, .12, .1, 0, a * .46, e * .47, BARK); put(.1, .12, 1, a * .47, e * .46, 0, BARK); } }
+    }
+  }
   {                                                                         // signpost by the start, pointing the way
-    const x = -3.1, z = 1.1, y = height(x, z); log([x, y, z], [x, y + 1.35, z], .07, .06); tube(wood, [x, y - .3, z], [x, y + 1.5, z], .07, .055, BARK, 8);
-    for (const [name, to, h, ink] of [['DUMMY', DUMMY, 1.22, '#4a1410'], ['SURGERY', TABLE, .84, '#123f5c']]) {
+    const x = -3.1, z = 1.1, y = height(x, z); log([x, y, z], [x, y + 2.1, z], .07, .06); tube(wood, [x, y - .3, z], [x, y + 2.2, z], .07, .055, BARK, 8);
+    for (const [name, to, h, ink] of [['DUMMY', DUMMY, 1.22, '#4a1410'], ['SURGERY', TABLE, .84, '#123f5c'], ['ROULETTE', ROULETTE, 1.6, '#3b1450'], ['WAR', WAR, 1.98, '#3c3a10']]) {
       const a = atan2(-(to.z - z), to.x - x), m = new THREE.Matrix4(), s = new THREE.Shape([[-.35, -.15], [.5, -.15], [.72, 0], [.5, .15], [-.35, .15]].map(p => new THREE.Vector2(...p))), g = new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: false }).translate(0, 0, .05); m.makeRotationY(a).setPosition(x, y + h, z); wood.add(g, m, PALE, .06);
-      const c = document.createElement('canvas'); c.width = 256; c.height = 72; const k = c.getContext('2d'); k.fillStyle = ink; k.font = `${name.length > 5 ? 50 : 60}px "Lilita One", Impact, sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(name, 128, 40);
+      const c = document.createElement('canvas'); c.width = 256; c.height = 72; const k = c.getContext('2d'); k.fillStyle = ink; k.font = `${name.length > 7 ? 44 : name.length > 5 ? 50 : 60}px "Lilita One", Impact, sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(name, 128, 40);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
       for (const f of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.78, .22), new THREE.MeshLambertMaterial({ map: t, transparent: true })); p.position.set(.06, 0, f > 0 ? .104 : .046); if (f < 0) p.rotation.y = PI; p.updateMatrix(); p.applyMatrix4(m); scene.add(p); }
     } spots.push([x, z, .3]);

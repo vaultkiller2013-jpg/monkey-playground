@@ -1,10 +1,10 @@
 // The operating table. Put him to sleep, open him up, break the ribs, swap the sick organs, join the nerves.
 // One player runs the clock (the host, or you when alone); everything anyone does is sent to them and the result comes back.
 import * as THREE from 'three';
-import { addFace, skinTone, K, FURS, SMALL, full, fullBody } from './gorilla.js?v=12';
-import { ORGANS as SHAPE, organGeo, paintOrgan, meat } from './organs.js?v=12';
-import { splitGeo, joinLoops, refine } from './cut.js?v=12';
-import { height, slab, TABLE } from './world.js?v=12';
+import { addFace, skinTone, K, FURS, SMALL, full, fullBody } from './gorilla.js?v=13';
+import { ORGANS as SHAPE, organGeo, paintOrgan, meat } from './organs.js?v=13';
+import { splitGeo, joinLoops, refine } from './cut.js?v=13';
+import { height, slab, TABLE } from './world.js?v=13';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, abs, sin, cos, PI, hypot, random, exp } = Math, rnd = (a, b) => a + random() * (b - a);
 const KINDS = ['heart', 'left lung', 'right lung', 'liver', 'stomach'], SHORT = ['heart', 'lungL', 'lungR', 'liver', 'stomach'], RIBS = 6, NERVES = 4, DOTS = 12, FULL = (1 << DOTS) - 1;
