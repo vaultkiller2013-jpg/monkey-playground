@@ -1,5 +1,4 @@
 // Solid shapes as distances, and arm-powered movement: your hands push the world, and the world pushes you.
-import { height, inCut } from './terrain.js';
 const { hypot, max, min, abs, atan2, PI, sqrt, floor } = Math;
 const box2 = (x, y, hx, hy) => { const a = abs(x) - hx, b = abs(y) - hy; return hypot(max(a, 0), max(b, 0)) + min(max(a, b), 0); };
 function dist(s, x, y, z) {
@@ -27,18 +26,18 @@ const bounds = s => { if (s.k === 'box') { const e = [0, 1, 2].map(i => abs(s.U[
   if (s.k === 'sph') return [s.c[0] - s.r, s.c[0] + s.r, s.c[2] - s.r, s.c[2] + s.r]; const r = s.r1 ?? s.r; return [s.x - r, s.x + r, s.z - r, s.z + r]; };
 const FAR = .7, CELL = 2;
 export class Solids {
-  constructor(list) { this.cells = new Map(); this.hit = null;
+  constructor(list, { height = () => -1e3, inCut = () => false } = {}) { this.cells = new Map(); this.hit = null; this.height = height; this.inCut = inCut;
     for (const s of list) { const b = bounds(s); for (let i = floor((b[0] - FAR) / CELL); i <= floor((b[1] + FAR) / CELL); i++) for (let j = floor((b[2] - FAR) / CELL); j <= floor((b[3] + FAR) / CELL); j++) { const k = i * 4096 + j; let c = this.cells.get(k); if (!c) this.cells.set(k, c = []); c.push(s); } } }
   d(x, y, z) { let d = FAR; this.hit = null; const c = this.cells.get(floor(x / CELL) * 4096 + floor(z / CELL));
     if (c) for (const s of c) { const e = dist(s, x, y, z); if (e < d) { d = e; this.hit = s.m; } }
-    if (!inCut(x, z)) { const e = (y - height(x, z)) * .93; if (e < d) { d = e; this.hit = 'grass'; } }
+    if (!this.inCut(x, z)) { const e = (y - this.height(x, z)) * .93; if (e < d) { d = e; this.hit = 'grass'; } }
     return d; }
   normal(p, out) { const e = .004, [x, y, z] = p; const a = this.d(x + e, y, z) - this.d(x - e, y, z), b = this.d(x, y + e, z) - this.d(x, y - e, z), c = this.d(x, y, z + e) - this.d(x, y, z - e), l = hypot(a, b, c) || 1; out[0] = a / l; out[1] = b / l; out[2] = c / l; return out; }
   /* Move a ball of radius r from p along d. Returns how far along it got (0..1) before touching. */
   sweep(p, d, r) { const L = hypot(...d); if (L < 1e-7) return 1; let t = 0; for (let i = 0; i < 48; i++) { const k = t / L, e = this.d(p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k) - r; if (e < .0015) { // leaving a surface is always fine
           if (t === 0) { const n = this.normal(p, [0, 0, 0]); if (n[0] * d[0] + n[1] * d[1] + n[2] * d[2] > 0) { t += .004; if (t >= L) return 1; continue; } } this.mat = this.hit ?? this.mat; return k; } t += max(e, .002); if (t >= L) return 1; } return min(1, t / L); }
 }
-const G = 9.8, HAND = .055, HEAD = .17, BODY = .2;
+const G = 9.8, HAND = .055, HEAD = .17, FOOT = .2;
 export class Mover {
   constructor(solids) { this.s = solids; this.pos = [0, 0, 0]; this.yaw = 0; this.vel = [0, 0, 0]; this.head = [0, 0, 0]; this.lastHead = null; this.drop = .42; this.grounded = false; this.wall = null; this.water = () => -1e3; this.onTap = () => {};
     this.hands = [0, 1].map(() => ({ p: [0, 0, 0], cur: [0, 0, 0], prev: [0, 0, 0], touch: false, ok: false })); this.hist = []; this.held = false; }
@@ -77,6 +76,11 @@ export class Mover {
     if (any) { a = a.map(v => v / T); const L = hypot(...a); this.vel = L > .3 ? a.map(v => v * 1.12 * min(1, 6.8 / (L * 1.12))) : [0, 0, 0]; }
     this.head = this.world(headL); this.lastHead = [...this.head];
   }
-  pushOut(headL, dt, drive) { const n = [0, 0, 0]; for (let it = 0; it < 3; it++) { let moved = false; for (const [o, r] of [[0, HEAD], [this.drop, BODY]]) { const p = this.world(headL); p[1] -= o; const d = this.s.d(...p) - r; if (d < 0) { this.mat = this.s.hit ?? this.mat; this.s.normal(p, n); for (let j = 0; j < 3; j++) this.pos[j] -= n[j] * d; const v = this.vel[0] * n[0] + this.vel[1] * n[1] + this.vel[2] * n[2]; if (v < 0) for (let j = 0; j < 3; j++) this.vel[j] -= n[j] * v;
-          if (n[1] > .6) { if (!this.grounded && v < -2) this.onTap(2, this.mat, min(1, -v / 7), p); this.grounded = true; if (!drive) { const k = Math.exp(-dt * 7); this.vel[0] *= k; this.vel[2] *= k; } } else if (abs(n[1]) < .5) this.wall = [...n]; moved = true; } } if (!moved) break; } }
+  /* Only your head is solid. There is no body that can catch on walls, ledges or railings. */
+  pushOut(headL, dt, drive) { const n = [0, 0, 0];
+    for (let it = 0; it < 3; it++) { const p = this.world(headL), d = this.s.d(...p) - HEAD; if (d >= 0) break; this.mat = this.s.hit ?? this.mat; this.s.normal(p, n); for (let j = 0; j < 3; j++) this.pos[j] -= n[j] * d; const v = this.vel[0] * n[0] + this.vel[1] * n[1] + this.vel[2] * n[2]; if (v < 0) for (let j = 0; j < 3; j++) this.vel[j] -= n[j] * v; if (n[1] > .6) this.land(v, dt, drive, p); else if (abs(n[1]) < .5) this.wall = [...n]; }
+    /* A floor straight below holds you up, so you do not sink until your head touches it. Nothing sideways counts. */
+    const p = this.world(headL), low = this.drop + FOOT, e = this.s.d(p[0], p[1] - low, p[2]); if (e < 0 && e > -.35) { this.mat = this.s.hit ?? this.mat; this.s.normal([p[0], p[1] - low, p[2]], n); if (n[1] > .6) { const v = this.vel[1]; this.pos[1] += min(-e / n[1], 2.5 * dt + max(0, -v * dt)); if (v < 0) this.vel[1] = 0; this.land(v, dt, drive, p); } } 
+    if (drive) { const q = this.world(headL); q[1] -= .2; const g = this.s.d(...q); if (g < .32) { this.s.normal(q, n); if (abs(n[1]) < .5) this.wall = [...n]; } } }
+  land(v, dt, drive, p) { if (!this.grounded && v < -2) this.onTap(2, this.mat, min(1, -v / 7), p); this.grounded = true; if (!drive) { const k = Math.exp(-dt * 7); this.vel[0] *= k; this.vel[2] *= k; } }
 }

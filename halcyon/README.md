@@ -1,21 +1,28 @@
 # Halcyon
 
-A warm, liminal Frutiger Aero dreamcore game for Meta Quest and other WebXR headsets. It also plays on a computer or phone.
+A warm, liminal dreamcore game for Meta Quest and other WebXR headsets. It also plays on a computer or phone.
 
-Open `index.html` from any https website. In a Quest, open that address in the headset's browser and choose **Enter VR**.
+Open `index.html` from any https website. Press the power button on the little computer, then pick **Public room**, **Private room** or **Alone**. In a headset that takes you straight into VR.
 
-- **Move (VR):** push off the ground, walls and ledges with your hands. Right stick turns.
+- **Move (VR):** push off the ground, walls and ledges with your hands. Right stick turns. Only your head is solid, not your body.
 - **Move (computer):** WASD, mouse, Space to jump, hold Space at a wall to climb, M for sound.
-- **Goal:** keep nine warm bubbles, then touch the glass globe in the meadow.
+- **The way through:** keep five warm bubbles, pop the big one in the meadow, start the glowing washing machine, look inside, go home. The small bubble by the porch takes you back.
+
+## Playing together
+
+Public rooms hold 12 people and there are six of them. Private rooms use a five-digit number. There is no account and no server to run: `p2p.js` lets browsers find each other through the free PeerJS service, and `relay.js` sends everything through Open Relay so nobody sees anyone's address. Names come from a fixed list and there is no chat or voice.
+
+If the relay is down, public rooms say so and you play alone. A private room then still works, but connects the players directly.
 
 ## Things to swap
 
 | File | What it is |
 | --- | --- |
-| `assets/startup.wav` | Loading screen sound. **Replace before release**: this one is a Windows 95 startup sound. Keep the same file name. |
+| `assets/startup.wav` | Sound of the little computer starting. **Replace before release**: this one is the Windows 95 startup sound. Keep the same file name. |
 | `assets/music.ogg` | Background loop |
-| `assets/loading.webp` | Loading screen picture |
-| `uGlow` in `world.js` | Strength of the glow (1 = slight, 0 = off) |
+| `sounds/` | Every other sound, all public domain recordings. See `sounds/CREDITS.md` |
+| `uGlow` in `kit.js` | Strength of the glow (0 = off) |
+| `SWEATERS` in `people.js` | Sweater colors |
 
-`world.js` draws the place, `physics.js` is the arm movement, `game.js` runs the game, `art.js` the signs, `sound.js` all sound.
-The font is Hind (`fonts/HIND-LICENSE`), the 3D library is three.js (`lib/LICENSE`).
+`kit.js` is what all places share, `world.js` is the meadow and pools, `places.js` the laundry and the house, `people.js` the player model, `physics.js` the arm movement, `rooms.js` online rooms, `computer.js` the start screen, `game.js` runs it all.
+Licenses: font Hind (`fonts/HIND-LICENSE`), three.js (`lib/LICENSE`), PeerJS (`lib/peerjs-license.txt`).

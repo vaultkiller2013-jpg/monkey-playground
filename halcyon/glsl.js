@@ -1,6 +1,5 @@
 // Shader pieces shared by everything, so the whole place sits in the same light, haze and glow.
 export const LIGHT_RANGE = 6, SKY_RANGE = 2;
-export const SUN = [-.7958, .4377, .4178];
 export const common = /* glsl */`
 #ifdef TONE_MAPPING
 #define THIN .3
@@ -8,19 +7,28 @@ export const common = /* glsl */`
 #define THIN 1.
 #endif
 #include <common>
-#define SUN vec3(${SUN.join(',')})
+#define SUN uSunD
+uniform vec3 uSunD,uSunC,uDisc,uAirA,uAirB; uniform float uFull,uSat,uAirK;
 uniform sampler2D tSky; uniform float uTime, uGlow; uniform vec3 uHaze; uniform float uHazeK;
-vec3 skyRaw(vec3 d){ float u=atan(d.z,d.x)*.15915494; u-=floor(u); return textureLod(tSky,vec2(u,asin(clamp(d.y,.006,1.))*.63661977),0.).rgb*${SKY_RANGE.toFixed(1)}; }
-vec3 skyMap(vec3 d){ vec3 c=skyRaw(d); float l=dot(c,vec3(.3,.5,.2)); return max(mix(vec3(l),c,1.5),0.)*vec3(1.10,1.10,1.13); }
-vec3 airColor(vec3 d){ float c=max(dot(normalize(vec3(d.x,max(d.y,0.),d.z)),SUN),0.); return mix(vec3(.74,.88,.95),vec3(1.30,.98,.70),.25+.75*c*c); }
-vec3 air(vec3 c, vec3 d, float l){ float f=1.-exp(-l*.0011-l*l*.0000011); c=mix(c,airColor(d),f); return c+uHaze*(1.-exp(-l*uHazeK)); }
-// the slight glow: edges facing away from you soften into warm light
-vec3 glowRim(vec3 c, float nv, vec3 tint){ float r=1.-nv; return c+uGlow*tint*(r*r*r*.20+.018)*(.35+dot(c,vec3(.333))); }
+vec3 skyRaw(vec3 d){ float u=atan(d.z,d.x)*.15915494; u-=floor(u); return textureLod(tSky,vec2(u,mix(asin(clamp(d.y,.006,1.))*.63661977,.5+asin(clamp(d.y,-1.,1.))*.31830989,uFull)),0.).rgb*${SKY_RANGE.toFixed(1)}; }
+vec3 skyMap(vec3 d){ vec3 c=skyRaw(d); float l=dot(c,vec3(.3,.5,.2)); return max(mix(vec3(l),c,uSat),0.)*mix(vec3(1.13,1.08,1.14),vec3(1.),uFull); }
+vec3 airColor(vec3 d){ float c=max(dot(normalize(vec3(d.x,max(d.y,0.),d.z)),SUN),0.); return mix(uAirA,uAirB,.25+.75*c*c); }
+vec3 air(vec3 c, vec3 d, float l){ float f=1.-exp(-l*uAirK-l*l*.0000011); c=mix(c,airColor(d),f); return c+uHaze*(1.-exp(-l*uHazeK)); }
+// the glow: edges facing away from you soften into warm light, and bright things spill a little
+vec3 glowRim(vec3 c, float nv, vec3 tint){ float r=1.-nv; float l=dot(c,vec3(.333)); return c+uGlow*tint*((r*r*r*.17+.016)*(.35+l)+c*smoothstep(.55,1.8,l)*.10); }
 vec3 boxed(vec3 p, vec3 r, vec3 lo, vec3 hi, vec3 o){ vec3 a=(lo-p)/r,b=(hi-p)/r,m=max(a,b); float t=max(min(min(m.x,m.y),m.z),0.); return p+r*t-o; }
 `;
 export const out = /* glsl */`
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
+`;
+
+// for light that is added on top: nothing stays truly nothing, so no faint squares around it
+export const outAdd = `
+{ float much=max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b));
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+gl_FragColor.rgb*=smoothstep(0.,.045,much); }
 `;
 
 // A warm film response: soft shoulder, gentle contrast, colors stay rich.
