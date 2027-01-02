@@ -47,6 +47,7 @@ export class Mover {
   reach(l, head) { const p = this.world(l), d = [p[0] - head[0], p[1] - head[1], p[2] - head[2]], L = hypot(...d), m = 1.4; return L > m ? d.map((v, i) => head[i] + v * m / L) : p; }
   update(dt, headL, handsL, drive) {
     dt = min(dt, .05); const S = this.s, start = [...this.pos]; let head = this.world(headL), moves = [], any = false;
+    if (this.ride) { const p = this.ride(dt); for (let j = 0; j < 3; j++) this.pos[j] += p[j]; this.vel = [0, 0, 0]; this.grounded = true; this.head = this.world(headL); this.lastHead = [...this.head]; this.hands.forEach((h, i) => { const l = handsL[i]; if (l) { h.p = this.reach(l, this.head); h.ok = h.touch = false; } }); return; }
     if (this.climb(dt, headL, handsL, drive, head, start)) return;
     /* 1: hands that press on something push the body the other way */
     this.hands.forEach((h, i) => { const l = handsL[i]; if (!l) { h.ok = h.touch = false; return; } h.cur = this.reach(l, head); if (!h.ok) { h.p = [...head]; const d = h.cur.map((v, k) => v - h.p[k]), k = S.sweep(h.p, d, HAND); h.p = h.p.map((v, j) => v + d[j] * k); h.ok = true; h.touch = false; }
@@ -57,12 +58,13 @@ export class Mover {
     if (any) { const L = hypot(...m), cap = .35; if (L > cap) m = m.map(v => v * cap / L); const k = S.sweep(head, m, HEAD); for (let j = 0; j < 3; j++) this.pos[j] += m[j] * k; }
     /* 2: in the air, or sliding */
     const w = this.water(head[0], head[2]), sunk = min(1, max(0, (w - (head[1] - this.drop - .1)) / .6));
-    if (!any) { const g = G * (1 - sunk * .9); this.vel[1] -= g * dt; if (sunk > 0) { const k = Math.exp(-dt * 1.9 * sunk); for (let j = 0; j < 3; j++) this.vel[j] *= k; }
+    if (!any) { const g = G * (1 - sunk * .9) * (this.light?.(head) ?? 1); this.vel[1] -= g * dt; if (sunk > 0) { const k = Math.exp(-dt * 1.9 * sunk); for (let j = 0; j < 3; j++) this.vel[j] *= k; }
       if (drive) { const a = 1 - Math.exp(-dt * (this.grounded ? 11 : sunk ? 4 : 2.2)); if (this.grounded || drive.move[0] || drive.move[1]) { this.vel[0] += (drive.move[0] - this.vel[0]) * a; this.vel[2] += (drive.move[1] - this.vel[2]) * a; }
         if (drive.jump && this.grounded) { this.vel[1] = 5.6; this.grounded = false; drive.jump = false; this.onTap(0, this.mat, .7, head); this.onTap(1, this.mat, .7, head); }
         else if (drive.jump && this.wall) { this.vel[1] = 5; this.vel[0] += this.wall[0] * 3.6; this.vel[2] += this.wall[2] * 3.6; drive.jump = false; this.onTap(0, this.mat, .7, head); }
         else if (drive.hold && this.wall && hypot(...drive.move) > .5) this.vel[1] = max(this.vel[1], 2.6);
         if (drive.hold && sunk > .4) this.vel[1] += 14 * dt; }
+      this.lift?.(head, this.vel, dt);
       const n = max(1, Math.ceil(hypot(...this.vel) * dt / .08)); this.grounded = false; this.wall = null; for (let i = 0; i < n; i++) { for (let j = 0; j < 3; j++) this.pos[j] += this.vel[j] * dt / n; this.pushOut(headL, dt / n, !!drive); } }
     else this.pushOut(headL, dt, false);
     if (sunk > 0 && !drive) this.hands.forEach(h => { if (h.ok && !h.now && h.cur[1] < w) { const d = h.cur.map((v, j) => v - h.prev[j] ), L = hypot(...d) / dt; if (L < 9 && L > .2) for (let j = 0; j < 3; j++) this.vel[j] -= d[j] * 1.5 * sunk; } });

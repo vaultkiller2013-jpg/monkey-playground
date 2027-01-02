@@ -24,7 +24,7 @@ If the relay is down, public rooms say so and you play alone. A private room the
 | `uGlow` in `kit.js` | Strength of the glow (0 = off) |
 | `SWEATERS` in `people.js` | Sweater colors |
 
-`kit.js` is what all places share, `world.js` is the meadow and pools, `places.js` the laundry and the house, `below.js` the ruined house on the cliff and the hill with the doorway, `road.js` the night road, `circus.js` the toadstool wood and the tent with Kinger, `giant.js` the sunset street and the one who hunts you there (the `HARD` line at the top sets how hard it is), `people.js` the player model, `physics.js` the arm movement, `rooms.js` online rooms, `computer.js` the start screen, `game.js` runs it all.
+`kit.js` is what all places share, `world.js` is the meadow and pools, `places.js` the laundry and the house, `below.js` the ruined house on the cliff and the hill with the doorway, `road.js` the night road, `circus.js` the toadstool wood and the tent with Kinger, `sea.js` the ocean in the sky past the water tower, `giant.js` the sunset street and the one who hunts you there (the `HARD` line at the top sets how hard it is), `people.js` the player model, `physics.js` the arm movement, `rooms.js` online rooms, `computer.js` the start screen, `game.js` runs it all.
 Licenses: font Hind (`fonts/HIND-LICENSE`), three.js (`lib/LICENSE`), PeerJS (`lib/peerjs-license.txt`).
 
 ## Fan content

@@ -18,6 +18,7 @@ Object.assign(LOOK, { cap: { pic: 'white', gloss: .78, skin: SPOTS }, gill: { pi
   orb: { pic: 'white', gloss: 1, skin: `{float w=texture2D(tWear,vec2(vUv.x*.7,vUv.y*.35)).r;a=mix(vec3(.04,.18,.62),vec3(.42,.80,.98),smoothstep(.52,.56,w));}` }, bulb: { lamp: 'vec3(5.2,4.6,3.7)' },
   stucco: { pic: 'plaster', matte: 1, dye: [.98, .78, .58] }, shingle: { pic: 'roof', matte: 1, dye: [.36, .42, .42], rep: 1.6 }, tar: { pic: 'plaster', matte: 1, dye: [.155, .155, .17], skin: `{float w=texture2D(tWear,vP.xz*.06).r,c=texture2D(tWear,vP.xz*.23).r;a*=.6+.8*w;a*=1.-.35*smoothstep(.60,.66,c);}` }, pave: { pic: 'plaster', matte: 1, dye: [.62, .56, .50], skin: `{vec2 k=abs(fract(vP.zx*vec2(.62,.0)+.5)-.5)/.62;a*=.55+.45*smoothstep(.0,.03,k.x);a*=.72+.5*texture2D(tWear,vP.xz*.17).r;}` },
   paneglass: { pic: 'white', dye: [.035, .045, .06], gloss: 1.2 }, fence: { pic: 'wood', dye: [.66, .62, .58], gloss: .2 }, steel: { pic: 'white', dye: [.60, .64, .64], gloss: .55, old: 1 }, carA: plastic(.34, .05, .045), carB: plastic(.06, .13, .24), carC: plastic(.66, .62, .53) });
+Object.assign(LOOK, { pearl: { pic: 'white', gloss: 1.05, dye: [1.0, 1.02, 1.03] }, coralp: plastic(1.0, .36, .32), aquap: plastic(.10, .66, .72), limep: plastic(.46, .78, .12), moss: { pic: 'grass', matte: 1, dye: [.75, 1.0, .55] } });
 const srgb = h => { const c = new T.Color(h); return new T.Vector3(c.r, c.g, c.b); };
 export const rand = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const A = new URL('./assets/', import.meta.url).href, cache = {};
@@ -34,7 +35,7 @@ export async function makePlace(renderer, o, progress = () => {}) {
   const [J, bin] = await Promise.all([got(o.name + '.json', 'json').then(j => (tick(120), j)), got(o.name + '.bin', 'arrayBuffer').then(b => (tick(3000), b)), ...files.map(async f => { tex[f] = await picture(f); tick(weight[f] ?? 90); })]);
   const one = (...c) => { const t = new T.DataTexture(new Uint8Array(c), 1, 1); t.needsUpdate = true; return t; }, white = one(232, 228, 220, 245), chromeT = one(150, 152, 156, 255), flat = one(128, 128, 255, 255); white.colorSpace = chromeT.colorSpace = T.SRGBColorSpace;
   const scene = new T.Scene(), hide = [], LM = J.lm, sunDir = new T.Vector3(...o.sun).normalize().toArray(), V3 = a => ({ value: new T.Vector3(...a) });
-  const U = { tSky: { value: tex[o.sky] }, uTime: time ??= { value: 0 }, uGlow: { value: 2.1 }, uHaze: V3(o.haze ?? [.10, .075, .05]), uHazeK: { value: o.hazeK ?? .0012 }, uEnvOn: { value: 1 }, tLight: { value: tex[o.name] }, tCaustic: { value: tex.caustic ?? null }, tRipple: { value: tex.ripple ?? null }, uRings: { value: Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, -99)) },
+  const U = { tSky: { value: tex[o.sky] }, uTime: time ??= { value: 0 }, uGlow: { value: 2.1 }, uHaze: V3(o.haze ?? [.10, .075, .05]), uSea: { value: 0 }, uOff: V3(o.off ?? [0, 0, 0]), uHazeK: { value: o.hazeK ?? .0012 }, uEnvOn: { value: 1 }, tLight: { value: tex[o.name] }, tCaustic: { value: tex.caustic ?? null }, tRipple: { value: tex.ripple ?? null }, uRings: { value: Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, -99)) },
     uSunD: V3(sunDir), uSunC: V3(o.sunC), uDisc: V3(o.disc ?? [1.3, 1, .66]), uFull: { value: o.full ? 1 : 0 }, uSat: { value: o.sat ?? 1.5 }, uAirA: V3(o.air[0]), uAirB: V3(o.air[1]), uAirK: { value: o.air[2] ?? .0011 } };
 
   /* zones and their reflections */
@@ -46,9 +47,9 @@ export async function makePlace(renderer, o, progress = () => {}) {
   /* lit surfaces */
   const V = new Float32Array(bin, 0, J.verts * 14), I = new Uint32Array(bin, J.verts * 56, J.inds);
   const surface = (mat, z) => { const M = LOOK[mat] ?? {}, pic = M.pic ?? mat; return new T.ShaderMaterial({ uniforms: { ...U, tMap: { value: pic === 'chrome' ? chromeT : tex[pic] ?? white }, tNrm: { value: tex[pic + '_n'] ?? flat }, uRep: { value: 1 / (M.rep ?? REPEAT[pic] ?? 3) }, uDye: { value: new T.Vector3(...(M.dye ?? [1, 1, 1])) }, uGls: { value: M.gloss ?? 1 }, tWear: { value: tex.wear }, tFar: { value: tex.canopy ?? white },  tEnv: z.env, uLo: { value: z.lo }, uHi: { value: z.hi }, uAt: { value: z.at }, uLod: { value: z.lod }, uWater: { value: z.water }, uLift: { value: z.n.startsWith('cor') ? 1.7 : z.n === 'room' ? 2.6 : z.n === 'tent' ? 1.5 : z.n === 'out' ? o.lift ?? 0 : .25 } },
-    defines: { PATH: o.onPath?.replace(/\s*\n\s*/g, " ") ?? '', NK: M.nk ?? '.8', ...(mat === 'grass' ? { GRASS: 1 } : {}), ...(M.lamp ? { GLOW: M.lamp } : {}), ...(mat === 'chrome' ? { CHROME: 1 } : {}), ...(z.n === 'out' ? { OUTSIDE: 1 } : {}), ...(M.matte ? { MATTE: 1 } : {}), ...(M.old ? { OLD: 1 } : {}), ...(M.skin ? { SKIN: M.skin } : {}), ...(z.n.startsWith('cor') ? { DIM: 1 } : {}), ...(z.water > -50 ? { WET: 1 } : {}) },
+    defines: { ...(o.sea ? { SEA: 1 } : {}), PATH: o.onPath?.replace(/\s*\n\s*/g, " ") ?? '', NK: M.nk ?? '.8', ...(mat === 'grass' ? { GRASS: 1 } : {}), ...(M.lamp ? { GLOW: M.lamp } : {}), ...(mat === 'chrome' ? { CHROME: 1 } : {}), ...(z.n === 'out' ? { OUTSIDE: 1 } : {}), ...(M.matte ? { MATTE: 1 } : {}), ...(M.old ? { OLD: 1 } : {}), ...(M.skin ? { SKIN: M.skin } : {}), ...(z.n.startsWith('cor') ? { DIM: 1 } : {}), ...(z.water > -50 ? { WET: 1 } : {}) },
     vertexShader: common + /* glsl */`attribute vec3 tangent3; attribute vec2 uv1; varying vec3 vP,vN,vT; varying vec2 vUv,vL; void main(){ vP=position; vN=normal; vT=tangent3; vUv=uv; vL=uv1; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-    fragmentShader: common + /* glsl */`uniform sampler2D tMap,tNrm,tLight,tCaustic,tWear,tFar; uniform vec3 uDye; uniform float uGls; uniform samplerCube tEnv; uniform vec3 uLo,uHi,uAt; uniform float uRep,uLod,uWater,uEnvOn,uLift; varying vec3 vP,vN,vT; varying vec2 vUv,vL;
+    fragmentShader: common + /* glsl */`uniform sampler2D tMap,tNrm,tLight,tCaustic,tWear,tFar; uniform vec3 uDye; uniform float uGls; uniform samplerCube tEnv; uniform vec3 uLo,uHi,uAt; uniform vec3 uOff; uniform float uSea,uRep,uLod,uWater,uEnvOn,uLift; varying vec3 vP,vN,vT; varying vec2 vUv,vL;
     void main(){ vec3 E=vP-cameraPosition; float l=length(E); E/=l; vec3 N=normalize(vN),B=normalize(cross(N,vT)),Tn=cross(B,N); vec2 uv=vUv*uRep;
       vec4 tx=texture2D(tMap,uv); vec3 a=tx.rgb*uDye; vec3 L=texture2D(tLight,vL).rgb*${LIGHT_RANGE.toFixed(1)}; L*=1.+uLift/(1.+dot(L,vec3(1.)));
       #ifdef GLOW
@@ -59,10 +60,10 @@ export async function makePlace(renderer, o, progress = () => {}) {
       #endif
       vec3 nt=texture2D(tNrm,uv).xyz*2.-1.;
       #ifndef GRASS
-        float worn=texture2D(tWear,vUv*.071+vP.xz*.013).r; a*=.66+.68*worn; tx.a*=.90+.2*worn;
+        float worn=texture2D(tWear,vUv*.071+(vP+uOff).xz*.013).r; a*=.66+.68*worn; tx.a*=.90+.2*worn;
       #endif
       #ifdef OLD
-        { float g1=texture2D(tWear,vUv*.21+vP.zx*.031).r,g2=texture2D(tWear,vUv*1.3+.37).r,g=g1*.68+g2*.32; float off=smoothstep(.580,.605,g),rimmed=smoothstep(.555,.58,g)*(1.-off); vec3 under=vec3(.27,.235,.20)*(.6+.8*g2)*(.75+.5*texture2D(tWear,vec2(vUv.x*4.,vUv.y*.3)).r); a=mix(a*(1.+rimmed*.25),under,off*.85); nt.xy+=vec2(rimmed*.5,-rimmed*.5); float damp=smoothstep(.9,.1,vP.y-.25+(g1-.5)*2.2); a*=mix(vec3(1.),vec3(.50,.56,.42),damp*.8); a*=.62+.72*g1; tx.a*=1.-.8*off; }
+        { float g1=texture2D(tWear,vUv*.21+(vP+uOff).zx*.031).r,g2=texture2D(tWear,vUv*1.3+.37).r,g=g1*.68+g2*.32; float off=smoothstep(.580,.605,g),rimmed=smoothstep(.555,.58,g)*(1.-off); vec3 under=vec3(.27,.235,.20)*(.6+.8*g2)*(.75+.5*texture2D(tWear,vec2(vUv.x*4.,vUv.y*.3)).r); a=mix(a*(1.+rimmed*.25),under,off*.85); nt.xy+=vec2(rimmed*.5,-rimmed*.5); float damp=smoothstep(.9,.1,vP.y+uOff.y-.25+(g1-.5)*2.2); a*=mix(vec3(1.),vec3(.50,.56,.42),damp*.8); a*=.62+.72*g1; tx.a*=1.-.8*off; }
       #endif
       #ifdef GRASS
         float far=smoothstep(6.,60.,l); vec3 b2=texture2D(tMap,vUv*.061).rgb; a=mix(a,texture2D(tMap,vUv*.11).rgb,.35+.5*far); a=mix(a,vec3(.145,.27,.04),.3+.45*far)*(.8+b2.g*2.4);
@@ -78,7 +79,11 @@ export async function makePlace(renderer, o, progress = () => {}) {
       #else
         L*=1.+dot(n-N,vec3(-.6,.7,.35))*NK; L*=vec3(1.045,.965,.965);
       #endif
-      vec3 c=a*L; float nv=clamp(dot(n,-E),0.,1.);
+      vec3 c=a*L;
+      #ifdef SEA
+        { vec2 cu=(vP.xz+vP.yy*.45)*.085; float ca=min(texture2D(tCaustic,cu+vec2(uTime*.012,uTime*.008)).r,texture2D(tCaustic,cu*1.17-vec2(uTime*.010,-uTime*.007)).r); c=c*mix(vec3(1.),vec3(.92,1.02,1.06),uSea)+a*vec3(.16,.30,.36)*uSea*(.75+.25*N.y)+a*ca*vec3(.50,.95,1.)*1.5*uSea*smoothstep(-.35,.5,N.y); }
+      #endif
+      float nv=clamp(dot(n,-E),0.,1.);
       #ifdef WET
         float deep=uWater-vP.y; if(deep>0.){ float k=.5+.5*sin(uTime*.13); vec2 cu=vP.xz*.34+vP.y*.2; float ca=min(texture2D(tCaustic,cu+vec2(uTime*.021,uTime*.013)).r,texture2D(tCaustic,cu*1.13-vec2(uTime*.017,-uTime*.011)).r); c*=.85+ca*2.2*smoothstep(0.,.3,deep)*(.35+.65*abs(N.y)); c*=exp(-deep*vec3(1.05,.16,.12)); c+=vec3(.01,.065,.07)*(1.-exp(-deep*1.1))*(.3+lum); gloss=0.; }
         else { vec2 cu=(vP.xz+vP.yy*.6)*.16; float ca=min(texture2D(tCaustic,cu+vec2(uTime*.016,uTime*.01)).r,texture2D(tCaustic,cu*1.2-vec2(uTime*.013,uTime*.009)).r); c+=a*ca*vec3(.50,.47,.38)*.55*exp(deep*.33)*(N.y>.5?0.:1.); }
